@@ -100,8 +100,10 @@ def camera_state(ssh=None):
         except OSError:
             continue
         for ip, d in (devs or {}).items():
+            # 名稱以暫存器為準：iPORT 的廣播回應會把 CCD53 回成 5DCC（每 4 bytes 反過來）
+            real = gd.true_user_id(ifname, srcip, d.get('ip') or ip) if hasattr(gd, 'true_user_id') else None
             found.append({
-                'id': d.get('user_id') or '',
+                'id': real or d.get('user_id') or '',
                 'mac': (d.get('mac') or '').lower(),
                 'ip': d.get('ip') or ip,
                 'model': d.get('model') or '',

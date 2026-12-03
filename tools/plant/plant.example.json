@@ -322,6 +322,17 @@
           "host": "DownGrab",
           "iface": "enp7s0"
         }
+      },
+      {
+        "id": "CCD53",
+        "kind": "iport",
+        "mac": "00:11:1c:06:00:2b",
+        "ip": "192.168.12.53",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp11s0"
+        },
+        "_note": "2026-12-03 上調機站第 7 槽驗證用；尚未上機。正式架構改接 5945 並改回 192.168.4.53"
       }
     ],
     "production": [
