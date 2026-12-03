@@ -118,7 +118,9 @@ void ControlServer::run() {
         char ip[INET_ADDRSTRLEN];
         ::inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof(ip));
         printf("[ctrl] Control 連入：%s\n", ip);
+        { std::lock_guard<std::mutex> lk(client_mtx_); client_ip_ = ip; }
         handle_client(fd);
+        { std::lock_guard<std::mutex> lk(client_mtx_); client_ip_.clear(); }
         ::close(fd);
         printf("[ctrl] Control 斷線\n");
     }

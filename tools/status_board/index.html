@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CF-AOI 狀態</title>
+<style>
+  :root {
+    --bg: #0f1418; --panel: #182026; --line: #2a353d; --text: #e8eef2; --dim: #8fa0ab;
+    --run: #1f9d55; --ready: #2b7fd9; --idle: #5b6b76; --warn: #d69a00; --error: #d63b3b;
+    --mono: ui-monospace, "DejaVu Sans Mono", "Noto Sans Mono CJK TC", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  body { padding: 16px; min-height: 100vh; }
+  .roles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 620px), 1fr)); }
+  .role { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+
+  /* 總狀態：遠遠就要看得出顏色 */
+  .band { padding: 18px 22px; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; color: #fff; }
+  .band .name { font-size: 20px; opacity: .9; }
+  .band .state { font-size: clamp(34px, 6vw, 64px); font-weight: 700; line-height: 1.1; }
+  .band .host { margin-left: auto; font-size: 15px; opacity: .85; text-align: right; font-variant-numeric: tabular-nums; }
+  .c-run { background: var(--run); } .c-run-warn { background: linear-gradient(90deg, var(--run) 70%, var(--warn)); }
+  .c-ready { background: var(--ready); } .c-idle { background: var(--idle); }
+  .c-warn { background: var(--warn); color: #1b1400; } .c-error { background: var(--error); }
+  .c-error .state { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  @media (prefers-reduced-motion: reduce) { .c-error .state { animation: none; } }
+
+  .body { padding: 16px 22px 20px; display: grid; gap: 18px; }
+  h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--dim); letter-spacing: .08em; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+  .chip { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line);
+    border-radius: 8px; font-size: 16px; background: #131a1f; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--idle); flex: none; }
+  .dot.ok { background: var(--run); } .dot.bad { background: var(--error); } .dot.warn { background: var(--warn); }
+  .chip small { color: var(--dim); font-size: 13px; }
+
+  .nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+  .num { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #131a1f; }
+  .num b { display: block; font-size: 28px; font-variant-numeric: tabular-nums; font-family: var(--mono); line-height: 1.15;
+    overflow-wrap: anywhere; }
+  .num span { color: var(--dim); font-size: 13px; }
+  .num.bad b { color: #ff8a8a; } .num.warn b { color: #ffd166; }
+
+  .cams { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
+  .cam { border-radius: 8px; padding: 8px 6px; text-align: center; background: #232e36; border: 1px solid var(--line); }
+  .cam b { display: block; font-size: 15px; } .cam span { font-size: 13px; color: #d8e2e8; font-family: var(--mono); }
+  .cam.run { background: var(--run); border-color: transparent; }
+  .cam.done { background: #1c5f8f; border-color: transparent; }
+  .cam.fault { background: var(--error); border-color: transparent; }
+  .cam.drop { outline: 3px solid var(--warn); }
+
+  .alarm { border-left: 6px solid var(--error); background: #2a1719; border-radius: 6px; padding: 10px 14px; margin-bottom: 8px; }
+  .alarm.warn { border-left-color: var(--warn); background: #2a2413; }
+  .alarm .head { font-size: 19px; font-weight: 600; }
+  .alarm .code { font-family: var(--mono); background: rgba(255,255,255,.14); border-radius: 4px; padding: 1px 7px; margin-right: 8px; }
+  .alarm .msg { margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
+  .alarm .act { margin-top: 4px; font-size: 14px; color: #c9d5dc; }
+  .none { color: var(--dim); font-size: 15px; }
+
+  .hist { font-size: 14px; color: #c9d5dc; display: grid; gap: 4px; }
+  .hist code { font-family: var(--mono); color: #fff; }
+  .foot { font-size: 12px; color: var(--dim); border-top: 1px solid var(--line); padding-top: 10px; overflow-wrap: anywhere; }
+  .offline { padding: 40px; text-align: center; font-size: 28px; color: #ff8a8a; }
+</style>
+</head>
+<body>
+<div id="app" class="roles"></div>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const n = v => (v === undefined || v === null) ? "–" : Number(v).toLocaleString("en-US");
+const hhmmss = ms => ms ? new Date(ms).toLocaleTimeString("zh-TW", { hour12: false }) : "–";
+const since = (ms, now) => {
+  if (!ms) return "–";
+  let s = Math.max(0, Math.round((now - ms) / 1000));
+  const d = Math.floor(s / 86400); s %= 86400;
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return (d ? d + " 天 " : "") + (h ? h + " 小時 " : "") + m + " 分";
+};
+const chip = (label, state, detail) =>
+  `<div class="chip"><i class="dot ${state}"></i>${esc(label)}${detail ? ` <small>${esc(detail)}</small>` : ""}</div>`;
+const num = (label, value, cls) => `<div class="num ${cls || ""}"><b>${esc(value)}</b><span>${esc(label)}</span></div>`;
+
+function grabView(r, st, now) {
+  const chips = [
+    chip("程式", r.running ? "ok" : "bad", r.running ? "PID " + r.pids.join(",") : "未執行"),
+    chip("Control", st.control_client ? "ok" : "warn", st.control_client || "未連線"),
+    chip("RDMA → IP", st.rdma_connected ? "ok" : (st.armed ? "bad" : ""), st.rdma_connected ? st.rdma_dest : "未連線（預熱後才連）"),
+    chip("相機", st.cams ? (st.faulted ? "bad" : "ok") : "", st.cams ? `${st.cams} 台已開` : "未開啟"),
+  ];
+  const fpp = st.frames_per_panel || 0;
+  const total = fpp && st.cams ? fpp * st.cams : 0;
+  const nums = [
+    num("面板編號", st.panel_id || "–"),
+    num("取像中 / 相機數", `${n(st.running)} / ${n(st.cams)}`),
+    num(total ? "已送出累計（每片 " + n(total) + "）" : "已送出累計（幀）", n(st.sent_frames)),
+    num("已送資料量", st.sent_bytes ? (st.sent_bytes / 1e9).toFixed(2) + " GB" : "0"),
+    num("掉幀", n(st.dropped), st.dropped ? "warn" : ""),
+    num("故障相機", n(st.faulted), st.faulted ? "bad" : ""),
+  ];
+  const cams = (st.cams_detail || []).map(c => {
+    const cls = c.faulted ? "fault" : c.running ? "run" : (c.grabbed ? "done" : "");
+    return `<div class="cam ${cls} ${c.dropped ? "drop" : ""}" title="${esc(c.serial)} ${esc(c.fault)}">
+      <b>${esc(c.ccd_id || "cam" + c.cam_id)}</b><span>${n(c.grabbed)}${c.dropped ? " ⚠" + n(c.dropped) : ""}</span></div>`;
+  }).join("");
+  return { chips, nums,
+    extra: `<div><h2>相機（綠 = 取像中、藍 = 已收滿、紅 = 故障、黃框 = 有掉幀；數字 = 已取幀數）</h2>
+      ${cams ? `<div class="cams">${cams}</div>` : `<div class="none">相機尚未開啟（Control 下預熱或開始取像後才會開）</div>`}</div>` };
+}
+
+function ipView(r, st, now) {
+  const chips = [
+    chip("程式", r.running ? "ok" : "bad", r.running ? "PID " + r.pids.join(",") : "未執行"),
+  ];
+  if (st.mode) chips.push(chip("模式", "", st.mode));
+  if ("control_client" in st) chips.push(chip("Control", st.control_client ? "ok" : "warn", st.control_client || "未連線"));
+  if ("grab_connected" in st) chips.push(chip("Grab（RDMA）", st.grab_connected ? "ok" : "", st.grab_connected ? "已連入" : "等待連入"));
+  const nums = [];
+  const add = (k, label, fmt, cls) => { if (k in st) nums.push(num(label, fmt ? fmt(st[k]) : n(st[k]), cls && cls(st[k]))); };
+  add("panel_id", "面板編號", v => v || "–");
+  add("recipe", "配方", v => v || "–");
+  add("recv_ok", "已收幀");
+  add("recv_err", "收圖錯誤", null, v => v ? "bad" : "");
+  add("proc_avg_ms", "平均處理 ms", v => Number(v).toFixed(1));
+  add("proc_max_ms", "最長處理 ms", v => Number(v).toFixed(1));
+  if ("queue" in st) nums.push(num("佇列", `${n(st.queue)} / ${n(st.queue_cap)}`, st.queue_cap && st.queue >= st.queue_cap ? "warn" : ""));
+  add("backpressure", "回壓次數", null, v => v ? "warn" : "");
+  add("defects", "本片缺陷數");
+  return { chips, nums, extra: "" };
+}
+
+function roleHtml(r, now) {
+  const st = r.status || {};
+  const v = r.role === "grab" ? grabView(r, st, now) : ipView(r, st, now);
+  const alarms = r.alarms.length
+    ? r.alarms.map(a => `<div class="alarm ${a.level === "warn" ? "warn" : ""}">
+        <div class="head"><span class="code">${esc(a.code)}</span>${esc(a.title)}</div>
+        ${a.msg ? `<div class="msg">${esc(a.msg)}</div>` : ""}
+        ${a.action ? `<div class="act">處置：${esc(a.action)}</div>` : ""}</div>`).join("")
+    : `<div class="none">目前沒有異常</div>`;
+  const le = st.last_error || {}, lc = st.last_cmd || {};
+  const hist = [];
+  if (lc.name) hist.push(`最近命令：<code>${esc(lc.name)}</code> → ${esc(lc.status)}（${hhmmss(lc.ts_ms)}）`);
+  if (le.code) hist.push(`最近一次錯誤：<code>${esc(le.code)}</code> ${esc(le.msg)}（${hhmmss(le.ts_ms)}）`);
+  const unit = r.unit || {};
+  return `<section class="role">
+    <div class="band c-${esc(r.color)}">
+      <span class="name">${esc(r.title)}</span>
+      <span class="state">${esc(r.state)}</span>
+      <span class="host">${esc(window.__host)}<br>${hhmmss(now)}</span>
+    </div>
+    <div class="body">
+      <div><h2>連線</h2><div class="chips">${v.chips.join("")}</div></div>
+      ${v.nums.length ? `<div><h2>數據</h2><div class="nums">${v.nums.join("")}</div></div>` : ""}
+      ${v.extra}
+      <div><h2>異常</h2>${alarms}</div>
+      ${hist.length ? `<div><h2>紀錄</h2><div class="hist">${hist.map(h => `<div>${h}</div>`).join("")}</div></div>` : ""}
+      <div class="foot">已執行 ${since(st.started_ms, now)} ｜ 服務 ${esc(unit.name)}：${esc(unit.active)}／${esc(unit.enabled)}
+        ｜ 狀態更新 ${r.age_s == null ? "–" : r.age_s.toFixed(1) + " 秒前"} ｜ 版本 ${esc(window.__ver)}</div>
+    </div></section>`;
+}
+
+let failCount = 0;
+async function tick() {
+  try {
+    const d = await (await fetch("/api/status", { cache: "no-store" })).json();
+    failCount = 0;
+    window.__host = d.host; window.__ver = d.version;
+    document.getElementById("app").innerHTML = d.roles.map(r => roleHtml(r, d.now_ms)).join("");
+    const worst = d.roles.some(r => r.color === "error") ? "■ 故障" : "";
+    document.title = (worst ? worst + " ｜ " : "") + "CF-AOI 狀態 " + d.host;
+  } catch (e) {
+    if (++failCount >= 3)
+      document.getElementById("app").innerHTML = `<div class="offline">狀態畫面程式沒有回應（cfaoi_status.py）</div>`;
+  }
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

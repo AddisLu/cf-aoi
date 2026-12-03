@@ -23,6 +23,7 @@
 
 #include <atomic>
 #include <functional>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -85,10 +86,15 @@ public:
     // systemd watchdog 健康（main.cpp 的 sdwd::Pinger 讀）：accept 迴圈在、無單一命令卡太久
     const sdwd::ServerLiveness& liveness() const { return live_; }
 
+    // 目前連著的 Control 位址（沒有連線 = 空字串）；本機狀態畫面用
+    std::string client_ip() const { std::lock_guard<std::mutex> lk(client_mtx_); return client_ip_; }
+
 private:
     void run();
     void handle_client(int fd);
     sdwd::ServerLiveness live_;
+    mutable std::mutex client_mtx_;
+    std::string        client_ip_;
 
     int  port_;
     int  listen_fd_ = -1;

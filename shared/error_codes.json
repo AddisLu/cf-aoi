@@ -1,0 +1,26 @@
+{
+  "_note": "CF-AOI 錯誤代碼表（Grab / IP 狀態畫面，之後 Control 與上位共用）。G = Grab、I = IP；x0x 行程、x1x 相機/收圖、x2x 傳輸/運算、x3x 控制。level: error = 紅、warn = 黃。新增代碼只加不改號。",
+  "codes": {
+    "G001": { "level": "error", "title": "Grab 程式沒有在執行", "action": "按桌面「CF-AOI Grab」啟動；若馬上又停，看 log 最後幾行。" },
+    "G002": { "level": "error", "title": "Grab 程式沒有回應", "action": "狀態超過 5 秒沒更新。重啟 Grab；反覆發生請保留 log 回報。" },
+    "G101": { "level": "error", "title": "相機開啟失敗", "action": "檢查相機電源與網路線、台數設定（CAM_COUNT）、是否有別的程式佔用相機。" },
+    "G110": { "level": "error", "title": "相機取像中斷", "action": "該台相機掉線（拔線/斷電）。排除後由 Control 重新預熱（GRAB_STOP → GRAB_ARM）。" },
+    "G120": { "level": "warn",  "title": "相機影像不完整（網路掉包）", "action": "檢查該相機的網路線/網口、MTU 9000、封包大小；82574L 網口請用封包 8192。" },
+    "G201": { "level": "error", "title": "RDMA 連不上 IP", "action": "確認 IP（Spark）的接收程式有在跑、100G 線與位址（RDMA_DEST）正確。" },
+    "G202": { "level": "error", "title": "RDMA 傳送中斷", "action": "送圖失敗後不會自動重連。由 Control 停止再重新預熱（GRAB_STOP → GRAB_ARM）。" },
+    "G302": { "level": "warn",  "title": "命令被拒絕", "action": "看訊息內容（例如取像中不可再預熱）。通常是命令順序問題。" },
+    "G303": { "level": "error", "title": "命令執行卡住", "action": "單一命令超過 15 秒沒完成（常見：停止取像時被 RDMA 卡住）。重啟 Grab。" },
+    "G310": { "level": "warn",  "title": "Control 沒有連線", "action": "確認 Control 已開啟、控制網路線與位址（Grab 8100）正確。" },
+
+    "I001": { "level": "error", "title": "IP 程式沒有在執行", "action": "啟動 IP 程式；若馬上又停，看 log 最後幾行。" },
+    "I002": { "level": "error", "title": "IP 程式沒有回應", "action": "狀態超過 5 秒沒更新。重啟 IP；反覆發生請保留 log 回報。" },
+    "I003": { "level": "warn",  "title": "IP 尚未提供狀態檔", "action": "此版 IP 程式還不會寫狀態檔，只能顯示程式是否在執行。" },
+    "I110": { "level": "error", "title": "收圖錯誤（CRC 不符或序號跳號）", "action": "檢查 100G 線；保留 log 回報。" },
+    "I120": { "level": "warn",  "title": "面板不完整（少收幀）", "action": "對照 Grab 的掉幀與相機狀態。" },
+    "I201": { "level": "warn",  "title": "運算來不及（回壓）", "action": "佇列已滿、Grab 被迫等待。檢查缺陷是否爆量、配方是否正確。" },
+    "I210": { "level": "warn",  "title": "缺陷爆量", "action": "多半是配方/pitch 與產品不符，或拍到的不是面板。" },
+    "I220": { "level": "error", "title": "GPU / 配方載入失敗", "action": "看訊息內容；確認配方檔存在且格式正確。" },
+    "I310": { "level": "warn",  "title": "Control 沒有連線", "action": "確認 Control 已開啟、位址（IP 8200）與路由正確。" },
+    "I320": { "level": "warn",  "title": "Grab 沒有連線（RDMA 等待中）", "action": "Grab 預熱（GRAB_ARM）後才會連上，待機時屬正常。" }
+  }
+}
