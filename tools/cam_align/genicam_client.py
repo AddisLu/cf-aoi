@@ -40,7 +40,10 @@ CACHE_DIR = os.path.expanduser('~/.cache/cam_align')
 # 只有下列 token 進得來，變數名必須出現在 names 白名單 → 沒有任意程式碼的空間。
 
 _TOKEN_RE = re.compile(
-    r'\s*(0[xX][0-9a-fA-F]+|\d+\.\d+(?:[eE][-+]?\d+)?|\d+'
+    # 科學記號的指數要能接在整數後面：Basler 的 ResultingLineRateAbs 公式是
+    # 1e9/(P1*((TO<1)?1:TO))，舊式只允許 1.0e9 這種帶小數點的，1e9 會被切成 1 和 e9
+    # → 公式編不起來 → 整個 Converter 解不出來 → 參數在 UI 上無聲消失（2026-12-03 修）
+    r'\s*(0[xX][0-9a-fA-F]+|\d+(?:\.\d+)?(?:[eE][-+]?\d+)?'
     r'|[A-Za-z_][A-Za-z_0-9]*|<<|>>|<>|<=|>=|&&|\|\||[-+*/%&|^~()?:,<>=])')
 
 _FUNCS = {'ABS': 'abs', 'SGN': '_SGN', 'NEG': '_NEG', 'SQRT': '_SQRT',

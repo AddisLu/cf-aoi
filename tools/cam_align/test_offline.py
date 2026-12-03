@@ -290,5 +290,16 @@ ok, log = provision.provision(FakeGvcp('192.168.4.1', ignore_name=True), devs[1]
                               sleep=lambda s: None)
 check(not ok and '不符' in log[-1], '韌體回成功但沒寫進去 → 讀回比對抓到')
 
+# 公式 tokenizer：整數後面的科學記號（2026-12-03 修）
+from genicam_client import compile_formula, eval_formula   # noqa: E402
+_F = '1e9/(P1*((TO<1)?1:TO))'      # Basler ResultingLineRateAbs 的 FormulaFrom
+_c = compile_formula(_F, ['P1', 'TO', 'FROM'], False)
+check(abs(eval_formula(_c, {'P1': 2, 'TO': 5}) - 1e8) < 1e-6,
+      '公式：1e9 這種整數科學記號解得開（舊式只吃 1.0e9，害 Converter 整個解不出來）')
+check(abs(eval_formula(_c, {'P1': 2, 'TO': 0}) - 5e8) < 1e-6, '公式：三元 (TO<1)?1:TO 走得通')
+check(abs(eval_formula(compile_formula('1.5e-3+1', [], False), {}) - 1.0015) < 1e-12,
+      '公式：原本就支援的 1.5e-3 不受影響')
+check(eval_formula(compile_formula('0x10+1', [], True), {}) == 17, '公式：十六進位不受影響')
+
 print(f'\n{len(FAIL)} 項失敗' if FAIL else '\n全數通過')
 sys.exit(1 if FAIL else 0)
