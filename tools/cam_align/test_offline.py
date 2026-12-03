@@ -10,6 +10,7 @@
 不涵蓋：真相機互動（GVCP 收發、iPORT 序列埠）——需接相機用 `cam_align.py --test`。
 """
 import io
+import json
 import os
 import struct
 import sys
@@ -300,6 +301,52 @@ check(abs(eval_formula(_c, {'P1': 2, 'TO': 0}) - 5e8) < 1e-6, '公式：三元 (
 check(abs(eval_formula(compile_formula('1.5e-3+1', [], False), {}) - 1.0015) < 1e-12,
       '公式：原本就支援的 1.5e-3 不受影響')
 check(eval_formula(compile_formula('0x10+1', [], True), {}) == 17, '公式：十六進位不受影響')
+
+# ================================================================ 尺規分析（2026-12-03 搬進來）
+# 演算法來自光學人員的「多模組一鍵取像」，原封搬進 ruler_analysis.py。
+# 這裡不重測他們的演算法，只確認「搬進來之後接得起來、而且結果送得出去」。
+try:
+    import numpy as _np
+    import ruler_analysis as _ra
+    _HAVE_RA = True
+except Exception as _e:                              # 沒裝 numpy/cv2 → 跳過，不算失敗
+    _HAVE_RA = False
+    print(f'  SKIP  尺規分析（缺 numpy/OpenCV：{_e}）')
+
+if _HAVE_RA:
+    def _synth_ruler(w=2048, h=600, pitch=64, band=(150, 450)):
+        """合成一把尺：亮帶 + 等距暗刻度，每 10 格一條長刻度。"""
+        img = _np.full((h, w), 40, _np.uint8)
+        img[band[0]:band[1], :] = 200
+        for x in range(pitch, w, pitch):
+            big = (x // pitch) % 10 == 0
+            y1 = band[1] if big else band[0] + (band[1] - band[0]) // 2
+            img[band[0]:y1, max(0, x - 2):x + 2] = 30
+        return img
+
+    _img = _synth_ruler()
+    _res = _ra.analyze_rig({'CCD01': _img, 'CCD02': _img}, ['CCD01', 'CCD02'],
+                           speed_mm_s=95.0, line_rates={'CCD01': 12195.1, 'CCD02': 12195.1},
+                           unit_override_mm=1.0)
+    _d = _ra.result_to_dict(_res)
+    check('cams' in _d and set(_d['cams']) == {'CCD01', 'CCD02'}, '尺規分析：兩台都有結果')
+    _c = _d['cams']['CCD01']
+    check(_c.get('ok') is True, '尺規分析：合成尺判定 ok', str(_c.get('why')))
+    check(_c.get('um_per_px', 0) > 0, '尺規分析：算得出 X 解析度', str(_c.get('um_per_px')))
+    check(abs(_c['fov_mm'] - _img.shape[1] * _c['um_per_px'] / 1000.0) < 1e-6,
+          '尺規分析：視野 = 寬度 × 解析度（內部一致）')
+    check(abs(_c.get('tilt_deg', 9)) < 0.01, '尺規分析：沒傾斜的合成影像測出接近 0 度',
+          str(_c.get('tilt_deg')))
+
+    # 結果要送得出去：分析結果本來就會有 NaN（算不出來的欄位），
+    # 但 json.dumps 會輸出裸 NaN，瀏覽器 JSON.parse 會整個掛掉 → 必須先清掉
+    _raw = json.dumps(_d)
+    check('NaN' in _raw, '尺規分析：原始結果確實含 NaN（所以才需要清理）')
+    _safe = json.dumps(cam_align._json_safe(_d))
+    check('NaN' not in _safe and 'Infinity' not in _safe,
+          '尺規分析：清理後的結果是合法 JSON，瀏覽器解得開')
+    check(json.loads(_safe)['cams']['CCD01']['um_per_px'] == _c['um_per_px'],
+          '尺規分析：清理不會動到真正的數值')
 
 print(f'\n{len(FAIL)} 項失敗' if FAIL else '\n全數通過')
 sys.exit(1 if FAIL else 0)

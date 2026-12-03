@@ -430,6 +430,100 @@ def pfs_apply(cam, text):
     return done, skipped
 
 
+# ── 尺規分析（選擇性相依：numpy + OpenCV）────────────────────────────────
+# 演算法整包來自光學人員的「多模組一鍵取像」，原封不動搬進 ruler_analysis.py。
+# 這裡只負責：把 cam_align 的畫面接成它要的 numpy 影像、把結果轉成 JSON。
+# 沒裝 numpy/cv2 就只是少了這塊，核心取像調機不受影響（FAB 離線不新增硬相依）。
+_RA = [None]        # [模組 or False]
+
+
+def ruler_mod():
+    if _RA[0] is None:
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import ruler_analysis
+            _RA[0] = ruler_analysis
+        except Exception:
+            _RA[0] = False
+    return _RA[0] or None
+
+
+def _as_img(frame):
+    """cam_align 的 (seq, bytes, w, h) → numpy uint8 影像。"""
+    import numpy as np
+    _, data, w, h = frame
+    return np.frombuffer(data, np.uint8)[:w * h].reshape(h, w)
+
+
+def collect_rig():
+    """目前畫面上每台相機的最新一張影像 + 分析要用的參數。
+
+    回傳 (images{名稱: img}, order[名稱], line_rates{名稱: Hz}, missing[名稱])。
+    名稱用 CCD 編號（操作員看的是編號，不是 IP）。
+    """
+    images, order, rates, missing = {}, [], {}, []
+    with STATE_LOCK:
+        cams = list(CAMS.values())
+    cams.sort(key=lambda c: (c.info.get('user_id') or '~', c.ip))
+    for c in cams:
+        name = c.info.get('user_id') or c.ip
+        with c.lock:
+            f = c.latest
+        if not f:
+            missing.append(name)
+            continue
+        images[name] = _as_img(f)
+        order.append(name)
+        d = next((x for x in c.list_features() if x.get('key') in ('rlrate', 'lrate')
+                  and isinstance(x.get('value'), (int, float))), None)
+        if d:
+            rates[name] = float(d['value'])
+    return images, order, rates, missing
+
+
+def api_analyze(body):
+    ra = ruler_mod()
+    if ra is None:
+        return {'err': '這台沒有 numpy / OpenCV，尺規分析不能用（核心取像不受影響）'}
+    images, order, rates, missing = collect_rig()
+    if not order:
+        return {'err': '沒有任何畫面可以分析——先按「全部開始」取像', 'missing': missing}
+    with CFG_LOCK:
+        speed = float(CFG.get('speed_mm_s') or 0.0)
+    unit = body.get('unit_mm')
+    try:
+        res = ra.analyze_rig(images, order,
+                             speed_mm_s=(speed or None),
+                             line_rates=(rates or None),
+                             unit_override_mm=(float(unit) if unit else None))
+        out = _json_safe(ra.result_to_dict(res))
+    except Exception as e:
+        return {'err': f'分析失敗：{e}'}
+    ANALYSIS[0] = (time.time(), out)
+    return {'ok': True, 'result': out, 'missing': missing,
+            'speed_mm_s': speed, 'cams': len(order),
+            'note': ('' if speed > 0 else
+                     '平台速度沒填 → Y 方向（掃描方向）的長度算不出來，只有 X 方向的結果。')}
+
+
+def _json_safe(o):
+    """把 NaN / Inf 換成 None。
+
+    分析結果裡「算不出來」是正常的（例：合成或無結構的畫面對焦分數是 NaN），
+    但 json.dumps 會輸出裸 NaN，瀏覽器 JSON.parse 直接丟例外 → 整頁掛掉。
+    """
+    if isinstance(o, float):
+        return None if (o != o or o in (float('inf'), float('-inf'))) else o
+    if isinstance(o, dict):
+        return {k: _json_safe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_json_safe(v) for v in o]
+    return o
+
+
+ANALYSIS = [None]       # (時間, 結果 dict)
+
+
 class Worker(threading.Thread):
     """SingleFrame 快照輪詢；GVCP 控制與設定 API 共用 cam.dev 同一 socket。"""
 
@@ -930,6 +1024,35 @@ class Handler(BaseHTTPRequestHandler):
             crop = Image.frombytes('L', (w, h), data).crop(
                 (x0, y0, min(w, x0 + cw), min(h, y0 + ch)))
             self._img(transform_img(crop, c.orient), 'PNG')
+        elif u.path == '/api/overlay':
+            ra = ruler_mod()
+            c = CAMS.get(q.get('ip', ''))
+            if ra is None or not c:
+                self._json({'err': '沒有 numpy/OpenCV 或找不到相機'}, 404)
+                return
+            with c.lock:
+                f = c.latest
+            if not f:
+                self._json({'err': 'no frame'}, 404)
+                return
+            try:
+                img = _as_img(f)
+                name = c.info.get('user_id') or c.ip
+                cr = ra.analyze_camera(name, img)
+                png = ra.overlay(img, cr)
+                import numpy as np                       # noqa: F401
+                ok, buf = __import__('cv2').imencode('.png', png)
+                if not ok:
+                    raise RuntimeError('疊圖編碼失敗')
+                body = buf.tobytes()
+            except Exception as e:
+                self._json({'err': f'疊圖失敗：{e}'}, 500)
+                return
+            self.send_response(200)
+            self.send_header('Content-Type', 'image/png')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif u.path == '/api/paramfile':
             c = CAMS.get(q.get('ip', ''))
             if not c:
@@ -1008,6 +1131,8 @@ class Handler(BaseHTTPRequestHandler):
                 if 'speed_mm_s' in body:
                     CFG['speed_mm_s'] = max(0.0, float(body['speed_mm_s'] or 0))
             self._json({'cfg': CFG})
+        elif u.path == '/api/analyze':
+            self._json(api_analyze(body))
         elif u.path == '/api/usersave':
             tgt = body.get('ip')
             results = {}
@@ -1207,6 +1332,15 @@ table.inv input.ip{width:128px}
 <div id="grid"></div>
 <div id="low">
  <div class="box" id="profbox">
+  <div class="t">📏 尺規分析 — 解析度、視野、水平度、相機間前後落差與重疊
+   <span style="margin-left:auto">
+    尺刻度 <input id="unitmm" value="" placeholder="自動" style="width:70px">mm
+    <button class="sbtn" onclick="runAnalyze()">開始分析</button></span></div>
+  <div id="ruler" class="ro" style="padding:8px 0">
+    先「全部開始」取像、把尺放進視野，再按「開始分析」。
+    Y 方向（掃描方向）要先在 ⚙ 設定裡填平台速度才算得出來。</div>
+ </div>
+ <div class="box">
   <div class="t">📈 亮度剖面疊圖 — 各相機同一列的曲線，特徵位置對齊 = 直
    <span style="margin-left:auto">剖面列
     <input type="range" id="row" min="0" max="100" value="50"
@@ -1319,6 +1453,36 @@ async function stopAll(){say('停止中…');await jpost('/api/stop');
   say('已停止（相機設定已還原）')}
 async function snapshot(){const r=await jpost('/api/snapshot');
   say(r.dir?`已存 ${r.saved.length} 張 → ${r.dir}`:'沒有影像可存（先按開始）')}
+async function runAnalyze(){
+  const el=$('ruler'); el.textContent='分析中…（每台一張，約數秒）';
+  const u=parseFloat($('unitmm').value);
+  const r=await jpost('/api/analyze',u>0?{unit_mm:u}:{});
+  if(r.err){el.innerHTML='<b style="color:#ff7b72">'+r.err+'</b>'+
+    (r.missing&&r.missing.length?'<br><small>沒有畫面：'+r.missing.join('、')+'</small>':'');return}
+  const cams=(r.result&&r.result.cams)||{};
+  const f=x=>(x==null?'—':(typeof x==='number'?(Math.abs(x)<1000?x.toFixed(3):x.toFixed(1)):x));
+  let h='<table style="width:100%;border-collapse:collapse;font-size:13px">'+
+    '<tr><th align="left">相機</th><th>X 解析度 µm/px</th><th>視野 mm</th>'+
+    '<th>水平度 °</th><th>對焦</th><th align="left">狀態</th></tr>';
+  for(const k of Object.keys(cams)){
+    const v=cams[k]||{};
+    h+=`<tr><td class="mono">${k}</td><td align="center">${f(v.um_per_px)}</td>`+
+       `<td align="center">${f(v.fov_mm)}</td><td align="center">${f(v.tilt_deg)}</td>`+
+       `<td align="center">${f(v.focus&&v.focus.overall)}</td>`+
+       `<td>${v.ok?'<span style="color:#3fb960">OK</span>':
+             '<span style="color:#e8a13c">'+(v.why||v.note||'看細節')+'</span>'}</td></tr>`;
+  }
+  h+='</table>';
+  if(r.result&&r.result.seams&&Object.keys(r.result.seams).length)
+    h+='<div style="margin-top:8px"><b>相機間（前後落差 / 重疊）</b><pre class="mono" '+
+       'style="white-space:pre-wrap;font-size:12px">'+
+       JSON.stringify(r.result.seams,null,1)+'</pre></div>';
+  if(r.note)h+='<div class="note" style="margin-top:6px">💡 '+r.note+'</div>';
+  h+='<div style="margin-top:6px"><small>分析 '+r.cams+' 台'+
+     (r.speed_mm_s?('，平台速度 '+r.speed_mm_s+' mm/s'):'')+
+     (r.missing&&r.missing.length?('；沒有畫面：'+r.missing.join('、')):'')+'</small></div>';
+  el.innerHTML=h;
+}
 function setRow(v){$('rowv').textContent=v+'%';jpost('/api/config',{row:v/100});
   applyRowLines()}
 function pick(ev,ip){const r=ev.currentTarget.getBoundingClientRect();
