@@ -643,6 +643,34 @@ public static class SelfTest
         await Task.Delay(50);
         bool lampGreen = svc.Connection.IsUpstreamConnected;   // 連上時 OnConnectedChanged→燈轉綠
 
+        // XML 框（真上位機 / TcpIpClientSide 的實際格式，**無結尾字元**；2026-11-04 現場抓包、2026-12-03 補進 Control）：
+        // 另開一條連線，兩則命令黏在同一段 TCP 送出，讀到兩個 </Response> 為止（3 秒沒回就是沒支援）。
+        string rXml = "";
+        using (var xc = new System.Net.Sockets.TcpClient())
+        {
+            await xc.ConnectAsync("127.0.0.1", upPort);
+            var xs = xc.GetStream();
+            var xreq = "<Request><Command>CF_LOAD_RECIPE</Command><Param1>DEFAULT</Param1><Param2>panelX</Param2>"
+                     + "<Param3>2026-12-03-00-00-00</Param3><Param4></Param4><Param5></Param5><Param6></Param6>"
+                     + "<Param7></Param7><Param8></Param8><Param9>0</Param9></Request>"
+                     + "<Request><Command>CF_NOPE</Command></Request>";
+            await xs.WriteAsync(System.Text.Encoding.UTF8.GetBytes(xreq));
+            var xb = new byte[4096];
+            var xsb = new System.Text.StringBuilder();
+            using var xcts = new System.Threading.CancellationTokenSource(3000);
+            try
+            {
+                while (xsb.ToString().Split("</Response>").Length - 1 < 2)
+                {
+                    int xn = await xs.ReadAsync(xb.AsMemory(0, xb.Length), xcts.Token);
+                    if (xn <= 0) break;
+                    xsb.Append(System.Text.Encoding.UTF8.GetString(xb, 0, xn));
+                }
+            }
+            catch { /* 逾時 = 沒回 → 下面判 FAIL */ }
+            rXml = xsb.ToString();
+        }
+
         up.Dispose(); server.Dispose(); svc.Connection.Ip.Disconnect(); ipL.Stop();
 
         bool notReady = rNotReady.StartsWith("ERR") && rNotReady.Contains("Grab 未連線") && rNotReady.Contains("IP 未連線");
@@ -663,7 +691,13 @@ public static class SelfTest
         Console.WriteLine($"  CF_SET_ALIGN → ERR 誠實失敗(非假OK): {(setFail ? "PASS" : "FAIL")} (\"{rSet}\")");
         Console.WriteLine($"  CF_STOP → ERR 誠實失敗(offline 無取像可停): {(stopFail ? "PASS" : "FAIL")} (\"{rStop}\")");
         Console.WriteLine($"  上位機連線燈轉綠(OnConnectedChanged): {(lampGreen ? "PASS" : "FAIL")}");
-        bool ok = notReady && ready && diag && load && get && checkFail && setFail && stopFail && lampGreen;
+        // 第一則 OK、九個 Param 都在且空值不自閉合；第二則未知命令 → ERR + 原因在 Param9；整段沒有任何換行
+        bool xml = rXml.StartsWith("<Response><Result>OK</Result><Param1></Param1>")
+                && rXml.Contains("<Param9></Param9></Response><Response><Result>ERR</Result>")
+                && rXml.Contains("<Param9>unknown cmd: CF_NOPE</Param9></Response>")
+                && !rXml.Contains('\n') && !rXml.Contains('\r');
+        Console.WriteLine($"  XML 框（無結尾字元、兩則黏包）→ 兩個 <Response>: {(xml ? "PASS" : "FAIL")} (\"{rXml}\")");
+        bool ok = notReady && ready && diag && load && get && checkFail && setFail && stopFail && lampGreen && xml;
         Console.WriteLine(ok ? "✓ 上位機 CF_：接線啟動+回呼接 IP+9參數交握；align/grab 誠實失敗(非假OK)；燈轉綠 (L2 in-process)"
                              : "✗ 不符");
         return ok ? 0 : 1;

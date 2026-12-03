@@ -3,12 +3,14 @@
 // [手冊 r3] R3.2 類別地圖（⚠ detectMode P(9) 與模擬器管線數差異=審計 P3-7）
 // ═══════════════════════════════════════════════════════════════
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using System.Xml.Linq;
 
 namespace CfAoiControl.Controllers;
 
@@ -16,7 +18,9 @@ namespace CfAoiControl.Controllers;
 /// TCP server ← 上位機（Master Controller）。遷移自 legacy PrjCfAoi/Class/MainProc.cs，移除 MIL/Camera。
 ///
 /// ★ 真實協議（考古自 frmCfAoi/Common.cs/MainProc.cs，取代先前錯誤的 LoadRecipe|RECIPE|PANEL 假設）：
-///   - port **8787**、命令前綴 **CF_**、'|' 分隔、'\r\n' 結尾。
+///   - port **8787**、命令前綴 **CF_**、'|' 分隔、'\r\n' 結尾（規格書／模擬器）；
+///     **真上位機實際送 XML 框** `<Request><Command>…</Command><Param1..9>…</Request>`、無結尾字元，
+///     2026-12-03 起兩種都收（每條連線看第一個位元組自動判斷，見 HandleClientAsync）。
 ///   - 回應走 9 參數：`OK|p1|p2|…|p9` 或 `ERR|…|{errMsg在p9}`。
 ///   命令：
 ///   - CF_LOAD_RECIPE|{recipe}|{panelId}|{yyyy-MM-dd-HH-mm-ss}|||||||{detectMode 0=inline/1=offline}
@@ -95,6 +99,18 @@ public sealed class UpstreamServer : IDisposable
         }
     }
 
+    // ── 框格式（2026-12-03）──────────────────────────────────────────────────────────
+    // 真上位機（AUO SubSystemControl.dll；現場 2026-11-04 抓包、Addis 的 TcpIpClientSide 同一格式）送的是
+    //   <Request><Command>CF_LOAD_RECIPE</Command><Param1>…</Param1>…<Param9>…</Param9></Request>
+    // **沒有任何結尾字元**，回覆也要同一種框：<Response><Result>OK</Result><Param1>…<Param9>…</Response>。
+    // 原本這裡只 ReadLine + Split('|')：XML 沒有換行 → 永遠湊不成一行 → 不回覆 → 上位機逾時。
+    // 現在每條連線看**第一個非空白位元組**決定格式：'<' = XML 框（以 </Request> 為邊界），其餘 = 文字行
+    // （CF_X|p1|…|p9\r\n，upstream_simulator / selftest 走這條，行為不變）。做法同 tools/upstream_tester。
+    private const int MaxFrameBytes = 64 * 1024;          // 一則命令遠小於此；超過視為對方格式錯亂 → 斷線
+    private static readonly byte[] XmlReqEnd = Encoding.ASCII.GetBytes("</Request>");
+
+    private sealed record Reply(bool Ok, string P1 = "", string P2 = "", string P3 = "", string ErrMsg = "");
+
     private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
         OnConnectedChanged?.Invoke(true);
@@ -102,112 +118,199 @@ public sealed class UpstreamServer : IDisposable
         {
         using (client)
         await using (var stream = client.GetStream())
-        using (var reader = new StreamReader(stream, Encoding.UTF8))
         {
-            var writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\r\n" };
-            string? line;
-            while (!ct.IsCancellationRequested && (line = await reader.ReadLineAsync(ct)) is not null)
+            var buf = new List<byte>(1024);
+            var tmp = new byte[4096];
+            bool? xmlMode = null;                          // null = 還沒看出來
+            var utf8 = new UTF8Encoding(false);
+            while (!ct.IsCancellationRequested)
             {
-                var p = line.Split('|');
-                var cmd = p[0].Trim().ToUpperInvariant();
-                string P(int i) => i < p.Length ? p[i] : "";
-                try
+                // 1) 把緩衝區裡已經完整的命令逐一處理（兩則黏在同一段 TCP 也要拆得開）
+                while (true)
                 {
-                    switch (cmd)
+                    if (xmlMode is null)
                     {
-                        case CF_LOAD_RECIPE:
-                        {
-                            // p1=recipe, p2=panelId, p3=datetime, p9=detectMode
-                            var ok = OnLoadRecipe is null || await OnLoadRecipe(P(1), P(2), P(9));
-                            await writer.WriteLineAsync(Resp(ok, errMsg: ok ? "" : "load recipe failed"));
-                            break;
-                        }
-                        case CF_GRAB_START:
-                        {
-                            // ★A 誠實失敗：offline 無取像對象，不假 OK（待 Step4+/相機）
-                            if (OnGrabStart is null)
-                            {
-                                await writer.WriteLineAsync(Resp(false, errMsg: "GRAB_START 未支援：offline 無取像對象（待 Step4+/相機）"));
-                                break;
-                            }
-                            var ok = await OnGrabStart(P(1));
-                            await writer.WriteLineAsync(Resp(ok, errMsg: ok ? "" : "grab failed"));
-                            break;
-                        }
-                        case CF_CHECK_ALIGN:
-                        {
-                            // ★A 誠實失敗：未接對位（offline）不再回假 OK|0|0（會讓上位機誤判已對位）；待 #1/Step4
-                            if (OnCheckAlign is null)
-                            {
-                                await writer.WriteLineAsync(Resp(false, errMsg: "CHECK_ALIGN 未支援：offline 未執行對位（待 #1/Step4）"));
-                                break;
-                            }
-                            var ar = await OnCheckAlign();
-                            if (!ar.Ok)
-                            {
-                                // 釘點 3：失敗回 ERR，讓上位機決策
-                                await writer.WriteLineAsync(Resp(false, errMsg: ar.Error));
-                            }
-                            else
-                            {
-                                // p1=camStatus, p2=shiftX, p3=shiftY（對齊 legacy）
-                                await writer.WriteLineAsync(
-                                    Resp(true, p1: "Cs_AlignSet",
-                                         p2: ar.ShiftX.ToString("F2"),
-                                         p3: ar.ShiftY.ToString("F2")));
-                            }
-                            break;
-                        }
-                        case CF_SET_ALIGN:
-                        {
-                            // ★A 誠實失敗：未接對位（offline）不再永遠回 OK（假成功）；待 #1/Step4
-                            if (OnSetAlign is null)
-                            {
-                                await writer.WriteLineAsync(Resp(false, errMsg: "SET_ALIGN 未支援：offline 不套用對位（待 #1/Step4）"));
-                                break;
-                            }
-                            // p2=shiftX, p3=shiftY（由上位機在 CF_CHECK_ALIGN 回應後決定是否套回）
-                            double.TryParse(P(2), out double sx);
-                            double.TryParse(P(3), out double sy);
-                            await OnSetAlign(sx, sy);
-                            await writer.WriteLineAsync(Resp(true));
-                            break;
-                        }
-                        case CF_GET_RESULT:
-                        {
-                            var r = OnGetResult is null ? new GetResultPayload("", "0") : await OnGetResult();
-                            await writer.WriteLineAsync(Resp(true, p1: r.FilePaths, p2: r.DefectCounts));
-                            break;
-                        }
-                        case CF_STOP:
-                        {
-                            // #25：中斷取像/檢測。★A 誠實失敗：offline 無取像對象可停 → ERR（待 Step4+/相機）
-                            if (OnStop is null)
-                            {
-                                await writer.WriteLineAsync(Resp(false, errMsg: "STOP 未支援：offline 無取像對象可停（待 Step4+/相機）"));
-                                break;
-                            }
-                            var ok = await OnStop();
-                            await writer.WriteLineAsync(Resp(ok, errMsg: ok ? "" : "stop failed"));
-                            break;
-                        }
-                        case CF_READY:
-                        {
-                            var (ok, err) = OnReady?.Invoke() ?? (true, "");
-                            await writer.WriteLineAsync(Resp(ok, errMsg: ok ? "" : err));
-                            break;
-                        }
-                        default:
-                            await writer.WriteLineAsync(Resp(false, errMsg: $"unknown cmd: {cmd}"));
-                            break;
+                        int first = FirstNonWhitespace(buf);
+                        if (first < 0) break;              // 只有空白，還看不出格式
+                        xmlMode = buf[first] == (byte)'<';
+                        if (xmlMode == true) _log?.Invoke("[Upstream] 對方走 XML 框格式（<Request>…</Request>，無結尾字元）");
                     }
+                    string[]? p;
+                    if (xmlMode == true)
+                    {
+                        int end = IndexOf(buf, XmlReqEnd);
+                        if (end < 0) break;
+                        var frame = utf8.GetString(buf.GetRange(0, end + XmlReqEnd.Length).ToArray());
+                        buf.RemoveRange(0, end + XmlReqEnd.Length);
+                        p = ParseXmlRequest(frame);
+                        if (p is null)
+                        {
+                            _log?.Invoke($"[Upstream] 看不懂的 XML 框：{Clip(frame)}");
+                            await SendAsync(stream, utf8, true, new Reply(false, ErrMsg: "bad xml request"), ct);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        int nl = buf.IndexOf((byte)'\n');
+                        if (nl < 0) break;
+                        var line = utf8.GetString(buf.GetRange(0, nl).ToArray()).TrimEnd('\r');
+                        buf.RemoveRange(0, nl + 1);
+                        if (line.Trim().Length == 0) continue;
+                        p = line.Split('|');
+                    }
+                    Reply reply;
+                    try { reply = await DispatchAsync(p); }
+                    catch (Exception ex) { reply = new Reply(false, ErrMsg: ex.Message); }
+                    await SendAsync(stream, utf8, xmlMode == true, reply, ct);
                 }
-                catch (Exception ex) { await writer.WriteLineAsync(Resp(false, errMsg: ex.Message)); }
+
+                // 2) 再讀
+                if (buf.Count > MaxFrameBytes)
+                {
+                    _log?.Invoke($"[Upstream] 收到 {buf.Count} bytes 仍湊不成一則命令 → 斷線。開頭：{Clip(utf8.GetString(buf.GetRange(0, 200).ToArray()))}");
+                    break;
+                }
+                int n;
+                try { n = await stream.ReadAsync(tmp.AsMemory(0, tmp.Length), ct); }
+                catch { break; }
+                if (n <= 0) break;
+                for (int i = 0; i < n; i++) buf.Add(tmp[i]);
             }
+            // 對方斷線時還留著湊不成命令的資料 → 印出來（「連得上但沒反應」要先看原始位元組，2026-11-04 教訓）
+            if (FirstNonWhitespace(buf) >= 0)
+                _log?.Invoke($"[Upstream] 斷線時仍有 {buf.Count} bytes 湊不成一則命令：{Clip(utf8.GetString(buf.ToArray()))}");
         }
         }
+        catch (Exception ex) { _log?.Invoke($"[Upstream] 連線處理中斷：{ex.Message}"); }
         finally { OnConnectedChanged?.Invoke(false); }
     }
+
+    /// <summary>執行一則命令。p[0]=命令、p[1..9]=Param1..9（兩種框格式共用）。</summary>
+    private async Task<Reply> DispatchAsync(string[] p)
+    {
+        var cmd = p[0].Trim().ToUpperInvariant();
+        string P(int i) => i < p.Length ? p[i] : "";
+        switch (cmd)
+        {
+            case CF_LOAD_RECIPE:
+            {
+                // p1=recipe, p2=panelId, p3=datetime, p9=detectMode
+                var ok = OnLoadRecipe is null || await OnLoadRecipe(P(1), P(2), P(9));
+                return new Reply(ok, ErrMsg: ok ? "" : "load recipe failed");
+            }
+            case CF_GRAB_START:
+            {
+                // ★A 誠實失敗：offline 無取像對象，不假 OK（待 Step4+/相機）
+                if (OnGrabStart is null)
+                    return new Reply(false, ErrMsg: "GRAB_START 未支援：offline 無取像對象（待 Step4+/相機）");
+                var ok = await OnGrabStart(P(1));
+                return new Reply(ok, ErrMsg: ok ? "" : "grab failed");
+            }
+            case CF_CHECK_ALIGN:
+            {
+                // ★A 誠實失敗：未接對位（offline）不再回假 OK|0|0（會讓上位機誤判已對位）；待 #1/Step4
+                if (OnCheckAlign is null)
+                    return new Reply(false, ErrMsg: "CHECK_ALIGN 未支援：offline 未執行對位（待 #1/Step4）");
+                var ar = await OnCheckAlign();
+                // 釘點 3：失敗回 ERR，讓上位機決策；成功 p1=camStatus, p2=shiftX, p3=shiftY（對齊 legacy）
+                return ar.Ok
+                    ? new Reply(true, "Cs_AlignSet", ar.ShiftX.ToString("F2"), ar.ShiftY.ToString("F2"))
+                    : new Reply(false, ErrMsg: ar.Error);
+            }
+            case CF_SET_ALIGN:
+            {
+                // ★A 誠實失敗：未接對位（offline）不再永遠回 OK（假成功）；待 #1/Step4
+                if (OnSetAlign is null)
+                    return new Reply(false, ErrMsg: "SET_ALIGN 未支援：offline 不套用對位（待 #1/Step4）");
+                // p2=shiftX, p3=shiftY（由上位機在 CF_CHECK_ALIGN 回應後決定是否套回）
+                double.TryParse(P(2), out double sx);
+                double.TryParse(P(3), out double sy);
+                await OnSetAlign(sx, sy);
+                return new Reply(true);
+            }
+            case CF_GET_RESULT:
+            {
+                var r = OnGetResult is null ? new GetResultPayload("", "0") : await OnGetResult();
+                return new Reply(true, r.FilePaths, r.DefectCounts);
+            }
+            case CF_STOP:
+            {
+                // #25：中斷取像/檢測。★A 誠實失敗：offline 無取像對象可停 → ERR（待 Step4+/相機）
+                if (OnStop is null)
+                    return new Reply(false, ErrMsg: "STOP 未支援：offline 無取像對象可停（待 Step4+/相機）");
+                var ok = await OnStop();
+                return new Reply(ok, ErrMsg: ok ? "" : "stop failed");
+            }
+            case CF_READY:
+            {
+                var (ok, err) = OnReady?.Invoke() ?? (true, "");
+                return new Reply(ok, ErrMsg: ok ? "" : err);
+            }
+            default:
+                return new Reply(false, ErrMsg: $"unknown cmd: {cmd}");
+        }
+    }
+
+    private static async Task SendAsync(NetworkStream stream, Encoding enc, bool xml, Reply r, CancellationToken ct)
+    {
+        // 文字行：照舊 9 參數 + \r\n。XML：同樣 9 個 Param，**不加結尾字元**（對方以 </Response> 為邊界）。
+        var text = xml
+            ? XmlResp(r)
+            : Resp(r.Ok, p1: r.P1, p2: r.P2, p3: r.P3, errMsg: r.ErrMsg) + "\r\n";
+        var bytes = enc.GetBytes(text);
+        await stream.WriteAsync(bytes.AsMemory(0, bytes.Length), ct);
+        await stream.FlushAsync(ct);
+    }
+
+    /// <summary>一個完整的 &lt;Request&gt;…&lt;/Request&gt; → [cmd, p1..p9]；看不懂回 null。</summary>
+    internal static string[]? ParseXmlRequest(string frame)
+    {
+        try
+        {
+            var start = frame.IndexOf('<');
+            if (start < 0) return null;
+            var root = XElement.Parse(frame.Substring(start));   // 若前面帶 <?xml …?> 宣告，XElement.Parse 也吃
+            if (root.Name.LocalName != "Request") return null;
+            var p = new string[10];
+            p[0] = (root.Element("Command")?.Value ?? "").Trim();
+            if (p[0].Length == 0) return null;
+            for (int i = 1; i <= 9; i++) p[i] = root.Element("Param" + i)?.Value ?? "";
+            return p;
+        }
+        catch { return null; }
+    }
+
+    // <Response><Result>OK|ERR</Result><Param1>…</Param1>…<Param9>{errMsg}</Param9></Response>
+    // 內容經 XElement 跳脫（& < >）；空值寫成 <ParamN></ParamN>（不寫自閉合，舊 DLL 的解析器不一定吃）。
+    internal static string XmlResp(bool ok, string p1 = "", string p2 = "", string p3 = "", string errMsg = "")
+    {
+        var vals = new[] { p1, p2, p3, "", "", "", "", "", errMsg };
+        var resp = new XElement("Response", new XElement("Result", ok ? "OK" : "ERR"));
+        for (int i = 0; i < 9; i++) resp.Add(new XElement("Param" + (i + 1), vals[i] ?? ""));
+        return resp.ToString(SaveOptions.DisableFormatting);
+    }
+    private static string XmlResp(Reply r) => XmlResp(r.Ok, r.P1, r.P2, r.P3, r.ErrMsg);
+
+    private static int FirstNonWhitespace(List<byte> b)
+    {
+        for (int i = 0; i < b.Count; i++)
+            if (b[i] != (byte)' ' && b[i] != (byte)'\r' && b[i] != (byte)'\n' && b[i] != (byte)'\t') return i;
+        return -1;
+    }
+
+    private static int IndexOf(List<byte> hay, byte[] needle)
+    {
+        for (int i = 0; i + needle.Length <= hay.Count; i++)
+        {
+            int j = 0;
+            while (j < needle.Length && hay[i + j] == needle[j]) j++;
+            if (j == needle.Length) return i;
+        }
+        return -1;
+    }
+
+    private static string Clip(string s) => s.Length <= 200 ? s : s.Substring(0, 200) + "…";
 
     // 9 參數回應：OK|p1|…|p8|{p9=errMsg} 或 ERR|…
     private static string Resp(bool ok, string p1 = "", string p2 = "", string p3 = "",
