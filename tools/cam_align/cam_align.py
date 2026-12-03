@@ -774,6 +774,30 @@ def _probe_busy(info):
         info['busy'] = None
 
 
+def _fix_user_id(info):
+    """CCD 名稱以暫存器 0x00E8–0x00F7 為準，不信 DISCOVERY_ACK 裡的那一份。
+
+    實測（2026-12-03，iPORT CL-GigE PT01 韌體 1.03.03.109）：暫存器裡寫的是 CCD53
+    （0x43434435 0x33000000 = "CCD5" "3"），但它在 DISCOVERY_ACK 的同一個欄位回的是
+    "5DCC" —— 每 4 bytes 被反過來放。Basler 回的是對的，所以不是我們解析錯，是這台
+    韌體的廣播回應跟暫存器不一致。
+
+    名稱就是操作員唯一認得的身分（docs：只告訴操作員 CCD 編號），顯示錯等於指錯相機，
+    所以連得到的裝置一律回頭讀暫存器覆蓋。讀不到就維持廣播給的值。
+    """
+    if not info.get('reachable'):
+        return
+    try:
+        g = Gvcp(info['iface'], info['srcip'])
+        vals = g.read_reg(info['ip'], *[0x00E8 + 4 * i for i in range(4)])
+        name = provision.unpack_name(vals) if vals else ''
+    except Exception:
+        return
+    if name and name != info.get('user_id'):
+        info['user_id_raw'] = info.get('user_id', '')
+        info['user_id'] = name
+
+
 def do_discover():
     found = {}
     ifmap = iface_addrs()
@@ -792,6 +816,8 @@ def do_discover():
                                      reachable=src is not None)
             except Exception:
                 pass
+    for info in found.values():
+        _fix_user_id(info)
     with STATE_LOCK:
         running = {c.info['mac'] for c in CAMS.values() if c.running()}
     probes = [threading.Thread(target=_probe_busy, args=(i,)) for i in found.values()
