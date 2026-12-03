@@ -57,6 +57,25 @@ def parse_ack(payload):
     )
 
 
+def true_user_id(ifname, srcip, ip):
+    """用 READREG 讀 0x00E8–0x00F7 拿 CCD 名稱；讀不到回 None。
+
+    為什麼不信 DISCOVERY_ACK 裡的同一個欄位：實測 iPORT CL-GigE PT01（韌體 1.03.03.109）
+    暫存器裡是 CCD53，廣播回應卻回 5DCC —— 每 4 bytes 被反過來放（2026-12-03）。
+    名稱是操作員唯一認得的身分，顯示錯就是指錯相機。
+    """
+    try:
+        import os
+        import sys as _sys
+        _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from gvcp_setip import Gvcp
+        import provision
+        vals = Gvcp(ifname, srcip).read_reg(ip, *[0x00E8 + 4 * i for i in range(4)])
+        return provision.unpack_name(vals) if vals else None
+    except Exception:
+        return None
+
+
 def discover(ifname, srcip, timeout=2.0):
     ifindex = socket.if_nametoindex(ifname)
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -113,6 +132,11 @@ def main():
                 continue
             seen.add(responder)
             total += 1
+            # 名稱以暫存器為準（見 true_user_id）；讀不到就維持廣播給的值
+            real = true_user_id(ifname, srcip, info.get('ip') or responder)
+            if real and real != info.get('user_id'):
+                info['user_id_broadcast'] = info.get('user_id', '')
+                info['user_id'] = real
             print(f'  來自 {responder}:')
             for k, v in info.items():
                 print(f'    {k:14s} {v}')
