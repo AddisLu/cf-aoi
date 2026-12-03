@@ -877,11 +877,17 @@ def api_provision(body):
     if not dev:
         return {'ok': False, 'log': ['找不到這台（先按「掃描相機」）']}
     ccd = (body.get('ccd') or '').strip().upper()
-    try:
-        n = provision.parse_ccd(ccd)
-        ip = (body.get('ip') or '').strip() or provision.default_ip(dev.get('kind', ''), n)
-    except ValueError as e:
-        return {'ok': False, 'log': [str(e)]}
+    ip = (body.get('ip') or '').strip()
+    # 名稱規則只在「要靠規則推 IP」時才強制 CCDnn。
+    # 調機站的相機叫 M6_3 這種（模組_序號，光學人員的命名），自己指定 IP 時不該被擋下來
+    # ——否則換網段之後連搬都搬不了。grab 綁身分看的是 DeviceUserID，名稱格式由上層決定。
+    if not ip:
+        try:
+            ip = provision.default_ip(dev.get('kind', ''), provision.parse_ccd(ccd))
+        except ValueError as e:
+            return {'ok': False, 'log': [f'{e}（或直接指定 IP，名稱就不限 CCDnn）']}
+    elif not ccd:
+        return {'ok': False, 'log': ['要給名稱']}
     if not provision.valid_ip(ip):
         return {'ok': False, 'log': [f'IP 不合法：{ip}']}
     err = provision.check_conflicts(others, dev['mac'], ccd, ip)
