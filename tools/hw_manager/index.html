@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>硬體裝置管理</title>
+<style>
+:root{
+  --bg:#f4f6f9;--card:#fff;--ink:#1c2430;--mute:#667085;--line:#e2e6ec;
+  --accent:#1f6feb;--ok:#1a7f4b;--okbg:#e3f5ea;--warn:#a15c00;--warnbg:#fff1d6;--bad:#b42318;--badbg:#fde8e6;--off:#6b7280;--offbg:#eceef2;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f141b;--card:#171e27;--ink:#e6ebf2;--mute:#93a0b2;--line:#273140;
+  --accent:#5b9dff;--ok:#5fd08e;--okbg:#14301f;--warn:#f0b455;--warnbg:#3a2a0c;--bad:#ff8a80;--badbg:#3b1815;--off:#9aa5b4;--offbg:#222b37;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header h1{font-size:18px;margin:0}
+header .host{color:var(--mute);font-size:13px}
+nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
+nav button{background:none;border:0;color:var(--mute);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}
+nav button[aria-selected=true]{background:var(--accent);color:#fff}
+main{max-width:1180px;margin:0 auto;padding:20px 24px 60px}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h3{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600;letter-spacing:.02em}
+.big{font-size:26px;font-weight:650}
+.sub{color:var(--mute);font-size:13px}
+.bar{height:8px;background:var(--offbg);border-radius:4px;overflow:hidden;margin:8px 0 4px}
+.bar>i{display:block;height:100%;background:var(--accent)}
+.bar.hot>i{background:var(--bad)}
+.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}
+.bad{background:var(--badbg);color:var(--bad)}.off{background:var(--offbg);color:var(--off)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.mono{font-family:ui-monospace,"JetBrains Mono",Menlo,monospace;font-size:13px}
+h2{font-size:16px;margin:26px 0 10px}
+h2:first-child{margin-top:0}
+.nic{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:start}
+.nic+.nic{margin-top:12px}
+.nic .name{font-weight:650;font-size:16px}
+.tag{font-size:12px;color:var(--mute)}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+button.b{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
+button.b:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{color:#fff;opacity:.9}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0;width:min(520px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:20px}
+dialog h3{margin:0 0 4px;font-size:17px}
+label{display:block;margin:14px 0 4px;font-weight:600;font-size:13px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+textarea{min-height:70px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.row{display:flex;gap:10px;align-items:center;margin-top:16px;justify-content:flex-end}
+.msg{margin-top:12px;padding:8px 12px;border-radius:8px;font-size:13px;white-space:pre-wrap}
+.hint{color:var(--mute);font-size:12px;margin-top:4px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;font-size:14px;z-index:20;max-width:90vw;white-space:pre-wrap}
+.err{color:var(--bad)}
+.tree-child{padding-left:18px}
+@media (max-width:640px){main{padding:14px 12px}header{padding:10px 12px}.nic{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🖥 硬體裝置管理</h1>
+  <span class="host" id="hostline"></span>
+  <nav role="tablist" id="tabs">
+    <button role="tab" data-tab="overview" aria-selected="true">總覽</button>
+    <button role="tab" data-tab="nics" aria-selected="false">網路介面</button>
+    <button role="tab" data-tab="storage" aria-selected="false">儲存與周邊</button>
+    <button role="tab" data-tab="services" aria-selected="false">服務</button>
+  </nav>
+</header>
+<main id="main"></main>
+
+<dialog id="dlg">
+  <form method="dialog" id="nicform">
+    <h3 id="dlg-title"></h3>
+    <div class="sub" id="dlg-sub"></div>
+    <label for="f-method">IPv4 取得方式</label>
+    <select id="f-method"><option value="manual">手動（固定 IP）</option><option value="auto">自動（DHCP）</option></select>
+    <div id="manual-box">
+      <label for="f-addr">IP 位址（CIDR，可多個，用逗號或換行分隔）</label>
+      <textarea id="f-addr" placeholder="192.168.5.200/24&#10;169.254.0.200/16"></textarea>
+    </div>
+    <label for="f-mtu">MTU</label>
+    <div style="display:flex;gap:8px;align-items:center"><input type="number" id="f-mtu" min="576" max="9216" style="flex:1;min-width:90px"><button type="button" class="b" id="mtu9000" style="white-space:nowrap">9000（Jumbo）</button><button type="button" class="b" id="mtu1500">1500</button></div>
+    <div class="hint">相機 GigE / RDMA 直連網段通常用 9000，網卡兩端與交換機都要支援。</div>
+    <div id="force-box" style="display:none">
+      <label style="display:flex;gap:8px;align-items:center;font-weight:500"><input type="checkbox" id="f-force"> 我知道這張網卡承載上網 / 遠端連線，改動可能讓我斷線</label>
+    </div>
+    <div class="msg" id="f-msg" style="display:none"></div>
+    <div class="row">
+      <button type="button" class="b" id="f-preview">預覽指令</button>
+      <button type="button" class="b" id="f-cancel">取消</button>
+      <button type="button" class="b primary" id="f-apply">套用</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtB = n => { if(n==null) return "-"; const u=["B","KB","MB","GB","TB"]; let i=0; n=+n; while(n>=1024&&i<4){n/=1024;i++} return (n>=100||i==0?n.toFixed(0):n.toFixed(1))+" "+u[i]; };
+const fmtUp = s => { s=Math.floor(s); const d=Math.floor(s/86400), h=Math.floor(s%86400/3600), m=Math.floor(s%3600/60); return (d?d+" 天 ":"")+h+" 小時 "+m+" 分"; };
+let tab = "overview", data = {overview:null, nics:null}, timer = null;
+
+function toast(msg, ms=3500){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.append(t); setTimeout(()=>t.remove(), ms); }
+async function api(path, body){
+  const opt = body ? {method:"POST", headers:{"Content-Type":"application/json","X-HWM-Token":TOKEN}, body:JSON.stringify(body)} : {};
+  const r = await fetch(path, opt); const j = await r.json().catch(()=>({error:"回應不是 JSON"}));
+  return {status:r.status, ok:r.ok, body:j};
+}
+
+/* ── 總覽 ── */
+function pill(cls, text){ return `<span class="pill ${cls}">${esc(text)}</span>`; }
+function bar(pct, hot){ pct=Math.max(0,Math.min(100,pct||0)); return `<div class="bar ${hot&&pct>=hot?"hot":""}"><i style="width:${pct}%"></i></div>`; }
+function renderOverview(){
+  const o = data.overview, n = data.nics || [];
+  if(!o){ return "<p class='sub'>讀取中…</p>"; }
+  const mem = o.mem, mp = mem.total ? mem.used/mem.total*100 : 0;
+  const eth = n.filter(x=>x.kind==="ethernet"), up = eth.filter(x=>x.carrier);
+  const hot = o.temps.length ? o.temps.reduce((a,b)=>b.c>a.c?b:a) : null;
+  const sv = o.services, svBad = sv.filter(s=>s.name==="cfaoi-grab" && s.active!=="active");
+  const diskTotal = o.disks.filter(d=>d.type==="disk").reduce((a,d)=>a+(+d.size||0),0);
+  return `
+  <div class="grid">
+    <div class="card"><h3>CPU</h3><div class="big">${o.cpu_percent==null?"-":o.cpu_percent+"%"}</div>${bar(o.cpu_percent,90)}
+      <div class="sub">${esc(o.cpu)}（${o.cpu_cores} 執行緒）<br>負載 ${o.load.map(x=>x.toFixed(2)).join(" / ")}</div></div>
+    <div class="card"><h3>記憶體</h3><div class="big">${fmtB(mem.used)} <span class="sub">/ ${fmtB(mem.total)}</span></div>${bar(mp,90)}
+      <div class="sub">使用 ${mp.toFixed(0)}%　Swap ${fmtB(mem.swap_used)} / ${fmtB(mem.swap_total)}</div></div>
+    <div class="card"><h3>溫度</h3><div class="big">${hot?hot.c+" °C":"-"}</div>${bar(hot?hot.c:0,80)}
+      <div class="sub">${hot?esc(hot.chip+" "+hot.label)+"（最高）":"沒有可讀的感測器"}</div></div>
+    <div class="card"><h3>網路</h3><div class="big">${up.length} <span class="sub">/ ${eth.length} 有線已連線</span></div>
+      <div class="sub">${n.filter(x=>x.rdma).length} 張支援 RDMA<br><a href="#" data-goto="nics">查看網路介面 →</a></div></div>
+    <div class="card"><h3>儲存</h3><div class="big">${fmtB(diskTotal)}</div>
+      <div class="sub">${o.disks.filter(d=>d.type==="disk").length} 顆磁碟<br><a href="#" data-goto="storage">查看儲存與周邊 →</a></div></div>
+    <div class="card"><h3>產線 Grab 服務</h3><div class="big">${(sv.find(s=>s.name==="cfaoi-grab")||{}).active==="active"?pill("ok","運作中"):pill("off",(sv.find(s=>s.name==="cfaoi-grab")||{}).active||"未知")}</div>
+      <div class="sub">${svBad.length?"未運作（維修 / 調機時屬正常）":"cfaoi-grab"}<br><a href="#" data-goto="services">查看服務 →</a></div></div>
+  </div>
+  <h2>主機資訊</h2>
+  <div class="card"><table>
+    <tr><td>主機名稱</td><td>${esc(o.hostname)}</td></tr>
+    <tr><td>機型 / 主機板</td><td>${esc(o.machine)||"-"}</td></tr>
+    <tr><td>作業系統</td><td>${esc(o.os)}　<span class="sub">kernel ${esc(o.kernel)}</span></td></tr>
+    <tr><td>開機時間</td><td>${fmtUp(o.uptime)}</td></tr>
+  </table></div>
+  <h2>全部溫度感測器</h2>
+  <div class="card"><table><tr><th>晶片</th><th>感測點</th><th>溫度</th></tr>
+    ${o.temps.map(t=>`<tr><td>${esc(t.chip)}</td><td>${esc(t.label)}</td><td>${t.c} °C</td></tr>`).join("")||"<tr><td colspan=3 class=sub>無</td></tr>"}</table></div>`;
+}
+
+/* ── 網路 ── */
+function nicState(x){
+  if(x.carrier && x.state==="up") return pill("ok","已連線");
+  if(x.state==="up") return pill("warn","啟用、無訊號");
+  if(x.state==="down") return pill("off","停用 / 無線路");
+  return pill("off", x.state||"未知");
+}
+function renderNics(){
+  const n = data.nics; if(!n) return "<p class='sub'>讀取中…</p>";
+  const groups = [["有線乙太網卡","ethernet"],["無線","wifi"],["虛擬 / USB 網卡","virtual"]];
+  return groups.map(([title,kind])=>{
+    const list = n.filter(x=>x.kind===kind); if(!list.length) return "";
+    return `<h2>${title}（${list.length}）</h2><div class="card">` + list.map(x=>`
+      <div class="nic">
+        <div><div class="name mono">${esc(x.name)}</div>${nicState(x)}</div>
+        <div>
+          <div class="mono">${x.addrs.length?x.addrs.map(esc).join("　"):'<span class="sub">沒有 IPv4</span>'}</div>
+          <div class="tag">${esc(x.mac)}　MTU ${x.mtu}　${x.speed?(x.speed>=1000?(x.speed/1000)+" Gbps":x.speed+" Mbps"):"—"}　${esc(x.driver)}${x.pci?"　"+esc(x.pci):""}</div>
+          <div class="tag">設定檔：${x.profile?esc(x.profile.name)+"（"+(x.profile.method==="manual"?"固定":x.profile.method==="auto"?"DHCP":esc(x.profile.method))+"）":"無（未連線）"}
+            ${x.rdma?"　"+pill("ok","RDMA "+esc(x.rdma.dev)):""}${x.default_route?"　"+pill("warn","預設路由"):""}</div>
+        </div>
+        <div class="actions">
+          ${x.configurable?`<button class="b" data-edit="${esc(x.name)}">設定</button>
+          <button class="b" data-link="${esc(x.name)}" data-up="${x.state==="up"?0:1}">${x.state==="up"?"停用":"啟用"}</button>`:""}
+        </div>
+      </div>`).join("") + `</div>`;
+  }).join("");
+}
+
+/* ── 儲存與周邊 ── */
+function diskRows(list, depth=0){
+  return list.map(d=>{
+    const used = d.fsused!=null && d.fssize ? d.fsused/d.fssize*100 : null;
+    return `<tr><td class="mono" style="padding-left:${10+depth*18}px">${esc(d.name)}</td><td>${esc(d.type)}</td><td>${fmtB(d.size)}</td>
+      <td>${esc(d.model||"")}</td><td>${esc(d.fstype||"")}</td><td class="mono">${esc(d.mountpoint||"")}</td>
+      <td>${used==null?"":used.toFixed(0)+"%　"+fmtB(d.fsused)}</td></tr>` + (d.children?diskRows(d.children,depth+1):"");
+  }).join("");
+}
+function renderStorage(){
+  const o = data.overview; if(!o) return "<p class='sub'>讀取中…</p>";
+  const skip = /bridge|host bridge|isa bridge|smbus|pci bridge|signal processing|serial bus|communication|encryption|system peripheral/i;
+  const pci = o.pci.filter(p=>!skip.test(p.cls));
+  return `<h2>磁碟與分割區</h2><div class="card"><table><tr><th>名稱</th><th>類型</th><th>容量</th><th>型號</th><th>檔案系統</th><th>掛載點</th><th>已用</th></tr>${diskRows(o.disks)}</table></div>
+  <h2>USB 裝置（${o.usb.length}）</h2><div class="card"><table><tr><th>Bus/Dev</th><th>ID</th><th>名稱</th></tr>
+    ${o.usb.map(u=>`<tr><td class="mono">${u.bus}/${u.dev}</td><td class="mono">${u.id}</td><td>${esc(u.name)}</td></tr>`).join("")}</table></div>
+  <h2>PCI 裝置（${pci.length}）<span class="sub" style="font-weight:400">已省略橋接器等內部元件</span></h2><div class="card"><table><tr><th>插槽</th><th>類別</th><th>裝置</th></tr>
+    ${pci.map(p=>`<tr><td class="mono">${esc(p.slot)}</td><td>${esc(p.cls)}</td><td>${esc(p.vendor)} ${esc(p.device)}</td></tr>`).join("")}</table></div>`;
+}
+function renderServices(){
+  const o = data.overview; if(!o) return "<p class='sub'>讀取中…</p>";
+  const label = {"cfaoi-grab":"產線 Grab（相機取像 → RDMA）","NetworkManager":"網路管理","chrony":"校時伺服器","ssh":"SSH 遠端登入","smbd":"Samba 檔案分享"};
+  return `<h2>系統服務</h2><div class="card"><table><tr><th>服務</th><th>說明</th><th>狀態</th><th>開機啟動</th></tr>
+    ${o.services.map(s=>`<tr><td class="mono">${esc(s.name)}</td><td>${esc(label[s.name]||"")}</td>
+      <td>${pill(s.active==="active"?"ok":s.active==="failed"?"bad":"off", s.active)}</td><td>${esc(s.enabled)}</td></tr>`).join("")}</table></div>
+    <p class="sub">這裡只顯示狀態。啟停產線 Grab 請用桌面「相機工具」的暫停 / 恢復，避免產線中被誤停。</p>`;
+}
+
+function render(){
+  const f = {overview:renderOverview, nics:renderNics, storage:renderStorage, services:renderServices}[tab];
+  const y = scrollY; $("#main").innerHTML = f(); scrollTo(0,y);
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected", b.dataset.tab===tab));
+  if(data.overview) $("#hostline").textContent = `${data.overview.hostname}　·　${data.overview.os}`;
+}
+async function refresh(){
+  try{
+    const [o,n] = await Promise.all([api("/api/overview"), api("/api/nics")]);
+    if(o.ok) data.overview = o.body; if(n.ok) data.nics = n.body;
+  }catch(e){ $("#hostline").textContent = "⚠ 與本機服務連線中斷"; return; }
+  if(!$("#dlg").open) render();
+}
+
+/* ── 網卡設定對話框 ── */
+let cur = null;
+function showMsg(text, cls){ const m=$("#f-msg"); m.style.display=text?"block":"none"; m.className="msg "+(cls||""); m.textContent=text||""; }
+function openEdit(name){
+  cur = data.nics.find(x=>x.name===name); if(!cur) return;
+  $("#dlg-title").textContent = "設定 "+cur.name;
+  $("#dlg-sub").textContent = `${cur.mac}　${cur.driver}　目前 ${cur.addrs.join(", ")||"無 IPv4"}`;
+  $("#f-method").value = cur.profile && cur.profile.method==="auto" ? "auto" : "manual";
+  $("#f-addr").value = cur.addrs.join("\n");
+  $("#f-mtu").value = cur.mtu || 1500;
+  $("#manual-box").style.display = $("#f-method").value==="manual" ? "" : "none";
+  $("#force-box").style.display = cur.default_route ? "" : "none";
+  $("#f-force").checked = false; showMsg("");
+  $("#dlg").showModal();
+}
+const formBody = extra => ({iface:cur.name, method:$("#f-method").value, addresses:$("#f-addr").value, mtu:$("#f-mtu").value, force:$("#f-force").checked, ...extra});
+$("#f-method").onchange = () => $("#manual-box").style.display = $("#f-method").value==="manual" ? "" : "none";
+$("#mtu9000").onclick = () => $("#f-mtu").value = 9000;
+$("#mtu1500").onclick = () => $("#f-mtu").value = 1500;
+$("#f-cancel").onclick = () => $("#dlg").close();
+$("#f-preview").onclick = async () => {
+  const r = await api("/api/nic/apply", formBody({dry_run:true}));
+  showMsg(r.ok ? "將執行：\n"+r.body.commands.join("\n") : r.body.error, r.ok?"ok":"bad");
+};
+$("#f-apply").onclick = async () => {
+  const r = await api("/api/nic/apply", formBody({}));
+  if(r.ok){ $("#dlg").close(); toast(`已套用到 ${cur.name}（設定檔 ${r.body.profile}）\n${r.body.log.join("\n")}`, 6000); refresh(); }
+  else showMsg(r.body.error, "bad");
+};
+$("#dlg").addEventListener("close", render);
+
+document.addEventListener("click", async e => {
+  const t = e.target.closest("[data-tab],[data-goto],[data-edit],[data-link]"); if(!t) return;
+  if(t.dataset.goto){ e.preventDefault(); tab = t.dataset.goto; render(); return; }
+  if(t.dataset.tab){ tab = t.dataset.tab; render(); return; }
+  if(t.dataset.edit){ openEdit(t.dataset.edit); return; }
+  if(t.dataset.link){
+    const up = t.dataset.up==="1", name = t.dataset.link;
+    const x = data.nics.find(i=>i.name===name);
+    if(!up && !confirm(`確定要停用 ${name}？`)) return;
+    let r = await api("/api/nic/link", {iface:name, up, force:false});
+    if(r.status===409 && confirm(r.body.error+"\n仍要繼續？")) r = await api("/api/nic/link", {iface:name, up, force:true});
+    toast(r.ok ? `${name} 已${up?"啟用":"停用"}` : r.body.error, 5000); refresh();
+  }
+});
+refresh(); timer = setInterval(refresh, 3000);
+</script>
+</body>
+</html>
