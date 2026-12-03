@@ -189,7 +189,8 @@ pylon Viewer 清單直接顯示 CCD 名稱；grab 依此綁定，不必改任何
 - [x] 驗證：6 支同時 free-run 40 s 共 838 張 **0 失敗**，網卡 `rx_missed`／`rx_no_buffer` 皆 0。
       （改之前：封包 1500 + ring 256 → pylon Viewer 數百個 Errors。）
 - 網段刻意避開：192.168.10.x（控制網，Control = .1、Grab = .21）、192.168.3.x（上排 RDMA）、192.168.4.x（iPORT）。
-  ⚠️ **192.168.6.x 是下排 RDMA 的規劃網段**（下排 Grab .2 ↔ spark-03 .1），M3_1 目前用 192.168.6.1 只在本機直連，
+  ⚠️ ~~192.168.6.x 是下排 RDMA 的規劃網段~~ → **2026-12-03 解除**：下排 RDMA 已改用 `192.168.17.0/24`，
+  192.168.6.x 自此專屬調機站第 1 槽（`enp2s0f0`）。M3_1 當時用 192.168.6.1 只在本機直連，
   這台主機若要接下排 RDMA 必須先換掉。
 - 坑：pylon Viewer（或另一個取像程式）開著相機時，改 IP / 封包 / 觸發都會 `controlled by another application`，先關。
   相機出廠或改 IP 後跑到別網段時，pylon IP Configurator 看得到但 Viewer 看不到（同 §2）。

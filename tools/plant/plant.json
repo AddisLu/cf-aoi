@@ -128,10 +128,12 @@
         {
           "iface": "enp1s0f0np0",
           "use": "rdma",
-          "addrs": [],
+          "addrs": [
+            "192.168.17.2/24"
+          ],
           "mtu": 9000,
           "peer": "spark-03",
-          "_todo": "RDMA 網段待定：原定 192.168.6.0/24 與模組相機 enp2s0f0 撞號"
+          "_note": "下排 RDMA 2026-12-03 改為 192.168.17.0/24（原訂 192.168.6.0/24 與第 1 槽模組相機撞段）；spark-03 port0 = 192.168.17.1"
         },
         {
           "iface": "enp1s0f1np1",
@@ -204,14 +206,14 @@
           "iface": "enp9s0",
           "use": "camera",
           "addrs": [
-            "192.168.5.200/24",
-            "169.254.0.200/16"
+            "192.168.16.200/24",
+            "169.254.0.201/16"
           ],
           "mtu": 9000,
           "rx_ring": 4096,
           "card": "2-port PoE（82574L）",
           "slot": 6,
-          "_warn": "192.168.5.x 和上排相機網重疊，兩台在同一個 L2 時會撞（見 docs/troubleshooting/cases/20261203_host_arp_flux_blocks_camera_ip.md）；IP 總表定案時應挪開"
+          "_note": "2026-12-03 從 192.168.5.x 移開（撞上排相機網）；link-local 也改 .201 避免和 UpGrab 的 .200 撞"
         },
         {
           "iface": "enp11s0",
@@ -282,7 +284,7 @@
         "kind": "basler",
         "serial": "25563176",
         "mac": "00:30:53:54:e3:28",
-        "ip": "192.168.5.6",
+        "ip": "192.168.16.6",
         "link": {
           "host": "DownGrab",
           "iface": "enp9s0"

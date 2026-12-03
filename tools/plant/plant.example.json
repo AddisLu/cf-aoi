@@ -3,12 +3,10 @@
   "_how": "改這一個檔 → plantctl check 看差異 → plantctl apply --yes 套用。驗證/跑貨/換機都只改這裡。",
   "_source": "hosts 與 cameras[bench-module] 由「多模組一鍵取像」寫出的 CCD_IP紀錄_最新.csv 匯入（plantctl import-csv），不要手打。",
   "version": 1,
-
   "profiles": {
     "_comment": "同一批硬體在不同階段用不同編址。apply 時用 --profile 指定，預設 active。",
     "active": "bench-module"
   },
-
   "topology": {
     "_comment": "交換器分階段上線。check / plan 只看 active_phase 的那幾台。",
     "active_phase": "interim",
@@ -33,11 +31,13 @@
     "spark_link": {
       "_comment": "兩台 Spark 的直連線在兩個階段都存在，用途不是跑貨。",
       "purpose": "非跑貨時間載入 vLLM，兩台併成離線 AI agent（FAB 無對外網路）",
-      "links": ["192.168.177.12 ↔ .13", "192.168.178.12 ↔ .13"],
+      "links": [
+        "192.168.177.12 ↔ .13",
+        "192.168.178.12 ↔ .13"
+      ],
       "note": "大模型佔 Spark 約 80% 記憶體，與生產互斥（docs/CLAUDE.md §2 運作模式）"
     }
   },
-
   "switches": [
     {
       "id": "SW1",
@@ -48,10 +48,19 @@
       "baud": 9600,
       "_note": "跑貨期間同時吃上排為主 + 一部分下排相機；SN2201 到貨後退場。",
       "ports": {
-        "HGE1/0/25": { "desc": "UpGrab 相機網 100G", "stp_edged": true },
-        "HGE1/0/27": { "desc": "DownGrab 相機網 100G", "stp_edged": true }
+        "HGE1/0/25": {
+          "desc": "UpGrab 相機網 100G",
+          "stp_edged": true
+        },
+        "HGE1/0/27": {
+          "desc": "DownGrab 相機網 100G",
+          "stp_edged": true
+        }
       },
-      "port_defaults": { "speed": "1000", "stp_edged": true }
+      "port_defaults": {
+        "speed": "1000",
+        "stp_edged": true
+      }
     },
     {
       "id": "SN2201-UP",
@@ -70,16 +79,43 @@
       "ports": {}
     }
   ],
-
   "hosts": [
     {
       "name": "UpGrab",
       "role": "grab",
       "where": "實驗室",
       "nics": [
-        { "iface": "enp1s0f0np0", "use": "rdma",    "addrs": ["192.168.3.2/24"], "mtu": 9000, "peer": "spark-02" },
-        { "iface": "enp1s0f1np1", "use": "camera",  "addrs": ["192.168.5.200/24", "192.168.4.2/24", "169.254.0.200/16"], "mtu": 9000, "uplink": { "switch": "SW1", "port": "HGE1/0/25" } },
-        { "iface": "enp3s0",      "use": "control", "addrs": ["192.168.10.21/24"], "mtu": 1500 }
+        {
+          "iface": "enp1s0f0np0",
+          "use": "rdma",
+          "addrs": [
+            "192.168.3.2/24"
+          ],
+          "mtu": 9000,
+          "peer": "spark-02"
+        },
+        {
+          "iface": "enp1s0f1np1",
+          "use": "camera",
+          "addrs": [
+            "192.168.5.200/24",
+            "192.168.4.2/24",
+            "169.254.0.200/16"
+          ],
+          "mtu": 9000,
+          "uplink": {
+            "switch": "SW1",
+            "port": "HGE1/0/25"
+          }
+        },
+        {
+          "iface": "enp3s0",
+          "use": "control",
+          "addrs": [
+            "192.168.10.21/24"
+          ],
+          "mtu": 1500
+        }
       ]
     },
     {
@@ -89,40 +125,224 @@
       "ssh": "user@192.168.4.3",
       "_role_note": "調機站：55 台相機（CCD01–55）都在這台確認。9 個 1G 相機埠，一次最多同時掛 9 台。",
       "nics": [
-        { "iface": "enp1s0f0np0", "use": "rdma",   "addrs": [], "mtu": 9000, "peer": "spark-03", "_todo": "RDMA 網段待定：原定 192.168.6.0/24 與模組相機 enp2s0f0 撞號" },
-        { "iface": "enp1s0f1np1", "use": "camera", "addrs": ["192.168.4.3/24"], "mtu": 9000, "uplink": { "switch": "SW1", "port": "HGE1/0/27" } },
-
-        { "iface": "enp2s0f0", "use": "camera", "addrs": ["192.168.6.200/24"],  "mtu": 9000, "rx_ring": 4096, "card": "4-port PoE（I350）", "slot": 1 },
-        { "iface": "enp2s0f1", "use": "camera", "addrs": ["192.168.7.200/24"],  "mtu": 9000, "rx_ring": 4096, "card": "4-port PoE（I350）", "slot": 2 },
-        { "iface": "enp2s0f2", "use": "camera", "addrs": ["192.168.8.200/24"],  "mtu": 9000, "rx_ring": 4096, "card": "4-port PoE（I350）", "slot": 3 },
-        { "iface": "enp2s0f3", "use": "camera", "addrs": ["192.168.9.200/24"],  "mtu": 9000, "rx_ring": 4096, "card": "4-port PoE（I350）", "slot": 4 },
-
-        { "iface": "enp7s0", "use": "camera", "addrs": ["192.168.11.200/24"], "mtu": 9000, "rx_ring": 4096, "card": "2-port PoE（82574L）", "slot": 5 },
-        { "iface": "enp9s0", "use": "camera", "addrs": ["192.168.5.200/24", "169.254.0.200/16"], "mtu": 9000, "rx_ring": 4096, "card": "2-port PoE（82574L）", "slot": 6,
-          "_warn": "192.168.5.x 和上排相機網重疊，兩台在同一個 L2 時會撞（見 docs/troubleshooting/cases/20261203_host_arp_flux_blocks_camera_ip.md）；IP 總表定案時應挪開" },
-
-        { "iface": "enp11s0", "use": "camera", "addrs": ["192.168.12.200/24"], "mtu": 9000, "rx_ring": 4096, "card": "內建（I226-LM）", "slot": 7, "_todo": "尚未接線、尚未設定" },
-        { "iface": "enp12s0", "use": "camera", "addrs": ["192.168.13.200/24"], "mtu": 9000, "rx_ring": 4096, "card": "內建（I226-LM）", "slot": 8, "_todo": "尚未接線、尚未設定" },
-        { "iface": "enp13s0", "use": "camera", "addrs": ["192.168.14.200/24"], "mtu": 9000, "rx_ring": 4096, "card": "內建（I226-LM）", "slot": 9, "_todo": "尚未接線、尚未設定" }
+        {
+          "iface": "enp1s0f0np0",
+          "use": "rdma",
+          "addrs": [
+            "192.168.17.2/24"
+          ],
+          "mtu": 9000,
+          "peer": "spark-03",
+          "_note": "下排 RDMA 2026-12-03 改為 192.168.17.0/24（原訂 192.168.6.0/24 與第 1 槽模組相機撞段）；spark-03 port0 = 192.168.17.1"
+        },
+        {
+          "iface": "enp1s0f1np1",
+          "use": "camera",
+          "addrs": [
+            "192.168.4.3/24"
+          ],
+          "mtu": 9000,
+          "uplink": {
+            "switch": "SW1",
+            "port": "HGE1/0/27"
+          }
+        },
+        {
+          "iface": "enp2s0f0",
+          "use": "camera",
+          "addrs": [
+            "192.168.6.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "4-port PoE（I350）",
+          "slot": 1
+        },
+        {
+          "iface": "enp2s0f1",
+          "use": "camera",
+          "addrs": [
+            "192.168.7.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "4-port PoE（I350）",
+          "slot": 2
+        },
+        {
+          "iface": "enp2s0f2",
+          "use": "camera",
+          "addrs": [
+            "192.168.8.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "4-port PoE（I350）",
+          "slot": 3
+        },
+        {
+          "iface": "enp2s0f3",
+          "use": "camera",
+          "addrs": [
+            "192.168.9.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "4-port PoE（I350）",
+          "slot": 4
+        },
+        {
+          "iface": "enp7s0",
+          "use": "camera",
+          "addrs": [
+            "192.168.11.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "2-port PoE（82574L）",
+          "slot": 5
+        },
+        {
+          "iface": "enp9s0",
+          "use": "camera",
+          "addrs": [
+            "192.168.16.200/24",
+            "169.254.0.201/16"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "2-port PoE（82574L）",
+          "slot": 6,
+          "_note": "2026-12-03 從 192.168.5.x 移開（撞上排相機網）；link-local 也改 .201 避免和 UpGrab 的 .200 撞"
+        },
+        {
+          "iface": "enp11s0",
+          "use": "camera",
+          "addrs": [
+            "192.168.12.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "內建（I226-LM）",
+          "slot": 7,
+          "_todo": "尚未接線、尚未設定"
+        },
+        {
+          "iface": "enp12s0",
+          "use": "camera",
+          "addrs": [
+            "192.168.13.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "內建（I226-LM）",
+          "slot": 8,
+          "_todo": "尚未接線、尚未設定"
+        },
+        {
+          "iface": "enp13s0",
+          "use": "camera",
+          "addrs": [
+            "192.168.14.200/24"
+          ],
+          "mtu": 9000,
+          "rx_ring": 4096,
+          "card": "內建（I226-LM）",
+          "slot": 9,
+          "_todo": "尚未接線、尚未設定"
+        }
       ]
     }
   ],
-
   "cameras": {
     "_comment": "一個 profile = 一種編址。光學人員換模組時切 profile，不是改每一台。",
-
     "bench-module": [
-      { "id": "M6_1", "kind": "basler", "serial": "25563174", "mac": "00:30:53:54:e3:26", "ip": "192.168.9.6",  "link": { "host": "DownGrab", "iface": "enp2s0f3" } },
-      { "id": "M6_2", "kind": "basler", "serial": "25563175", "mac": "00:30:53:54:e3:27", "ip": "192.168.8.6",  "link": { "host": "DownGrab", "iface": "enp2s0f2" } },
-      { "id": "M6_3", "kind": "basler", "serial": "25563176", "mac": "00:30:53:54:e3:28", "ip": "192.168.5.6",  "link": { "host": "DownGrab", "iface": "enp9s0" } },
-      { "id": "M6_4", "kind": "basler", "serial": "25563177", "mac": "00:30:53:54:e3:29", "ip": "192.168.6.6",  "link": { "host": "DownGrab", "iface": "enp2s0f0" } },
-      { "id": "M6_5", "kind": "basler", "serial": "25563178", "mac": "00:30:53:54:e3:2a", "ip": "192.168.7.6",  "link": { "host": "DownGrab", "iface": "enp2s0f1" } },
-      { "id": "M6_6", "kind": "basler", "serial": "25563179", "mac": "00:30:53:54:e3:2b", "ip": "192.168.11.6", "link": { "host": "DownGrab", "iface": "enp7s0" } }
+      {
+        "id": "M6_1",
+        "kind": "basler",
+        "serial": "25563174",
+        "mac": "00:30:53:54:e3:26",
+        "ip": "192.168.9.6",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp2s0f3"
+        }
+      },
+      {
+        "id": "M6_2",
+        "kind": "basler",
+        "serial": "25563175",
+        "mac": "00:30:53:54:e3:27",
+        "ip": "192.168.8.6",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp2s0f2"
+        }
+      },
+      {
+        "id": "M6_3",
+        "kind": "basler",
+        "serial": "25563176",
+        "mac": "00:30:53:54:e3:28",
+        "ip": "192.168.16.6",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp9s0"
+        }
+      },
+      {
+        "id": "M6_4",
+        "kind": "basler",
+        "serial": "25563177",
+        "mac": "00:30:53:54:e3:29",
+        "ip": "192.168.6.6",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp2s0f0"
+        }
+      },
+      {
+        "id": "M6_5",
+        "kind": "basler",
+        "serial": "25563178",
+        "mac": "00:30:53:54:e3:2a",
+        "ip": "192.168.7.6",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp2s0f1"
+        }
+      },
+      {
+        "id": "M6_6",
+        "kind": "basler",
+        "serial": "25563179",
+        "mac": "00:30:53:54:e3:2b",
+        "ip": "192.168.11.6",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp7s0"
+        }
+      }
     ],
-
     "production": [
-      { "id": "CCD01", "kind": "basler", "mac": "", "link": { "host": "UpGrab",   "switch": "SW1" } },
-      { "id": "CCD38", "kind": "iport",  "mac": "", "link": { "host": "DownGrab", "switch": "SW1" } }
+      {
+        "id": "CCD01",
+        "kind": "basler",
+        "mac": "",
+        "link": {
+          "host": "UpGrab",
+          "switch": "SW1"
+        }
+      },
+      {
+        "id": "CCD38",
+        "kind": "iport",
+        "mac": "",
+        "link": {
+          "host": "DownGrab",
+          "switch": "SW1"
+        }
+      }
     ]
   }
 }
