@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gvcp_setip import REG_CCP, Gvcp  # noqa: E402
 import provision  # noqa: E402
 from gvcp_discover import discover as gvcp_discover  # noqa: E402
-from genicam_client import GevDevice, CURATED  # noqa: E402
+from genicam_client import GevDevice, CURATED, READONLY  # noqa: E402
 from l800_serial import attach as l800_attach, set_line_rate_hz  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -47,7 +47,8 @@ GVSP_LEADER, GVSP_TRAILER, GVSP_PAYLOAD = 1, 2, 3
 PORT = 8765
 MAX_CAMS = 6
 COLORS = ['#4fc3f7', '#ffb74d', '#81c784', '#e57373', '#ba68c8', '#fff176']
-CFG = {'row': 0.5, 'interval': 0.3}
+# speed_mm_s：平台速度（mm/s）。只用來算「Y 每行 µm」＝ 速度 ÷ 行頻，不會寫進相機。
+CFG = {'row': 0.5, 'interval': 0.3, 'speed_mm_s': 0.0}
 CFG_LOCK = threading.Lock()
 ORIENT_STORE = os.path.expanduser('~/.config/cam_align/orient.json')
 
@@ -122,9 +123,9 @@ def pick_src(addrs, devip):
 class SerialFeat:
     """L803K 經 CL 序列埠的參數，介面上與 GenICam 參數同樣操作。"""
 
-    def __init__(self, name, unit, vmin, vmax, inc, getter, setter):
+    def __init__(self, name, unit, vmin, vmax, inc, getter, setter, access='RW'):
         self.name, self.unit = name, unit
-        self.kind, self.access = 'float', 'RW'
+        self.kind, self.access = 'float', access
         self.vmin, self.vmax, self.inc = vmin, vmax, inc
         self.entries = {}
         self._get, self._set = getter, setter
@@ -188,6 +189,10 @@ class Cam:
             'L800 LineRate (CL 序列)', 'Hz', round(1e6 / pmax), 14100, 100,
             lambda: 1e6 / cam.line_period_us(),
             lambda v: set_line_rate_hz(cam, v)))
+        # L803K 沒有 ResultingLineRate 節點；行週期讀回來就是相機夾完的實際值
+        feats['rlrate'] = ('實際行頻', SerialFeat(
+            'L800 行週期讀回換算 (CL 序列)', 'Hz', None, None, None,
+            lambda: 1e6 / cam.line_period_us(), None, access='RO'))
 
     def load_features(self):
         try:
@@ -196,7 +201,7 @@ class Cam:
                     _sanitize_iport(self)     # 鎖內消毒，避免與其他執行緒搶 socket
                 self.dev.load()
                 feats = {}
-                for key, label, names in CURATED:
+                for key, label, names in CURATED + READONLY:
                     f = self.dev.resolve_first(names)
                     if f is not None:
                         feats[key] = (label, f)
@@ -260,7 +265,67 @@ class Cam:
                 d = f.as_dict() if isinstance(f, SerialFeat) else self.dev.describe(f)
                 d.update(key=key, label=label, value=v)
                 out.append(d)
-        return out
+        out.append(self._um_per_line(out))
+        return [d for d in out if d]
+
+    @staticmethod
+    def _um_per_line(feats):
+        """Y 每行（µm/行）＝ 平台速度 ÷ 行頻。純計算，不碰相機。
+
+        行頻優先用「實際行頻」（相機夾完的值）；沒有就用設定值。
+        平台速度沒填（0）就不顯示這一欄——寧可不給，也不要給一個錯的解析度。
+        """
+        with CFG_LOCK:
+            speed = float(CFG.get('speed_mm_s') or 0.0)
+        if speed <= 0:
+            return None
+        rate = None
+        for key in ('rlrate', 'lrate'):
+            d = next((x for x in feats if x.get('key') == key), None)
+            if d and isinstance(d.get('value'), (int, float)) and d['value'] > 0:
+                rate = float(d['value'])
+                break
+        if not rate:
+            return None
+        return dict(key='umline', label='Y 每行', name=f'平台 {speed:g} mm/s ÷ 行頻',
+                    kind='float', access='RO', unit='µm/行', entries={},
+                    min=None, max=None, inc=None, value=round(speed * 1000.0 / rate, 4))
+
+    def save_userset(self):
+        """把目前參數存進相機，當開機預設（Basler：UserSet1）。斷電保留。
+
+        L803K 的參數在相機端、經 CL 序列埠設定，iPORT 的 UserSet 存的是 iPORT 自己的
+        設定、不含相機參數 → 這種情況誠實回報做不到，不假裝成功。
+        """
+        if not self.ready():
+            return False, '參數尚未載入'
+        if any(isinstance(f, SerialFeat) for _, f in self.feats.values()):
+            return False, ('這台的增益/曝光/行頻在 L803K 相機端（經 CL 序列埠），'
+                           'iPORT 的 UserSet 只存 iPORT 自己的設定、存不到相機參數。'
+                           '要做需要 L800k 手冊裡的儲存命令位址。')
+        sel = self.dev.resolve('UserSetSelector')
+        save = self.dev.resolve('UserSetSave')
+        if sel is None or save is None:
+            return False, '這台相機沒有 UserSet（XML 裡找不到 UserSetSelector / UserSetSave）'
+        live = self.running()
+        with self.gvcp_lock:
+            if not live:
+                self.dev.g.write_reg(self.ip, [(REG_CCP, 2)])
+            try:
+                ok, _ = self.dev.set(sel, 'UserSet1')
+                if not ok:
+                    return False, '選不到 UserSet1'
+                self.dev.set(save, 1)          # command 節點：寫 1 = 執行
+                # 開機預設指向 UserSet1（節點名兩種都有相機在用）
+                for n in ('UserSetDefaultSelector', 'UserSetDefault'):
+                    d = self.dev.resolve(n)
+                    if d is not None:
+                        self.dev.set(d, 'UserSet1')
+                        break
+            finally:
+                if not live:
+                    self.dev.g.write_reg(self.ip, [(REG_CCP, 0)])
+        return True, ''
 
     def _serial_op(self, fn, *args):
         """序列埠操作需要 CCP；worker 執行中已持有（同 socket），否則暫取。
@@ -295,6 +360,74 @@ class Cam:
                 if not live:
                     self.dev.g.write_reg(self.ip, [(REG_CCP, 0)])
         return ok, back, '' if ok else '寫入被拒'
+
+
+# ── 參數檔（.pfs 相容）────────────────────────────────────────────────────
+# 光學人員的工具用 Basler pylon 的 .pfs（tab 分隔，可能有 {Selector=值} 中間欄）。
+# 這裡沿用同一格式，讓兩邊的檔案能互通；L803K 走序列埠的參數 pylon 沒有對應節點，
+# 另外用 "# cam_align-serial" 註解行帶著走（pylon 會當註解略過，我們讀得回來）。
+PFS_HEADER = ('# {05D8C294-F295-4dfb-9D01-096BD04049F4}\n'
+              '# GenApi persistence file (version 3.5.0)\n')
+SERIAL_TAG = '# cam_align-serial'
+
+
+def pfs_dump(cam):
+    """把一台相機目前的參數輸出成 .pfs 相容文字。"""
+    lines = [PFS_HEADER.rstrip('\n'),
+             f'# cam_align 匯出 {time.strftime("%Y-%m-%d %H:%M:%S")} '
+             f'{cam.info.get("user_id") or ""} {cam.info.get("model", "")} '
+             f'{cam.info.get("serial", "")}'.rstrip()]
+    for d in cam.list_features():
+        if d['access'] == 'RO' or d['value'] is None:
+            continue                       # 唯讀回讀值不寫進檔案，載入時沒意義
+        if d['name'].startswith('L800 '):
+            lines.append(f'{SERIAL_TAG}\t{d["key"]}\t{d["value"]}')
+        else:
+            lines.append(f'{d["name"]}\t{d["value"]}')
+    return '\n'.join(lines) + '\n'
+
+
+def pfs_parse(text):
+    """.pfs 文字 → [(節點名或 serial key, 值字串, 是否序列埠參數)]。"""
+    out = []
+    for raw in text.splitlines():
+        line = raw.rstrip('\n')
+        if line.startswith(SERIAL_TAG):
+            parts = line.split('\t')
+            if len(parts) >= 3:
+                out.append((parts[1].strip(), parts[-1].strip(), True))
+            continue
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        parts = [x for x in line.split('\t') if x != '']
+        if len(parts) < 2:
+            continue
+        out.append((parts[0].strip(), parts[-1].strip(), False))
+    return out
+
+
+def pfs_apply(cam, text):
+    """把參數檔套到一台相機。回傳 (套用清單, 略過清單)。
+
+    只套 cam_align 管得到的那幾個參數；.pfs 裡其他上百個節點一律略過並列出來，
+    不假裝整份都吃下去了。
+    """
+    if not cam.ready():
+        return [], [('(全部)', '參數尚未載入')]
+    # 節點名 → 我們的 key（用相機自己解出來的節點名比對，不寫死機型）
+    by_node = {}
+    for d in cam.list_features():
+        if d['access'] != 'RO' and not d['name'].startswith('L800 '):
+            by_node[d['name'].lower()] = d['key']
+    done, skipped = [], []
+    for name, val, is_serial in pfs_parse(text):
+        key = name if is_serial else by_node.get(name.lower())
+        if not key or key not in (cam.feats or {}):
+            skipped.append((name, '這台沒有這個參數'))
+            continue
+        ok, back, err = cam.set_feature(key, val)
+        (done if ok else skipped).append((name, back if ok else (err or '寫入被拒')))
+    return done, skipped
 
 
 class Worker(threading.Thread):
@@ -768,7 +901,7 @@ class Handler(BaseHTTPRequestHandler):
                 note = ('Gain/曝光 序列埠附掛中… 幾秒後重開此視窗即可。'
                         if c.attach_busy else
                         'CL 序列埠附掛失敗，關閉後重開此視窗會自動重試。')
-            self._json({'ready': c.ready(), 'err': c.feat_err,
+            self._json({'ready': c.ready(), 'err': c.feat_err, 'cfg': dict(CFG),
                         'features': c.list_features(), 'note': note})
         elif u.path == '/api/frame':
             c = CAMS.get(q.get('ip', ''))
@@ -797,6 +930,20 @@ class Handler(BaseHTTPRequestHandler):
             crop = Image.frombytes('L', (w, h), data).crop(
                 (x0, y0, min(w, x0 + cw), min(h, y0 + ch)))
             self._img(transform_img(crop, c.orient), 'PNG')
+        elif u.path == '/api/paramfile':
+            c = CAMS.get(q.get('ip', ''))
+            if not c:
+                self._json({'err': 'no cam'}, 404)
+                return
+            name = (c.info.get('user_id') or c.info.get('serial') or c.ip).replace('/', '_')
+            body = pfs_dump(c).encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.send_header('Content-Disposition',
+                             f'attachment; filename="{name}.pfs"')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
         elif u.path == '/api/profile':
             f = self._latest(q.get('ip', ''))
             if not f:
@@ -858,7 +1005,32 @@ class Handler(BaseHTTPRequestHandler):
                     CFG['row'] = min(1.0, max(0.0, float(body['row'])))
                 if 'interval' in body:
                     CFG['interval'] = max(0.0, float(body['interval']))
+                if 'speed_mm_s' in body:
+                    CFG['speed_mm_s'] = max(0.0, float(body['speed_mm_s'] or 0))
             self._json({'cfg': CFG})
+        elif u.path == '/api/usersave':
+            tgt = body.get('ip')
+            results = {}
+            with STATE_LOCK:
+                cams = list(CAMS.values())
+            for c in cams:
+                if tgt != '__all__' and c.ip != tgt:
+                    continue
+                ok, err = c.save_userset()
+                results[c.ip] = dict(ok=ok, err=err)
+            self._json({'results': results})
+        elif u.path == '/api/paramfile':
+            tgt, text = body.get('ip'), body.get('text') or ''
+            results = {}
+            with STATE_LOCK:
+                cams = list(CAMS.values())
+            for c in cams:
+                if tgt != '__all__' and c.ip != tgt:
+                    continue
+                done, skipped = pfs_apply(c, text)
+                results[c.ip] = dict(applied=[list(x) for x in done],
+                                     skipped=[list(x) for x in skipped])
+            self._json({'results': results})
         elif u.path == '/api/bye':
             BYE_AT[0] = time.time()       # 頁面關閉（sendBeacon），3 秒後熄燈
             self._json({'ok': True})
@@ -1192,9 +1364,45 @@ async function openCfg(ip){
       <input type="checkbox" id="o_flip" ${o.flip?'checked':''}>鏡像</label>
     <button class="sbtn" onclick="setOrient()">套用</button></div>`;
   if(r.note)h+=`<div class="note">💡 ${r.note}</div>`;
+  h+=`<div class="frow"><div class="lb">平台速度
+      <small>只用來算上面的「Y 每行 µm」＝ 速度 ÷ 行頻，不會寫進相機（全機共用）</small></div>
+    <input class="val" id="f_speed" value="${(r.cfg&&r.cfg.speed_mm_s)||''}" placeholder="mm/s">
+    <button class="sbtn" onclick="setSpeed()">套用</button></div>`;
   h+=`<label class="applyall"><input type="checkbox" id="applyall">
       同時套用到全部相機（相同參數）</label>`;
+  h+=`<div class="frow"><div class="lb">參數檔 / 存進相機
+      <small>存進相機＝寫 UserSet1 並設為開機預設，斷電保留；上面的「套用」只在本次有效</small></div>
+    <button class="sbtn" onclick="userSave()">存進相機</button>
+    <button class="sbtn" onclick="exportPfs()">輸出 .pfs</button>
+    <button class="sbtn" onclick="document.getElementById('pfsfile').click()">從 .pfs 載入…</button>
+    <input type="file" id="pfsfile" accept=".pfs,.txt,.json" style="display:none"
+           onchange="importPfs(this)"></div>`;
   $('dlg-body').innerHTML=h;
+}
+async function setSpeed(){
+  const v=parseFloat($('f_speed').value||0);
+  await jpost('/api/config',{speed_mm_s:v});
+  say(v>0?('平台速度 '+v+' mm/s；Y 每行已重算'):'平台速度清掉，不顯示 Y 每行');
+  openCfg(cfgIp);
+}
+async function userSave(){
+  const tgt=$('applyall').checked?'__all__':cfgIp;
+  if(!confirm('把目前參數存進相機的 UserSet1 並設為開機預設？\n（會覆蓋相機裡原本的開機設定）'))return;
+  const r=await jpost('/api/usersave',{ip:tgt});
+  const bad=Object.entries(r.results).filter(([,v])=>!v.ok);
+  say(bad.length?('存進相機失敗：'+bad.map(([ip,v])=>ip+' '+v.err).join('；'))
+                :('已存進相機（UserSet1）：'+Object.keys(r.results).length+' 台'));
+}
+function exportPfs(){window.location='/api/paramfile?ip='+encodeURIComponent(cfgIp)}
+async function importPfs(inp){
+  const f=inp.files[0]; if(!f)return; inp.value='';
+  const text=await f.text();
+  const tgt=$('applyall').checked?'__all__':cfgIp;
+  const r=await jpost('/api/paramfile',{ip:tgt,text});
+  const one=r.results[cfgIp]||Object.values(r.results)[0]||{applied:[],skipped:[]};
+  say(`${f.name}：套用 ${one.applied.length} 項，略過 ${one.skipped.length} 項`+
+      (one.applied.length?('（'+one.applied.map(a=>a[0]+'='+a[1]).join('、')+'）'):''));
+  openCfg(cfgIp);
 }
 function nudge(id,dir,inc){const e=$(id);
   e.value=(parseFloat(e.value||0)+dir*inc).toString()}

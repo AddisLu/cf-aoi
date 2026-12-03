@@ -46,6 +46,59 @@ def basler_style_zip(payload, name='cam.xml'):
             + nm + extra + body)
 
 
+
+# ================================================================ 參數檔 / Y 每行（2026-12-03）
+# 光學人員的工具每台相機只調四個參數（曝光/增益/行頻/每張行數），外加兩欄唯讀
+# （實際行頻、Y 每行 µm）與「存進相機 / 輸出 pfs / 從 pfs 載入」。以下測純計算的部分。
+
+PFS_SAMPLE = """# {05D8C294-F295-4dfb-9D01-096BD04049F4}
+# GenApi persistence file (version 3.5.0)
+# Device = Basler::GigECamera -- ...
+GainAuto	Off
+GainRaw	{GainSelector=All}	350
+Width	8192
+Height	3000
+AcquisitionLineRateAbs	12195.1
+# cam_align-serial	gain	6.0
+
+"""
+
+rows = cam_align.pfs_parse(PFS_SAMPLE)
+check(('GainRaw', '350', False) in rows, 'pfs：有 {Selector=值} 中間欄也取得到值', str(rows))
+check(('Height', '3000', False) in rows, 'pfs：一般兩欄節點')
+check(('gain', '6.0', True) in rows, 'pfs：L803K 序列埠參數用註解行帶著走')
+check(all(r[0] != 'Device' for r in rows), 'pfs：# 開頭的註解與空行略過')
+check(len(rows) == 6, 'pfs：樣本共 6 筆', str(len(rows)))
+
+# 真檔（光學人員那三個 .pfs 之一）在就一起試，不在就略過
+import glob as _glob
+_real = _glob.glob(os.path.expanduser('~/桌面/多模組一鍵取像/raL8192-12gm設定檔/*.pfs'))
+if _real:
+    _rows = cam_align.pfs_parse(open(_real[0], encoding='utf-8', errors='replace').read())
+    _names = {r[0] for r in _rows}
+    check({'Width', 'Height', 'AcquisitionLineRateAbs'} <= _names,
+          f'pfs：解得開光學人員的真檔（{len(_rows)} 筆節點）', str(sorted(_names)[:6]))
+else:
+    print('  SKIP  光學人員的真 .pfs 不在這台，跳過')
+
+# Y 每行 µm = 平台速度 ÷ 行頻
+def _um(speed, feats):
+    with cam_align.CFG_LOCK:
+        cam_align.CFG['speed_mm_s'] = speed
+    return cam_align.Cam._um_per_line(feats)
+
+_f = [dict(key='lrate', value=10000.0), dict(key='rlrate', value=12195.1)]
+d = _um(95.0, _f)
+check(d is not None and abs(d['value'] - 95 * 1000 / 12195.1) < 1e-4,   # 顯示值取到小數 4 位
+      'Y 每行：用「實際行頻」算，不是用設定值', str(d))
+check(_um(0.0, _f) is None, 'Y 每行：平台速度沒填就不給值（寧可不顯示也不給錯的）')
+check(_um(95.0, [dict(key='lrate', value=0)]) is None, 'Y 每行：行頻為 0 不會除以零')
+d2 = _um(95.0, [dict(key='lrate', value=10000.0)])
+check(d2 is not None and abs(d2['value'] - 9.5) < 1e-9,
+      'Y 每行：沒有實際行頻時退回用設定值', str(d2))
+with cam_align.CFG_LOCK:
+    cam_align.CFG['speed_mm_s'] = 0.0
+
 print('== zip 解壓')
 xml = b'<?xml version="1.0"?><RegisterDescription/>'
 check(_unzip_first(basler_style_zip(xml)) == xml, 'Basler 非標準 extra field 仍解得開')

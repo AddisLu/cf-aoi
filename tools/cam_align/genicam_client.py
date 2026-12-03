@@ -617,6 +617,13 @@ CURATED = [
     ('testimg', '測試圖樣',       ['TestImageSelector', 'TestPattern']),
 ]
 
+# 唯讀回讀：設定寫下去之後相機「實際」採用的值。光學人員的表格裡那欄「實際行頻」就是這個
+# ——寫 12195 進去相機可能夾成 12195.1，調機要看的是夾完的值。
+READONLY = [
+    ('rlrate', '實際行頻', ['ResultingLineRate', 'ResultingLineRateAbs',
+                            'ResultingLineRatePerSecond']),
+]
+
 # 串流控制（各相機位址不同，一律由 XML 解出）
 CONTROL = ['AcquisitionMode', 'AcquisitionStart', 'AcquisitionStop',
            'TLParamsLocked', 'PixelFormat', 'Width', 'Height',
