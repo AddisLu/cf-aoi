@@ -65,6 +65,10 @@ class _ComwareSession:
     def __exit__(self, *a):
         self.sw.close()
 
+    def cmd(self, line, wait=4.0):
+        """直接下一行指令（唯讀查詢用的逃生口；設定請走下面的 set_* 方法）。"""
+        return self.sw.cmd(line, wait)
+
     def ports(self):
         return self.sw.ports()
 

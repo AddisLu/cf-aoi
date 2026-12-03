@@ -51,8 +51,19 @@ class Plant:
 
     # ── 取用 ──────────────────────────────────────────────────────────────
     @property
-    def switches(self):
+    def phase(self):
+        """目前的拓樸階段。交換器分階段上線（SN2201 未到貨 → interim 只有一台 5945）。"""
+        return self.data.get('topology', {}).get('active_phase', 'interim')
+
+    @property
+    def all_switches(self):
         return self.data.get('switches', [])
+
+    @property
+    def switches(self):
+        """只回目前階段在線的交換器；沒寫 phase 的視為一直都在。"""
+        return [s for s in self.all_switches
+                if s.get('phase') in (None, self.phase)]
 
     @property
     def hosts(self):
@@ -72,7 +83,8 @@ class Plant:
         return cams[self.profile]
 
     def switch(self, sid):
-        for s in self.switches:
+        """依 id 找交換器（含還沒上線的階段，給 uplink 檢查用）。"""
+        for s in self.all_switches:
             if s.get('id') == sid:
                 return s
         return None
@@ -114,7 +126,7 @@ class Plant:
 
     def _check_switches(self):
         seen = set()
-        for s in self.switches:
+        for s in self.all_switches:
             sid = s.get('id')
             if not sid:
                 self._add('switch', '有一台交換器沒有 id')

@@ -84,6 +84,13 @@ def check_grab(plant, only_host=None):
                 rows.append([name, iface, MISS, '宣告有、機器上沒有這張網卡', ''])
                 bad += 1
                 continue
+            # 空槽：調機站的相機埠沒插相機時沒有 carrier，NetworkManager 就不會啟用設定檔，
+            # 位址自然是空的。這不是設定錯誤，整張網卡跳過比對，只報一行狀態。
+            if n.get('use') == 'camera' and not a['carrier'] and not plant.cameras_on(name, iface):
+                rows.append([name, iface, '空槽', '沒接相機（本 profile 未指派）',
+                             f'設定檔備妥 {",".join(want_addrs) or "(無位址)"}'])
+                continue
+
             got_addrs = sorted(a['addrs'])
             if got_addrs != want_addrs:
                 rows.append([name, iface, DIFF, '宣告 ' + (','.join(want_addrs) or '(無)'),
@@ -92,8 +99,9 @@ def check_grab(plant, only_host=None):
             if want_mtu and a['mtu'] != want_mtu:
                 rows.append([name, iface, DIFF, f'MTU 宣告 {want_mtu}', f'實際 {a["mtu"]}'])
                 bad += 1
+            # 到這裡表示這張網卡不是空槽；沒 link 就真的是問題（profile 有相機掛在這裡）。
             if n.get('use') == 'camera' and not a['carrier']:
-                rows.append([name, iface, '斷線', '相機網口沒有 link', ''])
+                rows.append([name, iface, '斷線', '這個 profile 有相機掛在這裡，但沒有 link', ''])
                 bad += 1
 
         declared = {n.get('iface') for n in h.get('nics', [])}
