@@ -20,8 +20,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <map>
+#include <mutex>
 #include <stdexcept>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -60,6 +66,81 @@ bool is_pleora(const PvDeviceInfo* di) {
     std::string v = di->GetVendorName().GetAscii();
     std::transform(v.begin(), v.end(), v.begin(), ::tolower);
     return v.find("pleora") != std::string::npos;
+}
+
+// ── 使用者名稱（CCD 身分）以暫存器為準，不信探索回應 ─────────────────────────────
+// iPORT CL-GigE PT01（韌體 1.03.03.109）的 DISCOVERY_ACK 把 0x00E8–0x00F7 這 16 bytes「每 4 bytes 反過來放」：
+// 暫存器是 "CCD53"，eBUS 的 GetUserDefinedName() 卻拿到 "5DCC"（第 5 個字元掉到 NUL 後面，救不回來）。
+// 2026-12-03 實機：LIST_CAMERAS 回 user_id="5DCC"、bound=false → 多台時 cam_id 退回列舉順序。
+// 所以列舉時另外用 GVCP READREG 讀這四個暫存器（不佔控制權，別的程式開著相機也讀得到；
+// tools/cam_align、gvcp_discover、plant 同一做法）。讀不到 → 用同一行程上次讀到的值 → 再不行才用探索值並警告。
+bool gvcp_read_user_name(const std::string& ip, std::string& name) {
+    sockaddr_in dst{};
+    dst.sin_family = AF_INET;
+    dst.sin_port = htons(3956);
+    if (ip.empty() || ::inet_pton(AF_INET, ip.c_str(), &dst.sin_addr) != 1) return false;
+    const int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) return false;
+    static uint16_t next_id = 0x4300;
+    bool ok = false;
+    for (int attempt = 0; attempt < 2 && !ok; ++attempt) {
+        const uint16_t id = ++next_id ? next_id : ++next_id;      // req_id 不可為 0
+        uint8_t req[8 + 16] = {0x42, 0x01, 0x00, 0x80, 0x00, 0x10, (uint8_t)(id >> 8), (uint8_t)id};
+        for (int i = 0; i < 4; ++i) {                              // READREG ×4：0x00E8、EC、F0、F4（大端序）
+            const uint32_t a = 0x00E8 + 4 * i;
+            req[8 + 4 * i] = (uint8_t)(a >> 24); req[9 + 4 * i] = (uint8_t)(a >> 16);
+            req[10 + 4 * i] = (uint8_t)(a >> 8); req[11 + 4 * i] = (uint8_t)a;
+        }
+        if (::sendto(fd, req, sizeof(req), 0, (sockaddr*)&dst, sizeof(dst)) != (ssize_t)sizeof(req)) break;
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(300);
+        for (;;) {
+            const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
+                deadline - std::chrono::steady_clock::now()).count();
+            if (left <= 0) break;
+            pollfd p{fd, POLLIN, 0};
+            if (::poll(&p, 1, (int)left) <= 0) break;
+            uint8_t ack[64];
+            sockaddr_in from{};
+            socklen_t fl = sizeof(from);
+            const ssize_t n = ::recvfrom(fd, ack, sizeof(ack), 0, (sockaddr*)&from, &fl);
+            // 只認：來自該裝置、READREG_ACK(0x0081)、同一個 req_id、status=SUCCESS、帶滿 16 bytes
+            if (n < 8 + 16 || from.sin_addr.s_addr != dst.sin_addr.s_addr) continue;
+            if (ack[2] != 0x00 || ack[3] != 0x81 || ack[6] != (uint8_t)(id >> 8) || ack[7] != (uint8_t)id) continue;
+            if (ack[0] != 0 || ack[1] != 0) break;                 // 裝置明確拒絕（例如被獨佔）→ 不必等到逾時
+            char buf[17] = {0};
+            std::memcpy(buf, ack + 8, 16);                         // 暫存器大端序 = 字元順序
+            name = buf;
+            ok = true;
+            break;
+        }
+    }
+    ::close(fd);
+    return ok;
+}
+
+std::string true_user_name(const std::string& mac, const std::string& ip, const std::string& discovered) {
+    static std::mutex mtx;
+    static std::map<std::string, std::string> last_good;   // MAC → 上次從暫存器讀到的名稱
+    static std::map<std::string, std::string> reported;    // MAC → 已印過的訊息（同一件事只印一次）
+    auto report = [&](const std::string& msg) {
+        if (reported[mac] == msg) return;
+        reported[mac] = msg;
+        fprintf(stderr, "[cam_ebus] %s\n", msg.c_str());
+    };
+    std::string name;
+    const bool ok = gvcp_read_user_name(ip, name);
+    std::lock_guard<std::mutex> lk(mtx);
+    if (ok) {
+        last_good[mac] = name;
+        if (name != discovered)
+            report("MAC=" + mac + " 名稱以暫存器為準：\"" + name + "\"（探索回應給的是 \"" + discovered + "\"）");
+        return name;
+    }
+    const auto it = last_good.find(mac);
+    if (it != last_good.end()) return it->second;
+    report("⚠ MAC=" + mac + "（" + ip + "）讀不到名稱暫存器，暫用探索回應的 \"" + discovered +
+           "\"；iPORT 的探索回應會把名稱弄反，CCD 身分可能不對");
+    return discovered;
 }
 
 // ── Basler L800 二進位序列協定（經 iPORT Bulk0 UART）────────────────────────────
@@ -282,11 +363,11 @@ std::vector<CamInfo> CamEbus::enumerate_cameras() {
         if (seen[ci.mac]) return;
         seen[ci.mac] = true;
         ci.cam_id = (int)out.size();
-        ci.user_id = di->GetUserDefinedName().GetAscii();
         ci.model = di->GetModelName().GetAscii();
         ci.serial = di->GetSerialNumber().GetAscii();
         ci.device_class = "PleoraGEV";
         ci.ip = g ? g->GetIPAddress().GetAscii() : "";
+        ci.user_id = true_user_name(ci.mac, ci.ip, di->GetUserDefinedName().GetAscii());
         ci.persistent = !ci.ip.empty();
         out.push_back(ci);
     };
@@ -619,8 +700,9 @@ std::vector<DevRec> discover_all() {
         r.model = di->GetModelName().GetAscii();
         r.serial = di->GetSerialNumber().GetAscii();
         r.ip = g ? g->GetIPAddress().GetAscii() : "";
-        r.user = di->GetUserDefinedName().GetAscii();
         r.pleora = is_pleora(di);
+        r.user = di->GetUserDefinedName().GetAscii();
+        if (r.pleora) r.user = true_user_name(r.mac, r.ip, r.user);   // 撞名檢查也要用真名（見 true_user_name）
         out.push_back(r);
     };
     for (uint32_t i = 0; i < sys.GetInterfaceCount(); ++i) {

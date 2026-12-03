@@ -327,6 +327,12 @@ grab/
    - 只列舉 Pleora 裝置（eBUS 也看得到 Basler 原生相機）並依 MAC 去重；**`FindDevice` 會重新探索使先前
      `PvDeviceInfo*` 失效**（實測 segfault）→ 找到即轉 CamInfo。`--serial` 可給序號/MAC/IP；
      `CFAOI_EBUS_DEVICES=ip,…` 列舉時單播補找。
+   - **iPORT 的名稱以暫存器為準，不信探索回應（2026-12-03）**：iPORT CL-GigE PT01（韌體 1.03.03.109）的
+     DISCOVERY_ACK 把名稱每 4 bytes 反過來放（暫存器 `CCD53` → eBUS `GetUserDefinedName()` 回 `5DCC`），
+     實機 `LIST_CAMERAS` 因此回 `bound=false`、多台時 cam_id 退回列舉順序。`enumerate_cameras()` 與
+     `discover_all()` 改用 GVCP READREG 讀 0x00E8–0x00F7（`true_user_name()`；不佔控制權，相機開著也讀得到；
+     讀不到 → 同行程上次讀到的值 → 探索值並警告）。實機 CCD53：未開／ARM 後 `LIST_CAMERAS` 皆
+     `user_id=CCD53 bound=true cam_id=53 bind_source=user_id`。**未驗**：多台 iPORT、`ebus_sim` 路徑（要 sudo）。
    - 測試（無實體 iPORT）：`grab/test/ebus_sim/`（`PvSoftDeviceGEV` 假扮 L803K；`Start()` 要網卡 **MAC**）、
      `ebus_frame_check` 逐張驗內容。**未驗**：實體 iPORT + L803K 的取像與序列埠控制。
    - **iPORT CCD 命名 `iport_provision list | set <SN|MAC|IP> CCDnn [ip] [--no-force-ip]`**（2026-10-05）：
