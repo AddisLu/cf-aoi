@@ -23,6 +23,7 @@
 #include <cuda_runtime.h>
 
 #include "cuda_kernels.h"               // ✅ 直接複製來的，不改
+#include "sparse_select.h"              // 🆕 兩段式第一段 GPU 壓縮回傳
 #include "ai/tensor_core_classifier.h"  // ✅ 直接複製來的，不改
 
 namespace {
@@ -223,6 +224,10 @@ public:
     bool ai_active = false;    // 執行期開關（預設停用：訓練資料不足，暫不推論）
     cudaEvent_t ev_start = nullptr, ev_stop = nullptr;
     MultiScaleBuffers ms_{};   // 多尺度 resize-redetect（大顆 Defect 漏檢補強）緩衝
+    // 稀疏回傳（detect_sparse）緩衝：依最大像素數懶配置
+    int* d_sp_idx = nullptr; uint8_t* d_sp_val = nullptr; int* d_sp_num = nullptr;
+    void* d_sp_temp = nullptr; size_t sp_cap = 0, sp_temp_bytes = 0;
+    struct SparseReq { size_t max_px; std::vector<int>* idx; std::vector<uint8_t>* val; bool* dense; };
 
     explicit GpuPipelineImpl(const std::string& ai_model_dir) {
         CUDA_CHECK(cudaStreamCreate(&stream));
@@ -249,12 +254,16 @@ public:
         if (ai_stream) cudaStreamDestroy(ai_stream);
         if (ai_classifier) delete ai_classifier;
         freeMultiScaleBuffers(ms_);
+        if (d_sp_idx) cudaFree(d_sp_idx);
+        if (d_sp_val) cudaFree(d_sp_val);
+        if (d_sp_num) cudaFree(d_sp_num);
+        if (d_sp_temp) cudaFree(d_sp_temp);
     }
 
     // mask_out != nullptr：只跑到偵測（含前處理/多尺度）為止，把 d_binary（0 / 128 暗 / 255 亮）下載回來，
     // 不做 GPU CCL / blob 統計（兩段式第二段改在 CPU 做連通，見 main.cpp cascade_vote_ok）。
     DetectionResult run(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
-                        std::vector<uint8_t>* mask_out = nullptr) {
+                        std::vector<uint8_t>* mask_out = nullptr, const SparseReq* sp = nullptr) {
         DetectionResult result;
         result.image_width = w;
         result.image_height = h;
@@ -347,6 +356,46 @@ public:
             }
         }
 
+        if (mask_out && sp) {                          // GPU 壓縮：只下載非零像素（索引遞增）
+            const size_t n = (size_t)w * h;
+            if (n > sp_cap) {
+                if (d_sp_idx) cudaFree(d_sp_idx);
+                if (d_sp_val) cudaFree(d_sp_val);
+                if (d_sp_temp) cudaFree(d_sp_temp);
+                CUDA_CHECK(cudaMalloc(&d_sp_idx, n * sizeof(int)));
+                CUDA_CHECK(cudaMalloc(&d_sp_val, n));
+                sp_temp_bytes = sparse_select_temp_bytes((int)n);
+                CUDA_CHECK(cudaMalloc(&d_sp_temp, sp_temp_bytes));
+                if (!d_sp_num) CUDA_CHECK(cudaMalloc(&d_sp_num, sizeof(int)));
+                sp_cap = n;
+            }
+            CUDA_CHECK(sparse_select(gpu_mem.getBinaryPtr(), (int)n, d_sp_idx, d_sp_val, d_sp_num,
+                                     d_sp_temp, sp_temp_bytes, stream));
+            int cnt = 0;
+            CUDA_CHECK(cudaMemcpyAsync(&cnt, d_sp_num, sizeof(int), cudaMemcpyDeviceToHost, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            if ((size_t)cnt <= sp->max_px) {
+                sp->idx->resize(cnt); sp->val->resize(cnt);
+                if (cnt > 0) {
+                    CUDA_CHECK(cudaMemcpyAsync(sp->idx->data(), d_sp_idx, (size_t)cnt * sizeof(int), cudaMemcpyDeviceToHost, stream));
+                    CUDA_CHECK(cudaMemcpyAsync(sp->val->data(), d_sp_val, (size_t)cnt, cudaMemcpyDeviceToHost, stream));
+                }
+                *sp->dense = false;
+                mask_out->clear();
+            } else {                                   // 爆量 → 整張 mask（呼叫端走整張 CCL）
+                sp->idx->clear(); sp->val->clear();
+                *sp->dense = true;
+                mask_out->resize(n);
+                CUDA_CHECK(cudaMemcpyAsync(mask_out->data(), gpu_mem.getBinaryPtr(), n, cudaMemcpyDeviceToHost, stream));
+            }
+            CUDA_CHECK(cudaEventRecord(ev_stop, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            float mask_ms = 0;
+            CUDA_CHECK(cudaEventElapsedTime(&mask_ms, ev_start, ev_stop));
+            result.process_time_ms = (double)mask_ms;
+            return result;
+        }
+
         if (mask_out) {
             mask_out->resize((size_t)w * h);
             CUDA_CHECK(cudaMemcpyAsync(mask_out->data(), gpu_mem.getBinaryPtr(), (size_t)w * h,
@@ -430,6 +479,13 @@ DetectionResult GpuPipeline::process_frame(const uint8_t* img, int w, int h,
 double GpuPipeline::detect_mask(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
                                 std::vector<uint8_t>& mask) {
     return impl_->run(img, w, h, cfg, &mask).process_time_ms;
+}
+
+double GpuPipeline::detect_sparse(const uint8_t* img, int w, int h, const ZoneConfig& cfg, size_t max_px,
+                                  std::vector<int>& idx, std::vector<uint8_t>& val,
+                                  std::vector<uint8_t>& mask, bool& dense) {
+    const GpuPipelineImpl::SparseReq req{max_px, &idx, &val, &dense};
+    return impl_->run(img, w, h, cfg, &mask, &req).process_time_ms;
 }
 
 void GpuPipeline::set_ai_active(bool active) { impl_->ai_active = active; }

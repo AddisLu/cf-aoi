@@ -63,6 +63,7 @@ add_executable(cfaoi_ip
     src/main.cpp
     src/gpu/gpu_pipeline.cpp
     src/gpu/cuda_kernels.cu          # ← 直接複製來的，不改
+    src/gpu/sparse_select.cu         # 🆕 兩段式第一段 GPU 壓縮回傳（cub DeviceSelect，新檔，不動既有 kernel）
     src/ai/ai_kernels.cu             # ← 直接複製來的（tensor_core_classifier.cu），不改
     src/config/zone_config_adapter.cpp
     src/diag/flight_recorder.cpp

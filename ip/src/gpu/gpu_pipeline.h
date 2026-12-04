@@ -63,6 +63,12 @@ public:
     double detect_mask(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
                        std::vector<uint8_t>& mask);
 
+    // 同 detect_mask，但在 GPU 上先壓縮（sparse_select.cu）：只回傳非零像素的線性索引（遞增）與值（128 / 255）。
+    // 非零像素 > max_px → 改回整張 mask（dense=true、mask 有值、idx/val 為空），呼叫端走整張 CCL。回傳 GPU 時間（ms）。
+    double detect_sparse(const uint8_t* img, int w, int h, const ZoneConfig& cfg, size_t max_px,
+                         std::vector<int>& idx, std::vector<uint8_t>& val,
+                         std::vector<uint8_t>& mask, bool& dense);
+
     // AI 分類過濾的執行期開關。模型仍會載入（保留架構），但 active=false 時
     // pipeline 不做推論、不過濾，缺陷一律輸出待人工複核。預設停用（訓練資料不足）。
     void set_ai_active(bool active);

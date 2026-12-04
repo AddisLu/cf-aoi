@@ -33,6 +33,7 @@
 #include <mutex>
 #include <string>
 #include <cstring>
+#include <future>
 #include <vector>
 #include <sys/sysinfo.h>
 #include <sys/socket.h>
@@ -363,12 +364,16 @@ cv::Mat periodic_pad(const cv::Mat& sub, const Pad& p, int sl, int sr, int st, i
     if ((p.l && (sl < p.l || W < sl)) || (p.r && (sr < p.r || W < sr)) ||
         (p.t && (st < p.t || H < st)) || (p.b && (sb < p.b || H < sb))) return cv::Mat();
     cv::Mat out(H + p.t + p.b, W + p.l + p.r, CV_8UC1);
-    sub.copyTo(out(cv::Rect(p.l, p.t, W, H)));
-    for (int r = p.t; r < p.t + H; ++r) {
-        uint8_t* row = out.ptr<uint8_t>(r);
-        for (int j = p.l - 1; j >= 0; --j) row[j] = row[j + sl];                          // 左：往內（右）平移
-        for (int j = 0; j < p.r; ++j) row[p.l + W + j] = row[p.l + W + j - sr];          // 右：往內（左）
-    }
+    // 各列互不相依（左右補只讀本列；上下補的來源列 i+st ≥ p.t、p.t+H+i−sb < p.t+H 都在原影像區）→ 分段並行，結果不變
+    cv::parallel_for_(cv::Range(0, H), [&](const cv::Range& rg) {
+        for (int k = rg.start; k < rg.end; ++k) {
+            const int r = p.t + k;
+            uint8_t* row = out.ptr<uint8_t>(r);
+            std::memcpy(row + p.l, sub.ptr<uint8_t>(k), W);
+            for (int j = p.l - 1; j >= 0; --j) row[j] = row[j + sl];                          // 左：往內（右）平移
+            for (int j = 0; j < p.r; ++j) row[p.l + W + j] = row[p.l + W + j - sr];          // 右：往內（左）
+        }
+    });
     for (int i = p.t - 1; i >= 0; --i) out.row(i + st).copyTo(out.row(i));                // 上：往內（下）
     for (int i = 0; i < p.b; ++i) out.row(p.t + H + i - sb).copyTo(out.row(p.t + H + i)); // 下：往內（上）
     return out;
@@ -674,6 +679,7 @@ static void sparse_components(const std::vector<int>& xs, const std::vector<int>
 static size_t sparse_max_px(int W, int H) { return std::max<size_t>(200000, (size_t)W * H / 50); }   // >2% 像素 → 整張 CCL
 static const bool g_sparse_off = std::getenv("CFAOI_SPARSE_CCL") && std::string(std::getenv("CFAOI_SPARSE_CCL")) == "0";
 static const bool g_sparse_cmp = std::getenv("CFAOI_SPARSE_COMPARE") != nullptr;   // 稀疏 vs 整張 逐筆比對（驗證用）
+static const bool g_gpu_sparse = !(std::getenv("CFAOI_GPU_SPARSE") && std::string(std::getenv("CFAOI_GPU_SPARSE")) == "0");   // 第一段 GPU 壓縮回傳
 
 static std::vector<DefectInfo> cpu_blobs_dense(const std::vector<uint8_t>& mask, const cv::Mat& img) {
     const int W = img.cols, H = img.rows;
@@ -738,6 +744,42 @@ static void sort_canonical(std::vector<DefectInfo>& out) {
         return a.size < b.size;
     });
 }
+// SparsePix（兩極各自依列存 x）→ 缺陷清單（與 cpu_blobs_dense 同規則、同排序）。
+static std::vector<DefectInfo> blobs_from_sparse(const SparsePix& sp, const cv::Mat& img) {
+    std::vector<DefectInfo> out;
+    std::vector<SparseComp> comps;
+    for (const int v : {255, 128}) {
+        const int p = v == 255 ? 0 : 1;
+        sparse_components(sp.xs[p], sp.row_start[p], img.cols, img.rows, &img, comps);
+        for (const auto& c : comps) {
+            const int bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+            if (!blob_shape_ok(c.count, bw, bh)) continue;
+            DefectInfo d{};
+            d.label = c.first;
+            d.center_x = (float)c.sx / (float)c.count;
+            d.center_y = (float)c.sy / (float)c.count;
+            d.size = c.count;
+            d.avg_brightness = (float)c.sb / (float)c.count;
+            d.min_x = c.x0; d.max_x = c.x1; d.min_y = c.y0; d.max_y = c.y1;
+            d.is_bright = v == 255 ? 1 : 0;
+            out.push_back(d);
+        }
+    }
+    sort_canonical(out);
+    return out;
+}
+// GPU 壓縮回傳的清單（線性索引遞增、值 128/255）→ SparsePix（列優先順序天然成立）。
+static void sparse_from_list(const std::vector<int>& idx, const std::vector<uint8_t>& val, int W, int H, SparsePix& sp) {
+    for (int p = 0; p < 2; ++p) { sp.xs[p].clear(); sp.row_start[p].assign(H + 1, 0); }
+    int y = 0;
+    for (size_t i = 0; i < idx.size(); ++i) {
+        const int yy = idx[i] / W;
+        while (y <= yy) { sp.row_start[0][y] = (int)sp.xs[0].size(); sp.row_start[1][y] = (int)sp.xs[1].size(); ++y; }
+        sp.xs[val[i] == 255 ? 0 : 1].push_back(idx[i] - yy * W);
+    }
+    while (y <= H) { sp.row_start[0][y] = (int)sp.xs[0].size(); sp.row_start[1][y] = (int)sp.xs[1].size(); ++y; }
+}
+
 // 與 cpu_blobs_dense 輸出逐欄位相同（同規則、同排序）；像素太多時直接回 dense。
 std::vector<DefectInfo> cpu_blobs(const std::vector<uint8_t>& mask, const cv::Mat& img) {
     const int W = img.cols, H = img.rows;
@@ -795,13 +837,35 @@ DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneC
     DetectionResult dr;
     if (compare) dr = pipe.process_frame(img.data, img.cols, img.rows, zc);
     std::vector<uint8_t> mask;
+    std::vector<int> sp_idx;
+    std::vector<uint8_t> sp_val;
+    bool dense = true;
     auto _p0 = std::chrono::steady_clock::now();
-    const double ms = pipe.detect_mask(img.data, img.cols, img.rows, zc, mask);
+    const double ms = (g_gpu_sparse && !g_sparse_off)
+        ? pipe.detect_sparse(img.data, img.cols, img.rows, zc, sparse_max_px(img.cols, img.rows), sp_idx, sp_val, mask, dense)
+        : pipe.detect_mask(img.data, img.cols, img.rows, zc, mask);
     if (g_prof_on) g_prof.s1gpu += prof_ms(_p0);
     if (g.owns_lock()) g.unlock();
     auto _p1 = std::chrono::steady_clock::now();
-    std::vector<DefectInfo> cpu = cpu_blobs(mask, img);
+    std::vector<DefectInfo> cpu;
+    if (dense) cpu = cpu_blobs(mask, img);                                  // 整張 mask（含爆量退回）
+    else { thread_local SparsePix sp; sparse_from_list(sp_idx, sp_val, img.cols, img.rows, sp); cpu = blobs_from_sparse(sp, img); }
     if (g_prof_on) { g_prof.s1cpu += prof_ms(_p1); g_prof.s1n += (long)cpu.size(); }
+    if (g_sparse_cmp && !dense) {                                           // GPU 壓縮 vs 整張 mask 整張 CCL
+        std::vector<uint8_t> m2;
+        if (gpu) g = std::unique_lock<std::recursive_mutex>(*gpu);
+        pipe.detect_mask(img.data, img.cols, img.rows, zc, m2);
+        if (g.owns_lock()) g.unlock();
+        const auto ref = cpu_blobs_dense(m2, img);
+        bool same = ref.size() == cpu.size();
+        for (size_t i = 0; same && i < cpu.size(); ++i) {
+            const auto &a = cpu[i], &b = ref[i];
+            same = a.label == b.label && a.center_x == b.center_x && a.center_y == b.center_y && a.size == b.size &&
+                   a.avg_brightness == b.avg_brightness && a.min_x == b.min_x && a.max_x == b.max_x &&
+                   a.min_y == b.min_y && a.max_y == b.max_y && a.is_bright == b.is_bright;
+        }
+        std::cout << "[SparseCompare] gpu-list " << (same ? "same" : "DIFF") << " list=" << cpu.size() << " dense=" << ref.size() << "\n";
+    }
     if (compare) {
         bool same = cpu.size() == dr.defects.size();
         for (size_t i = 0; same && i < cpu.size(); ++i) {
@@ -981,10 +1045,12 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             want.t = r.y == 0 ? my : 0;
             want.b = r.y + r.height == gray.rows ? my : 0;
             // 每一邊各自對齊（真實週期非整數 → 開頭與尾端的最佳整數平移可能不同）
-            const int sl = best_shift(sub_cont, 1, false, 3 * z.pitch_x, std::max(mx, 8));
-            const int sr = best_shift(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8));
-            const int st = best_shift(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8));
+            // 4 邊各自獨立（只讀 sub_cont）→ 並行；結果與依序呼叫相同
+            auto f_sl = std::async(std::launch::async, [&] { return best_shift(sub_cont, 1, false, 3 * z.pitch_x, std::max(mx, 8)); });
+            auto f_sr = std::async(std::launch::async, [&] { return best_shift(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8)); });
+            auto f_st = std::async(std::launch::async, [&] { return best_shift(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8)); });
             const int sb = best_shift(sub_cont, 0, true,  3 * z.pitch_y, std::max(my, 8));
+            const int sl = f_sl.get(), sr = f_sr.get(), st = f_st.get();
             if (g_prof_on) g_prof.shifts += " z" + std::to_string(z.zone_index) + ":" + std::to_string(sl) + "/" + std::to_string(sr) + "/" + std::to_string(st) + "/" + std::to_string(sb);
             cv::Mat padded = periodic_pad(sub_cont, want, sl, sr, st, sb);
             if (!padded.empty()) { pad = want; sub_cont = padded; }
