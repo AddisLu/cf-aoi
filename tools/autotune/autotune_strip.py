@@ -110,25 +110,34 @@ def periodic_energy(img, px, py):
 
 
 def block_map(st, px, py, progress=None, bright=None):
-    """整條的區塊週期能量圖（每 B×B 一格）。bright：給 list 則順便收每列區塊的亮度中位數（找玻璃範圍用）。"""
+    """整條的區塊週期能量圖（每 B×B 一格）。bright：給 list 則順便收每列區塊的亮度中位數（找玻璃範圍用）。
+    區塊列 k 一律 = panel 列 [k·B, (k+1)·B)（共 H // B 列），呼叫端直接用 by × B 當 panel 座標。
+    張高不必是 B 的倍數：第 i 張負責「起點落在本張」的區塊，跨到下一張的那幾列取自 CTX。
+    （2026-12-04 修：舊版每張各自切 h // B = 156 格、丟掉尾端 5000 − 4992 = 8 列 → 區塊列 ≠ panel 列 / B，
+    第 i 張累積偏 8·i px；T550 TGT_G IP04 第 29 張偏 232 px > refine_box 搜尋窗 ±4 pitch（103 px）
+    → 最後一排晶片下緣停在 146176（圖案實際到 146340），玻璃範圍 gy、亮度分段也跟著偏。）"""
     out = []
+    nbr, wb = st.H // B, st.w // B
     for i in range(len(st.paths)):
         y0 = i * st.h
+        k0, k1 = -(-y0 // B), min(nbr, -(-(y0 + st.h) // B))      # 起點在 [y0, y0 + h) 的區塊
+        if k1 <= k0:
+            continue
         img, top = st.rows(y0 - CTX, y0 + st.h + CTX)
-        hb, wb = st.h // B, st.w // B
-        if DS > 1 and (y0 - top) % DS == 0 and B % DS == 0:
+        a, hb = k0 * B - top, k1 - k0                                # 區塊列在 img 內的起點、本張區塊列數
+        if DS > 1 and a % DS == 0 and B % DS == 0:
             # 縮小 DS 倍再算週期能量（pitch 也縮 DS 倍；26×18 → 13×9 仍遠高於取樣極限）→ 運算量約 1/DS² 以上
             hh, ww = img.shape[0] // DS * DS, img.shape[1] // DS * DS
             small = cv2.resize(img[:hh, :ww], (ww // DS, hh // DS), interpolation=cv2.INTER_AREA)
-            o, bs = (y0 - top) // DS, B // DS
-            e = periodic_energy(small, px / DS, py / DS)[o:o + st.h // DS]
-            out.append(e[:hb * bs, :wb * bs].reshape(hb, bs, wb, bs).mean(axis=(1, 3)))
+            o, bs = a // DS, B // DS
+            e = periodic_energy(small, px / DS, py / DS)[o:o + hb * bs]
+            out.append(e[:, :wb * bs].reshape(hb, bs, wb, bs).mean(axis=(1, 3)))
         else:
-            e = periodic_energy(img, px, py)[y0 - top:y0 - top + st.h]
-            out.append(e[:hb * B, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))
+            e = periodic_energy(img, px, py)[a:a + hb * B]
+            out.append(e[:, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))
         if bright is not None:
-            core = img[y0 - top:y0 - top + st.h]
-            bright.append(core[:hb * B, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))   # 區塊亮度（全解析度）
+            core = img[a:a + hb * B]
+            bright.append(core[:, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))   # 區塊亮度（全解析度）
         if progress:
             progress(f'  slice {i:02d} 區塊圖完成')
     return np.vstack(out)
@@ -161,7 +170,11 @@ def components(bm, px, py, min_blocks=6):
 
 
 def _cross(prof, b, inside_dir, search):
-    """b 附近 ±search 找半高點（inside_dir：+1 = pattern 在 b 之後）。"""
+    """b 附近 ±search 找半高點（inside_dir：+1 = pattern 在 b 之後）。
+    從窗的晶片側往外走，取第一個「≥ 半高 → < 半高」的點（= 圖案第一次結束處）。
+    晶片外常緊接 pad / 標記線（實測 T550 TGT_PS 黑框外 74300–74400、T320 IP12 後緣 146905–146990）
+    → 剖面在窗內先降、再被 pad 拉回半高以上；舊版取「離 b 最近的任一交越」會選到 pad 的上升 / 下降邊，
+    把平坦玻璃 + 標記線 + pad 包進晶片。"""
     n = len(prof)
     a0, a1 = max(0, b - 3 * search), max(0, b - search)
     c0, c1 = min(n, b + search), min(n, b + 3 * search)
@@ -173,17 +186,26 @@ def _cross(prof, b, inside_dir, search):
     lo, hi = max(0, b - search), min(n, b + search)
     w = prof[lo:hi] >= mid
     idx = np.nonzero(w[1:] != w[:-1])[0]
+    idx = idx[w[idx + 1] == (inside_dir > 0)]                        # +1：低 → 高（pattern 在後）；−1：高 → 低
     if len(idx) == 0:
         return b
-    return int(lo + idx[np.argmin(np.abs(lo + idx - b))] + 1)
+    return int(lo + (idx[-1] if inside_dir > 0 else idx[0]) + 1)     # 晶片側第一個
 
 
-def refine_box(st, box, px, py, nb_rows, nb_cols, n_col_samples=4, sample_h=1500):
-    """區塊外框 → 全解析度 panel 座標（每條邊找半高點）。貼區塊圖邊的邊直接 = 整條 / CCD 邊。"""
+def refine_box(st, box, px, py, nb_rows, nb_cols, n_col_samples=4, sample_h=1500, mask=None):
+    """區塊外框 → 全解析度 panel 座標（每條邊找半高點）。貼區塊圖邊的邊直接 = 整條 / CCD 邊。
+    mask（components 的 hi 遮罩）：上下緣的起點改用「框內過半欄是 hi」的第一 / 最後一列，不用外接框——
+    外接框會被少數幾欄的 pad / 角落雜訊拉長（實測 T320 IP03 後緣：8/255 欄的 hi 把框從 146912 拉到 147104，
+    超出 ±search 搜尋窗，細修找不回黑框邊）。"""
     search = int(4 * max(px, py))
     x0, x1 = box['bx'] * B, (box['bx'] + box['bw']) * B
     y0, y1 = box['by'] * B, (box['by'] + box['bh']) * B
     at_top, at_bot = box['by'] == 0, box['by'] + box['bh'] >= nb_rows
+    if mask is not None:
+        rf = mask[box['by']:box['by'] + box['bh'], box['bx']:box['bx'] + box['bw']].mean(axis=1)
+        ok = np.nonzero(rf >= 0.5)[0]
+        if len(ok):
+            y0, y1 = (box['by'] + int(ok[0])) * B, (box['by'] + int(ok[-1]) + 1) * B
     at_left, at_right = box['bx'] == 0, box['bx'] + box['bw'] >= nb_cols
     xi0, xi1 = x0 + search, x1 - search                              # 只看框內部的欄
     if xi1 - xi0 < 16:                                               # 框很窄（例：貼 CCD 邊的細條）→ 用整個框寬
@@ -271,7 +293,7 @@ def _regions(st, px, py, dummy_max_pitches, progress):
     for b in hi_boxes:
         if b['fill'] < 0.8 or b['energy'] < 0.5 * emax:
             continue
-        r = refine_box(st, b, px, py, bm.shape[0], bm.shape[1])
+        r = refine_box(st, b, px, py, bm.shape[0], bm.shape[1], mask=m)
         hgt, wid = r['y1'] - r['y0'], r['x1'] - r['x0']
         if hgt < dummy_max_pitches * py and r['y0'] > 0 and r['y1'] < st.H:
             continue                                                 # 細條（dummy 帶）→ IOI 幾何規則涵蓋
