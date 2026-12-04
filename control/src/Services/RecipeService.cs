@@ -60,6 +60,44 @@ public sealed class RecipeService
         return sw.ToString();
     }
 
+    // ── 每台 CCD 各自配方（自動調整「套用」寫入；2026-12-04）────────────────────────────
+    // 路徑：<RecipeDir>/<配方>/IPnn/RecipeInfo.xml（nn = camId，兩位數）。與 RecipeIps 的 "IP0" 分區並存：
+    // IP0 = 預設（全部台共用的 recipe_xml），IPnn = 該台專用 → LOAD_RECIPE cam_recipes（IP 端 ip/CLAUDE.md 不變式 25）。
+    private static readonly System.Text.RegularExpressions.Regex CamDirRx = new(@"^IP(\d{2})$");
+
+    public static bool IsCamDir(string name, out int camId)
+    {
+        var m = CamDirRx.Match(name);
+        camId = m.Success ? int.Parse(m.Groups[1].Value) : -1;
+        return m.Success;
+    }
+
+    /// <summary>該配方底下每台 CCD 的配方 XML 內容（camId → xml）；沒有 = 空。</summary>
+    public Dictionary<int, string> LoadCamRecipeXmls(string recipeName)
+    {
+        var map = new Dictionary<int, string>();
+        if (string.IsNullOrEmpty(recipeName)) return map;
+        var root = RecipeFolder(recipeName);
+        if (!Directory.Exists(root)) return map;
+        foreach (var d in Directory.GetDirectories(root))
+        {
+            if (!IsCamDir(Path.GetFileName(d), out var cam)) continue;
+            var f = Path.Combine(d, "RecipeInfo.xml");
+            if (File.Exists(f)) map[cam] = File.ReadAllText(f);
+        }
+        return map;
+    }
+
+    /// <summary>寫一台 CCD 的配方（XML 先解析驗證，壞的不寫）。</summary>
+    public void SaveCamRecipeXml(string recipeName, int camId, string xml)
+    {
+        using (var sr = new StringReader(xml)) _ser.Deserialize(sr);     // 解析不了 → 丟例外，不落地
+        var path = RecipeXmlPath(recipeName, $"IP{camId:00}");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path + ".tmp", xml);
+        File.Move(path + ".tmp", path, overwrite: true);
+    }
+
     public void Save(string recipeName, RecipeModel recipe, string ipName = "IP0")
     {
         var path = RecipeXmlPath(recipeName, ipName);

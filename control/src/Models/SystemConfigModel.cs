@@ -69,6 +69,7 @@ public sealed class SystemConfigModel
     public GrabConfig Grab { get; set; } = new();                  // 取像設定（frames_per_panel 等）
     // ⚠️ 同 RecipeIps：List 綁定是「附加」→ 不可預填預設值
     public List<AgentConfig> Agents { get; set; } = new();          // 節點代理（系統狀態頁）
+    public AutotuneConfig Autotune { get; set; } = new();           // 自動調整頁（AutotuneModels.cs）
 
     public NodeConfig? ActiveIp =>
         Nodes.TryGetValue(ActiveIpNode, out var n) ? n : null;

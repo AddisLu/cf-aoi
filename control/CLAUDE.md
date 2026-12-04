@@ -42,6 +42,7 @@ control/
     │   ├── Step1View.axaml(.cs)          ← 檢測複判（原離線分析；寬幅版面：影像全寬橫幅）
     │   ├── DefectSortView.axaml(.cs)     ← 缺陷遠端歸檔 + 小圖人工分類（frmSortDefect）
     │   ├── SystemSettingsView.axaml(.cs) ← 系統設定（分頁：**系統狀態**〔NodeAgentsView〕/ 連線設定）
+    │   ├── AutotuneView.axaml(.cs)       ← 自動調整（2026-12-04；總覽 / 單台檢查修正 / 套用與回報；設計稿 Claude Design「自動調整」）
     │   ├── NodeAgentsView.axaml(.cs)     ← 系統狀態：經節點代理（8300）管理 Grab/Spark（重啟/切模式/log/診斷包/重開機）＋機況助手卡片（開/關 Loop + 大模型）
     │   ├── SingleCcdSetupView.axaml(.cs) ← 單 CCD 檢測工作台（內嵌於工作台 Step 4；寬幅：上全寬影像+下三欄）
     │   ├── ZoneParamEditorView.axaml(.cs)← 34 列表單獨立頁（**現無導覽入口**；表單邏輯由 SingleCcdSetupView 進階摺疊直接綁 ParamRows）
@@ -55,11 +56,13 @@ control/
     │   ├── ZoneParamEditorViewModel.cs   ← 34 列 ParamRow（反射代理選中 ROI）+ 對位 Mark
     │   ├── DefectSortViewModel.cs
     │   ├── SystemSettingsViewModel.cs    ← 連線設定 + **綁定/相機引擎**（topology join 四態、SET_CAM_MAP、曝光增益；UI 大多由工作台呈現）
+    │   ├── AutotuneViewModel.cs          ← 自動調整：各 Spark 代理 AUTOTUNE start/status/detail/preview/recipe；套用寫 IPnn 每台配方＋Grab.BypassCcds，舊版備份可還原
     │   ├── SingleCcdSetupViewModel.cs    ← 組合 Step1ViewModel + ZoneParamEditorViewModel 兩實例
     │   └── RemoteImageBrowserViewModel.cs
     │
     ├── Controls/             ← 自繪控制項
     │   ├── DefectOverlayControl.cs    ← 大圖缺陷圓圈 overlay（隨縮放，線寬固定）
+    │   ├── AutotuneStripView.cs       ← 自動調整：整條縮圖＋晶片框/IOI/候選/假點，拖框改 ROI；AutotuneCurveView 門檻曲線
     │   └── RoiImageView.axaml(.cs)    ← 影像/ROI 共用控制項（縮放/平移/框 ROI 把手/量測/缺陷導航）
     │
     ├── Converters/AppConverters.cs   ← 12 個 IValueConverter（燈色/log 色/槽位四態色/步驟點…）
@@ -281,3 +284,6 @@ dotnet publish -r linux-x64 --self-contained \
     Retina/縮放）；尚無對應功能的按鈕一律 `IsEnabled=False` + tooltip 說明緣由。
 13. **AI 現況**：IP 端 RF 模型已載入但**暫不使用**（TrueDefect 樣本不足）。缺陷分類靠 **DefectSort 人工標
     TrueDefect/Particle**（即時持久化 + classification.json），結果即未來 AI 重訓的標註資料。
+14. **每台 CCD 各自配方（自動調整，2026-12-04）**：`<RecipeDir>/<配方>/IPnn/RecipeInfo.xml`（nn = camId，兩位數）與 `IP0`
+    預設並存；CF_LOAD_RECIPE / 手動載入時 `RecipeService.LoadCamRecipeXmls` → LOAD_RECIPE `cam_recipes`（IP 端 ip/CLAUDE.md 不變式 25）。
+    沒有 IPnn 資料夾 = 行為同舊版。略過清單 `Grab.BypassCcds` 由自動調整「套用」寫回 appsettings（`ConfigLoader.SaveBypassCcds`）。

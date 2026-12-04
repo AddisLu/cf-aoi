@@ -27,6 +27,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public SystemSettingsViewModel SysSettings { get; }
     public SingleCcdSetupViewModel SingleCcdSetup { get; }   // 塊3：單 CCD 設定整合頁
     public CameraWorkbenchViewModel Workbench { get; }       // 相機工作台（操作員五步驟動線）
+    public AutotuneViewModel Autotune { get; }               // 自動調整（線上換型號：存原圖 → 自動調參 → 檢查修正 → 套用）
     public SystemConfigModel Config => _svc.Config;
     public RecipeStore Store => _svc.RecipeStore;   // 配方共用來源（主視窗 Recipe 區預覽）
     public ShareSettingModel ShareSetting => _svc.Config.ShareSetting;   // 全域旗標（ShareSetting 面板）
@@ -71,6 +72,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsSettings))]
     [NotifyPropertyChangedFor(nameof(IsSingleCcd))]
     [NotifyPropertyChangedFor(nameof(IsWorkbench))]
+    [NotifyPropertyChangedFor(nameof(IsAutotune))]
     private string currentScreen = "dashboard";
 
     public bool IsDashboard => CurrentScreen == "dashboard";
@@ -80,6 +82,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsSettings => CurrentScreen == "settings";
     public bool IsSingleCcd => CurrentScreen == "singleccd";   // 塊3：單 CCD 設定整合頁
     public bool IsWorkbench => CurrentScreen == "workbench";   // 相機工作台（五步驟動線）
+    public bool IsAutotune => CurrentScreen == "autotune";     // 自動調整
 
     [RelayCommand]
     private void Navigate(string? screen)
@@ -118,6 +121,7 @@ public partial class MainWindowViewModel : ViewModelBase
         SingleCcdSetup = new SingleCcdSetupViewModel(svc);
 
         Workbench = new CameraWorkbenchViewModel(svc, SysSettings, SingleCcdSetup);
+        Autotune = new AutotuneViewModel(svc);
         // （2026-07-31 導覽收斂）舊「設定頁點槽 → 跳單 CCD 頁」master→detail 已移除：
         // 系統設定不再顯示相機陣列，槽位選擇/檢測全部走相機工作台（Step 4 內嵌 SingleCcdSetup）。
 
@@ -169,7 +173,8 @@ public partial class MainWindowViewModel : ViewModelBase
             var saving = Store.RecipeSaving.BuildRecipeSavingJson();
             var resp = await _conn.Ip.LoadRecipeAsync(Store.SelectedRecipe, CurPanelId, xml, recipeSaving: saving,
                                                       shareFlags: _svc.Config.ShareSetting.BuildShareFlagsJson(),
-                                                      bypassCams: _svc.Config.Grab.BypassCcds);
+                                                      bypassCams: _svc.Config.Grab.BypassCcds,
+                                                      camRecipes: _svc.Recipes.LoadCamRecipeXmls(Store.SelectedRecipe));
             if (resp?["status"]?.GetValue<string>() == "OK") _log.Info($"LOAD_RECIPE {Store.SelectedRecipe} OK");
             else _log.Error($"LOAD_RECIPE 失敗：{resp?.ToJsonString()}");
         }

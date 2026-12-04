@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CfAoiControl.Models;
@@ -34,6 +36,34 @@ public static class ConfigLoader
         return model;
     }
 
+    /// <summary>略過的 CCD 寫回 appsettings.json 的 Grab.BypassCcds（只改這個鍵；自動調整「套用」用）。</summary>
+    public static void SaveBypassCcds(IEnumerable<int> cams, string? basePath = null)
+    {
+        var path = ResolvePath(basePath);
+        var root = ReadRoot(path);
+        var grab = root["Grab"] as JsonObject ?? new JsonObject();
+        var arr = new JsonArray();
+        foreach (var c in cams.Distinct().OrderBy(n => n)) arr.Add(c);
+        grab["BypassCcds"] = arr;
+        root["Grab"] = grab;
+        WriteRoot(path, root);
+    }
+
+    // 縮排寫回（不經 JsonSerializerOptions：.NET 8 若此 process 還沒用過反射序列化，
+    // ToJsonString(new JsonSerializerOptions{...}) 會丟「must specify a TypeInfoResolver」——上位PC selftest 實測）
+    private static void WriteRoot(string path, JsonObject root)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true })) root.WriteTo(w);
+        File.WriteAllBytes(path, ms.ToArray());
+    }
+
+    private static JsonObject ReadRoot(string path)
+    {
+        try { return (File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null) ?? new JsonObject(); }
+        catch { return new JsonObject(); }
+    }
+
     /// <summary>把 ShareSetting 區塊寫回 appsettings.json（只改該節點，保留其餘設定）。</summary>
     public static void SaveShareSetting(ShareSettingModel share, string? basePath = null)
     {
@@ -50,6 +80,6 @@ public static class ConfigLoader
         var json = JsonSerializer.Serialize(share);
         root["ShareSetting"] = JsonNode.Parse(json);
 
-        File.WriteAllText(path, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        WriteRoot(path, root);
     }
 }

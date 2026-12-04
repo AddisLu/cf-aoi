@@ -75,7 +75,8 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
                                            JsonObject? shareFlags = null,
                                            string? goldenPngBase64 = null,
                                            CancellationToken ct = default,
-                                           IEnumerable<int>? bypassCams = null)
+                                           IEnumerable<int>? bypassCams = null,
+                                           IReadOnlyDictionary<int, string>? camRecipes = null)
     {
         var prms = new JsonObject
         {
@@ -93,6 +94,14 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
         var bp = new JsonArray();
         foreach (var c in bypassCams ?? Enumerable.Empty<int>()) bp.Add(c);
         prms["bypass_cams"] = bp;
+        // 每台 CCD 各自配方（自動調整套用的結果）：{"5": "<xml>", …}；沒有就不帶 → IP 全部台用 recipe_xml。
+        // IP 每次 LOAD_RECIPE 以此為準（沒帶 = 清空 per-cam 表）；任一台解析失敗整筆 ERR（ip/CLAUDE.md 不變式 25）。
+        if (camRecipes is { Count: > 0 })
+        {
+            var cr = new JsonObject();
+            foreach (var kv in camRecipes) cr[kv.Key.ToString()] = kv.Value;
+            prms["cam_recipes"] = cr;
+        }
         return SendCommandAsync("LOAD_RECIPE", prms, ct);
     }
 

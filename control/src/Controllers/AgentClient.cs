@@ -123,6 +123,17 @@ public sealed class AgentClient
     public Task<JsonNode?> AutotuneDetailAsync(string runId, string ccd, CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "detail", ["run_id"] = runId, ["ccd"] = ccd }, TimeSpan.FromSeconds(15), ct);
 
+    /// <summary>整條縮圖（JPEG base64 + scale_x/scale_y/width/height）；第一次要幾秒（Spark 端產生後快取）。</summary>
+    public Task<JsonNode?> AutotunePreviewAsync(string runId, string ccd, CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "preview", ["run_id"] = runId, ["ccd"] = ccd }, TimeSpan.FromSeconds(150), ct);
+
+    /// <summary>該台配方 XML；edits（人工修正的門檻 / 晶片框）非 null → Spark 依修正重產並留檔 edits.json。</summary>
+    public Task<JsonNode?> AutotuneRecipeAsync(string runId, string ccd, JsonObject? edits, CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject
+        {
+            ["action"] = "recipe", ["run_id"] = runId, ["ccd"] = ccd, ["edits"] = edits,
+        }, TimeSpan.FromSeconds(40), ct);
+
     public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);
 }

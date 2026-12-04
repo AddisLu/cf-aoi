@@ -1,0 +1,390 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CfAoiControl.ViewModels"
+             xmlns:ctl="using:CfAoiControl.Controls"
+             x:Class="CfAoiControl.Views.AutotuneView"
+             x:DataType="vm:AutotuneViewModel"
+             x:Name="Root">
+  <!-- 自動調整頁（設計稿 Claude Design「自動調整」：Main / CcdReview / Apply；Calibration 待標準片影像）。
+       三個畫面同一頁切換（IsOverview / IsReview / IsApply），不另開視窗。 -->
+  <UserControl.Styles>
+    <Style Selector="Border.tile">
+      <Setter Property="Background" Value="{DynamicResource Bg3}"/>
+      <Setter Property="CornerRadius" Value="8"/>
+      <Setter Property="Padding" Value="8,8"/>
+      <Setter Property="MinHeight" Value="72"/>
+    </Style>
+    <Style Selector="TextBlock.big">
+      <Setter Property="FontSize" Value="28"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="Border.pill">
+      <Setter Property="CornerRadius" Value="999"/>
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Background" Value="{DynamicResource Bg2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="Border.pill.on">
+      <Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="Border.pill.on TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="ToggleButton.show">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="MinHeight" Value="34"/>
+      <Setter Property="Padding" Value="12,0"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <!-- ═════════════════════════════ 總覽 ═════════════════════════════ -->
+    <ScrollViewer IsVisible="{Binding IsOverview}">
+      <StackPanel Margin="18" Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="自動調整"/>
+            <TextBlock Classes="dim" FontSize="13" Text="{Binding Subtitle}"/>
+          </StackPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <Border Classes="pill"><TextBlock Text="{Binding SaveSourceText}" FontSize="13"/></Border>
+            <Border Classes="pill on"><TextBlock Text="2 自動調整" FontSize="13"/></Border>
+            <Border Classes="pill"><TextBlock Text="3 檢查修正" FontSize="13" Foreground="{DynamicResource Txt2}"/></Border>
+            <Border Classes="pill"><TextBlock Text="4 套用" FontSize="13" Foreground="{DynamicResource Txt2}"/></Border>
+          </StackPanel>
+        </Grid>
+
+        <!-- 本輪：時間 / 可用 / 要人看 / 略過 -->
+        <Grid ColumnDefinitions="*,14,*,14,*,14,*">
+          <Border Classes="card" Padding="14">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="dim" FontSize="13" Text="本輪時間"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="big mono" Text="{Binding ElapsedText}"/>
+                <TextBlock Classes="dim2" FontSize="15" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="{Binding BudgetText}"/>
+              </StackPanel>
+              <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress}" Height="8" Foreground="{DynamicResource Accent}"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card" Padding="14">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="dim" FontSize="13" Text="可用"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="big" Foreground="{DynamicResource Ok}" Text="{Binding CountOk}"/>
+                <TextBlock Classes="dim2" FontSize="15" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="台"/>
+              </StackPanel>
+              <TextBlock Classes="dim2" FontSize="13" Text="配方已備好，待套用"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="4" Classes="card" Padding="14">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="dim" FontSize="13" Text="要人看"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="big" Foreground="{DynamicResource Warn}" Text="{Binding CountAttention}"/>
+                <TextBlock Classes="dim2" FontSize="15" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="台 重調／人員確認"/>
+              </StackPanel>
+              <TextBlock Classes="dim2" FontSize="13" Text="點台號進入檢查修正"/>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="6" Classes="card" Padding="14">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="dim" FontSize="13" Text="略過（硬體／光源）"/>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Classes="big" Foreground="{DynamicResource Bad}" Text="{Binding CountBypass}"/>
+                <TextBlock Classes="dim2" FontSize="15" VerticalAlignment="Bottom" Margin="0,0,0,5" Text="台"/>
+              </StackPanel>
+              <TextBlock Classes="dim2" FontSize="13" Text="不檢，並回報上位"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+
+        <!-- 各台 CCD -->
+        <Border Classes="card" Padding="16">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="cardHead" Text="各台 CCD"/>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
+                <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource Ok}"/><TextBlock Classes="dim" FontSize="12" Text="可用"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource Accent}"/><TextBlock Classes="dim" FontSize="12" Text="調整中"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource Warn}"/><TextBlock Classes="dim" FontSize="12" Text="重調／人員確認"/></StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6"><Border Width="10" Height="10" CornerRadius="3" Background="{DynamicResource Bad}"/><TextBlock Classes="dim" FontSize="12" Text="略過"/></StackPanel>
+              </StackPanel>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding Ccds}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate><UniformGrid Columns="12"/></ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:AtCcdItem">
+                  <Button Margin="4" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                          Background="Transparent" BorderThickness="0"
+                          Command="{ReflectionBinding #Root.DataContext.OpenCcdCommand}" CommandParameter="{Binding}"
+                          ToolTip.Tip="{Binding Why}">
+                    <Border Classes="tile" BorderBrush="{Binding Color}" BorderThickness="0,4,0,0">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding Id}" FontWeight="Bold" FontSize="15"/>
+                        <TextBlock Text="{Binding StateText}" FontSize="12" Foreground="{Binding Color}"/>
+                        <TextBlock Text="{Binding Sub}" FontSize="11" Classes="dim2" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
+                    </Border>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Grid ColumnDefinitions="*,14,*">
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="cardHead" Text="需要注意"/>
+              <TextBlock Classes="dim2" FontSize="13" Text="（這一輪沒有需要注意的事）" IsVisible="{Binding !Notes.Count}"/>
+              <ItemsControl ItemsSource="{Binding Notes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AtNote">
+                    <Border Background="{Binding Bg}" CornerRadius="8" Padding="12,8" Margin="0,0,0,8">
+                      <TextBlock Text="{Binding Text}" Foreground="{Binding Fg}" FontSize="14" TextWrapping="Wrap"/>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <Border Grid.Column="2" Classes="card" Padding="16">
+            <StackPanel Spacing="12">
+              <TextBlock Classes="cardHead" Text="這一輪"/>
+              <Grid ColumnDefinitions="Auto,*" >
+                <TextBlock Classes="dim" FontSize="13" Text="玻璃資料夾（Spark 上）" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                <TextBox Grid.Column="1" Text="{Binding GlassDir}" FontSize="13"
+                         ToolTip.Tip="IPnn/IPnn_Origin*.tif；線上 = 存原圖轉檔（ingest_source.py）的輸出"/>
+              </Grid>
+              <WrapPanel>
+                <Button Classes="primary" Margin="0,0,10,8" MinHeight="44" Padding="20,0" Content="開始自動調整" Command="{Binding StartCommand}"/>
+                <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="{Binding RetryText}" Command="{Binding RetryUnfinishedCommand}"/>
+                <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="停止" Command="{Binding StopCommand}" IsEnabled="{Binding Running}"/>
+              </WrapPanel>
+              <WrapPanel IsVisible="{Binding HasResult}">
+                <Button Classes="primary" Margin="0,0,10,8" MinHeight="44" Padding="20,0" Content="下一步：檢查修正" Command="{Binding GoReviewCommand}"/>
+                <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="下一步：套用" Command="{Binding ShowApplyCommand}"/>
+              </WrapPanel>
+              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="{Binding StatusMessage}"/>
+              <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap"
+                         Text="每輪上限 4 分鐘，點位過多的台先跳出、下一輪再調；同一台連續 3 次不 OK 轉人員確認。影像偏暗或異常的台直接略過（不檢、回報上位）。"/>
+              <Button Classes="ghost" HorizontalAlignment="Left" Content="定位座標轉換（pixel → μm）" IsEnabled="False"
+                      ToolTip.Tip="需要尺規 / 標記片影像，功能開發中"/>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- ═════════════════════════════ 單台檢查修正 ═════════════════════════════ -->
+    <Grid IsVisible="{Binding IsReview}" Margin="18" RowDefinitions="Auto,*">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" Margin="0,0,0,12">
+        <Button Classes="ghost" Content="← 總覽" Command="{Binding ShowOverviewCommand}" MinHeight="36"/>
+        <TextBlock Grid.Column="1" Classes="h1" Margin="14,0" VerticalAlignment="Center"
+                   Text="{Binding Selected.Id, StringFormat='{}{0} 檢查與修正'}"/>
+        <Border Grid.Column="2" Classes="pill" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Selected.StateText}" Foreground="{Binding Selected.Color}" FontSize="13"/>
+        </Border>
+        <TextBlock Grid.Column="3" Classes="dim" FontSize="13" Margin="14,0" VerticalAlignment="Center"
+                   TextWrapping="Wrap" Text="{Binding ReviewMessage}"/>
+        <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+          <Button Classes="ghost" MinHeight="40" Content="{Binding PrevText}" Command="{Binding PrevCcdCommand}"/>
+          <Button Classes="ghost" MinHeight="40" Content="{Binding NextText}" Command="{Binding NextCcdCommand}"/>
+          <Button Classes="primary" MinHeight="40" Content="下一步：套用" Command="{Binding ShowApplyCommand}"/>
+        </StackPanel>
+      </Grid>
+
+      <Grid Grid.Row="1" ColumnDefinitions="*,16,380">
+        <Border Classes="card" Padding="12">
+          <Grid RowDefinitions="Auto,*,Auto">
+            <Grid ColumnDefinitions="Auto,*">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ToggleButton Classes="show" Content="晶片 ROI" IsChecked="{Binding ShowChips}"/>
+                <ToggleButton Classes="show" Content="IOI（不檢）" IsChecked="{Binding ShowIoi}"/>
+                <ToggleButton Classes="show" Content="候選" IsChecked="{Binding ShowCandidates}"/>
+                <ToggleButton Classes="show" Content="假點" IsChecked="{Binding ShowArtifacts}"/>
+              </StackPanel>
+              <TextBlock Grid.Column="1" Classes="dim2" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center"
+                         Text="整條拼接 ・ 點晶片選取、拖框線改 ROI ・ 滾輪捲動、Ctrl+滾輪縮放"/>
+            </Grid>
+            <ctl:AutotuneStripView Grid.Row="1" x:Name="Strip" Margin="0,10"/>
+            <WrapPanel Grid.Row="2">
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0"><Border Width="12" Height="12" BorderThickness="2" BorderBrush="{DynamicResource Ok}"/><TextBlock Classes="dim" FontSize="12" Text="晶片（亮暗門檻管）"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0"><Border Width="12" Height="12" BorderThickness="2" BorderBrush="{DynamicResource Warn}"/><TextBlock Classes="dim" FontSize="12" Text="有疑慮 / 已修改"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0"><Border Width="12" Height="12" Background="#5A788090"/><TextBlock Classes="dim" FontSize="12" Text="IOI：前後緣、晶片間、外圍（不檢）"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0"><Border Width="12" Height="12" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource OvDark}"/><TextBlock Classes="dim" FontSize="12" Text="暗候選"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0"><Border Width="12" Height="12" CornerRadius="6" BorderThickness="2" BorderBrush="{DynamicResource OvBright}"/><TextBlock Classes="dim" FontSize="12" Text="亮候選"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,0"><Border Width="12" Height="12" BorderThickness="2" BorderBrush="{DynamicResource Pink}"/><TextBlock Classes="dim" FontSize="12" Text="選取中"/></StackPanel>
+            </WrapPanel>
+          </Grid>
+        </Border>
+
+        <ScrollViewer Grid.Column="2">
+          <StackPanel Spacing="14">
+            <Border Classes="card" Padding="14">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="cardHead" Text="{Binding ChipTitle}"/>
+                <StackPanel Spacing="10" IsEnabled="{Binding HasChip}">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock FontSize="14" Text="暗（越小越鬆）"/>
+                    <TextBlock Grid.Column="1" Classes="mono" FontSize="14" Text="{Binding DarkTh, StringFormat='{}{0:0.00}'}"/>
+                  </Grid>
+                  <Slider Minimum="0.30" Maximum="0.95" SmallChange="0.01" LargeChange="0.05" TickFrequency="0.01"
+                          IsSnapToTickEnabled="True" Value="{Binding DarkTh}" Foreground="{DynamicResource OvDark}"/>
+                  <ctl:AutotuneCurveView x:Name="CurveDark" Height="56"/>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock FontSize="14" Text="亮（越大越鬆）"/>
+                    <TextBlock Grid.Column="1" Classes="mono" FontSize="14" Text="{Binding BrightTh, StringFormat='{}{0:0.00}'}"/>
+                  </Grid>
+                  <Slider Minimum="1.05" Maximum="2.50" SmallChange="0.01" LargeChange="0.05" TickFrequency="0.01"
+                          IsSnapToTickEnabled="True" Value="{Binding BrightTh}" Foreground="{DynamicResource OvBright}"/>
+                  <ctl:AutotuneCurveView x:Name="CurveBright" Height="56"/>
+                  <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12,8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock FontSize="14" Text="這組門檻會抓到"/>
+                      <TextBlock Grid.Column="1" FontSize="14" FontWeight="Bold" Text="{Binding LiveCount}"/>
+                    </Grid>
+                  </Border>
+                  <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap"
+                             Text="曲線＝這顆晶片 AA 區檢出數隨門檻變化（對數軸）；黃線＝目前門檻，落在平台上才穩。"/>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Classes="primary" MinHeight="40" Content="用這組門檻" Command="{Binding UseThresholdsCommand}"/>
+                    <Button Classes="ghost" MinHeight="40" Content="回到自動值" Command="{Binding ResetChipCommand}"/>
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="14" IsEnabled="{Binding HasChip}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="cardHead" Text="晶片框（原圖像素）"/>
+                <Grid ColumnDefinitions="Auto,*,10,Auto,*" RowDefinitions="Auto,6,Auto">
+                  <TextBlock Text="左 X0" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
+                  <NumericUpDown Grid.Column="1" Value="{Binding ChipX0}" Increment="8" FormatString="0" Minimum="0" Maximum="100000"/>
+                  <TextBlock Grid.Column="3" Text="右 X1" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
+                  <NumericUpDown Grid.Column="4" Value="{Binding ChipX1}" Increment="8" FormatString="0" Minimum="0" Maximum="100000"/>
+                  <TextBlock Grid.Row="2" Text="上 Y0" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
+                  <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding ChipY0}" Increment="8" FormatString="0" Minimum="0" Maximum="1000000"/>
+                  <TextBlock Grid.Row="2" Grid.Column="3" Text="下 Y1" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
+                  <NumericUpDown Grid.Row="2" Grid.Column="4" Value="{Binding ChipY1}" Increment="8" FormatString="0" Minimum="0" Maximum="1000000"/>
+                </Grid>
+                <Button Classes="ghost" HorizontalAlignment="Left" Content="用這個框" Command="{Binding ApplyChipNumbersCommand}"/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="cardHead" Text="對位 Mark"/>
+                <TextBlock Classes="dim2" FontSize="13" TextWrapping="Wrap"
+                           Text="自動挑選（晶片角、標記等非週期區，附唯一性分數）開發中；目前沿用配方的對位設定。"/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="14">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="cardHead" Text="這台的點"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock FontSize="14" Text="候選（送標註）"/>
+                  <TextBlock Grid.Column="1" FontSize="14" FontWeight="Bold" Text="{Binding PointsText}"/>
+                </Grid>
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="dim" FontSize="13" Text="假點" Margin="0,0,10,0"/>
+                  <TextBlock Grid.Column="1" Classes="dim" FontSize="13" TextWrapping="Wrap" HorizontalAlignment="Right" Text="{Binding ArtifactText}"/>
+                </Grid>
+                <TextBlock FontSize="13" Foreground="{DynamicResource WarnTx}" TextWrapping="Wrap" Text="{Binding ReviewNote}"/>
+                <Button Classes="ghost" HorizontalAlignment="Left" Command="{Binding ToggleBypassCommand}"
+                        Content="這台改為略過 / 取消略過（不檢、回報上位）"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </Grid>
+    </Grid>
+
+    <!-- ═════════════════════════════ 套用與回報 ═════════════════════════════ -->
+    <ScrollViewer IsVisible="{Binding IsApply}">
+      <StackPanel Margin="18" Spacing="14">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="h1" Text="套用新配方"/>
+            <TextBlock Classes="dim" FontSize="13" Text="{Binding Subtitle, StringFormat='{}{0} ・ 舊版自動保留，可一鍵還原'}"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="ghost" Content="← 總覽" Command="{Binding ShowOverviewCommand}" VerticalAlignment="Center"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,16,380">
+          <Border Classes="card" Padding="16" VerticalAlignment="Top">
+            <StackPanel Spacing="8">
+              <TextBlock Classes="cardHead" Text="各台變更"/>
+              <Grid ColumnDefinitions="70,130,110,150,*" Margin="0,4">
+                <TextBlock Classes="dim" FontSize="13" Text="CCD"/>
+                <TextBlock Grid.Column="1" Classes="dim" FontSize="13" Text="狀態"/>
+                <TextBlock Grid.Column="2" Classes="dim" FontSize="13" Text="晶片 ROI"/>
+                <TextBlock Grid.Column="3" Classes="dim" FontSize="13" Text="門檻 暗 / 亮（中位）"/>
+                <TextBlock Grid.Column="4" Classes="dim" FontSize="13" Text="套用"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Ccds}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:AtCcdItem">
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,6">
+                      <Grid ColumnDefinitions="70,130,110,150,*">
+                        <TextBlock FontWeight="Bold" FontSize="14" Text="{Binding Id}"/>
+                        <TextBlock Grid.Column="1" FontSize="14" Foreground="{Binding Color}" Text="{Binding StateText}"/>
+                        <TextBlock Grid.Column="2" FontSize="14" Text="{Binding RoiText}"/>
+                        <TextBlock Grid.Column="3" FontSize="14" Classes="mono" Text="{Binding ThText}"/>
+                        <TextBlock Grid.Column="4" FontSize="14" Text="{Binding ApplyText}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Grid.Column="2" Spacing="14">
+            <Border Background="#3a1f1c" BorderBrush="#6b3029" BorderThickness="1" CornerRadius="12" Padding="16">
+              <StackPanel Spacing="8">
+                <TextBlock FontSize="16" FontWeight="Bold" Foreground="#f3a99d" Text="不檢的 CCD（回報上位）"/>
+                <TextBlock FontSize="20" FontWeight="Bold" Classes="mono" TextWrapping="Wrap" Text="{Binding BypassListText}"/>
+                <TextBlock FontSize="13" Foreground="#f3cfc8" TextWrapping="Wrap"
+                           Text="套用後，每片 CF_GET_RESULT 第 3 參數會帶這份清單，由上位決定放行或停線。修好硬體後重新自動調整即可移除。"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Padding="16">
+              <StackPanel Spacing="10">
+                <TextBlock Classes="cardHead" Text="確認"/>
+                <TextBlock FontSize="14" Text="{Binding ApplyCountText}"/>
+                <CheckBox IsChecked="{Binding KeepOldForRetry}" Content="重調／人員確認且沒修正的台先沿用舊配方（不勾 = 這些台也不檢）"/>
+                <CheckBox IsChecked="{Binding CloseSaveSourceAfterApply}" Content="存原圖：套用後自動關閉"/>
+                <Button Classes="primary" MinHeight="48" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
+                        FontSize="16" Content="套用到線上" Command="{Binding ApplyOnlineCommand}"/>
+                <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="{Binding ApplyMessage}"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Padding="16">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="cardHead" Text="版本"/>
+                <TextBlock Classes="dim2" FontSize="13" Text="（還沒有套用過）" IsVisible="{Binding !Versions.Count}"/>
+                <ItemsControl ItemsSource="{Binding Versions}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AtVersion">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                        <TextBlock FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}"/>
+                        <Button Grid.Column="1" Classes="ghost" Content="還原"
+                                Command="{ReflectionBinding #Root.DataContext.RestoreCommand}" CommandParameter="{Binding}"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </Panel>
+</UserControl>

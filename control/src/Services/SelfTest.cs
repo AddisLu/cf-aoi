@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -53,6 +55,7 @@ public static class SelfTest
                 case "workbench": return await WorkbenchTest();
                 case "speed":     return await SpeedTest();
                 case "agents":    return await AgentsTest(cfg);
+                case "autotune":  return await AutotuneTest();
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
@@ -547,6 +550,171 @@ public static class SelfTest
     // align/grab 刻意不綁 → 驗：LoadRecipe 接通(OK)、GetResult 回 path+count、CHECK/SET_ALIGN 回誠實失敗(ERR 非假 OK)、連線燈轉綠。
     // ---- 節點代理（商業化階段 2）：對 appsettings Agents 的**真實**代理做唯讀檢查（L3）----
     // STATUS（含服務清單/版本/校時）、LOGS、DIAG（tar.gz base64 可解）、白名單擋非法服務。不重啟任何東西。
+    // ── 自動調整頁（2026-12-04）：假節點代理 ×2 + 假 IP，走 開始 → 進度 → 結果 → 檢查修正 → 套用 → LOAD_RECIPE 帶 cam_recipes → 還原
+    private static async Task<int> AutotuneTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "✓" : "✗")} {what}"); if (!ok) fail++; }
+        const string xml = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<Recipe>\n  <DetectRoiList>\n    <DetectRoi>\n      <StartX>10</StartX>\n" +
+                           "      <StartY>20</StartY>\n      <EndX>300</EndX>\n      <EndY>400</EndY>\n      <DarkThreshold>0.9</DarkThreshold>\n" +
+                           "      <BrightThreshold>1.1</BrightThreshold>\n    </DetectRoi>\n  </DetectRoiList>\n  <DetectIoiList />\n</Recipe>\n";
+
+        // 假代理：記錄收到的命令；status 第一次 running、之後完成（附 summary）
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<JsonNode>();
+        (System.Net.Sockets.TcpListener l, int port) FakeAgent(string name, string[] mine, Dictionary<string, string> st)
+        {
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            int polls = 0;
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.Sockets.TcpClient c;
+                    try { c = await l.AcceptTcpClientAsync(); } catch { return; }
+                    using var cli = c;
+                    using var ns = cli.GetStream();
+                    var rd = new System.IO.StreamReader(ns, System.Text.Encoding.UTF8);
+                    var line = await rd.ReadLineAsync();
+                    if (line is null) continue;
+                    var req = JsonNode.Parse(line)!;
+                    var p = req["params"]!;
+                    p["_node"] = name;
+                    seen.Enqueue(p.DeepClone());
+                    var act = (string?)p["action"];
+                    JsonNode data = act switch
+                    {
+                        "start" => new JsonObject { ["run_id"] = "20261204_120000", ["running"] = true },
+                        "status" when Interlocked.Increment(ref polls) == 1 => new JsonObject
+                            { ["run_id"] = "20261204_120000", ["running"] = true, ["elapsed_s"] = 30.0, ["done_ccds"] = new JsonArray() },
+                        "status" => new JsonObject
+                        {
+                            ["run_id"] = "20261204_120000", ["running"] = false, ["elapsed_s"] = 150.0,
+                            ["done_ccds"] = new JsonArray(mine.Select(x => (JsonNode)x).ToArray()),
+                            ["summary"] = new JsonArray(mine.Select(x => (JsonNode)new JsonObject
+                            {
+                                ["ccd"] = x, ["status"] = st[x], ["why"] = st[x] == "BYPASS" ? "影像偏暗" : st[x] == "RETRY" ? "點數過多" : "",
+                                ["n_chips"] = st[x] == "BYPASS" ? 0 : 2, ["th_median"] = new JsonArray(0.92, 1.11), ["candidates"] = 3, ["fails"] = 1,
+                            }).ToArray()),
+                        },
+                        "detail" => JsonNode.Parse("""
+                            {"ccd":"IP02","width":8160,"height":155000,"slice_h":5000,
+                             "chips":[{"x0":100,"y0":200,"x1":4000,"y1":70000,"flags":[]},{"x0":4100,"y0":200,"x1":8000,"y1":70000,"flags":["鬆"]}],
+                             "ioi":[{"x0":0,"y0":0,"x1":8160,"y1":190}],
+                             "th":[{"dark":0.92,"bright":1.10},{"dark":0.69,"bright":1.13}],
+                             "curve_dark":[[0.92,[40,500]],[0.80,[10,60]],[0.75,[3,4]],[0.70,[3,3]]],
+                             "curve_bright":[[1.10,[5,9]],[1.20,[1,1]]],
+                             "candidates":[{"slice":3,"x":500,"y":100,"type":"PointDark"}],
+                             "artifacts":[{"slice":0,"x":10,"y":10,"type":"PointBright","why":"seam"}],
+                             "artifact_counts":{"seam":1}}
+                            """)!,
+                        "preview" => new JsonObject { ["scale_x"] = 18.0, ["scale_y"] = 18.0, ["width"] = 4, ["height"] = 4, ["jpg_base64"] = "AAAA" },
+                        "recipe" => new JsonObject { ["ccd"] = (string?)p["ccd"], ["xml"] = xml, ["edited"] = p["edits"] is not null },
+                        "stop" => new JsonObject { ["running"] = false },
+                        _ => new JsonObject(),
+                    };
+                    var resp = new JsonObject { ["seq"] = (int?)req["seq"] ?? 0, ["status"] = "OK", ["data"] = data };
+                    await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp.ToJsonString() + "\n"));
+                }
+            });
+            return (l, ((System.Net.IPEndPoint)l.LocalEndpoint).Port);
+        }
+        var st = new Dictionary<string, string> { ["IP01"] = "OK", ["IP02"] = "RETRY", ["IP03"] = "BYPASS", ["IP04"] = "OK" };
+        var (la, pa) = FakeAgent("A", new[] { "IP01", "IP02" }, st);
+        var (lb, pb) = FakeAgent("B", new[] { "IP03", "IP04" }, st);
+
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cfaoi_at_" + Guid.NewGuid().ToString("N")[..8]);
+        System.IO.Directory.CreateDirectory(tmp);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(tmp, "appsettings.json"), "{}");   // 不改正式 appsettings
+        var svc = AppServices.Build();
+        svc.Config.Paths.RecipeDir = System.IO.Path.Combine(tmp, "recipes");
+        svc.Config.Grab.BypassCcds = new List<int>();
+        svc.Config.ShareSetting.SaveSourceImage = true;
+        svc.RecipeStore.SelectedRecipe = "AT_TEST";
+        var vm = new ViewModels.AutotuneViewModel(svc, new[] { ("A", new Controllers.AgentClient("127.0.0.1", pa)),
+                                                             ("B", new Controllers.AgentClient("127.0.0.1", pb)) }, 4)
+        { GlassDir = "~/Addis/test image/T550QVN10_TGT_G", ConfigBasePath = tmp };
+
+        Console.WriteLine("autotune：開始一輪");
+        await vm.StartRoundAsync(null);
+        var starts = seen.Where(p => (string?)p["action"] == "start").ToList();
+        Check(starts.Count == 2, "兩台節點都收到 start");
+        Check(starts.Any(p => (string?)p["_node"] == "A" && string.Join(",", p["ccds"]!.AsArray().Select(x => (string?)x)) == "IP01,IP02")
+              && starts.Any(p => (string?)p["_node"] == "B" && string.Join(",", p["ccds"]!.AsArray().Select(x => (string?)x)) == "IP03,IP04"),
+              "CCD 平分：A=IP01,IP02、B=IP03,IP04");
+        Check(vm.Running, "Running = true");
+        await vm.PollAsync();
+        Check(vm.Running && vm.Ccds.All(c => c.State == AtState.Running), "第一次查詢：全部調整中");
+        await vm.PollAsync();
+        Check(!vm.Running, "第二次查詢：本輪結束");
+        Check(vm.CountOk == 2 && vm.CountAttention == 1 && vm.CountBypass == 1, $"可用 2 / 要人看 1 / 略過 1（實得 {vm.CountOk}/{vm.CountAttention}/{vm.CountBypass}）");
+        Check(vm.Notes.Any(n => n.Text.Contains("IP03") && n.IsBad), "需要注意：IP03 略過（紅）");
+
+        Console.WriteLine("autotune：檢查修正 IP02");
+        var ip02 = vm.Ccds[1];
+        vm.Selected = ip02;
+        await vm.LoadReviewAsync(ip02);
+        Check(vm.Detail is { Chips.Count: 2 }, "detail：2 顆晶片");
+        Check(vm.Detail?.Candidates.FirstOrDefault()?.Y == 3 * 5000 + 100, "候選整條 y = slice×slice_h + y");
+        vm.SelectChip(1);
+        Check(Math.Abs(vm.DarkTh - 0.69) < 1e-6, "選晶片 1：帶出自動暗門檻 0.69");
+        vm.DarkTh = 0.75;
+        Check(vm.LiveCount.StartsWith("暗 4"), $"拉到 0.75 → 即時檢出數（{vm.LiveCount}）");
+        vm.UseThresholdsCommand.Execute(null);
+        vm.EditChipBox(0, new AtChip { X0 = 120, Y0 = 200, X1 = 3980, Y1 = 69000 });
+        Check(ip02.HasEdits && ip02.WillApply, "IP02 重調但已人工修正 → 會套用");
+        Check(vm.Ccds[2].WillBypass && !vm.Ccds[2].WillApply, "IP03 略過 → 不套用、不檢");
+
+        Console.WriteLine("autotune：套用");
+        await vm.ApplyOnlineAsync();
+        var recs = seen.Where(p => (string?)p["action"] == "recipe").ToList();
+        Check(recs.Count == 3, $"要 3 台配方（IP01、IP02、IP04；實得 {recs.Count}）");
+        var r02 = recs.FirstOrDefault(p => (string?)p["ccd"] == "IP02");
+        Check(r02?["edits"]?["th"]?[1]?["dark"]?.GetValue<double>() == 0.75 && r02?["edits"]?["th"]?[0] is null,
+              "IP02 edits：晶片 1 暗 0.75、晶片 0 門檻沿用（null）");
+        Check(r02?["edits"]?["chips"]?[0]?["x0"]?.GetValue<int>() == 120, "IP02 edits：晶片 0 框 x0=120");
+        var cams = svc.Recipes.LoadCamRecipeXmls("AT_TEST");
+        Check(cams.Keys.OrderBy(x => x).SequenceEqual(new[] { 1, 2, 4 }), $"每台配方檔：IP01/IP02/IP04（實得 {string.Join(",", cams.Keys)}）");
+        Check(svc.Config.Grab.BypassCcds.SequenceEqual(new[] { 3 }), "略過清單 = [3]");
+        var saved = JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(tmp, "appsettings.json")));
+        Check(saved?["Grab"]?["BypassCcds"]?.ToJsonString() == "[3]", "appsettings Grab.BypassCcds = [3]");
+        Check(!svc.Config.ShareSetting.SaveSourceImage, "存原圖：套用後關閉");
+        Check(vm.Versions.Count == 1, "版本：備份 1 份");
+
+        // LOAD_RECIPE 帶 cam_recipes（假 IP 收參數）
+        var ipL = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        ipL.Start();
+        JsonNode? got = null;
+        _ = Task.Run(async () =>
+        {
+            using var cli = await ipL.AcceptTcpClientAsync();
+            using var ns = cli.GetStream();
+            var rd = new System.IO.StreamReader(ns, System.Text.Encoding.UTF8);
+            while (await rd.ReadLineAsync() is { } line && line.Length > 0)
+            {
+                var req = JsonNode.Parse(line)!;
+                if ((string?)req["cmd"] == "LOAD_RECIPE") got = req["params"];
+                await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes($"{{\"seq\":{(int?)req["seq"] ?? 0},\"status\":\"OK\"}}\n"));
+            }
+        });
+        await svc.Connection.Ip.ConnectAsync("127.0.0.1", ((System.Net.IPEndPoint)ipL.LocalEndpoint).Port);
+        await svc.Connection.Ip.LoadRecipeAsync("AT_TEST", "P1", xml, bypassCams: svc.Config.Grab.BypassCcds,
+                                                camRecipes: svc.Recipes.LoadCamRecipeXmls("AT_TEST"));
+        Check(got?["cam_recipes"] is JsonObject cr && cr.Count == 3 && ((string?)cr["2"])!.Contains("<DetectRoiList>"),
+              "LOAD_RECIPE cam_recipes 3 台（key = camId）");
+        Check(got?["bypass_cams"]?.ToJsonString() == "[3]", "LOAD_RECIPE bypass_cams [3]");
+
+        Console.WriteLine("autotune：還原");
+        vm.RestoreCommand.Execute(vm.Versions.Last());
+        Check(svc.Recipes.LoadCamRecipeXmls("AT_TEST").Count == 0, "還原到套用前：每台配方檔清空");
+        Check(svc.Config.Grab.BypassCcds.Count == 0, "還原到套用前：略過清單清空");
+
+        la.Stop(); lb.Stop(); ipL.Stop();
+        try { System.IO.Directory.Delete(tmp, true); } catch { }
+        Console.WriteLine(fail == 0 ? "autotune ✓ 全部通過" : $"autotune ✗ {fail} 項失敗");
+        return fail == 0 ? 0 : 1;
+    }
+
     private static async Task<int> AgentsTest(SystemConfigModel cfg)
     {
         if (cfg.Agents.Count == 0) { Console.WriteLine("  appsettings 沒有 Agents"); return 1; }
