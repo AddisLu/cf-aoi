@@ -32,6 +32,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <cstring>
 #include <vector>
 #include <sys/sysinfo.h>
 #include <sys/socket.h>
@@ -350,6 +351,12 @@ int best_shift(const cv::Mat& sub, int axis, bool from_end, int nominal, int L) 
 // 實測 T550：晶片邊補了 → 1,845 顆假亮點（邊緣格子與內部 pattern 不同）；CCD 左右補了 → 0。
 // 補的值 = 往內平移 shift 的像素（≈ 3 pitch，自動對齊）；先補左右（中段列），再補上下（含左右 → 四角也有值）。
 struct Pad { int l = 0, r = 0, t = 0, b = 0; };
+// 計時（CFAOI_PROF=1）：每張 process_image 印各段 ms；未設時只多一次 bool 判斷。
+struct ProfAcc { double pad=0, s1gpu=0, s1cpu=0, mos=0, vgpu=0, vcpu=0, unpad=0, post=0; long cand=0, s1n=0; int zones=0; std::string shifts; };
+static ProfAcc g_prof;
+static const bool g_prof_on = std::getenv("CFAOI_PROF") != nullptr;
+static inline double prof_ms(std::chrono::steady_clock::time_point a) {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); }
 
 cv::Mat periodic_pad(const cv::Mat& sub, const Pad& p, int sl, int sr, int st, int sb) {
     const int W = sub.cols, H = sub.rows;
@@ -597,7 +604,78 @@ void row_normalize(cv::Mat& img, int pitch_y) {
 // 與 GPU blob 統計（kernelFusedFlattenBlobStats + kernelSparseCollectDefects）相同規則的 CPU 版：
 // 同極 8 連通；過濾 大小 1..300、長寬比 / 密度；center = Σx / 個數（float）、avg_brightness = Σ灰階 / 個數、
 // label = 該 blob 最小像素索引（= GPU CCL 的 root）；依 canonical key 排序。沒有 MAX_DEFECTS / 雜湊上限 → 決定性。
-std::vector<DefectInfo> cpu_blobs(const std::vector<uint8_t>& mask, const cv::Mat& img) {
+// ── 稀疏 8 連通（同極）：mask 非零像素少時不必整張 connectedComponents（每次要配 W×H×4 bytes 標籤圖、掃全圖兩遍）。
+// 依列掃描收集該極像素（列內 x 遞增），以「上一列 / 本列左鄰」union-find 合併；每個連通元件的統計
+// （像素數、外接框、Σx、Σy、Σ灰階、最小像素索引）與 connectedComponentsWithStats + 逐像素累加完全相同。
+// 回傳 false = 像素太多（> max_px），呼叫端改走整張 CCL（行為與舊版相同）。
+struct SparseComp { int count = 0, x0 = 0, y0 = 0, x1 = 0, y1 = 0, first = -1; long long sx = 0, sy = 0, sb = 0; };
+// 一次掃描收集兩極像素（mask 幾乎全 0 → 每次看 8 bytes，整段 0 直接跳過）。超過 max_px 回 false。
+struct SparsePix { std::vector<int> xs[2], row_start[2]; };   // [0] = 255（亮）、[1] = 128（暗）
+static bool sparse_collect(const uint8_t* m, int W, int H, size_t max_px, SparsePix& sp) {
+    for (int p = 0; p < 2; ++p) { sp.xs[p].clear(); sp.row_start[p].assign(H + 1, 0); }
+    size_t total = 0;
+    for (int y = 0; y < H; ++y) {
+        sp.row_start[0][y] = (int)sp.xs[0].size(); sp.row_start[1][y] = (int)sp.xs[1].size();
+        const uint8_t* r = m + (size_t)y * W;
+        int x = 0;
+        for (; x + 8 <= W; x += 8) {
+            uint64_t w; std::memcpy(&w, r + x, 8);
+            if (!w) continue;
+            for (int k = 0; k < 8; ++k) {
+                const uint8_t b = r[x + k];
+                if (b == 255) sp.xs[0].push_back(x + k); else if (b == 128) sp.xs[1].push_back(x + k); else continue;
+                if (++total > max_px) return false;
+            }
+        }
+        for (; x < W; ++x) {
+            const uint8_t b = r[x];
+            if (b == 255) sp.xs[0].push_back(x); else if (b == 128) sp.xs[1].push_back(x); else continue;
+            if (++total > max_px) return false;
+        }
+    }
+    sp.row_start[0][H] = (int)sp.xs[0].size(); sp.row_start[1][H] = (int)sp.xs[1].size();
+    return true;
+}
+static void sparse_components(const std::vector<int>& xs, const std::vector<int>& row_start, int W, int H,
+                              const cv::Mat* img, std::vector<SparseComp>& comps) {
+    const int n = (int)xs.size();
+    std::vector<int> par(n);
+    for (int i = 0; i < n; ++i) par[i] = i;
+    auto find = [&](int a) { while (par[a] != a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    auto unite = [&](int a, int b) { a = find(a); b = find(b); if (a != b) { if (a < b) par[b] = a; else par[a] = b; } };
+    for (int y = 0; y < H; ++y) {
+        const int b0 = row_start[y], b1 = row_start[y + 1];
+        if (b0 == b1) continue;
+        for (int i = b0 + 1; i < b1; ++i) if (xs[i] == xs[i - 1] + 1) unite(i, i - 1);   // 本列左鄰
+        if (y == 0) continue;
+        const int a0 = row_start[y - 1], a1 = row_start[y];
+        int j = a0;
+        for (int i = b0; i < b1 && j < a1; ++i) {                                        // 上一列 x-1..x+1
+            while (j < a1 && xs[j] < xs[i] - 1) ++j;
+            for (int k = j; k < a1 && xs[k] <= xs[i] + 1; ++k) unite(i, k);
+        }
+    }
+    std::vector<int> cid(n, -1);
+    comps.clear();
+    for (int y = 0; y < H; ++y) {
+        const uint8_t* ir = img ? img->ptr<uint8_t>(y) : nullptr;
+        for (int i = row_start[y]; i < row_start[y + 1]; ++i) {
+            const int root = find(i);
+            int& c = cid[root];
+            if (c < 0) { c = (int)comps.size(); comps.push_back({}); comps.back().first = y * W + xs[i];
+                         comps.back().x0 = comps.back().x1 = xs[i]; comps.back().y0 = comps.back().y1 = y; }
+            SparseComp& s = comps[c];
+            const int x = xs[i];
+            ++s.count; s.sx += x; s.sy += y; if (ir) s.sb += ir[x];
+            if (x < s.x0) s.x0 = x; if (x > s.x1) s.x1 = x; s.y1 = y;      // 依列遞增掃描：y0 = 第一個像素的列
+        }
+    }
+}
+static size_t sparse_max_px(int W, int H) { return std::max<size_t>(200000, (size_t)W * H / 50); }   // >2% 像素 → 整張 CCL
+static const bool g_sparse_off = std::getenv("CFAOI_SPARSE_CCL") && std::string(std::getenv("CFAOI_SPARSE_CCL")) == "0";
+static const bool g_sparse_cmp = std::getenv("CFAOI_SPARSE_COMPARE") != nullptr;   // 稀疏 vs 整張 逐筆比對（驗證用）
+
+static std::vector<DefectInfo> cpu_blobs_dense(const std::vector<uint8_t>& mask, const cv::Mat& img) {
     const int W = img.cols, H = img.rows;
     const cv::Mat m(H, W, CV_8UC1, const_cast<uint8_t*>(mask.data()));
     std::vector<DefectInfo> out;
@@ -645,6 +723,61 @@ std::vector<DefectInfo> cpu_blobs(const std::vector<uint8_t>& mask, const cv::Ma
     return out;
 }
 
+static bool blob_shape_ok(int count, int bw, int bh) {
+    if (count < 1 || count > 300) return false;
+    const float aspect = bh > 0 ? (float)bw / (float)bh : 999.0f;
+    const float density = (float)count / (float)(bw * bh);
+    return !((aspect > 5.0f && density < 0.3f) || (aspect < (1.0f / 5.0f) && density < 0.3f) ||
+             aspect > 8.0f || aspect < 0.125f);
+}
+static void sort_canonical(std::vector<DefectInfo>& out) {
+    std::sort(out.begin(), out.end(), [](const DefectInfo& a, const DefectInfo& b) {
+        if (a.label != b.label) return a.label < b.label;
+        if (a.center_y != b.center_y) return a.center_y < b.center_y;
+        if (a.center_x != b.center_x) return a.center_x < b.center_x;
+        return a.size < b.size;
+    });
+}
+// 與 cpu_blobs_dense 輸出逐欄位相同（同規則、同排序）；像素太多時直接回 dense。
+std::vector<DefectInfo> cpu_blobs(const std::vector<uint8_t>& mask, const cv::Mat& img) {
+    const int W = img.cols, H = img.rows;
+    if (g_sparse_off) return cpu_blobs_dense(mask, img);
+    std::vector<DefectInfo> out;
+    std::vector<SparseComp> comps;
+    thread_local SparsePix sp;
+    if (!sparse_collect(mask.data(), W, H, sparse_max_px(W, H), sp)) return cpu_blobs_dense(mask, img);
+    for (const int v : {255, 128}) {
+        const int p = v == 255 ? 0 : 1;
+        sparse_components(sp.xs[p], sp.row_start[p], W, H, &img, comps);
+        for (const auto& c : comps) {
+            const int bw = c.x1 - c.x0 + 1, bh = c.y1 - c.y0 + 1;
+            if (!blob_shape_ok(c.count, bw, bh)) continue;
+            DefectInfo d{};
+            d.label = c.first;
+            d.center_x = (float)c.sx / (float)c.count;
+            d.center_y = (float)c.sy / (float)c.count;
+            d.size = c.count;
+            d.avg_brightness = (float)c.sb / (float)c.count;
+            d.min_x = c.x0; d.max_x = c.x1; d.min_y = c.y0; d.max_y = c.y1;
+            d.is_bright = v == 255 ? 1 : 0;
+            out.push_back(d);
+        }
+    }
+    sort_canonical(out);
+    if (g_sparse_cmp) {
+        const auto ref = cpu_blobs_dense(mask, img);
+        bool same = ref.size() == out.size();
+        for (size_t i = 0; same && i < out.size(); ++i) {
+            const auto &a = out[i], &b = ref[i];
+            same = a.label == b.label && a.center_x == b.center_x && a.center_y == b.center_y && a.size == b.size &&
+                   a.avg_brightness == b.avg_brightness && a.min_x == b.min_x && a.max_x == b.max_x &&
+                   a.min_y == b.min_y && a.max_y == b.max_y && a.is_bright == b.is_bright;
+        }
+        std::cout << "[SparseCompare] blobs " << (same ? "same" : "DIFF") << " sparse=" << out.size() << " dense=" << ref.size() << "\n";
+    }
+    return out;
+}
+
 // 兩段式第一段：GPU 只做偵測（mask），連通統計一律在 CPU（cpu_blobs，同規則、無上限、無雜湊碰撞）。
 // 為何不用 GPU blob 統計：第一段放鬆門檻時每 zone 上千～上萬候選——
 //   ① 撞 MAX_DEFECTS(10000) 時留下哪些取決於執行緒競爭（spark-03：TGT_PS slice 8–15 --verify-deterministic 失敗）；
@@ -662,9 +795,13 @@ DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneC
     DetectionResult dr;
     if (compare) dr = pipe.process_frame(img.data, img.cols, img.rows, zc);
     std::vector<uint8_t> mask;
+    auto _p0 = std::chrono::steady_clock::now();
     const double ms = pipe.detect_mask(img.data, img.cols, img.rows, zc, mask);
+    if (g_prof_on) g_prof.s1gpu += prof_ms(_p0);
     if (g.owns_lock()) g.unlock();
+    auto _p1 = std::chrono::steady_clock::now();
     std::vector<DefectInfo> cpu = cpu_blobs(mask, img);
+    if (g_prof_on) { g_prof.s1cpu += prof_ms(_p1); g_prof.s1n += (long)cpu.size(); }
     if (compare) {
         bool same = cpu.size() == dr.defects.size();
         for (size_t i = 0; same && i < cpu.size(); ++i) {
@@ -691,7 +828,7 @@ DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneC
 // 任一通過的 blob，其外接框內任一點落在某候選格子核心 ±c、且同極 → 該候選保留。
 // 為何不用 GPU blob 統計：拼圖在門檻鬆時 blob 可上萬，超過 MAX_DEFECTS(10000) / MAX_UNIQUE_LABELS(65536)
 // 或 label 雜湊碰撞時，留下哪些取決於執行緒競爭 → 同一輸入兩次結果不同（2026-12-04 spark-03 實測 5 vs 3 顆）。
-std::vector<char> cascade_vote_ok(const std::vector<uint8_t>& mask, int W, int H, const std::vector<DefectInfo>& cand,
+static std::vector<char> cascade_vote_ok_dense(const std::vector<uint8_t>& mask, int W, int H, const std::vector<DefectInfo>& cand,
                                   int pw, int ph, int cols, int c) {
     std::vector<char> ok(cand.size(), 0);
     const cv::Mat m(H, W, CV_8UC1, const_cast<uint8_t*>(mask.data()));
@@ -721,6 +858,36 @@ std::vector<char> cascade_vote_ok(const std::vector<uint8_t>& mask, int W, int H
     return ok;
 }
 
+// 稀疏版：與 cascade_vote_ok_dense 相同判定（blob 過濾後，外接框內任一點落在同極候選核心 ±c）。
+std::vector<char> cascade_vote_ok(const std::vector<uint8_t>& mask, int W, int H, const std::vector<DefectInfo>& cand,
+                                  int pw, int ph, int cols, int c) {
+    if (g_sparse_off) return cascade_vote_ok_dense(mask, W, H, cand, pw, ph, cols, c);
+    std::vector<char> ok(cand.size(), 0);
+    std::vector<SparseComp> comps;
+    thread_local SparsePix sp;
+    if (!sparse_collect(mask.data(), W, H, sparse_max_px(W, H), sp)) return cascade_vote_ok_dense(mask, W, H, cand, pw, ph, cols, c);
+    for (const int v : {255, 128}) {
+        sparse_components(sp.xs[v == 255 ? 0 : 1], sp.row_start[v == 255 ? 0 : 1], W, H, nullptr, comps);
+        const int is_b = v == 255 ? 1 : 0;
+        for (const auto& s : comps) {
+            const int x0 = s.x0, y0 = s.y0, bw = s.x1 - s.x0 + 1, bh = s.y1 - s.y0 + 1;
+            if (!blob_shape_ok(s.count, bw, bh)) continue;
+            for (int yy = y0; yy < y0 + bh; ++yy)
+                for (int xx = x0; xx < x0 + bw; ++xx) {
+                    const int col = xx / pw, row = yy / ph;
+                    const size_t i = (size_t)row * cols + col;
+                    if (col >= cols || i >= cand.size() || cand[i].is_bright != is_b) continue;
+                    if (std::abs(xx - (col * pw + pw / 2)) <= c && std::abs(yy - (row * ph + ph / 2)) <= c) ok[i] = 1;
+                }
+        }
+    }
+    if (g_sparse_cmp) {
+        const auto ref = cascade_vote_ok_dense(mask, W, H, cand, pw, ph, cols, c);
+        std::cout << "[SparseCompare] vote " << (ref == ok ? "same" : "DIFF") << " n=" << ok.size() << "\n";
+    }
+    return ok;
+}
+
 // 兩段式第二段：dr 內「要確認」的那一極（亮 and/or 暗）的缺陷 = 第一段 DIV 用放鬆門檻抓的候選
 // → 每顆切 (2·(mx+c)) × (2·(my+c)) 小塊拼成拼圖 → DIV 投票（mode 2）跑一次 → 拼圖裡核心 ±c 內有同極票的候選才留下。
 // 不確認的那一極原樣保留。小塊邊界 = 投票 kernel 死區（pitch×PitchTime + search + 1）+ 3×3 SAD 多 1。
@@ -732,6 +899,8 @@ double cascade_verify(GpuPipeline& pipe, DetectionResult& dr, const cv::Mat& img
     for (const auto& d : dr.defects)
         ((d.is_bright ? bth > 0 : dth > 0) ? cand : keep).push_back(d);
     if (cand.empty()) return 0.0;
+    if (g_prof_on) g_prof.cand += (long)cand.size();
+    auto _pm = std::chrono::steady_clock::now();
     const int c = 6;
     const int mx = zc.pitch_x * g_cascade_pt + zc.search_range_x + 2, my = zc.pitch_y * g_cascade_pt + zc.search_range_y + 2;
     const int pw = 2 * (mx + c), ph = 2 * (my + c);
@@ -750,8 +919,13 @@ double cascade_verify(GpuPipeline& pipe, DetectionResult& dr, const cv::Mat& img
     z2.BTH = bth > 0 ? bth : 9.0f; z2.DTH = dth > 0 ? dth : 0.01f;
     z2.width = mosaic.cols; z2.height = mosaic.rows;
     std::vector<uint8_t> vmask;
+    if (g_prof_on) g_prof.mos += prof_ms(_pm);
+    auto _pv = std::chrono::steady_clock::now();
     const double vote_ms = pipe.detect_mask(mosaic.data, mosaic.cols, mosaic.rows, z2, vmask);
+    if (g_prof_on) g_prof.vgpu += prof_ms(_pv);
+    auto _pc = std::chrono::steady_clock::now();
     const std::vector<char> ok = cascade_vote_ok(vmask, mosaic.cols, mosaic.rows, cand, pw, ph, cols, c);
+    if (g_prof_on) g_prof.vcpu += prof_ms(_pc);
     for (size_t i = 0; i < cand.size(); ++i) if (ok[i]) keep.push_back(cand[i]);
     dr.defects.swap(keep);
     dr.num_defects = (int)dr.defects.size();
@@ -770,6 +944,8 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
                                const OpticalParams& optical = {},
                                int slice_index = 0) {
     InspectionResult agg;
+    if (g_prof_on) g_prof = ProfAcc{};
+    auto _ptot = std::chrono::steady_clock::now();
     agg.panel_id = panel_id;
     agg.image_width = gray.cols;
     agg.image_height = gray.rows;
@@ -787,13 +963,16 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         cv::Rect r = zone_rect(z, gray.cols, gray.rows, y_off);
         if (r.empty()) continue;                           // panel 座標：此 zone 不在本張
         cv::Mat sub = gray(r);
-        cv::Mat sub_cont = (sub.isContinuous() && !g_row_norm) ? sub : sub.clone();   // 正規化要改像素 → 複製
+        // 不連續的 zone（非全寬）先不複製：補邊會產生新的連續影像；沒補邊時才在下方複製（GPU 上傳需要連續）。
+        cv::Mat sub_cont = g_row_norm ? sub.clone() : sub;   // 正規化要改像素 → 複製
         if (g_row_norm) row_normalize(sub_cont, z.pitch_y);
 
         // 補邊：死區寬 = kernel margin（2×pitch + search），平移 3 pitch（見 periodic_pad）
         const int ef = zone_edge_fill(z);
         Pad pad;
         const int zw = sub_cont.cols, zh = sub_cont.rows;
+        auto _pp = std::chrono::steady_clock::now();
+        if (g_prof_on) g_prof.zones++;
         if (ef) {
             const int mx = 2 * z.pitch_x + z.fast_search_range, my = 2 * z.pitch_y + z.fast_search_range;
             Pad want;
@@ -806,9 +985,12 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             const int sr = best_shift(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8));
             const int st = best_shift(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8));
             const int sb = best_shift(sub_cont, 0, true,  3 * z.pitch_y, std::max(my, 8));
+            if (g_prof_on) g_prof.shifts += " z" + std::to_string(z.zone_index) + ":" + std::to_string(sl) + "/" + std::to_string(sr) + "/" + std::to_string(st) + "/" + std::to_string(sb);
             cv::Mat padded = periodic_pad(sub_cont, want, sl, sr, st, sb);
             if (!padded.empty()) { pad = want; sub_cont = padded; }
         }
+        if (!sub_cont.isContinuous()) sub_cont = sub_cont.clone();
+        if (g_prof_on) g_prof.pad += prof_ms(_pp);
 
         ZoneConfig zc = z;  // 帶入實際影像尺寸
         zc.width = sub_cont.cols;
@@ -826,7 +1008,9 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
                                      : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
         if (cascade) dr.process_time_ms += cascade_verify(pipe, dr, sub_cont, zc, vb, vd);
         const bool padded = pad.l || pad.r || pad.t || pad.b;
+        auto _pu = std::chrono::steady_clock::now();
         if (padded) unpad_result(dr, pad, zone_edge_guard(z), zw, zh);
+        if (g_prof_on) g_prof.unpad += prof_ms(_pu);
 
         if (verify) {
             DetectionResult dr2 = cascade ? stage1_detect(pipe, sub_cont, zc)
@@ -885,6 +1069,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
     }
     if (flood_zone >= 0 || pre_filter_total >= kDefectCap)
         record_defect_flood(panel_id, flood_zone, flood_zone_n, pre_filter_total);
+    if (g_prof_on) { std::printf("[PROF] %s zones=%d s1n=%ld cand=%ld total=%.2f pad=%.2f s1gpu=%.2f s1cpu=%.2f mos=%.2f vgpu=%.2f vcpu=%.2f unpad=%.2f shifts=%s\n", panel_id.c_str(), g_prof.zones, g_prof.s1n, g_prof.cand, prof_ms(_ptot), g_prof.pad, g_prof.s1gpu, g_prof.s1cpu, g_prof.mos, g_prof.vgpu, g_prof.vcpu, g_prof.unpad, g_prof.shifts.c_str()); std::fflush(stdout); }
     return agg;
 }
 
