@@ -32,6 +32,9 @@ except ImportError:  # pragma: no cover
 
 DARK_ABS = 15        # 玻璃亮度中位數低於此值 = 偏暗，不調參（T550 正常 CCD 55–75、IP06 9.1、IP08 24.6）
 DARK_REL = 0.5       # 低於全片中位數 × 此值 = 偏暗（相對其他 CCD）
+FLOOR_DEV_DARK = 0.20    # 暗底線比全片中位數低超過此值 = 影像異常（IP21：0.207 vs 0.72）
+FLOOR_DEV_BRIGHT = 0.30  # 亮底線比全片中位數高超過此值 = 影像異常（IP21：1.622 vs 1.22）
+CAND_MAX = 50            # 一台 CCD 候選超過此數 = 平台法壓不住（正常台 0–10；IP21 531）
 
 
 def count(ip, r, pi, search, th, strip, out, extra):
@@ -41,8 +44,87 @@ def count(ip, r, pi, search, th, strip, out, extra):
     return V.collect(res), log
 
 
-def per_chip(defs, chips, h):
+# ── 依位置分類（2026-12-04 Addis：位置在 ROI 邊緣 → 邊緣設定問題；在 AA 區內 → 亮暗門檻問題）──
+SEAM_G = 24          # 換張接縫：slice 上下各這麼多列內 = 接縫類（IP 補邊 guard 16 之外仍常見假點，實測 y=16）
+EDGE_PITCH = 2       # 晶片內側邊（非影像邊）往內 EDGE_PITCH 個 pitch 內 = ROI 邊緣類
+CLUSTER_N, CLUSTER_PITCH = 4, 3   # 同張同極 CLUSTER_PITCH 個 pitch 內 ≥ CLUSTER_N 顆 = 成串（髒污/刮傷/角落效應）→ 只算 1 顆
+CLUSTER_WARN = 20    # 一台成串 / 直線假點 ≥ 此數 → 可用但告警（實測 T550 TGT_G IP17：57 顆）
+LINE_TOL = 3         # 同極、同一欄 / 同一列（±LINE_TOL px）≥ CLUSTER_N 顆 = 直線（欄 / 列效應），不限距離
+AA_ONLY = True       # 掃門檻時只用 AA 區（內部）候選計數：邊緣類不會把整顆晶片的門檻拖鬆，也讓平台更快出現
+
+
+def where(d, chips, h, W, H, px, py):
+    """一顆候選的位置類別：'seam' / 'edge:<晶片>:<邊>' / 'aa:<晶片>' / 'out'。"""
+    Y = d['slice'] * h + d['y']
+    if d['y'] < SEAM_G or d['y'] >= h - SEAM_G:
+        return 'seam'
+    if d['x'] < EDGE_PITCH * px or d['x'] >= W - EDGE_PITCH * px:
+        return 'imgedge'                                 # 影像左右邊（補邊區附近，實測 T550 IP15 x=29/31 一對亮點）
+    for i, c in enumerate(chips):
+        if c['y0'] <= Y < c['y1'] and c['x0'] <= d['x'] < c['x1']:
+            bx, by = EDGE_PITCH * px, EDGE_PITCH * py
+            for side, dist, inner in (('L', d['x'] - c['x0'], c['x0'] > 0), ('R', c['x1'] - 1 - d['x'], c['x1'] < W),
+                                      ('T', Y - c['y0'], c['y0'] > 0), ('B', c['y1'] - 1 - Y, c['y1'] < H)):
+                if inner and dist < (bx if side in 'LR' else by):
+                    return f'edge:{i}:{side}'
+            return f'aa:{i}'
+    return 'out'
+
+
+def classify(defs, r, px, py):
+    """每顆候選加 'where'（位置）與 'cluster'（成串時 = 群組代表的索引）。不改動原 list 的內容以外的東西。"""
+    h, W, H, chips = r['slice_h'], r['width'], r['height'], r['chips']
+    for d in defs:
+        d['where'] = where(d, chips, h, W, H, px, py)
+        d.pop('cluster', None)
+    by = {}
+    for k, d in enumerate(defs):
+        by.setdefault((d['slice'], d['type']), []).append(k)
+    # 直線：同極、同一欄（x ±LINE_TOL）或同一列（panel Y ±LINE_TOL）≥ CLUSTER_N 顆，不限距離、可跨張
+    # （實測 T550 TGT_G：IP01 #29 x≈3671、IP09 #28–29 x≈2535 整欄成線 = 晶片角落 / 欄效應，不是點缺陷）
+    for axis in ('x', 'Y'):
+        grp = {}
+        for k, d in enumerate(defs):
+            v = d['x'] if axis == 'x' else d['slice'] * h + d['y']
+            grp.setdefault(d['type'], []).append((v, k))
+        for lst in grp.values():
+            lst.sort()
+            i = 0
+            while i < len(lst):
+                j = i
+                while j + 1 < len(lst) and lst[j + 1][0] - lst[i][0] <= LINE_TOL:
+                    j += 1
+                if j - i + 1 >= CLUSTER_N:
+                    ks = [lst[t][1] for t in range(i, j + 1)]
+                    for t in ks:
+                        defs[t]['cluster'] = min(ks + [defs[t].get('cluster', 10 ** 9)])
+                i = j + 1
+    rad = CLUSTER_PITCH * max(px, py)
+    for ks in by.values():
+        if len(ks) < CLUSTER_N:
+            continue
+        for k in ks:
+            near = [j for j in ks if abs(defs[j]['x'] - defs[k]['x']) <= rad and abs(defs[j]['y'] - defs[k]['y']) <= rad]
+            if len(near) >= CLUSTER_N:
+                for j in near:
+                    defs[j]['cluster'] = min(near + [defs[j].get('cluster', 10 ** 9)])
+    return defs
+
+
+def per_chip(defs, chips, h, r=None, pxy=None):
+    """每顆晶片的檢出數。AA_ONLY 且給了 r / pxy：只數 AA 區內的候選，成串的整串只算 1 顆。"""
     n = [0] * len(chips)
+    if AA_ONLY and r is not None:
+        seen = set()
+        for d in classify(defs, r, *pxy):
+            if not d['where'].startswith('aa:'):
+                continue
+            if 'cluster' in d:
+                if d['cluster'] in seen:
+                    continue
+                seen.add(d['cluster'])
+            n[int(d['where'][3:])] += 1
+        return n
     for d in defs:
         Y = d['slice'] * h + d['y']
         for i, c in enumerate(chips):
@@ -62,6 +144,7 @@ def budgets(chips, p):
 FLAT_MAX = 8        # 檢出數 ≤ 此值且連續 3 個門檻不變 = 平台（剩下的是真缺陷，不再往鬆壓）
 
 
+CTF = True          # 常駐服務時用先粗後細（--full-sweep = 舊的逐點掃完）
 SERVER = None       # (host, port)：cfaoi_ip --mode autotune-server（影像常駐、兩段式第一段快取）；None = 逐點啟動 IP
 
 
@@ -74,7 +157,34 @@ def sweep_points(polarity, start, stop, step):
     return pts
 
 
-def sweep_server(r, pi, search, strip, polarity, start, stop, step, p):
+def cascade_t1(base):
+    """第一段粗篩門檻：底線正常時用固定值（暗 0.70 / 亮 1.33）；底線明顯比固定值鬆（暗 < 0.65、亮 > 1.40）
+    才改成 暗 = 底線 − 0.02、亮 = 底線 + 0.09，讓粗篩門檻落在雜訊外。
+    T550 正常 CCD 底線 0.68–0.80 / 1.17–1.29 → 不變（與舊固定值相同，結果不變）；
+    T320 底線 ≈ 0.43 / 1.60 → 0.41 / 1.69——舊的固定 0.70 落在雜訊裡，第一段每 zone 上萬候選，
+    一台要 45 分鐘且撞 GPU 上限（2026-12-04 spark-02 實測）。"""
+    fd, fb = base['floor_dark'], base['floor_bright']
+    return (T1_DARK if fd >= 0.65 else round(fd - 0.02, 3), T1_BRIGHT if fb <= 1.40 else round(fb + 0.09, 3))
+
+
+T1_DARK, T1_BRIGHT = 0.70, 1.33
+ADAPTIVE_T1 = True   # False = 一律用 --ip-args 的固定值（舊行為）
+
+
+def with_t1(extra, t1):
+    """把 --cascade-dark / --cascade-bright 換成這台的值（其他參數不動）。"""
+    out, i = [], 0
+    while i < len(extra):
+        if extra[i] in ('--cascade-dark', '--cascade-bright') and i + 1 < len(extra):
+            out += [extra[i], str(t1[0] if extra[i] == '--cascade-dark' else t1[1])]
+            i += 2
+        else:
+            out.append(extra[i])
+            i += 1
+    return out
+
+
+def sweep_server(r, pi, search, strip, polarity, start, stop, step, p, extra=()):
     """同 sweep()，但一次把所有門檻送給常駐服務、邊收邊判斷平台，夠了就斷線（服務端隨即停掃）。"""
     import socket
     curve, h = [], r['slice_h']
@@ -83,6 +193,11 @@ def sweep_server(r, pi, search, strip, polarity, start, stop, step, p):
     th0 = {'dark': pts[0], 'bright': 9.0} if polarity == 'dark' else {'dark': 0.01, 'bright': pts[0]}
     req = {'cmd': 'sweep', 'dir': os.path.abspath(strip), 'recipe_xml': W.make_recipe(r['chips'], r['dummy'], pi, th0, search),
            'points': [[t, 9.0] if polarity == 'dark' else [0.01, t] for t in pts], 'check': CHECK}
+    ex = dict(zip(extra[::2], extra[1::2]))
+    if '--cascade-dark' in ex:
+        req['cascade_dark'] = float(ex['--cascade-dark'])
+    if '--cascade-bright' in ex:
+        req['cascade_bright'] = float(ex['--cascade-bright'])
     s = socket.create_connection(SERVER)
     f = s.makefile('rb')
     s.sendall((json.dumps(req) + '\n').encode())
@@ -99,7 +214,7 @@ def sweep_server(r, pi, search, strip, polarity, start, stop, step, p):
                 raise SystemExit(f'快取路徑和原本路徑結果不同：{strip} {polarity} t={pts[m["i"]]} {m.get("check")}')
             d = [{'slice': a[0], 'x': a[1], 'y': a[2], 'type': 'PointBright' if a[3] else 'PointDark', 'size': a[4], 'gl': a[5]}
                  for a in m['defects']]
-            curve.append((pts[m['i']], per_chip(d, r['chips'], h)))
+            curve.append((pts[m['i']], per_chip(d, r['chips'], h, r, pi)))
             if all(plateau(curve, i, bud[i], final=False)[1] for i in range(len(r['chips']))):
                 break
     finally:
@@ -108,7 +223,135 @@ def sweep_server(r, pi, search, strip, polarity, start, stop, step, p):
     return curve
 
 
+def _server_stream(req, pts, on_point):
+    """送一個 sweep 請求、逐點收結果；on_point(i, defects) 回 True = 夠了，斷線（服務端隨即停掃）。"""
+    import socket
+    s = socket.create_connection(SERVER)
+    f = s.makefile('rb')
+    s.sendall((json.dumps(req) + '\n').encode())
+    try:
+        for line in f:
+            m = json.loads(line)
+            if 'err' in m:
+                raise SystemExit(f'autotune-server 錯誤：{m["err"]}')
+            if m.get('done'):
+                return
+            if CHECK and m.get('check') != 'same':
+                raise SystemExit(f'快取路徑和原本路徑結果不同：{req["dir"]} t={pts[m["i"]]} {m.get("check")}')
+            d = [{'slice': a[0], 'x': a[1], 'y': a[2], 'type': 'PointBright' if a[3] else 'PointDark', 'size': a[4], 'gl': a[5]}
+                 for a in m['defects']]
+            if on_point(m['i'], d):
+                return
+    finally:
+        f.close()
+        s.close()
+
+
+COARSE = 4          # 先粗後細：粗掃每 COARSE 格（0.01 × 4 = 0.04）取一點
+MAX_POINTS = 30     # 每台每個極性最多算幾個門檻點；粗掃到上限還沒收斂 → 先停（「點位過多，未收斂」）
+DEADLINE = None     # 整輪的截止時間（time.time()）；過了就停，沒調完的 CCD 標「本輪時間到」
+
+
+def sweep_ctf(r, pi, search, strip, polarity, start, stop, p, extra):
+    """先粗後細的掃描（常駐服務）。門檻格點與舊版逐點完全相同（0.01）：
+    ① 粗掃（每 COARSE 格一點）到每顆晶片都有一個粗點的檢出數 ≤ max(配額, FLAT_MAX)（或點數上限 / 截止時間）。
+       平台的兩個條件（≤ 配額；≤ FLAT_MAX 且連 3 點不變）都要檢出數 ≤ FLAT_MAX，而檢出數隨門檻單調 →
+       最後一個 > 的粗點之前不可能有平台。
+    ② 細掃：從那之後逐格（已算過的粗點不重算），每顆晶片在自己的連續細曲線上用同一個 plateau() 判斷，
+       全部到平台就停。→ 與逐點掃完結果相同（模擬 2000 組驗證），點數約少一半以上。
+    回 (紀錄用曲線, 每顆晶片 [(門檻, 是否壓住)], 旗標 {'cap', 'timeout', 'points'})。"""
+    h, nchip = r['slice_h'], len(r['chips'])
+    bud = budgets(r['chips'], p)
+    lim = [max(b, FLAT_MAX) for b in bud]
+    fine = sweep_points(polarity, start, stop, 0.01)
+    th0 = {'dark': fine[0], 'bright': 9.0} if polarity == 'dark' else {'dark': 0.01, 'bright': fine[0]}
+    base_req = {'cmd': 'sweep', 'dir': os.path.abspath(strip), 'recipe_xml': W.make_recipe(r['chips'], r['dummy'], pi, th0, search),
+                'check': CHECK}
+    ex = dict(zip(extra[::2], extra[1::2]))
+    if '--cascade-dark' in ex:
+        base_req['cascade_dark'] = float(ex['--cascade-dark'])
+    if '--cascade-bright' in ex:
+        base_req['cascade_bright'] = float(ex['--cascade-bright'])
+    pt = lambda t: [t, 9.0] if polarity == 'dark' else [0.01, t]
+    got, flags = {}, {'cap': False, 'timeout': False}
+    def run(idx, enough):
+        pts = [fine[j] for j in idx]
+        def on_point(i, d):
+            got[idx[i]] = per_chip(d, r['chips'], h, r, pi)
+            if DEADLINE and time.time() > DEADLINE:
+                flags['timeout'] = True
+                return True
+            return enough()
+        if idx:
+            _server_stream(dict(base_req, points=[pt(t) for t in pts]), pts, on_point)
+    coarse = list(range(0, len(fine), COARSE))[:MAX_POINTS]
+    located = lambda: all(any(j in got and got[j][i] <= lim[i] for j in coarse) for i in range(nchip))
+    run(coarse, located)
+    if flags['timeout']:
+        return [(fine[j], got[j]) for j in sorted(got)], [(fine[0], False)] * nchip, dict(flags, points=len(got))
+    if not located():
+        flags['cap'] = len([j for j in coarse if j in got]) >= MAX_POINTS
+    lo = []
+    for i in range(nchip):
+        big = [j for j in coarse if j in got and got[j][i] > lim[i]]
+        lo.append(big[-1] + 1 if big else 0)
+    def sub(i):                                         # 第 i 顆晶片從 lo[i] 起的連續細曲線
+        out, j = [], lo[i]
+        while j < len(fine) and j in got:
+            out.append((fine[j], got[j]))
+            j += 1
+        return out
+    def done_i(i):
+        c = sub(i)
+        return bool(c) and plateau(c, i, bud[i], final=False)[1]
+    done = lambda: all(done_i(i) for i in range(nchip))
+    if not done():
+        rest = [j for j in range(min(lo), len(fine)) if j not in got][:max(0, MAX_POINTS * 2 - len(got))]
+        run(rest, done)
+    res = []
+    for i in range(nchip):
+        c = sub(i)
+        res.append(plateau(c, i, bud[i]) if c else (fine[0], False))
+    flags['points'] = len(got)
+    return [(fine[j], got[j]) for j in sorted(got)], res, flags
+
+
 CHECK = 0           # 1 = 每個點也跑原本的完整路徑逐顆比對（驗證用，較慢）
+FRONT_CACHE = os.path.expanduser('~/.cache/cfaoi_autotune')   # '' = 不快取
+
+
+def front_cached(paths, compute):
+    """前段（自動 ROI + 雜訊底線）只取決於影像和分析程式本身 → 結果存檔，反覆驗證時直接拿。
+    鍵 = 每張影像的路徑/大小/修改時間 + autotune_strip.py / autotune_engine.py 的內容雜湊；任何一項變了就重算。
+    回 (r, base, 是否取自快取)。"""
+    import hashlib
+    import pickle
+    if not FRONT_CACHE:
+        return (*compute(), False)
+    hh = hashlib.sha256()
+    for p in paths:
+        st = os.stat(p)
+        hh.update(f'{os.path.abspath(p)}|{st.st_size}|{st.st_mtime_ns}\n'.encode())
+    here = os.path.dirname(os.path.abspath(__file__))
+    for f in ('autotune_strip.py', 'autotune_engine.py'):
+        hh.update(open(os.path.join(here, f), 'rb').read())
+    fn = os.path.join(FRONT_CACHE, hh.hexdigest()[:32] + '.pkl')
+    try:
+        with open(fn, 'rb') as f:
+            r, base = pickle.load(f)
+        return r, base, True
+    except Exception:
+        pass
+    r, base = compute()
+    try:
+        os.makedirs(FRONT_CACHE, exist_ok=True)
+        tmp = fn + f'.{os.getpid()}.tmp'
+        with open(tmp, 'wb') as f:
+            pickle.dump((r, base), f)
+        os.replace(tmp, fn)
+    except OSError:
+        pass                                      # 快取寫不進去不影響結果
+    return r, base, False
 
 
 def check_server(extra):
@@ -130,14 +373,14 @@ def sweep(ip, r, pi, search, strip, out, extra, polarity, start, stop, step, p):
     """每段的檢出數曲線：[(門檻, [n...])]。所有段都「≤ 配額」或「≤ FLAT_MAX 且已連續 3 點不變」就停。
     暗：亮門檻關（9.0）、亮：暗門檻關（0.01）。"""
     if SERVER:
-        return sweep_server(r, pi, search, strip, polarity, start, stop, step, p)
+        return sweep_server(r, pi, search, strip, polarity, start, stop, step, p, extra)
     curve, h = [], r['slice_h']
     bud = budgets(r['chips'], p)
     t = start
     while (t >= stop) if polarity == 'dark' else (t <= stop):
         th = {'dark': round(t, 4), 'bright': 9.0} if polarity == 'dark' else {'dark': 0.01, 'bright': round(t, 4)}
         d, _ = count(ip, r, pi, search, th, strip, out, extra)
-        curve.append((round(t, 4), per_chip(d, r['chips'], h)))
+        curve.append((round(t, 4), per_chip(d, r['chips'], h, r, pi)))
         if all(plateau(curve, i, bud[i], final=False)[1] for i in range(len(r['chips']))):
             break
         t = t - step if polarity == 'dark' else t + step
@@ -155,6 +398,72 @@ def plateau(curve, i, p, final=True):
         if v <= FLAT_MAX and k + 2 < len(n) and n[k + 1] == v and n[k + 2] == v:
             return curve[k][0], True
     return curve[-1][0], False
+
+
+EDGE_FIX_MIN = 3     # 同一顆晶片同一條內側邊有 ≥ 此數的假點 → 該邊往內縮 EDGE_PITCH 個 pitch（移到 IOI）
+DARK_NB = 20         # 候選周圍（±pitch 鄰居）亮度中位數低於此 = 暗區假點（實測已知誤判 6–13，真缺陷 ≥ 48）
+CONTRAST_MIN = 0.12  # 候選與 ±pitch 同相位鄰居的相對差低於此 = 小圖看不出東西（實測真缺陷 ≥ 0.19）
+
+
+def _contrast(im, x, y, px, py):
+    """(鄰居亮度中位數, 與 ±pitch 同相位鄰居的最大相對差)。"""
+    nb, best = [], 0.0
+    a = im[max(0, y - 2):y + 3, max(0, x - 2):x + 3].astype(np.float64)
+    for dx, dy in ((px, 0), (-px, 0), (0, py), (0, -py)):
+        b = im[max(0, y - 2 + dy):y + 3 + dy, max(0, x - 2 + dx):x + 3 + dx].astype(np.float64)
+        if b.size:
+            nb.append(float(b.mean()))
+        if a.shape == b.shape and a.size:
+            d = np.abs(a - b) / (b + 8)
+            best = max(best, float(np.median(np.sort(d.ravel())[-3:])))
+    return (float(np.median(nb)) if nb else 0.0), best
+
+
+def triage(defs, r, px, py, paths, allow_fix=True):
+    """最終候選分流（2026-12-04 Addis：線上面板不該有怪點；位置在 ROI 邊緣 → 邊緣設定問題、在 AA 區內 → 亮暗門檻）。
+    回 (候選, 假點[每顆帶 why], 邊緣修正清單)。假點類別：
+      seam  接縫（slice 上下 SEAM_G 列）    imgedge  影像左右邊 EDGE_PITCH 個 pitch 內（補邊區）
+      edge  晶片內側邊 EDGE_PITCH 個 pitch 內
+      cluster 成串（同張同極 ≥ CLUSTER_N 顆）  out  晶片外    dark  暗區    flat  小圖看不出東西
+    allow_fix：同一邊 ≥ EDGE_FIX_MIN 顆 edge 假點 → 直接把 r['chips'] 該邊往內縮，回傳修正清單（呼叫端重寫配方、重算）。"""
+    classify(defs, r, px, py)
+    cands, arts, by_edge = [], [], {}
+    ims = {}
+    for d in defs:
+        w = d['where']
+        why = None
+        if w in ('seam', 'imgedge'):
+            why = w
+        elif w.startswith('edge:'):
+            why = 'edge'
+            by_edge.setdefault(w, []).append(d)
+        elif w == 'out':
+            why = 'out'
+        elif 'cluster' in d:
+            why = 'cluster'
+        else:
+            s = d['slice']
+            if s not in ims:
+                ims[s] = E.load(paths[s])
+            nb, ct = _contrast(ims[s], int(d['x']), int(d['y']), int(round(px)), int(round(py)))
+            d['nb'], d['contrast'] = round(nb, 1), round(ct, 3)
+            why = 'dark' if nb < DARK_NB else ('flat' if ct < CONTRAST_MIN else None)
+        if why:
+            arts.append(dict(d, why=why))
+        else:
+            cands.append(d)
+    fixes = []
+    if allow_fix:
+        for w, ds in sorted(by_edge.items()):
+            if len(ds) < EDGE_FIX_MIN:
+                continue
+            _, ci, side = w.split(':')
+            c = r['chips'][int(ci)]
+            sh = int(round(EDGE_PITCH * (px if side in 'LR' else py)))
+            key = {'L': 'x0', 'R': 'x1', 'T': 'y0', 'B': 'y1'}[side]
+            c[key] += sh if side in 'LT' else -sh
+            fixes.append({'chip': int(ci), 'side': side, 'n': len(ds), 'shrink_px': sh})
+    return cands, arts, fixes
 
 
 def crops(strip_paths, defs, out, pitch_x=26, half=20, zoom=6):
@@ -187,6 +496,38 @@ def crops(strip_paths, defs, out, pitch_x=26, half=20, zoom=6):
         cv2.imwrite(os.path.join(out, 'sheet.png'), sheet)
 
 
+def _worker_init(nthr):
+    """平行程序：OpenCV 執行緒數 = 核心數 ÷ jobs（2026-12-04 spark-03：6 程序各開滿核心，前段 24 台 219 s）。"""
+    if cv2 is not None:
+        cv2.setNumThreads(nthr)
+
+
+def compute_front(paths):
+    """前段：自動 ROI（晶片 / IOI / pitch）+ 雜訊底線。"""
+    r = S.analyze_strip(paths, progress=lambda s: None)
+    px, py = r['pitch']
+    pi = (int(round(px)), int(round(py)))
+    imgs, masks, k = [], [], 0
+    for i, p in enumerate(paths):
+        rects = S.rects_for_slice(r['chips'], i, r['slice_h'])
+        if rects:
+            if k % max(1, E.FLOOR_EVERY) == 0:                         # 雜訊底線抽樣：只讀要用的那幾張
+                im = E.load(p)
+                imgs.append(im)
+                masks.append(S.roi_mask(im.shape, rects))
+            k += 1
+    base = E.estimate_thresholds(imgs, pi[0], pi[1], 'div', masks, margin=0.0, every=1) if imgs else None
+    return r, base
+
+
+def front_info(ccd_dir):
+    """第一階段：只跑前段（結果進快取，第二階段直接拿），回這台的亮度 / 底線 / 晶片數，供全片比較。"""
+    paths = sorted(glob.glob(os.path.join(ccd_dir, '*_Origin*.tif')))
+    r, base, _ = front_cached(paths, lambda: compute_front(paths))
+    return {'ccd': os.path.basename(ccd_dir.rstrip('/')), 'dir': ccd_dir, 'glass_brightness': r.get('glass_brightness'),
+            'floor': base, 'n_chips': len(r['chips'])}
+
+
 def one_ccd(args):
     ccd_dir, ip, out_root, extra, p_dark, p_bright, safety, search = args
     name = os.path.basename(ccd_dir.rstrip('/'))
@@ -194,19 +535,10 @@ def one_ccd(args):
     os.makedirs(out, exist_ok=True)
     t0 = time.time()
     paths = sorted(glob.glob(os.path.join(ccd_dir, '*_Origin*.tif')))
-    r = S.analyze_strip(paths, progress=lambda s: None)
+    r, base, cached = front_cached(paths, lambda: compute_front(paths))
     px, py = r['pitch']
     pi = (int(round(px)), int(round(py)))
     h = r['slice_h']
-    imgs, masks = [], []
-    for i, p in enumerate(paths):
-        rects = S.rects_for_slice(r['chips'], i, h)
-        if rects:
-            im = E.load(p)
-            imgs.append(im)
-            masks.append(S.roi_mask(im.shape, rects))
-    base = E.estimate_thresholds(imgs, pi[0], pi[1], 'div', masks, margin=0.0) if imgs else None
-    del imgs, masks
     res = {'glass_dir': os.path.dirname(ccd_dir.rstrip('/')), 'ccd': name, 'pitch': [round(px, 2), round(py, 2)], 'pitch_int': pi, 'chips': r['chips'], 'ioi': r['dummy'],
            'roi_frac': r['roi_frac'], 'pattern_frac': r['pattern_frac'], 'n_slices': len(paths)}
     res['glass_brightness'] = r.get('glass_brightness')
@@ -222,33 +554,65 @@ def one_ccd(args):
     work = os.path.join(out, 'run')
     # 兩段式（--cascade-*）時第二段投票門檻可以比 DIV 雜訊底線鬆很多（實測 IP04 暗 0.834、亮 1.174）→ 從更鬆的地方開始掃
     casc = any(a.startswith('--cascade') for a in extra)
+    if casc and ADAPTIVE_T1:
+        res['cascade_t1'] = list(cascade_t1(base))
+        extra = with_t1(extra, res['cascade_t1'])
     d0 = 0.95 if casc else round(base['floor_dark'], 2)
     b0 = 1.05 if casc else round(base['floor_bright'], 2)
-    cd = sweep(ip, r, pi, search, ccd_dir, work, extra, 'dark', d0, 0.40, 0.01, p_dark)
-    cb = sweep(ip, r, pi, search, ccd_dir, work, extra, 'bright', b0, 2.5, 0.01, p_bright)
+    if DEADLINE and time.time() > DEADLINE:
+        res['timeout'] = True
+        res['warning'] = '本輪時間到，這台還沒開始調 → 下一輪再調'
+        return res
+    bd, bb = budgets(r['chips'], p_dark), budgets(r['chips'], p_bright)
+    sweep_flags = {}
+    if SERVER and CTF:
+        cd, pdk, fd = sweep_ctf(r, pi, search, ccd_dir, 'dark', d0, 0.40, p_dark, extra)
+        cb, pbr, fb = sweep_ctf(r, pi, search, ccd_dir, 'bright', b0, 2.5, p_bright, extra)
+        sweep_flags = {'dark': fd, 'bright': fb}
+    else:
+        cd = sweep(ip, r, pi, search, ccd_dir, work, extra, 'dark', d0, 0.40, 0.01, p_dark)
+        cb = sweep(ip, r, pi, search, ccd_dir, work, extra, 'bright', b0, 2.5, 0.01, p_bright)
+        pdk = [plateau(cd, i, bd[i]) for i in range(len(r['chips']))]
+        pbr = [plateau(cb, i, bb[i]) for i in range(len(r['chips']))]
+    if any(f.get('timeout') for f in sweep_flags.values()):
+        res.update({'timeout': True, 'sweep_flags': sweep_flags, 'curve_dark': cd, 'curve_bright': cb,
+                    'warning': '本輪時間到，掃描未完成 → 下一輪再調', 'sec': round(time.time() - t0)})
+        return res
+    cap = any(f.get('cap') for f in sweep_flags.values())
     # 每顆晶片各自的門檻：一塊區域出問題（外圍被當晶片、髒污、真缺陷群）不會把整片拖鬆
     ths, plats, flags = [], [], []
-    bd, bb = budgets(r['chips'], p_dark), budgets(r['chips'], p_bright)
     for i in range(len(r['chips'])):
-        (td, okd), (tb, okb) = plateau(cd, i, bd[i]), plateau(cb, i, bb[i])
+        (td, okd), (tb, okb) = pdk[i], pbr[i]
         plats.append([td, tb])
         ths.append({'dark': round(td * (1 - safety), 3), 'bright': round(tb * (1 + safety), 3)})
-        flags.append([] if okd and okb else ['雜訊壓不住'])
+        flags.append([] if okd and okb else (['點位過多，未收斂'] if cap else ['雜訊壓不住']))
     md, mb = float(np.median([t[0] for t in plats])), float(np.median([t[1] for t in plats]))
     for i, (td, tb) in enumerate(plats):
         if td < md - 0.08 or tb > mb + 0.12:
             flags[i].append(f'門檻明顯比其他晶片鬆（{td}/{tb} vs 中位數 {md:.2f}/{mb:.2f}）→ 檢查是否含外圍/髒污')
     th = ths
     defs, log = count(ip, r, pi, search, th, ccd_dir, work, extra)
+    # 依位置 / 類別分流：AA 區內、有對比 → 候選（送標註）；其餘 → 假點（不送標註），並依位置修正設定
+    cands, arts, edge_fix = triage(defs, r, px, py, paths)
+    if edge_fix:
+        # ROI 邊緣集中假點 = 邊緣設定問題：該晶片該邊往內縮（移到 IOI），門檻不動（AA 計數本來就不含邊緣）
+        open(os.path.join(out, 'RecipeInfo.xml'), 'w').write(W.make_recipe(r['chips'], r['dummy'], pi, th, search))
+        defs2, log = count(ip, r, pi, search, th, ccd_dir, work, extra)
+        cands, arts2, _ = triage(defs2, r, px, py, paths, allow_fix=False)
+        arts = arts + [a for a in arts2 if a not in arts]
     roi_a, eff_a = V.inspected_area(log)
     glass = r['width'] * (r['height'] - min([d['y0'] for d in r['dummy']] + [c['y0'] for c in r['chips']]))
     open(os.path.join(out, 'RecipeInfo.xml'), 'w').write(W.make_recipe(r['chips'], r['dummy'], pi, th, search))
     for c, f in zip(r['chips'], flags):
         c['flags'] = f
-    crops(paths, defs, os.path.join(out, 'candidates'), pi[0])
+    crops(paths, cands, os.path.join(out, 'candidates'), pi[0])
+    crops(paths, arts, os.path.join(out, 'artifacts'), pi[0])
     res.update({'floor': base, 'curve_dark': cd, 'curve_bright': cb, 'plateau': plats, 'th': th, 'chips': r['chips'],
-                'candidates': defs, 'inspected_of_glass': round(eff_a / glass, 4) if glass else None,
-                'roi_of_glass': round(roi_a / glass, 4) if glass else None, 'sec': round(time.time() - t0)})
+                'candidates': cands, 'artifacts': arts, 'edge_fix': edge_fix,
+                'artifact_counts': {k: sum(a['why'] == k for a in arts) for k in sorted({a['why'] for a in arts})},
+                'inspected_of_glass': round(eff_a / glass, 4) if glass else None,
+                'roi_of_glass': round(roi_a / glass, 4) if glass else None, 'sec': round(time.time() - t0),
+                'front_cached': cached, 'sweep_flags': sweep_flags})
     json.dump(res, open(os.path.join(out, 'result.json'), 'w'), ensure_ascii=False, indent=1)
     return res
 
@@ -283,8 +647,21 @@ def main():
     ap.add_argument('--truth', default='', help='真值檔（tools/autotune/truth/*.json）→ 每台 TP/漏/已知誤判/新候選')
     ap.add_argument('--server', default='', help='host:port 的 cfaoi_ip autotune-server（影像常駐；需與 --ip-args 同樣的兩段式設定啟動）')
     ap.add_argument('--check', action='store_true', help='每個門檻點另跑原本完整路徑逐顆比對（驗證快取路徑，較慢）')
+    ap.add_argument('--no-front-cache', action='store_true', help='前段（自動 ROI + 雜訊底線）不用快取，一律重算')
+    ap.add_argument('--state', default='~/.cache/cfaoi_autotune/state.json', help='連續調參不 OK 次數的狀態檔（跨次保存）')
+    ap.add_argument('--max-tries', type=int, default=3, help='同一台 CCD 連續幾次調參不 OK 就轉人員確認')
+    ap.add_argument('--fixed-t1', action='store_true', help='兩段式第一段門檻固定用 --ip-args 的值（不依雜訊底線調整）')
+    ap.add_argument('--budget-sec', type=float, default=240, help='整輪時間上限（秒，0 = 不限）；時間到沒調完的台標「本輪時間到」')
+    ap.add_argument('--max-points', type=int, default=30, help='每台每個極性的粗掃點數上限；到了還沒收斂就先停')
+    ap.add_argument('--full-sweep', action='store_true', help='不用先粗後細，逐點掃完（舊行為，驗證用）')
     a = ap.parse_args()
-    global SERVER, CHECK
+    global SERVER, CHECK, FRONT_CACHE, ADAPTIVE_T1, CTF, MAX_POINTS, DEADLINE
+    ADAPTIVE_T1 = not a.fixed_t1
+    CTF, MAX_POINTS = not a.full_sweep, a.max_points
+    DEADLINE = time.time() + a.budget_sec if a.budget_sec > 0 else None
+    if a.no_front_cache:                         # 不用舊快取：本輪用一個新的暫存資料夾（兩階段之間仍共用）
+        import tempfile
+        FRONT_CACHE = tempfile.mkdtemp(prefix='cfaoi_front_')
     if a.server:
         host, port = a.server.rsplit(':', 1)
         SERVER, CHECK = (host, int(port)), int(a.check)
@@ -292,16 +669,58 @@ def main():
     dirs = sorted(d for d in glob.glob(os.path.join(a.glass, 'IP*')) if os.path.isdir(d))
     if a.ccds:
         dirs = [d for d in dirs if os.path.basename(d) in a.ccds.split(',')]
-    jobs = [(d, a.ip, a.out, a.ip_args.split(), a.plateau_dark, a.plateau_bright, a.safety, (1, 1)) for d in dirs]
-    with ProcessPoolExecutor(a.jobs) as ex:
-        results = list(ex.map(one_ccd, jobs))
+    # 兩階段：① 全部 CCD 先跑前段（進快取）→ 全片比較雜訊底線，影像異常的台直接略過、不浪費時間掃門檻
+    #         ② 其餘台掃門檻（先粗後細、點數上限、整輪截止時間）
+    t_round = time.time()
+    nthr = max(1, (os.cpu_count() or 8) // max(1, a.jobs))
+    with ProcessPoolExecutor(a.jobs, initializer=_worker_init, initargs=(nthr,)) as ex:
+        fronts = list(ex.map(front_info, dirs))
+    skip = {}
+    fl = [f['floor'] for f in fronts if f['floor']]
+    if len(fl) >= 3:
+        md, mb = float(np.median([f['floor_dark'] for f in fl])), float(np.median([f['floor_bright'] for f in fl]))
+        for f in fronts:
+            b = f['floor']
+            if b and (b['floor_dark'] < md - FLOOR_DEV_DARK or b['floor_bright'] > mb + FLOOR_DEV_BRIGHT):
+                skip[f['ccd']] = {'ccd': f['ccd'], 'glass_brightness': f['glass_brightness'], 'floor': b, 'anomaly': True,
+                                  'warning': f'影像異常（雜訊底線 {b["floor_dark"]:.3f}/{b["floor_bright"]:.3f} 偏離全片中位數 '
+                                             f'{md:.3f}/{mb:.3f}）→ 先查光源/曝光/鏡頭髒污，不掃門檻、不套用'}
+    print(f'前段完成 {len(fronts)} 台（{time.time() - t_round:.0f} s）；影像異常直接略過：{sorted(skip) or "無"}', flush=True)
+    todo = [d for d in dirs if os.path.basename(d.rstrip('/')) not in skip]
+    jobs = [(d, a.ip, a.out, a.ip_args.split(), a.plateau_dark, a.plateau_bright, a.safety, (1, 1)) for d in todo]
+    with ProcessPoolExecutor(a.jobs, initializer=_worker_init, initargs=(nthr,)) as ex:
+        done = {r['ccd']: r for r in ex.map(one_ccd, jobs)}
+    results = [skip.get(os.path.basename(d.rstrip('/'))) or done[os.path.basename(d.rstrip('/'))] for d in dirs]
+    print(f'本輪 {time.time() - t_round:.0f} s（上限 {a.budget_sec} s）', flush=True)
     bs = [r['glass_brightness'] for r in results if r.get('glass_brightness')]
     med = float(np.median(bs)) if bs else 0
     for r in results:
         if r.get('glass_brightness') and r['glass_brightness'] < DARK_REL * med and 'warning' not in r:
             r['warning'] = f'比其他 CCD 暗（{r["glass_brightness"]} < 全片中位數 {med:.0f} × {DARK_REL}）→ 查光源/相機'
+    # 影像異常（過曝 / 髒污 / 局部亮帶）：雜訊底線明顯偏離其他 CCD，或候選數異常多 → 平台法壓不住，
+    # 門檻與候選都不可信。實測 2026-12-04 T550QVN10_TGT_G IP21：亮度 110（全片最亮）、底線 0.207/1.622
+    # （其他台 ≈ 0.72/1.22）、候選 531 顆集中在 #6 y≈4000–4800。
+    fl = [r['floor'] for r in results if r.get('floor')]
+    if len(fl) >= 3:
+        md, mb = float(np.median([f['floor_dark'] for f in fl])), float(np.median([f['floor_bright'] for f in fl]))
+        for r in results:
+            f = r.get('floor')
+            if not f:
+                continue
+            why = []
+            if f['floor_dark'] < md - FLOOR_DEV_DARK or f['floor_bright'] > mb + FLOOR_DEV_BRIGHT:
+                why.append(f'雜訊底線 {f["floor_dark"]:.3f}/{f["floor_bright"]:.3f} 偏離全片中位數 {md:.3f}/{mb:.3f}')
+            if len(r.get('candidates') or []) > CAND_MAX:
+                why.append(f'候選 {len(r["candidates"])} 顆 > {CAND_MAX}')
+            if why:
+                r['anomaly'] = True
+                r['warning'] = '影像異常（' + '；'.join(why) + '）→ 先查光源/曝光/鏡頭髒污，門檻與候選不採用、不送標註' + \
+                               (f'；另：{r["warning"]}' if r.get('warning') else '')
+    apply_decisions(results, a)
     print(f'{"CCD":5s} {"pitch":>13s} {"晶片":>4s} {"IOI":>3s} {"底線 暗/亮":>13s} {"門檻 暗/亮":>13s} {"候選":>4s} {"實檢":>7s}')
     for r in results:
+        if r['status'] != 'OK':
+            print(f'{r["ccd"]:5s} [{STATUS_TEXT[r["status"]]}] {r["status_why"]}')
         if 'error' in r or ('warning' in r and 'th' not in r):
             print(f'{r["ccd"]:5s} 亮度 {r.get("glass_brightness")}  {r.get("error") or r.get("warning")}')
             continue
@@ -325,6 +744,74 @@ def main():
                   + (f'  新 {[(d["slice"], d["x"], d["y"], d["type"][5:], d["size"]) for d in sc["new"]][:6]}' if sc['new'] else ''))
         print(f'  合計：真缺陷 {tot["tp"]}/{tot["n_true"]}、已知誤判又報 {tot["fp"]}、新候選 {tot["new"]}')
     json.dump(results, open(os.path.join(a.out, 'glass_summary.json'), 'w'), ensure_ascii=False, indent=1)
+
+
+STATUS_TEXT = {'OK': '可用', 'BYPASS': '略過：硬體/光源', 'RETRY': '重調', 'REVIEW': '人員確認'}
+
+
+def decide(r):
+    """一台 CCD 的調參結果 → (狀態, 原因)。
+    BYPASS：相機 / 光源 / 鏡頭問題（影像本身不可用）→ 這台不自動調參、不套用，立即通知人員查硬體；其他 CCD 照常。
+    RETRY ：影像可用但調參不理想（雜訊壓不住、某顆晶片門檻明顯偏離）→ 換下一片再調；連續失敗達上限 → REVIEW。
+    OK    ：可套用（「比其他 CCD 暗」只告警，照常可用）。"""
+    if r.get('timeout'):
+        return 'RETRY', r.get('warning', '本輪時間到')
+    if 'error' in r:
+        return 'BYPASS', f'{r["error"]} → 查鏡頭對焦、相機視野、光源'
+    if 'warning' in r and 'th' not in r:
+        return 'BYPASS', r['warning']
+    if r.get('anomaly'):
+        return 'BYPASS', r['warning']
+    bad = [f'晶片 {i}：{"、".join(c.get("flags") or [])}' for i, c in enumerate(r.get('chips') or []) if c.get('flags')]
+    if bad:
+        return 'RETRY', '；'.join(bad)
+    note = r.get('warning', '')
+    ncl = (r.get('artifact_counts') or {}).get('cluster', 0)
+    if ncl >= CLUSTER_WARN:
+        # 成串 / 直線不影響門檻、不進點缺陷標註，但可能是真的線狀缺陷（刮傷）或鏡頭 / 玻璃髒污 → 交人員看假點圖
+        note = (note + '；' if note else '') + f'成串/直線假點 {ncl} 顆 → 疑似線狀缺陷或髒污，請看 artifacts/sheet.png'
+    return 'OK', note
+
+
+def apply_decisions(results, a):
+    """每台 CCD 給狀態，並累計「連續調參不 OK」次數（狀態檔跨次保存）；達 --max-tries 次 → 轉人員確認。
+    BYPASS / REVIEW 的配方改名 RecipeInfo.rejected.xml（不會被當成可套用的配方），並寫 STATUS.txt。"""
+    import time as _t
+    path = os.path.expanduser(a.state)
+    try:
+        state = json.load(open(path))
+    except Exception:
+        state = {}
+    product = os.path.basename(os.path.normpath(a.glass))
+    for r in results:
+        st, why = decide(r)
+        key = f'{product}/{r["ccd"]}'
+        s = state.setdefault(key, {'fails': 0, 'history': []})
+        if st == 'OK':
+            s['fails'] = 0
+        elif st == 'RETRY':
+            s['fails'] += 1
+            if s['fails'] >= a.max_tries:
+                st, why = 'REVIEW', f'連續 {s["fails"]} 次調參不 OK（上限 {a.max_tries}）：{why}'
+            else:
+                why = f'第 {s["fails"]}/{a.max_tries} 次不 OK，下一片重調：{why}'
+        s['last'] = st
+        s['history'] = (s['history'] + [{'time': _t.strftime('%Y-%m-%d %H:%M:%S'), 'status': st, 'why': why}])[-20:]
+        r['status'], r['status_why'], r['fails'] = st, why, s['fails']
+        d = os.path.join(a.out, r['ccd'])
+        os.makedirs(d, exist_ok=True)
+        rp = os.path.join(d, 'RecipeInfo.xml')
+        if st in ('BYPASS', 'REVIEW') and os.path.exists(rp):
+            os.replace(rp, os.path.join(d, 'RecipeInfo.rejected.xml'))
+        open(os.path.join(d, 'STATUS.txt'), 'w').write(f'{st}\n{why}\n')
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        json.dump(state, open(path + '.tmp', 'w'), ensure_ascii=False, indent=1)
+        os.replace(path + '.tmp', path)
+    except OSError:
+        print(f'⚠ 狀態檔寫不進去：{path}（連續失敗次數不會累計）')
+    n = {k: sum(r['status'] == k for r in results) for k in STATUS_TEXT}
+    print('判定：' + '、'.join(f'{STATUS_TEXT[k]} {v} 台' for k, v in n.items()), flush=True)
 
 
 def resheet(out_root, glass_dir=None):

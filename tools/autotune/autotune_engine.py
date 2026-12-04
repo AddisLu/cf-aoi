@@ -109,19 +109,63 @@ def estimate_pitch(img, mask=None, block=1024, nblocks=4):
 
 # ───────────────────────── 門檻 ─────────────────────────
 def neighbor_stat(img, px, py, mode='div'):
-    """每點與 ±pitch 四鄰平均比較：div → 比值；sub → 灰階差。邊緣 2×pitch 去掉。"""
+    """每點與 ±pitch 四鄰平均比較：div → 比值；sub → 灰階差。邊緣 2×pitch 去掉。
+    只算內部（邊緣本來就丟掉，np.roll 的繞回不影響結果）→ 直接切片，不做 4 次整張 roll；
+    加法順序與舊版 (roll(+px,x) + roll(-px,x) + roll(+py,y) + roll(-py,y)) / 4 相同 → 逐點 bit-exact。"""
     f = img.astype(np.float32) + (1.0 if mode == 'div' else 0.0)
-    nb = (np.roll(f, px, 1) + np.roll(f, -px, 1) + np.roll(f, py, 0) + np.roll(f, -py, 0)) / 4
-    r = f / nb if mode == 'div' else f - nb
     m = 2 * max(px, py)
-    return r[m:-m, m:-m]
+    H, W = f.shape
+    c = f[m:H - m, m:W - m]
+    nb = (f[m:H - m, m - px:W - m - px] + f[m:H - m, m + px:W - m + px] +
+          f[m - py:H - m - py, m:W - m] + f[m + py:H - m + py, m:W - m]) / 4
+    return c / nb if mode == 'div' else c - nb
 
 
-def estimate_thresholds(imgs, px, py, mode='div', masks=None, q=1e-6, margin=0.15):
+def _lerp(a, b, t):
+    """= numpy 'linear' 分位內插（a + (b-a)·t；t ≥ 0.5 時 b - (b-a)·(1-t)）。"""
+    d = b - a
+    return b - d * (1 - t) if t >= 0.5 else a + d * t
+
+
+def tail_quantiles(r, q):
+    """= (np.quantile(r, q), np.quantile(r, 1 - q))，但只對兩端少量元素排序。
+    r 很大（一張 4 千萬點）、q 很小（1e-6）時，np.quantile 每次都對整個陣列 partition（實測一台 CCD 13.6 s）。
+    做法：抽樣估一個保守的切點 → 只取 ≤ 切點（或 ≥ 切點）的元素 → 它們就是最小（最大）的那批，
+    排序後取同樣的序位、同樣的內插。切點不夠保守（取到的元素不夠）就退回 np.quantile。"""
+    n = r.size
+    ilo, ihi = q * (n - 1), (1 - q) * (n - 1)
+    klo, khi = int(np.floor(ilo)), int(np.floor(ihi))
+    need_lo, need_hi = klo + 2, n - khi
+    if n < 100000 or max(need_lo, need_hi) * 200 > n:
+        return float(np.quantile(r, q)), float(np.quantile(r, 1 - q))
+    s = np.sort(r[:: max(1, n // 200000)])
+    frac = min(0.5, 50.0 * max(need_lo, need_hi) / n + 1e-3)
+    out = []
+    for lo_side, need in ((True, need_lo), (False, need_hi)):
+        cut = s[int(frac * (len(s) - 1))] if lo_side else s[int((1 - frac) * (len(s) - 1))]
+        sub = np.sort(r[r <= cut] if lo_side else r[r >= cut])
+        if sub.size < need:
+            return float(np.quantile(r, q)), float(np.quantile(r, 1 - q))
+        if lo_side:
+            a, b, t = sub[klo], sub[min(klo + 1, sub.size - 1)], ilo - klo
+        else:
+            off = n - sub.size                                    # sub[0] 在整體排序的序位
+            a, b, t = sub[khi - off], sub[min(khi + 1 - off, sub.size - 1)], ihi - khi
+        out.append(float(_lerp(np.float64(a), np.float64(b), t)))
+    return out[0], out[1]
+
+
+FLOOR_EVERY = int(os.environ.get('CFAOI_AT_FLOOR_EVERY', '3'))   # 雜訊底線每幾張取一張（1 = 每張，舊行為）
+
+
+def estimate_thresholds(imgs, px, py, mode='div', masks=None, q=1e-6, margin=0.15, every=None):
     """乾淨影像的雜訊底線（每張取 q / 1-q 分位，取跨張中位數 → 少數真缺陷不影響）＋安全邊際。
     div：暗 = 底線 × (1-margin)、亮 = 底線 × (1+margin)；sub：灰階差 × (1+margin)。"""
     lo, hi = [], []
     for i, im in enumerate(imgs):
+        ev = FLOOR_EVERY if every is None else every
+        if ev > 1 and i % ev:                      # 抽樣：底線取跨張中位數，不需要每張都算
+            continue
         r = neighbor_stat(im, px, py, mode)
         if masks is not None and masks[i] is not None:
             m = 2 * max(px, py)
@@ -129,8 +173,9 @@ def estimate_thresholds(imgs, px, py, mode='div', masks=None, q=1e-6, margin=0.1
         r = r.ravel()
         if r.size < 1000:
             continue
-        lo.append(float(np.quantile(r, q)))
-        hi.append(float(np.quantile(r, 1 - q)))
+        a, b = tail_quantiles(r, q)
+        lo.append(a)
+        hi.append(b)
     if not lo:
         return None
     flo, fhi = float(np.median(lo)), float(np.median(hi))

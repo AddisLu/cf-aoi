@@ -30,6 +30,10 @@ DARK_COL = 6       # 晶片內亮度低於此值的欄不檢（全黑，過暗�
 BANDS = (0.45, 0.75)   # 依亮度分段：欄亮度 ÷ 晶片中位數 < 0.45 = 暗段、< 0.75 = 中段、其餘 = 亮段
 MIN_BAND = 8       # 分段最小寬（區塊數 × 32 px）；更窄的併入鄰段
 B = 32             # 區塊大小（px）
+DS = int(os.environ.get('CFAOI_AT_DS', '1'))   # 粗找晶片（區塊圖）時影像縮小倍率；1 = 全解析度（預設）。
+                                               # 2 = 縮半：2026-12-04 spark-03 71 台比對，TGT_G 22/24 相同，但 TGT_PS、T320
+                                               # 晶片數與邊界常變（差 50–950 px）→ 不可當預設，僅供實驗。
+                                               # 只影響區塊層級的粗分，邊界細修（refine_box）一律回全解析度。
 
 
 class Strip:
@@ -59,21 +63,50 @@ class Strip:
         return np.vstack(parts), y0
 
 
+BLUR_DS = int(os.environ.get('CFAOI_AT_BLUR_DS', '4'))   # 大範圍模糊先縮小幾倍再算（1 = 全解析度，舊行為）
+
+
+def smooth(f, sigma):
+    """= cv2.GaussianBlur(f, (0,0), sigma)。sigma ≈ pitch（20–40 px）時結果極平滑 → 先縮小 BLUR_DS 倍、
+    用 sigma / BLUR_DS 模糊、再放大回原尺寸（誤差遠小於 1 灰階），運算量約 1/BLUR_DS³。只用在「週期能量」的照度正規化。"""
+    k = BLUR_DS
+    if k <= 1 or sigma / k < 2 or min(f.shape) < 64 * k:
+        return cv2.GaussianBlur(f, (0, 0), sigma)
+    h, w = f.shape
+    small = cv2.resize(f, (w // k, h // k), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), sigma / k)
+    return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
+
+
 def periodic_energy(img, px, py):
     """每點「有週期」的紋理能量：|hp| 減掉 X 或 Y 方向對 ±pitch 鄰居的殘差（取較大者）。
     週期 pattern → 兩方向都對得上 → 高；平坦玻璃、單條線（只在一個方向週期）、pad → 低。"""
     f = img.astype(np.float32)
-    bl = cv2.GaussianBlur(f, (0, 0), max(px, py))
+    bl = smooth(f, max(px, py))
     # 除以局部亮度 → 相對能量：鏡頭暗角（實測 T550 CCD 中央是邊緣的 2.5 倍）不會讓邊緣的晶片掉到門檻下
     h = (f - bl) / (bl + 8.0) * 100.0
+    buf, x = np.empty_like(h), np.empty_like(h)
+    def roll_into(d, axis):                                          # = np.roll(h, d, axis)，寫進 buf（不另配記憶體）
+        if axis == 1:
+            buf[:, d:], buf[:, :d] = h[:, :-d], h[:, -d:]
+        else:
+            buf[d:], buf[:d] = h[:-d], h[-d:]
     def res(p, axis):
         r = None
         for d in sorted({int(np.floor(p)), int(np.ceil(p))}):
             for s in (1, -1):
-                x = np.abs(h - np.roll(h, s * d, axis=axis))
-                r = x if r is None else np.minimum(r, x)
+                roll_into(s * d % h.shape[axis], axis)
+                cv2.absdiff(h, buf, dst=x)                           # = np.abs(h - roll)（float32 逐點相同）
+                if r is None:
+                    r = x.copy()
+                else:
+                    cv2.min(r, x, dst=r)
         return r
-    return np.clip(np.abs(h) - np.maximum(res(px, 1), res(py, 0)), 0, None)
+    rx = res(px, 1)
+    cv2.max(rx, res(py, 0), dst=rx)
+    out = cv2.absdiff(h, 0.0)                                        # |h|
+    cv2.subtract(out, rx, dst=out)
+    return np.maximum(out, 0, out=out)
 
 
 def block_map(st, px, py, progress=None, bright=None):
@@ -82,12 +115,20 @@ def block_map(st, px, py, progress=None, bright=None):
     for i in range(len(st.paths)):
         y0 = i * st.h
         img, top = st.rows(y0 - CTX, y0 + st.h + CTX)
-        e = periodic_energy(img, px, py)[y0 - top:y0 - top + st.h]
         hb, wb = st.h // B, st.w // B
+        if DS > 1 and (y0 - top) % DS == 0 and B % DS == 0:
+            # 縮小 DS 倍再算週期能量（pitch 也縮 DS 倍；26×18 → 13×9 仍遠高於取樣極限）→ 運算量約 1/DS² 以上
+            hh, ww = img.shape[0] // DS * DS, img.shape[1] // DS * DS
+            small = cv2.resize(img[:hh, :ww], (ww // DS, hh // DS), interpolation=cv2.INTER_AREA)
+            o, bs = (y0 - top) // DS, B // DS
+            e = periodic_energy(small, px / DS, py / DS)[o:o + st.h // DS]
+            out.append(e[:hb * bs, :wb * bs].reshape(hb, bs, wb, bs).mean(axis=(1, 3)))
+        else:
+            e = periodic_energy(img, px, py)[y0 - top:y0 - top + st.h]
+            out.append(e[:hb * B, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))
         if bright is not None:
             core = img[y0 - top:y0 - top + st.h]
-            bright.append(core[:hb * B, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))   # 區塊亮度
-        out.append(e[:hb * B, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))
+            bright.append(core[:hb * B, :wb * B].reshape(hb, B, wb, B).mean(axis=(1, 3)))   # 區塊亮度（全解析度）
         if progress:
             progress(f'  slice {i:02d} 區塊圖完成')
     return np.vstack(out)
