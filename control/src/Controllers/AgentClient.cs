@@ -134,6 +134,11 @@ public sealed class AgentClient
             ["action"] = "recipe", ["run_id"] = runId, ["ccd"] = ccd, ["edits"] = edits,
         }, TimeSpan.FromSeconds(40), ct);
 
+    /// <summary>對位 Mark 候選（mark_pick.py，每台 ≤ 10 s，Spark 端快取）：candidates[rank, x, y(slice 內), panel_y, size, uniq,
+    /// subpix_err, passed, kind, why, flags, golden_png_base64]、warnings。</summary>
+    public Task<JsonNode?> AutotuneMarksAsync(string runId, string ccd, CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "marks", ["run_id"] = runId, ["ccd"] = ccd }, TimeSpan.FromSeconds(150), ct);
+
     public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);
 }

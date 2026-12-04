@@ -76,7 +76,8 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
                                            string? goldenPngBase64 = null,
                                            CancellationToken ct = default,
                                            IEnumerable<int>? bypassCams = null,
-                                           IReadOnlyDictionary<int, string>? camRecipes = null)
+                                           IReadOnlyDictionary<int, string>? camRecipes = null,
+                                           IReadOnlyDictionary<int, string>? camGoldens = null)
     {
         var prms = new JsonObject
         {
@@ -101,6 +102,13 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
             var cr = new JsonObject();
             foreach (var kv in camRecipes) cr[kv.Key.ToString()] = kv.Value;
             prms["cam_recipes"] = cr;
+        }
+        // 每台對位樣板（PNG base64）：{"5": "<b64>", …}；該台配方 <M_AlignRoi> + 這張 = 該台各自對位
+        if (camGoldens is { Count: > 0 })
+        {
+            var cg = new JsonObject();
+            foreach (var kv in camGoldens) cg[kv.Key.ToString()] = kv.Value;
+            prms["cam_goldens"] = cg;
         }
         return SendCommandAsync("LOAD_RECIPE", prms, ct);
     }

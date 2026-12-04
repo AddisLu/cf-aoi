@@ -279,9 +279,31 @@
 
             <Border Classes="card" Padding="14">
               <StackPanel Spacing="8">
-                <TextBlock Classes="cardHead" Text="對位 Mark"/>
-                <TextBlock Classes="dim2" FontSize="13" TextWrapping="Wrap"
-                           Text="自動挑選（晶片角、標記等非週期區，附唯一性分數）開發中；目前沿用配方的對位設定。"/>
+                <TextBlock Classes="cardHead" Text="對位 Mark：點選一個"/>
+                <ItemsControl ItemsSource="{Binding Marks}">
+                  <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate>
+                  </ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AtMarkItem">
+                      <Button Margin="3" Padding="0" Background="Transparent" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Stretch" ToolTip.Tip="{Binding Tip}"
+                              Command="{ReflectionBinding #Root.DataContext.SelectMarkCommand}" CommandParameter="{Binding}">
+                        <Border BorderBrush="{Binding Border}" BorderThickness="{Binding BorderWidth}" CornerRadius="8" Opacity="{Binding Dim}"
+                                Background="{DynamicResource ImageBackdrop}" ClipToBounds="True">
+                          <StackPanel>
+                            <Image Source="{Binding Thumb}" Height="64" Stretch="Uniform"/>
+                            <TextBlock Text="{Binding Label}" FontSize="11" Margin="4,2,4,0" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Sub}" FontSize="10" Classes="dim2" Margin="4,0,4,4" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                        </Border>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="{Binding MarksMessage}"/>
+                <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap"
+                           Text="系統挑非週期區（對位圈、＋字、晶片角、pad 標記），數字＝唯一性（最佳與次佳匹配差）；✓＝半像素位移、旋轉 0.5° 都找得回來（誤差 ≤ 0.4 px），✗（變暗）＝不建議。選定的 Mark 與樣板圖存進這台配方；線上每台各自對位待 IP 端支援。"/>
               </StackPanel>
             </Border>
 

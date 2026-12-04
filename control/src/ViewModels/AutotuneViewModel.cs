@@ -38,6 +38,8 @@ public sealed partial class AutotuneViewModel : ObservableObject
     public ObservableCollection<AtCcdItem> Ccds { get; } = new();
     public ObservableCollection<AtNote> Notes { get; } = new();
     public ObservableCollection<AtVersion> Versions { get; } = new();
+    public ObservableCollection<AtMarkItem> Marks { get; } = new();
+    [ObservableProperty] private string marksMessage = "";
 
     // ── 畫面切換：overview / review / apply ─────────────────
     [ObservableProperty]
@@ -308,6 +310,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
     {
         Detail = null; Preview = null; EditChips = new(); EditTh = new(); EditedChipIdx.Clear(); SelectedChip = -1;
         PointsText = ArtifactText = ReviewNote = "";
+        Marks.Clear(); MarksMessage = "";
         ReviewDataChanged?.Invoke();
         if (item.Node is null || string.IsNullOrEmpty(item.RunId))
         {
@@ -343,6 +346,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
             ReviewMessage = "";
             ReviewDataChanged?.Invoke();
             if (EditChips.Count > 0) SelectChip(Math.Max(0, d.Chips.FindIndex(c => c.Flags.Count > 0)));
+            _ = LoadMarksAsync(item);
         }
         catch (Exception ex) { ReviewMessage = $"讀取失敗：{ex.Message}"; }
         finally { ReviewBusy = false; }
@@ -444,6 +448,43 @@ public sealed partial class AutotuneViewModel : ObservableObject
         EditChipBox(SelectedChip, new AtChip { X0 = ChipX0, Y0 = ChipY0, X1 = ChipX1, Y1 = ChipY1 });
     }
 
+    // ── 對位 Mark（AUTOTUNE marks → mark_pick.py）──────────────
+    public async Task LoadMarksAsync(AtCcdItem item)
+    {
+        if (item.Node is null) return;
+        MarksMessage = "挑選對位 Mark…（約 5–10 秒）";
+        try
+        {
+            var r = await item.Node.Client.AutotuneMarksAsync(item.RunId, item.Id);
+            if (Selected != item) return;
+            Marks.Clear();
+            foreach (var c in r?["candidates"]?.AsArray() ?? new JsonArray())
+            {
+                var m = AtMark.Parse(c);
+                Marks.Add(new AtMarkItem(m, item.Edits.Mark is { } cur && cur.X == m.X && cur.PanelY == m.PanelY));
+            }
+            var warn = string.Join("；", (r?["warnings"]?.AsArray() ?? new JsonArray()).Select(x => AtJson.S(x)));
+            MarksMessage = Marks.Count == 0 ? "沒有找到可用的 Mark" + (warn.Length > 0 ? $"（{warn}）" : "")
+                : (item.Edits.Mark is null ? "點一個選用（✓ = 位移 / 旋轉找回自測通過）" : "已選定；再點一次取消") +
+                  (warn.Length > 0 ? $"。注意：{warn}" : "");
+        }
+        catch (Exception ex) { if (Selected == item) MarksMessage = $"挑 Mark 失敗：{ex.Message}"; }
+    }
+
+    [RelayCommand]
+    private void SelectMark(AtMarkItem? m)
+    {
+        if (Selected is null || m is null) return;
+        bool off = m.IsChosen;
+        foreach (var x in Marks) x.IsChosen = false;
+        m.IsChosen = !off;
+        Selected.Edits.Mark = off ? null : m.Mark;
+        Selected.MarkEdited();
+        MarksMessage = off ? "已取消對位 Mark" :
+            $"選用 #{m.Mark.Rank}：中心 ({m.Mark.X}, {m.Mark.PanelY})、{m.Mark.Size} px，唯一性 {m.Mark.Uniq:0.00}（套用時寫進這台配方）";
+        RefreshCounts();
+    }
+
     [RelayCommand]
     private void ToggleBypass()
     {
@@ -484,8 +525,10 @@ public sealed partial class AutotuneViewModel : ObservableObject
                 try
                 {
                     var n = c.Edits.Chips?.Count ?? Math.Max(c.NChips, c.Edits.Th.Keys.DefaultIfEmpty(-1).Max() + 1);
-                    var r = await c.Node!.Client.AutotuneRecipeAsync(c.RunId, c.Id, c.Edits.ToJson(n));
+                    var r = await c.Node!.Client.AutotuneRecipeAsync(c.RunId, c.Id, c.Edits.ToJson(n, c.CamId));
                     _svc.Recipes.SaveCamRecipeXml(recipe, c.CamId, AtJson.S(r?["xml"]));
+                    if (c.Edits.Mark is { GoldenPng.Length: > 0 } mk)
+                        _svc.Recipes.SaveCamFile(recipe, c.CamId, AtEdits.MarkFile(c.CamId), mk.GoldenPng);
                     c.Applied = true;
                     ok++;
                 }
@@ -527,10 +570,10 @@ public sealed partial class AutotuneViewModel : ObservableObject
             foreach (var d in Directory.GetDirectories(src))
             {
                 if (!RecipeService.IsCamDir(Path.GetFileName(d), out _)) continue;
-                var f = Path.Combine(d, "RecipeInfo.xml");
-                if (!File.Exists(f)) continue;
+                var files = Directory.GetFiles(d).Where(f => !f.EndsWith(".tmp")).ToList();   // RecipeInfo.xml + 對位樣板等
+                if (files.Count == 0) continue;
                 Directory.CreateDirectory(Path.Combine(dst, Path.GetFileName(d)));
-                File.Copy(f, Path.Combine(dst, Path.GetFileName(d), "RecipeInfo.xml"), true);
+                foreach (var f in files) File.Copy(f, Path.Combine(dst, Path.GetFileName(d), Path.GetFileName(f)), true);
             }
         File.WriteAllText(Path.Combine(dst, "bypass.json"),
             new JsonArray(_svc.Config.Grab.BypassCcds.Select(x => (JsonNode)x).ToArray()).ToJsonString());
@@ -561,9 +604,10 @@ public sealed partial class AutotuneViewModel : ObservableObject
         try
         {
             // 先把要還原的版本整份讀進記憶體，再做「還原前備份」（可以再還原回來）
-            var camXml = Directory.GetDirectories(v.Path)
-                .Select(d => (ok: RecipeService.IsCamDir(Path.GetFileName(d), out var cam), cam, f: Path.Combine(d, "RecipeInfo.xml")))
-                .Where(x => x.ok && File.Exists(x.f)).ToDictionary(x => x.cam, x => File.ReadAllText(x.f));
+            var camFiles = new Dictionary<int, List<(string Name, byte[] Bytes)>>();
+            foreach (var d in Directory.GetDirectories(v.Path))
+                if (RecipeService.IsCamDir(Path.GetFileName(d), out var cam))
+                    camFiles[cam] = Directory.GetFiles(d).Select(f => (Path.GetFileName(f), File.ReadAllBytes(f))).ToList();
             var bp = Path.Combine(v.Path, "bypass.json");
             var list = File.Exists(bp) ? (JsonNode.Parse(File.ReadAllText(bp)) as JsonArray ?? new()).Select(x => AtJson.I(x)).ToList() : new List<int>();
             Backup(recipe, DateTime.Now.ToString("yyyyMMdd_HHmmss"));
@@ -571,10 +615,17 @@ public sealed partial class AutotuneViewModel : ObservableObject
             if (Directory.Exists(cur))
                 foreach (var d in Directory.GetDirectories(cur).Where(d => RecipeService.IsCamDir(Path.GetFileName(d), out _)))
                 {
-                    var f = Path.Combine(d, "RecipeInfo.xml");
-                    if (File.Exists(f)) File.Delete(f);                         // 只拿掉每台配方檔（資料夾內其他東西不動）
+                    // 只拿掉自動調整寫的檔（RecipeInfo.xml、對位樣板 mark_IPnn.png），資料夾內其他東西不動
+                    foreach (var f in Directory.GetFiles(d).Where(f => Path.GetFileName(f) == "RecipeInfo.xml" ||
+                                                                       Path.GetFileName(f).StartsWith("mark_IP")))
+                        File.Delete(f);
                 }
-            foreach (var kv in camXml) _svc.Recipes.SaveCamRecipeXml(recipe, kv.Key, kv.Value);
+            foreach (var (cam, files) in camFiles)
+                foreach (var (name, bytes) in files)
+                {
+                    if (name == "RecipeInfo.xml") _svc.Recipes.SaveCamRecipeXml(recipe, cam, System.Text.Encoding.UTF8.GetString(bytes));
+                    else _svc.Recipes.SaveCamFile(recipe, cam, name, bytes);
+                }
             _svc.Config.Grab.BypassCcds = list;
             ConfigLoader.SaveBypassCcds(list, ConfigBasePath);
             ApplyMessage = $"已還原到 {v.Label}。下一次 CF_LOAD_RECIPE 生效。";
@@ -696,3 +747,26 @@ public sealed record AtNote(string Text, bool IsBad)
 }
 
 public sealed record AtVersion(string Name, string Label, string Path);
+
+/// <summary>檢查修正頁的對位 Mark 候選格。</summary>
+public sealed partial class AtMarkItem : ObservableObject
+{
+    public AtMark Mark { get; }
+    public Bitmap? Thumb { get; }
+    // ✓/✗ 放最前面（格子窄、後面會被截掉）；沒通過自測的格子變暗 = 不建議（實測 IP01：載台反光環弧邊自測 2.23 px）
+    public string Label => $"{(Mark.Passed ? "✓" : "✗")} #{Mark.Rank}  {Mark.Uniq:0.00}";
+    public string Sub => $"自測 {Mark.SubpixErr:0.00} px";
+    public double Dim => Mark.Passed ? 1.0 : 0.45;
+    public string Tip => $"{(Mark.Passed ? "建議：位移 / 旋轉找回自測通過" : "不建議：找回自測沒過（誤差大或不穩）")}\n唯一性 {Mark.Uniq:0.00}、自測 {Mark.SubpixErr:0.00} px、{Mark.Size} px\n{Mark.Kind}\n{Mark.Why}\n中心 ({Mark.X}, {Mark.PanelY})，slice {Mark.Slice}" +
+                         (Mark.Flags.Count > 0 ? "\n" + string.Join("、", Mark.Flags) : "");
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Border), nameof(BorderWidth))] private bool isChosen;
+    public IBrush Border => IsChosen ? AtCcdItem.Res("Accent", "#1CB4C6") : AtCcdItem.Res("Line", "#353A41");
+    public double BorderWidth => IsChosen ? 3 : 1;
+
+    public AtMarkItem(AtMark m, bool chosen)
+    {
+        Mark = m; isChosen = chosen;
+        try { if (m.GoldenPng.Length > 0) { using var ms = new MemoryStream(m.GoldenPng); Thumb = new Bitmap(ms); } }
+        catch { Thumb = null; }   // 無頭 selftest（沒有 Avalonia 平台）→ 只是沒有縮圖
+    }
+}

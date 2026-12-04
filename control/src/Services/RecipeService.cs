@@ -88,6 +88,26 @@ public sealed class RecipeService
         return map;
     }
 
+    /// <summary>每台 CCD 的對位樣板（camId → PNG base64）：該台配方 AlignEnable=true 且 PatternPath 檔存在才算。
+    /// → LOAD_RECIPE cam_goldens（IP 端每台各自對位，ip/CLAUDE.md 不變式 25）。</summary>
+    public Dictionary<int, string> LoadCamGoldens(string recipeName)
+    {
+        var map = new Dictionary<int, string>();
+        foreach (var (cam, xml) in LoadCamRecipeXmls(recipeName))
+        {
+            try
+            {
+                using var sr = new StringReader(xml);
+                if (_ser.Deserialize(sr) is not RecipeModel r || !r.AlignRoi.AlignEnable || string.IsNullOrEmpty(r.AlignRoi.PatternPath)) continue;
+                var f = Path.Combine(Path.GetDirectoryName(RecipeXmlPath(recipeName, $"IP{cam:00}"))!, Path.GetFileName(r.AlignRoi.PatternPath));
+                if (File.Exists(f)) map[cam] = Convert.ToBase64String(File.ReadAllBytes(f));
+                else _log.Warn($"IP{cam:00} 配方要對位但樣板 {f} 不存在 → 這台不送樣板（IP 端對位停用）");
+            }
+            catch (Exception ex) { _log.Warn($"IP{cam:00} 對位樣板讀取失敗：{ex.Message}"); }
+        }
+        return map;
+    }
+
     /// <summary>寫一台 CCD 的配方（XML 先解析驗證，壞的不寫）。</summary>
     public void SaveCamRecipeXml(string recipeName, int camId, string xml)
     {
@@ -95,6 +115,16 @@ public sealed class RecipeService
         var path = RecipeXmlPath(recipeName, $"IP{camId:00}");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path + ".tmp", xml);
+        File.Move(path + ".tmp", path, overwrite: true);
+    }
+
+    /// <summary>該台配方資料夾內的附檔（對位樣板 mark_IPnn.png 等）。</summary>
+    public void SaveCamFile(string recipeName, int camId, string fileName, byte[] bytes)
+    {
+        var dir = Path.GetDirectoryName(RecipeXmlPath(recipeName, $"IP{camId:00}"))!;
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, Path.GetFileName(fileName));
+        File.WriteAllBytes(path + ".tmp", bytes);
         File.Move(path + ".tmp", path, overwrite: true);
     }
 

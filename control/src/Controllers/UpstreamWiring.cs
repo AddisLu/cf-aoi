@@ -38,7 +38,8 @@ public static class UpstreamWiring
                 var resp = await svc.Connection.Ip.LoadRecipeAsync(recipe, panelId, xml, recipeSaving: saving,
                                                                    shareFlags: svc.Config.ShareSetting.BuildShareFlagsJson(),
                                                                    bypassCams: svc.Config.Grab.BypassCcds,
-                                                                   camRecipes: svc.Recipes.LoadCamRecipeXmls(recipe));
+                                                                   camRecipes: svc.Recipes.LoadCamRecipeXmls(recipe),
+                                                                   camGoldens: svc.Recipes.LoadCamGoldens(recipe));
                 if (svc.Config.Grab.BypassCcds.Count > 0)
                     svc.Log.Warn($"CF_LOAD_RECIPE：略過的 CCD（不檢，CF_GET_RESULT 第 3 參數回報上位機）：{NotInspected(svc)}");
                 var ipOk = resp?["status"]?.GetValue<string>() == "OK";

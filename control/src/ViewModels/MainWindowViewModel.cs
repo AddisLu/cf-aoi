@@ -174,7 +174,8 @@ public partial class MainWindowViewModel : ViewModelBase
             var resp = await _conn.Ip.LoadRecipeAsync(Store.SelectedRecipe, CurPanelId, xml, recipeSaving: saving,
                                                       shareFlags: _svc.Config.ShareSetting.BuildShareFlagsJson(),
                                                       bypassCams: _svc.Config.Grab.BypassCcds,
-                                                      camRecipes: _svc.Recipes.LoadCamRecipeXmls(Store.SelectedRecipe));
+                                                      camRecipes: _svc.Recipes.LoadCamRecipeXmls(Store.SelectedRecipe),
+                                                      camGoldens: _svc.Recipes.LoadCamGoldens(Store.SelectedRecipe));
             if (resp?["status"]?.GetValue<string>() == "OK") _log.Info($"LOAD_RECIPE {Store.SelectedRecipe} OK");
             else _log.Error($"LOAD_RECIPE 失敗：{resp?.ToJsonString()}");
         }

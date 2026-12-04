@@ -610,7 +610,22 @@ public static class SelfTest
                              "artifact_counts":{"seam":1}}
                             """)!,
                         "preview" => new JsonObject { ["scale_x"] = 18.0, ["scale_y"] = 18.0, ["width"] = 4, ["height"] = 4, ["jpg_base64"] = "AAAA" },
-                        "recipe" => new JsonObject { ["ccd"] = (string?)p["ccd"], ["xml"] = xml, ["edited"] = p["edits"] is not null },
+                        "recipe" => new JsonObject
+                        {
+                            ["ccd"] = (string?)p["ccd"], ["edited"] = p["edits"] is not null,
+                            ["xml"] = p["edits"]?["mark"] is { } mk
+                                ? xml.Replace("<Recipe>\n", $"<Recipe>\n  <M_AlignRoi>\n    <AlignEnable>true</AlignEnable>\n    <PatternPath>{(string?)mk["pattern"]}</PatternPath>\n" +
+                                              $"    <ReferX>{(int?)mk["x"]}</ReferX>\n    <ReferY>{(int?)mk["y"]}</ReferY>\n  </M_AlignRoi>\n")
+                                : xml,
+                        },
+                        "marks" => JsonNode.Parse("""
+                            {"ccd":"IP02","warnings":[],"candidates":[
+                              {"rank":1,"slice":11,"x":6358,"y":1334,"panel_y":56334,"size":192,"uniq":0.74,"subpix_err":0.36,"passed":true,
+                               "kind":"非週期結構","why":"次峰在 (-180, -202)","flags":[],
+                               "golden_png_base64":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg=="},
+                              {"rank":2,"slice":11,"x":7470,"y":4222,"panel_y":59222,"size":256,"uniq":0.68,"subpix_err":0.17,"passed":true,
+                               "kind":"非週期結構","why":"","flags":[],"golden_png_base64":""}]}
+                            """)!,
                         "stop" => new JsonObject { ["running"] = false },
                         _ => new JsonObject(),
                     };
@@ -664,6 +679,11 @@ public static class SelfTest
         vm.UseThresholdsCommand.Execute(null);
         vm.EditChipBox(0, new AtChip { X0 = 120, Y0 = 200, X1 = 3980, Y1 = 69000 });
         Check(ip02.HasEdits && ip02.WillApply, "IP02 重調但已人工修正 → 會套用");
+        await vm.LoadMarksAsync(ip02);
+        Check(vm.Marks.Count == 2 && vm.Marks[0].Mark.PanelY == 56334 && vm.Marks[0].Mark.GoldenPng.Length > 0,
+              $"對位 Mark 候選 2 個（#1 中心 6358, 56334）；{vm.MarksMessage}");
+        vm.SelectMarkCommand.Execute(vm.Marks[0]);
+        Check(vm.Marks[0].IsChosen && ip02.Edits.Mark?.X == 6358, "選用 Mark #1");
         Check(vm.Ccds[2].WillBypass && !vm.Ccds[2].WillApply, "IP03 略過 → 不套用、不檢");
 
         Console.WriteLine("autotune：套用");
@@ -674,6 +694,10 @@ public static class SelfTest
         Check(r02?["edits"]?["th"]?[1]?["dark"]?.GetValue<double>() == 0.75 && r02?["edits"]?["th"]?[0] is null,
               "IP02 edits：晶片 1 暗 0.75、晶片 0 門檻沿用（null）");
         Check(r02?["edits"]?["chips"]?[0]?["x0"]?.GetValue<int>() == 120, "IP02 edits：晶片 0 框 x0=120");
+        Check(r02?["edits"]?["mark"]?["x"]?.GetValue<int>() == 6358 && r02?["edits"]?["mark"]?["y"]?.GetValue<int>() == 56334
+              && (string?)r02?["edits"]?["mark"]?["pattern"] == "mark_IP02.png", "IP02 edits：Mark 中心 (6358, 56334)、樣板 mark_IP02.png");
+        var markFile = System.IO.Path.Combine(svc.Recipes.RecipeFolder("AT_TEST"), "IP02", "mark_IP02.png");
+        Check(System.IO.File.Exists(markFile), "樣板圖寫進 IP02 配方資料夾");
         var cams = svc.Recipes.LoadCamRecipeXmls("AT_TEST");
         Check(cams.Keys.OrderBy(x => x).SequenceEqual(new[] { 1, 2, 4 }), $"每台配方檔：IP01/IP02/IP04（實得 {string.Join(",", cams.Keys)}）");
         Check(svc.Config.Grab.BypassCcds.SequenceEqual(new[] { 3 }), "略過清單 = [3]");
@@ -700,15 +724,19 @@ public static class SelfTest
         });
         await svc.Connection.Ip.ConnectAsync("127.0.0.1", ((System.Net.IPEndPoint)ipL.LocalEndpoint).Port);
         await svc.Connection.Ip.LoadRecipeAsync("AT_TEST", "P1", xml, bypassCams: svc.Config.Grab.BypassCcds,
-                                                camRecipes: svc.Recipes.LoadCamRecipeXmls("AT_TEST"));
+                                                camRecipes: svc.Recipes.LoadCamRecipeXmls("AT_TEST"),
+                                                camGoldens: svc.Recipes.LoadCamGoldens("AT_TEST"));
         Check(got?["cam_recipes"] is JsonObject cr && cr.Count == 3 && ((string?)cr["2"])!.Contains("<DetectRoiList>"),
               "LOAD_RECIPE cam_recipes 3 台（key = camId）");
         Check(got?["bypass_cams"]?.ToJsonString() == "[3]", "LOAD_RECIPE bypass_cams [3]");
+        Check(got?["cam_goldens"] is JsonObject cg && cg.Count == 1 && ((string?)cg["2"])?.StartsWith("iVBOR") == true,
+              "LOAD_RECIPE cam_goldens：只有 IP02（選了 Mark）帶樣板 PNG");
 
         Console.WriteLine("autotune：還原");
         vm.RestoreCommand.Execute(vm.Versions.Last());
         Check(svc.Recipes.LoadCamRecipeXmls("AT_TEST").Count == 0, "還原到套用前：每台配方檔清空");
         Check(svc.Config.Grab.BypassCcds.Count == 0, "還原到套用前：略過清單清空");
+        Check(!System.IO.File.Exists(markFile), "還原到套用前：樣板圖移除");
 
         la.Stop(); lb.Stop(); ipL.Stop();
         try { System.IO.Directory.Delete(tmp, true); } catch { }
@@ -760,6 +788,13 @@ public static class SelfTest
             Check(vm.LiveCount.Length > 0, $"晶片 0 門檻 {vm.DarkTh:0.00}/{vm.BrightTh:0.00} → {vm.LiveCount}");
             vm.DarkTh = Math.Round(Math.Max(0.30, vm.DarkTh - 0.05), 2);
             vm.UseThresholdsCommand.Execute(null);
+            var msw = System.Diagnostics.Stopwatch.StartNew();
+            await vm.LoadMarksAsync(first);
+            Check(vm.Marks.Count > 0, $"{first.Id} 對位 Mark 候選 {vm.Marks.Count} 個（{msw.Elapsed.TotalSeconds:0.0} s）：" +
+                  string.Join("、", vm.Marks.Select(m => $"#{m.Mark.Rank} ({m.Mark.X},{m.Mark.PanelY}) 唯一性 {m.Mark.Uniq:0.00}{(m.Mark.Passed ? "✓" : "✗")}")));
+            foreach (var m in vm.Marks)
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(tmp, $"{first.Id}_mark{m.Mark.Rank}.png"), m.Mark.GoldenPng);
+            if (vm.Marks.Count > 0) vm.SelectMarkCommand.Execute(vm.Marks[0]);
         }
         await vm.ApplyOnlineAsync();
         Console.WriteLine($"  {vm.ApplyMessage}");
@@ -769,6 +804,9 @@ public static class SelfTest
         {
             var r = new System.Xml.Serialization.XmlSerializer(typeof(RecipeModel)).Deserialize(new System.IO.StringReader(x)) as RecipeModel;
             Check(r?.DetectRoiList.Count == vm.Detail?.Chips.Count, $"{first.Id} 配方 DetectRoi {r?.DetectRoiList.Count} 個");
+            Check(r?.AlignRoi.AlignEnable == true && r.AlignRoi.ReferX == first.Edits.Mark?.X &&
+                  System.IO.File.Exists(System.IO.Path.Combine(svc.Recipes.RecipeFolder("AT_LIVE"), $"IP{first.CamId:00}", r.AlignRoi.PatternPath)),
+                  $"{first.Id} 配方對位：AlignEnable、ReferX {r?.AlignRoi.ReferX} / ReferY {r?.AlignRoi.ReferY}、樣板 {r?.AlignRoi.PatternPath} 存在");
         }
         Console.WriteLine($"  暫存目錄（含縮圖與配方）：{tmp}");
         Console.WriteLine(fail == 0 ? "autotune-live 全部通過" : $"autotune-live {fail} 項失敗");

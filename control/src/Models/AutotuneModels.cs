@@ -159,18 +159,49 @@ public sealed class AtDetail
     }
 }
 
+/// <summary>對位 Mark 候選（AUTOTUNE marks；tools/autotune/mark_pick.py）。X / PanelY = Mark 中心（整條座標）。</summary>
+public sealed class AtMark
+{
+    public int Rank, Slice, X, Y, PanelY, Size;
+    public double Uniq, SubpixErr;
+    public bool Passed;
+    public string Kind = "", Why = "";
+    public List<string> Flags = new();
+    public byte[] GoldenPng = Array.Empty<byte>();
+
+    public static AtMark Parse(JsonNode? c)
+    {
+        var m = new AtMark
+        {
+            Rank = AtJson.I(c?["rank"]), Slice = AtJson.I(c?["slice"]), X = AtJson.I(c?["x"]), Y = AtJson.I(c?["y"]),
+            PanelY = AtJson.I(c?["panel_y"]), Size = AtJson.I(c?["size"]), Uniq = AtJson.D(c?["uniq"]),
+            SubpixErr = AtJson.D(c?["subpix_err"]), Passed = c?["passed"]?.GetValue<bool>() ?? false,
+            Kind = AtJson.S(c?["kind"]), Why = AtJson.S(c?["why"]),
+        };
+        foreach (var f in c?["flags"]?.AsArray() ?? new JsonArray()) m.Flags.Add(AtJson.S(f));
+        try { m.GoldenPng = Convert.FromBase64String(AtJson.S(c?["golden_png_base64"])); } catch { }
+        return m;
+    }
+}
+
 /// <summary>人工修正（每台）：送 AUTOTUNE recipe edits 重產配方。</summary>
 public sealed class AtEdits
 {
     public Dictionary<int, (double Dark, double Bright)> Th = new();   // 晶片 index → 門檻
     public List<AtChip>? Chips;                                         // 非 null = 晶片框有改
     public bool ForceBypass;                                            // 人員判定這台不檢
-    public bool IsEmpty => Th.Count == 0 && Chips is null && !ForceBypass;
+    public AtMark? Mark;                                                // 人員選定的對位 Mark（null = 不對位）
+    public bool IsEmpty => Th.Count == 0 && Chips is null && !ForceBypass && Mark is null;
 
-    public JsonObject? ToJson(int nChips)
+    /// <summary>樣板檔名（存在該台配方資料夾，RecipeInfo.xml 的 PatternPath）。</summary>
+    public static string MarkFile(int camId) => $"mark_IP{camId:00}.png";
+
+    public JsonObject? ToJson(int nChips, int camId = 0)
     {
-        if (Th.Count == 0 && Chips is null) return null;
+        if (Th.Count == 0 && Chips is null && Mark is null) return null;
         var o = new JsonObject();
+        if (Mark is not null)
+            o["mark"] = new JsonObject { ["x"] = Mark.X, ["y"] = Mark.PanelY, ["search"] = 600, ["pattern"] = MarkFile(camId) };
         if (Th.Count > 0)
         {
             var arr = new JsonArray();
