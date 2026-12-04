@@ -81,8 +81,9 @@ def pitch_hps(profile, lo=8.0, hi=200.0, harmonics=3, pad=8):
     return float(N / (k2 + d)), conf
 
 
-def estimate_pitch(img, mask=None, block=1024, nblocks=4):
-    """在 pattern 區取數個區塊估 pitch；回 {'x','y','conf','samples'}（中位數）。"""
+def estimate_pitch(img, mask=None, block=1024, nblocks=4, xr=(8.0, 200.0), yr=(8.0, 200.0)):
+    """在 pattern 區取數個區塊估 pitch；回 {'x','y','conf','samples'}（中位數）。
+    xr / yr：x / y 週期搜尋範圍（px）；預設 = 舊行為，有 pitch 提示時縮到提示 ±15%。"""
     h, w = img.shape
     rng = np.random.default_rng(0)
     xs, ys, cs = [], [], []
@@ -95,8 +96,8 @@ def estimate_pitch(img, mask=None, block=1024, nblocks=4):
             continue
         roi = img[y0:y0 + block, x0:x0 + block].astype(np.float32)
         roi = roi - cv2.GaussianBlur(roi, (0, 0), 25)
-        px, cx = pitch_hps(roi.mean(axis=0))
-        py, cy = pitch_hps(roi.mean(axis=1))
+        px, cx = pitch_hps(roi.mean(axis=0), lo=xr[0], hi=xr[1])
+        py, cy = pitch_hps(roi.mean(axis=1), lo=yr[0], hi=yr[1])
         if px and py:
             xs.append(px)
             ys.append(py)
@@ -105,6 +106,41 @@ def estimate_pitch(img, mask=None, block=1024, nblocks=4):
         return None
     return {'x': float(np.median(xs)), 'y': float(np.median(ys)), 'conf': float(np.median(cs)),
             'samples': [[round(a, 2), round(b, 2)] for a, b in zip(xs, ys)]}
+
+
+def estimate_pitch_robust(slices, block=1024, nx=8, ny=2, xr=(8.0, 200.0), yr=(8.0, 200.0), tol=0.02):
+    """多張 slice × 多個 x / y 位置的格點區塊各量一次 pitch → 只讓週期能量強的區塊投票 → 取最大一致群的中位數。
+    為什麼：estimate_pitch 只在中間那張隨機取 4 塊，視野有大片外圍結構（pad / 標記 / dummy）時會被它的週期帶走
+    （2026-12-05 8 µm 模擬 IP01：左側 ~40% 是外圍 → 量成 150.2×35.1，應為 38.8×27.7 → 找不到晶片）。
+    投票：conf（峰值 / 頻譜中位數，x、y 取小者）≥ 全部區塊 conf 中位數才投；
+    一致群 = x、y 都在 ±tol 內的區塊；取「票數最多、同票數時 conf 總和最大」的群，結果 = 群內中位數。
+    回 {'x','y','conf','samples','n_blocks','n_vote','n_agree'}；沒有可用區塊回 None。"""
+    smp = []
+    for img in slices:
+        h, w = img.shape
+        bs = min(block, h, w)
+        for y0 in np.linspace(0, max(0, h - bs), ny).astype(int):
+            for x0 in np.linspace(0, max(0, w - bs), nx).astype(int):
+                roi = img[y0:y0 + bs, x0:x0 + bs].astype(np.float32)
+                roi = roi - cv2.GaussianBlur(roi, (0, 0), 25)
+                px, cx = pitch_hps(roi.mean(axis=0), lo=xr[0], hi=xr[1])
+                py, cy = pitch_hps(roi.mean(axis=1), lo=yr[0], hi=yr[1])
+                if px and py:
+                    smp.append((px, py, min(cx, cy)))
+    if not smp:
+        return None
+    cmed = float(np.median([c for _, _, c in smp]))
+    vote = [s for s in smp if s[2] >= cmed]
+    best = None
+    for a in vote:
+        grp = [b for b in vote if abs(b[0] - a[0]) <= tol * a[0] and abs(b[1] - a[1]) <= tol * a[1]]
+        key = (len(grp), sum(b[2] for b in grp))
+        if best is None or key > best[0]:
+            best = (key, grp)
+    grp = best[1]
+    return {'x': float(np.median([b[0] for b in grp])), 'y': float(np.median([b[1] for b in grp])),
+            'conf': float(np.median([b[2] for b in grp])), 'n_blocks': len(smp), 'n_vote': len(vote), 'n_agree': len(grp),
+            'samples': [[round(b[0], 2), round(b[1], 2), round(b[2], 1)] for b in vote]}
 
 
 # ───────────────────────── 門檻 ─────────────────────────

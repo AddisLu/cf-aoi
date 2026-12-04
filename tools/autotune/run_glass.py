@@ -388,6 +388,7 @@ def sweep_ctf(r, pi, search, strip, polarity, start, stop, p, extra):
 
 CHECK = 0           # 1 = 每個點也跑原本的完整路徑逐顆比對（驗證用，較慢）
 FRONT_CACHE = os.path.expanduser('~/.cache/cfaoi_autotune')   # '' = 不快取
+PITCH_HINT = None   # (px, py)：--pitch-hint / --pitch-hint-um；進前段快取鍵
 
 
 def front_cached(paths, compute):
@@ -405,6 +406,8 @@ def front_cached(paths, compute):
     here = os.path.dirname(os.path.abspath(__file__))
     for f in ('autotune_strip.py', 'autotune_engine.py'):
         hh.update(open(os.path.join(here, f), 'rb').read())
+    if PITCH_HINT:
+        hh.update(f'pitch_hint={PITCH_HINT[0]:.4f},{PITCH_HINT[1]:.4f}\n'.encode())
     fn = os.path.join(FRONT_CACHE, hh.hexdigest()[:32] + '.pkl')
     try:
         with open(fn, 'rb') as f:
@@ -576,7 +579,7 @@ def _worker_init(nthr):
 
 def compute_front(paths):
     """前段：自動 ROI（晶片 / IOI / pitch）+ 雜訊底線。"""
-    r = S.analyze_strip(paths, progress=lambda s: None)
+    r = S.analyze_strip(paths, progress=lambda s: None, pitch_hint=PITCH_HINT)
     px, py = r['pitch']
     pi = (int(round(px)), int(round(py)))
     imgs, masks, k = [], [], 0
@@ -617,6 +620,9 @@ def one_ccd(args):
     res['glass_brightness'] = r.get('glass_brightness')
     if r.get('pitch_first'):
         res['pitch_first'] = r['pitch_first']
+    for k in ('pitch_est', 'pitch_hint', 'pitch_warning'):
+        if r.get(k):
+            res[k] = r[k]
     if (r.get('glass_brightness') or 0) < DARK_ABS:   # 絕對偏暗才不調參；相對偏暗（比其他 CCD 暗一半）照調、告警
         # 偏暗（光源/相機/曝光異常）：不調參——門檻會被放到很鬆把問題蓋掉（實測 T550 IP06 → 0.47/1.59）
         res['warning'] = f'影像偏暗（玻璃亮度中位數 {r.get("glass_brightness")} < {DARK_ABS}）→ 先查光源/相機/曝光，不自動調參'
@@ -753,8 +759,21 @@ def main():
     ap.add_argument('--budget-sec', type=float, default=240, help='整輪時間上限（秒，0 = 不限）；時間到沒調完的台標「本輪時間到」')
     ap.add_argument('--max-points', type=int, default=MAX_POINTS, help='每台每個極性的總點數上限（粗 + 細）；到了還沒收斂就先停')
     ap.add_argument('--full-sweep', action='store_true', help='不用先粗後細，逐點掃完（舊行為，驗證用）')
+    ap.add_argument('--pitch-hint', default='', help='px,py：pitch 提示（px）；只在 ±15%% 內找，結果離提示 > 5%% 記警告')
+    ap.add_argument('--pitch-hint-um', default='', help='x,y：pitch 提示（µm），配 --um-per-px 換算成 px')
+    ap.add_argument('--um-per-px', type=float, default=0.0, help='光學解析度 µm/px（--pitch-hint-um 用；例 12 / 8）')
     a = ap.parse_args()
-    global SERVER, CHECK, FRONT_CACHE, ADAPTIVE_T1, CTF, DEADLINE
+    global SERVER, CHECK, FRONT_CACHE, ADAPTIVE_T1, CTF, DEADLINE, PITCH_HINT
+    if a.pitch_hint:
+        PITCH_HINT = tuple(float(v) for v in a.pitch_hint.split(','))
+    elif a.pitch_hint_um:
+        if a.um_per_px <= 0:
+            raise SystemExit('--pitch-hint-um 需要 --um-per-px')
+        PITCH_HINT = tuple(float(v) / a.um_per_px for v in a.pitch_hint_um.split(','))
+    if PITCH_HINT and (len(PITCH_HINT) != 2 or min(PITCH_HINT) <= 0):
+        raise SystemExit(f'pitch 提示格式錯：{PITCH_HINT}（要 px,py）')
+    if PITCH_HINT:
+        print(f'pitch 提示 {PITCH_HINT[0]:.2f}×{PITCH_HINT[1]:.2f} px（±{S.PITCH_HINT_RANGE * 100:.0f}% 內找）', flush=True)
     ADAPTIVE_T1 = not a.fixed_t1
     T1_PROBE = not a.t1_from_floor
     T1_TARGET = a.t1_target

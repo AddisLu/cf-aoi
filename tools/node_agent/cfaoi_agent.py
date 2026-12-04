@@ -527,6 +527,18 @@ def cmd_autotune(p):
             budget = max(60, min(int(p.get("budget_sec", 240)), 600))
             jobs = max(1, min(int(p.get("jobs", 6)), 8))
             t1_target = max(500, min(int(p.get("t1_target", 8000)), 20000))
+            # pitch 提示（選用）：pitch_hint = [px, py] 或 "px,py"（px）；或 pitch_hint_um + um_per_px（µm 換算）
+            hint = None
+            if p.get("pitch_hint") not in (None, "", []):
+                h = p["pitch_hint"]
+                hint = [float(v) for v in (h.split(",") if isinstance(h, str) else h)]
+            elif p.get("pitch_hint_um") not in (None, "", []):
+                h, upp = p["pitch_hint_um"], float(p.get("um_per_px", 0))
+                if upp <= 0:
+                    raise ValueError("pitch_hint_um 需要 um_per_px")
+                hint = [float(v) / upp for v in (h.split(",") if isinstance(h, str) else h)]
+            if hint is not None and (len(hint) != 2 or not all(4.0 <= v <= 400.0 for v in hint)):
+                raise ValueError(f"pitch_hint 要兩個 4–400 px 的數字：{hint}")
             run_id = time.strftime("%Y%m%d_%H%M%S")
             run_dir = os.path.join(AT_ROOT, run_id)
             os.makedirs(run_dir, exist_ok=True)
@@ -536,12 +548,14 @@ def cmd_autotune(p):
                     "--out", os.path.join(run_dir, "out"), "--ip-args", AT_IP_ARGS]
             if ccds:
                 args += ["--ccds", ",".join(ccds)]
+            if hint:
+                args += ["--pitch-hint", f"{hint[0]:.4f},{hint[1]:.4f}"]
             log = open(os.path.join(run_dir, "run.log"), "w", encoding="utf-8")
             _AT.update(proc=subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, cwd=AT_REPO,
                                              start_new_session=True),
                        run_id=run_id, started=time.time(), dir=run_dir)
             json.dump({"glass_dir": glass, "ccds": ccds, "budget_sec": budget, "jobs": jobs, "t1_target": t1_target,
-                       "started": _AT["started"]}, open(os.path.join(run_dir, "params.json"), "w"), ensure_ascii=False)
+                       "pitch_hint": hint, "started": _AT["started"]}, open(os.path.join(run_dir, "params.json"), "w"), ensure_ascii=False)
             return {"run_id": run_id, "running": True}
         if action == "stop":
             if not running:

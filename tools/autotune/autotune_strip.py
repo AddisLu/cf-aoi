@@ -232,7 +232,7 @@ def refine_box(st, box, px, py, nb_rows, nb_cols, n_col_samples=4, sample_h=1500
     return {'x0': int(nx0), 'x1': int(nx1), 'y0': int(ny0), 'y1': int(ny1)}
 
 
-def chip_pitch(st, chips, n=3):
+def chip_pitch(st, chips, n=3, xr=(8.0, 200.0), yr=(8.0, 200.0)):
     """只在晶片內量 pitch：取最大晶片完整涵蓋的幾張 slice，區塊必須 ≥95% 落在晶片內。
     （實測 T550 IP09：CCD 左側 2400 px 是外圍 pad/標記，整張量 → 29.3 × 20.89，晶片內才是 25.8 × 18.5）"""
     if not chips:
@@ -245,28 +245,67 @@ def chip_pitch(st, chips, n=3):
     for i in [full[len(full) * k // (n + 1)] for k in range(1, n + 1)]:
         m = np.zeros((st.h, st.w), np.uint8)
         m[:, c['x0']:c['x1']] = 1
-        p = E.estimate_pitch(st.slice(i), mask=m)
+        p = E.estimate_pitch(st.slice(i), mask=m, xr=xr, yr=yr)
         if p:
             xs.append(p['x'])
             ys.append(p['y'])
     return (float(np.median(xs)), float(np.median(ys))) if xs else None
 
 
-def analyze_strip(paths, px=None, py=None, dummy_max_pitches=60, progress=print):
+PITCH_HINT_RANGE = 0.15   # 有 pitch 提示：只在提示 ±15% 內找
+PITCH_HINT_WARN = 0.05    # 結果離提示 > 5% → result 記警告
+
+
+def _pitch_off(a, b):
+    """兩組 (x, y) pitch 的最大相對差。"""
+    return max(abs(a[0] - b[0]) / b[0], abs(a[1] - b[1]) / b[1])
+
+
+def analyze_strip(paths, px=None, py=None, dummy_max_pitches=60, progress=print, pitch_hint=None):
     """一條 CCD → {'pitch', 'chips': [panel 座標框], 'dummy': [...], 'bypass_frac', ...}。
-    pitch 沒給時兩段式：整張先量 → 找晶片 → 只在晶片內重量；差 > 2% 就用新 pitch 重做區域。"""
+    pitch 沒給時：
+      ① 中間那張隨機 4 塊（estimate_pitch，舊法）＋ 前 / 中 / 後 3 張 × 8×2 格點區塊投票（estimate_pitch_robust）；
+         兩者差 ≤ 2% → 用舊法的值（既有機台結果不變）；差 > 2% → 用投票的一致群（外圍結構佔大片視野時舊法會被帶走，
+         2026-12-05 8 µm 模擬 IP01：舊法 150.2×35.1、投票 38.84×27.72）。
+      ② 找晶片 → 只在晶片內重量；差 > 2%（用了投票則一律）就用晶片內的 pitch 重做區域（原本的複核）。
+    pitch_hint=(px, py)：只在提示 ±15% 內找、一律用投票＋晶片內重量；最後結果離提示 > 5% → r['pitch_warning']。"""
     st = Strip(sorted(paths))
     if px is not None and py is not None:
         return _regions(st, px, py, dummy_max_pitches, progress)
-    p = E.estimate_pitch(st.slice(len(st.paths) // 2))
+    xr = yr = (8.0, 200.0)
+    if pitch_hint:
+        hx, hy = float(pitch_hint[0]), float(pitch_hint[1])
+        xr = (hx * (1 - PITCH_HINT_RANGE), hx * (1 + PITCH_HINT_RANGE))
+        yr = (hy * (1 - PITCH_HINT_RANGE), hy * (1 + PITCH_HINT_RANGE))
+    n = len(st.paths)
+    p = E.estimate_pitch(st.slice(n // 2), xr=xr, yr=yr)
+    rob = E.estimate_pitch_robust([st.slice(n * k // 4) for k in (1, 2, 3)], xr=xr, yr=yr)
+    est = {'first': [round(p['x'], 2), round(p['y'], 2)] if p else None,
+           'vote': [round(rob['x'], 2), round(rob['y'], 2)] if rob else None,
+           'vote_agree': [rob['n_agree'], rob['n_vote'], rob['n_blocks']] if rob else None, 'used': 'first'}
+    # 有提示 → 一律用投票（新功能、無舊結果要維持；實測 8 µm IP01 帶提示時中間張 4 塊落在 ±15% 內但偏 1.7%：38.16 vs 38.84）
+    if rob and (pitch_hint or not p or _pitch_off((p['x'], p['y']), (rob['x'], rob['y'])) > 0.02):
+        progress(f'pitch 投票：中間張 {est["first"]} 與多張多位置一致群 {est["vote"]}'
+                 f'（{rob["n_agree"]}/{rob["n_vote"]} 塊）不一致 → 用投票結果')
+        p, est['used'] = rob, 'vote'
     if not p:
-        return _regions(st, 26.0, 18.0, dummy_max_pitches, progress) | {'error': 'pitch 量不出來（沒有 pattern？）'}
+        return _regions(st, 26.0, 18.0, dummy_max_pitches, progress) | {'error': 'pitch 量不出來（沒有 pattern？）', 'pitch_est': est}
     r = _regions(st, p['x'], p['y'], dummy_max_pitches, progress)
-    q = chip_pitch(st, r['chips'])
-    if q and (abs(q[0] - p['x']) / q[0] > 0.02 or abs(q[1] - p['y']) / q[1] > 0.02):
+    q = chip_pitch(st, r['chips'], xr=xr, yr=yr)
+    # 投票值只用來找晶片：格點區塊含 slice 上下緣 / 外圍，y 實測偏低約 1%（TGT_G IP09 18.34 vs 晶片內 18.51）
+    # → 用了投票就一律改用晶片內重量；舊法的值維持原本「差 > 2% 才換」。
+    if q and ((est['used'] == 'vote' and (q[0], q[1]) != (p['x'], p['y'])) or
+              abs(q[0] - p['x']) / q[0] > 0.02 or abs(q[1] - p['y']) / q[1] > 0.02):
         progress(f'晶片內重量 pitch：{p["x"]:.2f}×{p["y"]:.2f} → {q[0]:.2f}×{q[1]:.2f}，重做區域')
         r = _regions(st, q[0], q[1], dummy_max_pitches, progress)
         r['pitch_first'] = [round(p['x'], 2), round(p['y'], 2)]
+    r['pitch_est'] = est
+    if pitch_hint:
+        r['pitch_hint'] = [round(hx, 3), round(hy, 3)]
+        off = _pitch_off(r['pitch'], (hx, hy))
+        if off > PITCH_HINT_WARN:
+            r['pitch_warning'] = (f'pitch {r["pitch"][0]:.2f}×{r["pitch"][1]:.2f} 離提示 {hx:.2f}×{hy:.2f} '
+                                  f'{off * 100:.1f}%（> {PITCH_HINT_WARN * 100:.0f}%）→ 確認光學解析度 / 機種設定')
     return r
 
 
