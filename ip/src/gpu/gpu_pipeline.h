@@ -57,6 +57,12 @@ public:
     DetectionResult process_frame(const uint8_t* img, int w, int h,
                                   const ZoneConfig& cfg);
 
+    // 只跑偵測（含前處理/多尺度），回傳每像素結果 mask（0 / 128 暗 / 255 亮），不做 GPU CCL / blob 統計。
+    // 用途：兩段式第二段（候選小拼圖投票）——GPU blob 統計有 MAX_DEFECTS / MAX_UNIQUE_LABELS 上限，
+    // 超過時丟哪些取決於執行緒競爭（非決定性）；改由呼叫端在 CPU 做連通與過濾。回傳 GPU 時間（ms）。
+    double detect_mask(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
+                       std::vector<uint8_t>& mask);
+
     // AI 分類過濾的執行期開關。模型仍會載入（保留架構），但 active=false 時
     // pipeline 不做推論、不過濾，缺陷一律輸出待人工複核。預設停用（訓練資料不足）。
     void set_ai_active(bool active);

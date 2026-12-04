@@ -33,6 +33,12 @@
 #include <string>
 #include <vector>
 #include <sys/sysinfo.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <filesystem>
+#include <list>
+#include <regex>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <limits.h>
@@ -142,12 +148,18 @@ struct Args {
     std::string rdma_bind = "0.0.0.0";     // --rdma-bind
     std::string rdma_port = "18515";       // --rdma-port
     uint32_t    rdma_slots = 4;            // --rdma-slots N（N-slot ring 深度 = 初始 credit 數）
+    // autotune-server（自動調參常駐服務，只綁本機）
+    std::string autotune_bind = "127.0.0.1";  // --autotune-bind
+    int         autotune_port = 8210;         // --autotune-port
+    double      autotune_cache_gb = 60.0;     // --autotune-cache-gb（解碼後影像常駐上限）
 };
 
 void usage(const char* prog) {
     std::cout <<
     "用法: " << prog << " --mode offline-tcp|offline-file [options]\n"
     "  --mode <m>            offline-file（讀檔批次）或 offline-tcp（Control 傳影像）\n"
+    "                        autotune-server：自動調參常駐服務（影像常駐記憶體、兩段式第一段快取；\n"
+    "                        --autotune-bind 127.0.0.1 --autotune-port 8210 --autotune-cache-gb 60）\n"
     "  --input <path>        offline-file：影像檔或目錄\n"
     "  --output <dir>        結果輸出目錄（預設 output）\n"
     "  --recipe <xml>        legacy RecipeInfo.xml（多 ROI；只接受 DIV 模式）\n"
@@ -210,6 +222,9 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--cascade-pitch-time") g_cascade_pt = std::stoi(next("--cascade-pitch-time"));
         else if (k == "--cascade-choose") g_cascade_choose = std::stoi(next("--cascade-choose"));
         else if (k == "--input") a.input = next("--input");
+        else if (k == "--autotune-bind") a.autotune_bind = next("--autotune-bind");
+        else if (k == "--autotune-port") a.autotune_port = std::stoi(next("--autotune-port"));
+        else if (k == "--autotune-cache-gb") a.autotune_cache_gb = std::stod(next("--autotune-cache-gb"));
         else if (k == "--output") a.output = next("--output");
         else if (k == "--recipe") a.recipe = next("--recipe");
         else if (k == "--ini") { a.ini = next("--ini"); a.ini_explicit = true; }
@@ -557,6 +572,41 @@ void row_normalize(cv::Mat& img, int pitch_y) {
     }
 }
 
+// 兩段式第二段的判定（CPU，決定性）。mask = 候選拼圖的投票結果（0 / 128 暗 / 255 亮，GPU detect_mask）。
+// 規則與原本 GPU 路徑相同：同極 8 連通成 blob；blob 過濾同 kernelSparseCollectDefects（大小 1..300、長寬比 / 密度）；
+// 任一通過的 blob，其外接框內任一點落在某候選格子核心 ±c、且同極 → 該候選保留。
+// 為何不用 GPU blob 統計：拼圖在門檻鬆時 blob 可上萬，超過 MAX_DEFECTS(10000) / MAX_UNIQUE_LABELS(65536)
+// 或 label 雜湊碰撞時，留下哪些取決於執行緒競爭 → 同一輸入兩次結果不同（2026-12-04 spark-03 實測 5 vs 3 顆）。
+std::vector<char> cascade_vote_ok(const std::vector<uint8_t>& mask, int W, int H, const std::vector<DefectInfo>& cand,
+                                  int pw, int ph, int cols, int c) {
+    std::vector<char> ok(cand.size(), 0);
+    const cv::Mat m(H, W, CV_8UC1, const_cast<uint8_t*>(mask.data()));
+    for (const int v : {255, 128}) {
+        const cv::Mat bin = (m == v);
+        cv::Mat lab, st, cen;
+        const int n = cv::connectedComponentsWithStats(bin, lab, st, cen, 8, CV_32S);
+        const int is_b = v == 255 ? 1 : 0;
+        for (int k = 1; k < n; ++k) {
+            const int count = st.at<int>(k, cv::CC_STAT_AREA);
+            if (count < 1 || count > 300) continue;
+            const int x0 = st.at<int>(k, cv::CC_STAT_LEFT), y0 = st.at<int>(k, cv::CC_STAT_TOP);
+            const int bw = st.at<int>(k, cv::CC_STAT_WIDTH), bh = st.at<int>(k, cv::CC_STAT_HEIGHT);
+            const float aspect = bh > 0 ? (float)bw / (float)bh : 999.0f;
+            const float density = (float)count / (float)(bw * bh);
+            if ((aspect > 5.0f && density < 0.3f) || (aspect < (1.0f / 5.0f) && density < 0.3f) ||
+                aspect > 8.0f || aspect < 0.125f) continue;
+            for (int yy = y0; yy < y0 + bh; ++yy)
+                for (int xx = x0; xx < x0 + bw; ++xx) {
+                    const int col = xx / pw, row = yy / ph;
+                    const size_t i = (size_t)row * cols + col;
+                    if (col >= cols || i >= cand.size() || cand[i].is_bright != is_b) continue;
+                    if (std::abs(xx - (col * pw + pw / 2)) <= c && std::abs(yy - (row * ph + ph / 2)) <= c) ok[i] = 1;
+                }
+        }
+    }
+    return ok;
+}
+
 // 兩段式第二段：dr 內「要確認」的那一極（亮 and/or 暗）的缺陷 = 第一段 DIV 用放鬆門檻抓的候選
 // → 每顆切 (2·(mx+c)) × (2·(my+c)) 小塊拼成拼圖 → DIV 投票（mode 2）跑一次 → 拼圖裡核心 ±c 內有同極票的候選才留下。
 // 不確認的那一極原樣保留。小塊邊界 = 投票 kernel 死區（pitch×PitchTime + search + 1）+ 3×3 SAD 多 1。
@@ -585,22 +635,14 @@ double cascade_verify(GpuPipeline& pipe, DetectionResult& dr, const cv::Mat& img
     z2.enable_multiscale = 0; z2.preproc_remap = false; z2.smooth_times2 = 0;
     z2.BTH = bth > 0 ? bth : 9.0f; z2.DTH = dth > 0 ? dth : 0.01f;
     z2.width = mosaic.cols; z2.height = mosaic.rows;
-    DetectionResult v = pipe.process_frame(mosaic.data, mosaic.cols, mosaic.rows, z2);
-    std::vector<char> ok(cand.size(), 0);
-    for (const auto& d : v.defects) {
-        for (int yy = d.min_y; yy <= d.max_y; ++yy)                  // blob 任一點落在某候選的核心 ±c，且同極
-            for (int xx = d.min_x; xx <= d.max_x; ++xx) {
-                const int col = xx / pw, row = yy / ph;
-                const size_t i = (size_t)row * cols + col;
-                if (col >= cols || i >= cand.size() || cand[i].is_bright != d.is_bright) continue;
-                if (std::abs(xx - (col * pw + pw / 2)) <= c && std::abs(yy - (row * ph + ph / 2)) <= c) ok[i] = 1;
-            }
-    }
+    std::vector<uint8_t> vmask;
+    const double vote_ms = pipe.detect_mask(mosaic.data, mosaic.cols, mosaic.rows, z2, vmask);
+    const std::vector<char> ok = cascade_vote_ok(vmask, mosaic.cols, mosaic.rows, cand, pw, ph, cols, c);
     for (size_t i = 0; i < cand.size(); ++i) if (ok[i]) keep.push_back(cand[i]);
     dr.defects.swap(keep);
     dr.num_defects = (int)dr.defects.size();
     const double host_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    return std::max(host_ms, v.process_time_ms);
+    return std::max(host_ms, vote_ms);
 }
 
 // [手冊 p4][手冊 r1] R1.4 步8：verify→blob→Rule→截斷 的順序是鐵律（詳見導師卡）
@@ -785,6 +827,343 @@ void fill_scene_results(diag::FrameScene& s, const InspectionResult& res) {
     s.pass = (total == 0);
 }
 
+// ═════════════════════════════════════════════════════════════════════════════
+// autotune-server：自動調參專用常駐服務（只綁本機；不碰 8200 / RDMA，與生產服務並存）
+//
+// 為何快：兩段式（--cascade-dark/--cascade-bright 都開）時，第一段（整張 DIV 粗篩 + 補邊）只吃固定的 t1，
+// 跟要掃的門檻無關 → 每張圖每個 zone 只算一次並快取；掃門檻時只重跑第二段的候選小拼圖投票（毫秒級）。
+// 影像解碼後常駐記憶體（以資料夾為單位），反覆驗證不再讀檔。
+// 正確性：第一段/第二段/補邊還原/blob/規則 的順序與 process_image + cascade_verify 完全相同；
+// "check":1 會對每個點另跑一次原本的 process_image 逐顆比對，證明快取路徑 bit-exact。
+// 協定（每行一個 JSON）：
+//   {"cmd":"load","dir":D}                                  → {"ok":true,"n":31,"ms":..}
+//   {"cmd":"sweep","dir":D,"recipe_xml":X,"points":[[dth,bth],...],"check":0}
+//       → 每個點一行 {"i":k,"dark":..,"bright":..,"n":..,"ms":..,"defects":[[slice,x,y,is_bright,size,gl],...]}
+//         最後 {"done":true,"stage1_ms":..,"cached":bool}；client 中途斷線 = 停止掃描
+//   {"cmd":"stats"} / {"cmd":"drop","dir":D}
+// ═════════════════════════════════════════════════════════════════════════════
+struct AtImage { int slice = 0; std::string name; cv::Mat gray; };
+
+struct AtZone {                    // 一張圖、一個 zone 的第一段結果
+    int zone_index = 0;
+    cv::Rect r;
+    ZoneConfig z;                  // 原 zone（blob/規則參數用）
+    ZoneConfig z2;                 // 第二段投票設定（BTH/DTH 每點覆寫）
+    Pad pad; int zw = 0, zh = 0, guard = 0;
+    std::vector<DefectInfo> cand;  // 第一段候選（兩極都要確認 → 全部是候選）
+    cv::Mat mosaic; int pw = 0, ph = 0, cols = 0, c = 6;
+};
+struct AtStage1 { std::string key; std::vector<std::vector<AtZone>> per_image; double ms = 0; };
+
+bool at_fast_ok() { return g_cascade_t1 > 0.0f && g_cascade_t1d > 0.0f; }
+
+// 第一段：與 process_image 的 zone 迴圈前半逐行相同（到 process_frame 為止），再照 cascade_verify 建拼圖。
+std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& zones, const cv::Mat& gray,
+                              const std::string& panel_id, int slice_index) {
+    std::vector<AtZone> out;
+    const long y_off = recipe_is_panel_coords(zones, gray.rows) ? (long)slice_index * gray.rows : 0;
+    for (const auto& z : zones) {
+        cv::Rect r = zone_rect(z, gray.cols, gray.rows, y_off);
+        if (r.empty()) continue;
+        cv::Mat sub = gray(r);
+        cv::Mat sub_cont = (sub.isContinuous() && !g_row_norm) ? sub : sub.clone();
+        if (g_row_norm) row_normalize(sub_cont, z.pitch_y);
+        const int ef = g_edge_fill_override >= 0 ? g_edge_fill_override : z.edge_fill;
+        Pad pad;
+        const int zw = sub_cont.cols, zh = sub_cont.rows;
+        if (ef) {
+            const int mx = 2 * z.pitch_x + z.fast_search_range, my = 2 * z.pitch_y + z.fast_search_range;
+            Pad want;
+            want.l = r.x == 0 ? mx : 0;
+            want.r = r.x + r.width == gray.cols ? mx : 0;
+            want.t = r.y == 0 ? my : 0;
+            want.b = r.y + r.height == gray.rows ? my : 0;
+            const int sl = best_shift(sub_cont, 1, false, 3 * z.pitch_x, std::max(mx, 8));
+            const int sr = best_shift(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8));
+            const int st = best_shift(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8));
+            const int sb = best_shift(sub_cont, 0, true,  3 * z.pitch_y, std::max(my, 8));
+            cv::Mat padded = periodic_pad(sub_cont, want, sl, sr, st, sb);
+            if (!padded.empty()) { pad = want; sub_cont = padded; }
+        }
+        ZoneConfig zc = z;
+        zc.width = sub_cont.cols;
+        zc.height = sub_cont.rows;
+        zc.panel_id = panel_id;
+        zc.BTH = g_cascade_t1;     // 兩極都開兩段式（at_fast_ok）且 algo_mode==0 才走這裡
+        zc.DTH = g_cascade_t1d;
+        DetectionResult dr = pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
+
+        AtZone a;
+        a.zone_index = z.zone_index; a.r = r; a.z = z; a.pad = pad; a.zw = zw; a.zh = zh;
+        a.guard = g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard;
+        a.cand = dr.defects;       // bth、dth 皆 > 0（掃描時關掉的極用 9.0 / 0.01，仍 > 0）→ 全部是候選
+        const int mx = zc.pitch_x * g_cascade_pt + zc.search_range_x + 2, my = zc.pitch_y * g_cascade_pt + zc.search_range_y + 2;
+        a.pw = 2 * (mx + a.c); a.ph = 2 * (my + a.c);
+        const int MW = 2048;
+        a.cols = MW / a.pw;
+        if (!a.cand.empty()) {
+            const int rows = ((int)a.cand.size() + a.cols - 1) / a.cols;
+            a.mosaic = cv::Mat::zeros(rows * a.ph, MW, CV_8UC1);
+            for (size_t i = 0; i < a.cand.size(); ++i) {
+                const int cx = (int)std::lround(a.cand[i].center_x), cy = (int)std::lround(a.cand[i].center_y);
+                const cv::Rect src(cx - a.pw / 2, cy - a.ph / 2, a.pw, a.ph), clip = src & cv::Rect(0, 0, sub_cont.cols, sub_cont.rows);
+                if (clip.empty()) continue;
+                const cv::Rect dst((int)(i % a.cols) * a.pw + (clip.x - src.x), (int)(i / a.cols) * a.ph + (clip.y - src.y), clip.width, clip.height);
+                sub_cont(clip).copyTo(a.mosaic(dst));
+            }
+        }
+        a.z2 = zc;
+        a.z2.algo_mode = 2; a.z2.pitch_times = g_cascade_pt; a.z2.choose_amount = g_cascade_choose;
+        a.z2.enable_multiscale = 0; a.z2.preproc_remap = false; a.z2.smooth_times2 = 0;
+        a.z2.width = a.mosaic.cols; a.z2.height = a.mosaic.rows;
+        out.push_back(std::move(a));
+    }
+    return out;
+}
+
+// 第二段 + 後處理：與 cascade_verify 後半 + process_image 後半相同。回傳本張所有 zone 的最終缺陷（含 ROI 位移）。
+void at_stage2(GpuPipeline& pipe, std::vector<AtZone>& zs, const cv::Mat& gray, float dth, float bth,
+               const RecipeSavingConfig& saving_cfg, int slice, nlohmann::json& out, int& n) {
+    for (auto& a : zs) {
+        DetectionResult dr;
+        if (!a.cand.empty()) {
+            ZoneConfig z2 = a.z2;
+            z2.BTH = bth > 0 ? bth : 9.0f; z2.DTH = dth > 0 ? dth : 0.01f;
+            std::vector<uint8_t> vmask;
+            pipe.detect_mask(a.mosaic.data, a.mosaic.cols, a.mosaic.rows, z2, vmask);
+            const std::vector<char> ok = cascade_vote_ok(vmask, a.mosaic.cols, a.mosaic.rows, a.cand, a.pw, a.ph, a.cols, a.c);
+            for (size_t i = 0; i < a.cand.size(); ++i) if (ok[i]) dr.defects.push_back(a.cand[i]);
+            dr.num_defects = (int)dr.defects.size();
+        }
+        if (a.pad.l || a.pad.r || a.pad.t || a.pad.b) unpad_result(dr, a.pad, a.guard, a.zw, a.zh);
+        defect_rules::apply_blob(dr.defects, a.z.blob_min_size, a.z.blob_max_size, a.z.blob_merge_distance);
+        defect_rules::apply(dr.defects, a.r.x, a.r.y, gray, gray.cols, gray.rows, saving_cfg);
+        for (const auto& d : dr.defects) {
+            out.push_back({slice, a.r.x + (int)d.center_x, a.r.y + (int)d.center_y, d.is_bright ? 1 : 0, d.size, d.avg_brightness});
+            ++n;
+        }
+    }
+}
+
+nlohmann::json at_defects_of(const InspectionResult& res, int slice) {
+    nlohmann::json out = nlohmann::json::array();
+    for (const auto& z : res.zones)
+        for (const auto& d : z.result.defects)
+            out.push_back({slice, z.roi_offset_x + (int)d.center_x, z.roi_offset_y + (int)d.center_y, d.is_bright ? 1 : 0, d.size, d.avg_brightness});
+    return out;
+}
+
+// 只保留幾何：去掉門檻值（同一台 CCD 的暗/亮掃描共用同一份第一段快取）
+std::string at_geom_key(const std::string& dir, const std::string& xml) {
+    static const std::regex th("<(BrightThreshold|DarkThreshold)>[^<]*</");
+    return dir + "\n" + std::regex_replace(xml, th, "<$1></");
+}
+
+int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::string& bind_ip, int port,
+                        double max_cache_gb) {
+    using nlohmann::json;
+    std::mutex gpu_mtx, cache_mtx;
+    std::map<std::string, std::shared_ptr<std::vector<AtImage>>> images;     // dir → 解碼後影像
+    std::map<std::string, std::list<std::string>::iterator> lru_pos;
+    std::list<std::string> lru;                                              // 最近用的在前
+    std::map<std::string, std::shared_ptr<AtStage1>> stage1;                  // dir → 最近一份第一段（每台一份）
+    auto bytes_of = [&]() { double b = 0; for (auto& kv : images) for (auto& im : *kv.second) b += im.gray.total(); return b; };
+
+    auto load_dir = [&](const std::string& dir, double& ms) -> std::shared_ptr<std::vector<AtImage>> {
+        {
+            std::lock_guard<std::mutex> lk(cache_mtx);
+            auto it = images.find(dir);
+            if (it != images.end()) {
+                lru.erase(lru_pos[dir]); lru.push_front(dir); lru_pos[dir] = lru.begin();
+                ms = 0; return it->second;
+            }
+        }
+        auto t0 = std::chrono::steady_clock::now();
+        std::vector<std::string> files;
+        std::error_code ec;
+        for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+            const std::string fn = e.path().filename().string();
+            if (!e.is_regular_file() || fn.empty() || fn[0] == '.') continue;            // 略過 Mac 的 ._ 檔
+            if (fn.find("_Origin") == std::string::npos) continue;
+            const std::string ext = e.path().extension().string();
+            if (ext != ".tif" && ext != ".tiff" && ext != ".png" && ext != ".bmp") continue;
+            files.push_back(e.path().string());
+        }
+        if (ec || files.empty()) return nullptr;
+        std::sort(files.begin(), files.end());
+        auto v = std::make_shared<std::vector<AtImage>>(files.size());
+        std::atomic<size_t> next{0};
+        std::vector<std::thread> th;
+        for (int t = 0; t < 8; ++t)
+            th.emplace_back([&]() {
+                static const std::regex kOrigin("Origin(\\d+)");
+                for (size_t i; (i = next++) < files.size();) {
+                    AtImage& im = (*v)[i];
+                    im.name = std::filesystem::path(files[i]).stem().string();
+                    cv::Mat m = cv::imread(files[i], cv::IMREAD_UNCHANGED);          // 不變式：不做後處理
+                    if (m.channels() != 1) { std::vector<cv::Mat> ch; cv::split(m, ch); m = ch[0]; }
+                    im.gray = m.depth() == CV_8U && m.isContinuous() ? m : cv::Mat();
+                    std::smatch sm;
+                    im.slice = std::regex_search(im.name, sm, kOrigin) ? std::stoi(sm[1].str()) : (int)i;
+                }
+            });
+        for (auto& t : th) t.join();
+        v->erase(std::remove_if(v->begin(), v->end(), [](const AtImage& im) { return im.gray.empty(); }), v->end());
+        ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::lock_guard<std::mutex> lk(cache_mtx);
+        images[dir] = v; lru.push_front(dir); lru_pos[dir] = lru.begin();
+        while (bytes_of() > max_cache_gb * 1e9 && lru.size() > 1) {                 // 超過上限 → 丟最久沒用的資料夾
+            const std::string old = lru.back(); lru.pop_back();
+            images.erase(old); lru_pos.erase(old); stage1.erase(old);
+            std::cout << "[autotune] 快取超過 " << max_cache_gb << " GB，釋放 " << old << "\n" << std::flush;
+        }
+        return v;
+    };
+
+    auto handle = [&](int fd) {
+        auto send_line = [&](const json& j) -> bool {
+            const std::string s = j.dump() + "\n";
+            size_t off = 0;
+            while (off < s.size()) {
+                const ssize_t k = ::send(fd, s.data() + off, s.size() - off, MSG_NOSIGNAL);
+                if (k <= 0) return false;
+                off += (size_t)k;
+            }
+            return true;
+        };
+        std::string buf;
+        char tmp[65536];
+        for (;;) {
+            size_t nl;
+            while ((nl = buf.find('\n')) == std::string::npos) {
+                const ssize_t k = ::recv(fd, tmp, sizeof(tmp), 0);
+                if (k <= 0) { ::close(fd); return; }
+                buf.append(tmp, (size_t)k);
+            }
+            const std::string line = buf.substr(0, nl);
+            buf.erase(0, nl + 1);
+            json req, resp;
+            try { req = json::parse(line); } catch (...) { send_line({{"ok", false}, {"err", "bad json"}}); continue; }
+            const std::string cmd = req.value("cmd", "");
+            try {
+                if (cmd == "stats") {
+                    std::lock_guard<std::mutex> lk(cache_mtx);
+                    json dirs = json::array();
+                    for (auto& d : lru) dirs.push_back({{"dir", d}, {"n", images[d]->size()}, {"stage1", stage1.count(d) > 0}});
+                    send_line({{"ok", true}, {"cache_gb", bytes_of() / 1e9}, {"max_cache_gb", max_cache_gb}, {"dirs", dirs},
+                               {"fast", at_fast_ok()}, {"cascade_dark", g_cascade_t1d}, {"cascade_bright", g_cascade_t1},
+                               {"edge_fill", g_edge_fill_override}, {"edge_fill_guard", g_edge_fill_guard}, {"row_norm", g_row_norm}});
+                } else if (cmd == "drop") {
+                    std::lock_guard<std::mutex> lk(cache_mtx);
+                    const std::string d = req.value("dir", "");
+                    if (lru_pos.count(d)) { lru.erase(lru_pos[d]); lru_pos.erase(d); }
+                    images.erase(d); stage1.erase(d);
+                    send_line({{"ok", true}});
+                } else if (cmd == "load") {
+                    double ms = 0;
+                    auto v = load_dir(req.value("dir", ""), ms);
+                    if (!v) send_line({{"ok", false}, {"err", "讀不到影像資料夾"}});
+                    else send_line({{"ok", true}, {"n", v->size()}, {"ms", ms}});
+                } else if (cmd == "sweep") {
+                    const std::string dir = req.value("dir", "");
+                    double load_ms = 0;
+                    auto imgs = load_dir(dir, load_ms);
+                    if (!imgs) { send_line({{"ok", false}, {"err", "讀不到影像資料夾"}}); continue; }
+                    const std::string xml = req.value("recipe_xml", "");
+                    std::vector<ZoneConfig> zones = ZoneConfigAdapter::from_recipe_xml_content(xml, base);
+                    const bool check = req.value("check", 0) != 0;
+                    bool fast = at_fast_ok();
+                    for (const auto& z : zones) if (z.algo_mode != 0) fast = false;
+                    const RecipeSavingConfig saving;
+                    std::shared_ptr<AtStage1> s1;
+                    bool cached = false;
+                    if (fast) {
+                        const std::string key = at_geom_key(dir, xml);
+                        {
+                            std::lock_guard<std::mutex> lk(cache_mtx);
+                            auto it = stage1.find(dir);
+                            if (it != stage1.end() && it->second->key == key) { s1 = it->second; cached = true; }
+                        }
+                        if (!s1) {
+                            auto t0 = std::chrono::steady_clock::now();
+                            s1 = std::make_shared<AtStage1>();
+                            s1->key = key;
+                            std::lock_guard<std::mutex> g(gpu_mtx);
+                            for (auto& im : *imgs) s1->per_image.push_back(at_stage1(pipe, zones, im.gray, im.name, im.slice));
+                            s1->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                            std::lock_guard<std::mutex> lk(cache_mtx);
+                            stage1[dir] = s1;
+                        }
+                    }
+                    bool alive = true;
+                    const auto& pts = req["points"];
+                    for (size_t k = 0; k < pts.size() && alive; ++k) {
+                        const float dth = pts[k][0].get<float>(), bth = pts[k][1].get<float>();
+                        auto t0 = std::chrono::steady_clock::now();
+                        json defs = json::array();
+                        int n = 0;
+                        std::string check_msg;
+                        {
+                            std::lock_guard<std::mutex> g(gpu_mtx);
+                            std::vector<ZoneConfig> zp = zones;
+                            for (auto& z : zp) { z.DTH = dth; z.BTH = bth; }
+                            if (fast) {
+                                for (size_t i = 0; i < imgs->size(); ++i)
+                                    at_stage2(pipe, s1->per_image[i], (*imgs)[i].gray, dth, bth, saving, (*imgs)[i].slice, defs, n);
+                            } else {
+                                bool vf = false;
+                                for (auto& im : *imgs) {
+                                    InspectionResult res = process_image(pipe, zp, im.gray, im.name, false, vf, saving, {}, im.slice);
+                                    for (auto& d : at_defects_of(res, im.slice)) { defs.push_back(d); ++n; }
+                                }
+                            }
+                            if (check && fast) {                            // 對照：原本的完整路徑
+                                json ref = json::array();
+                                bool vf = false;
+                                for (auto& im : *imgs) {
+                                    InspectionResult res = process_image(pipe, zp, im.gray, im.name, false, vf, saving, {}, im.slice);
+                                    for (auto& d : at_defects_of(res, im.slice)) ref.push_back(d);
+                                }
+                                check_msg = ref == defs ? "same" : ("DIFF ref=" + std::to_string(ref.size()) + " fast=" + std::to_string(defs.size()));
+                            }
+                        }
+                        json line = {{"i", k}, {"dark", dth}, {"bright", bth}, {"n", n},
+                                     {"ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()},
+                                     {"defects", defs}};
+                        if (!check_msg.empty()) line["check"] = check_msg;
+                        alive = send_line(line);
+                    }
+                    if (alive) send_line({{"done", true}, {"fast", fast}, {"cached", cached}, {"load_ms", load_ms},
+                                          {"stage1_ms", s1 ? s1->ms : 0.0}, {"n_images", imgs->size()}});
+                } else {
+                    send_line({{"ok", false}, {"err", "未知命令 " + cmd}});
+                }
+            } catch (const std::exception& e) {
+                send_line({{"ok", false}, {"err", e.what()}});
+            }
+        }
+    };
+
+    const int lfd = ::socket(AF_INET, SOCK_STREAM, 0);
+    int one = 1;
+    ::setsockopt(lfd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)port);
+    ::inet_pton(AF_INET, bind_ip.c_str(), &addr.sin_addr);
+    if (::bind(lfd, (sockaddr*)&addr, sizeof(addr)) != 0 || ::listen(lfd, 16) != 0) {
+        std::cerr << "[autotune] 無法監聽 " << bind_ip << ":" << port << "\n";
+        return 1;
+    }
+    std::cout << "[autotune] 常駐調參服務 " << bind_ip << ":" << port << "  fast=" << (at_fast_ok() ? "yes" : "no（需同時開 --cascade-dark / --cascade-bright）")
+              << "  快取上限 " << max_cache_gb << " GB\n" << std::flush;
+    for (;;) {
+        const int fd = ::accept(lfd, nullptr, nullptr);
+        if (fd < 0) continue;
+        std::thread(handle, fd).detach();
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -833,7 +1212,7 @@ int main(int argc, char** argv) {
               << (pipe.ai_model_loaded() && !args.use_ai ? "（模型已載入但停用）" : "") << "\n";
 
     // ---- 行車紀錄 begin_session（bench 不啟用 → recorder 全程 no-op，gpu_ms 零擾動）----
-    if (args.mode != "bench") {
+    if (args.mode != "bench" && args.mode != "autotune-server") {
         diag::SessionInfo si;
         si.mode       = args.mode;
         si.ip_name    = args.ip_name;
@@ -893,6 +1272,9 @@ int main(int argc, char** argv) {
     cli_saving_cfg.max_defect_count_pass = args.max_defect_count_pass;
 
     int processed = 0;
+
+    if (args.mode == "autotune-server")
+        return run_autotune_server(pipe, base, args.autotune_bind, args.autotune_port, args.autotune_cache_gb);
 
     if (args.mode == "offline-file" && args.stitch) {
         // ── Step B：全 panel 拼接 ──────────────────────────────────────────────

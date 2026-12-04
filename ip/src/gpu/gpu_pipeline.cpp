@@ -251,7 +251,10 @@ public:
         freeMultiScaleBuffers(ms_);
     }
 
-    DetectionResult run(const uint8_t* img, int w, int h, const ZoneConfig& cfg) {
+    // mask_out != nullptr：只跑到偵測（含前處理/多尺度）為止，把 d_binary（0 / 128 暗 / 255 亮）下載回來，
+    // 不做 GPU CCL / blob 統計（兩段式第二段改在 CPU 做連通，見 main.cpp cascade_vote_ok）。
+    DetectionResult run(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
+                        std::vector<uint8_t>* mask_out = nullptr) {
         DetectionResult result;
         result.image_width = w;
         result.image_height = h;
@@ -344,6 +347,18 @@ public:
             }
         }
 
+        if (mask_out) {
+            mask_out->resize((size_t)w * h);
+            CUDA_CHECK(cudaMemcpyAsync(mask_out->data(), gpu_mem.getBinaryPtr(), (size_t)w * h,
+                                       cudaMemcpyDeviceToHost, stream));
+            CUDA_CHECK(cudaEventRecord(ev_stop, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            float mask_ms = 0;
+            CUDA_CHECK(cudaEventElapsedTime(&mask_ms, ev_start, ev_stop));
+            result.process_time_ms = (double)mask_ms;
+            return result;
+        }
+
         // Step 5: CCL
         launchFastCCLKernel(gpu_mem.getBinaryPtr(), gpu_mem.getLabelsPtr(),
                            w, h, blockDim, stream);
@@ -410,6 +425,11 @@ GpuPipeline::~GpuPipeline() { delete impl_; }
 DetectionResult GpuPipeline::process_frame(const uint8_t* img, int w, int h,
                                            const ZoneConfig& cfg) {
     return impl_->run(img, w, h, cfg);
+}
+
+double GpuPipeline::detect_mask(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
+                                std::vector<uint8_t>& mask) {
+    return impl_->run(img, w, h, cfg, &mask).process_time_ms;
 }
 
 void GpuPipeline::set_ai_active(bool active) { impl_->ai_active = active; }

@@ -62,9 +62,75 @@ def budgets(chips, p):
 FLAT_MAX = 8        # 檢出數 ≤ 此值且連續 3 個門檻不變 = 平台（剩下的是真缺陷，不再往鬆壓）
 
 
+SERVER = None       # (host, port)：cfaoi_ip --mode autotune-server（影像常駐、兩段式第一段快取）；None = 逐點啟動 IP
+
+
+def sweep_points(polarity, start, stop, step):
+    """與舊版逐點迴圈完全相同的門檻序列（含浮點累加的捨入）。"""
+    pts, t = [], start
+    while (t >= stop) if polarity == 'dark' else (t <= stop):
+        pts.append(round(t, 4))
+        t = t - step if polarity == 'dark' else t + step
+    return pts
+
+
+def sweep_server(r, pi, search, strip, polarity, start, stop, step, p):
+    """同 sweep()，但一次把所有門檻送給常駐服務、邊收邊判斷平台，夠了就斷線（服務端隨即停掃）。"""
+    import socket
+    curve, h = [], r['slice_h']
+    bud = budgets(r['chips'], p)
+    pts = sweep_points(polarity, start, stop, step)
+    th0 = {'dark': pts[0], 'bright': 9.0} if polarity == 'dark' else {'dark': 0.01, 'bright': pts[0]}
+    req = {'cmd': 'sweep', 'dir': os.path.abspath(strip), 'recipe_xml': W.make_recipe(r['chips'], r['dummy'], pi, th0, search),
+           'points': [[t, 9.0] if polarity == 'dark' else [0.01, t] for t in pts], 'check': CHECK}
+    s = socket.create_connection(SERVER)
+    f = s.makefile('rb')
+    s.sendall((json.dumps(req) + '\n').encode())
+    meta = {}
+    try:
+        for line in f:
+            m = json.loads(line)
+            if 'err' in m:
+                raise SystemExit(f'autotune-server 錯誤：{m["err"]}')
+            if m.get('done'):
+                meta = m
+                break
+            if CHECK and m.get('check') != 'same':
+                raise SystemExit(f'快取路徑和原本路徑結果不同：{strip} {polarity} t={pts[m["i"]]} {m.get("check")}')
+            d = [{'slice': a[0], 'x': a[1], 'y': a[2], 'type': 'PointBright' if a[3] else 'PointDark', 'size': a[4], 'gl': a[5]}
+                 for a in m['defects']]
+            curve.append((pts[m['i']], per_chip(d, r['chips'], h)))
+            if all(plateau(curve, i, bud[i], final=False)[1] for i in range(len(r['chips']))):
+                break
+    finally:
+        f.close()
+        s.close()
+    return curve
+
+
+CHECK = 0           # 1 = 每個點也跑原本的完整路徑逐顆比對（驗證用，較慢）
+
+
+def check_server(extra):
+    """常駐服務的兩段式/補邊設定必須和這次的 --ip-args 一樣，否則掃出來的曲線不是同一個演算法。"""
+    import socket
+    with socket.create_connection(SERVER) as s:
+        s.sendall(b'{"cmd":"stats"}\n')
+        st = json.loads(s.makefile('rb').readline())
+    want = {'--cascade-dark': ('cascade_dark', 0.0), '--cascade-bright': ('cascade_bright', 0.0),
+            '--edge-fill': ('edge_fill', -1), '--edge-fill-guard': ('edge_fill_guard', -1), '--row-norm': ('row_norm', 0)}
+    got = dict(zip(extra[::2], extra[1::2]))
+    for flag, (key, default) in want.items():
+        if abs(float(got.get(flag, default)) - float(st[key])) > 1e-6:
+            raise SystemExit(f'autotune-server 的 {flag}={st[key]} 和 --ip-args 的 {got.get(flag, default)} 不同 → 用同樣參數重啟服務')
+    print(f'autotune-server OK：fast={st["fast"]}、已常駐 {st["cache_gb"]:.1f} GB（{len(st["dirs"])} 個資料夾）', flush=True)
+
+
 def sweep(ip, r, pi, search, strip, out, extra, polarity, start, stop, step, p):
     """每段的檢出數曲線：[(門檻, [n...])]。所有段都「≤ 配額」或「≤ FLAT_MAX 且已連續 3 點不變」就停。
     暗：亮門檻關（9.0）、亮：暗門檻關（0.01）。"""
+    if SERVER:
+        return sweep_server(r, pi, search, strip, polarity, start, stop, step, p)
     curve, h = [], r['slice_h']
     bud = budgets(r['chips'], p)
     t = start
@@ -215,7 +281,14 @@ def main():
     ap.add_argument('--safety', type=float, default=0.03)
     ap.add_argument('--jobs', type=int, default=3)
     ap.add_argument('--truth', default='', help='真值檔（tools/autotune/truth/*.json）→ 每台 TP/漏/已知誤判/新候選')
+    ap.add_argument('--server', default='', help='host:port 的 cfaoi_ip autotune-server（影像常駐；需與 --ip-args 同樣的兩段式設定啟動）')
+    ap.add_argument('--check', action='store_true', help='每個門檻點另跑原本完整路徑逐顆比對（驗證快取路徑，較慢）')
     a = ap.parse_args()
+    global SERVER, CHECK
+    if a.server:
+        host, port = a.server.rsplit(':', 1)
+        SERVER, CHECK = (host, int(port)), int(a.check)
+        check_server(a.ip_args.split())
     dirs = sorted(d for d in glob.glob(os.path.join(a.glass, 'IP*')) if os.path.isdir(d))
     if a.ccds:
         dirs = [d for d in dirs if os.path.basename(d) in a.ccds.split(',')]
