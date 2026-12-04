@@ -139,6 +139,10 @@ public sealed class AgentClient
     public Task<JsonNode?> AutotuneMarksAsync(string runId, string ccd, CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "marks", ["run_id"] = runId, ["ccd"] = ccd }, TimeSpan.FromSeconds(150), ct);
 
+    /// <summary>存原圖 → 調參輸入：最新一片 .bin 轉成 &lt;OUTPUT_DIR&gt;/ingest/&lt;玻璃&gt;/IPnn/*.tif；回 glass_dir、glass、ccds。</summary>
+    public Task<JsonNode?> AutotuneIngestAsync(CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "ingest" }, TimeSpan.FromSeconds(320), ct);
+
     public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);
 }

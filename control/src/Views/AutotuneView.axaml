@@ -162,6 +162,12 @@
                          ToolTip.Tip="IPnn/IPnn_Origin*.tif；線上 = 存原圖轉檔（ingest_source.py）的輸出"/>
               </Grid>
               <WrapPanel>
+                <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="{Binding SaveSourceButtonText}"
+                        Command="{Binding ToggleSaveSourceCommand}" ToolTip.Tip="步驟 1：開存原圖後取一片，IP 會存每台原圖"/>
+                <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="使用最新原圖"
+                        Command="{Binding UseLatestSourceCommand}" ToolTip.Tip="叫每台 Spark 把最新一片原圖轉檔，玻璃資料夾自動填好"/>
+              </WrapPanel>
+              <WrapPanel>
                 <Button Classes="primary" Margin="0,0,10,8" MinHeight="44" Padding="20,0" Content="開始自動調整" Command="{Binding StartCommand}"/>
                 <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="{Binding RetryText}" Command="{Binding RetryUnfinishedCommand}"/>
                 <Button Classes="ghost" Margin="0,0,10,8" MinHeight="44" Padding="16,0" Content="停止" Command="{Binding StopCommand}" IsEnabled="{Binding Running}"/>

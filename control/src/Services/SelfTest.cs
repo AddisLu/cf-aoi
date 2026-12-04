@@ -628,6 +628,8 @@ public static class SelfTest
                                "kind":"非週期結構","why":"","flags":[],"golden_png_base64":""}]}
                             """)!,
                         "stop" => new JsonObject { ["running"] = false },
+                        "ingest" => new JsonObject { ["glass_dir"] = "/home/x/cfaoi_output/ingest/P00A0B002", ["glass"] = "P00A0B002",
+                                                     ["ccds"] = new JsonArray("IP01", "IP02") },
                         _ => new JsonObject(),
                     };
                     var resp = new JsonObject { ["seq"] = (int?)req["seq"] ?? 0, ["status"] = "OK", ["data"] = data };
@@ -651,6 +653,17 @@ public static class SelfTest
         var vm = new ViewModels.AutotuneViewModel(svc, new[] { ("A", new Controllers.AgentClient("127.0.0.1", pa)),
                                                              ("B", new Controllers.AgentClient("127.0.0.1", pb)) }, 4)
         { GlassDir = "~/Addis/test image/T550QVN10_TGT_G", ConfigBasePath = tmp };
+
+        Console.WriteLine("autotune：存原圖 / 使用最新原圖");
+        vm.ToggleSaveSourceCommand.Execute(null);
+        var ss = JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(tmp, "appsettings.json")));
+        Check(!svc.Config.ShareSetting.SaveSourceImage && ss?["ShareSetting"]?["SaveSourceImage"]?.GetValue<bool>() == false,
+              "存原圖開關：開 → 關，寫回 appsettings");
+        vm.ToggleSaveSourceCommand.Execute(null);
+        Check(svc.Config.ShareSetting.SaveSourceImage, "存原圖開關：再按一次 → 開");
+        await vm.UseLatestSourceAsync();
+        Check(vm.GlassDir == "/home/x/cfaoi_output/ingest/P00A0B002", $"使用最新原圖 → 玻璃資料夾自動填好（{vm.StatusMessage}）");
+        vm.GlassDir = "~/Addis/test image/T550QVN10_TGT_G";
 
         Console.WriteLine("autotune：開始一輪");
         await vm.StartRoundAsync(null);

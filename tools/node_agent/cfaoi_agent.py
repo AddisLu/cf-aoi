@@ -580,6 +580,19 @@ def cmd_autotune(p):
                 "artifact_counts", "edge_fix", "cascade_t1", "glass_brightness", "inspected_of_glass", "warning", "note_loose",
                 "slice_h", "width", "height", "n_slices")
         return {k: r.get(k) for k in keep}
+    if action == "ingest":                             # 存原圖 → 調參輸入：最新一片 .bin 轉成 <OUTPUT_DIR>/ingest/<玻璃>/IPnn/*.tif
+        out = os.path.join(OUTPUT_DIR, "ingest")
+        rc = subprocess.run([AT_PY, os.path.join(AT_REPO, "tools/autotune/ingest_source.py"), OUTPUT_DIR, "--out", out,
+                             "--latest", "1", "--force"], capture_output=True, text=True, timeout=300)
+        log = (rc.stdout + rc.stderr).strip()
+        if rc.returncode != 0:
+            raise RuntimeError(f"轉檔失敗：{log[-300:]}")
+        names = [ln.split("]", 1)[0][1:] for ln in rc.stdout.splitlines() if ln.startswith("[") and "]" in ln]
+        if not names:
+            raise RuntimeError(f"沒有可用的原圖（先開存原圖、取一片）：{log[-200:]}")
+        glass = os.path.join(out, names[-1])
+        ccds = sorted(d for d in os.listdir(glass) if d.startswith("IP") and os.path.isdir(os.path.join(glass, d)))
+        return {"glass_dir": glass, "glass": names[-1], "ccds": ccds, "log": log[-1500:]}
     if action in ("preview", "recipe", "marks"):       # 檢查修正頁：整條縮圖 / 依人工修正重產配方 / 對位 Mark 候選
         run_id, ccd = p.get("run_id", ""), p.get("ccd", "")
         if not (run_id.replace("_", "").isdigit() and len(ccd) == 4 and ccd.startswith("IP") and ccd[2:].isdigit()):
@@ -627,7 +640,7 @@ def cmd_autotune(p):
     if action == "list":
         runs = sorted(os.listdir(AT_ROOT))[-20:] if os.path.isdir(AT_ROOT) else []
         return {"runs": runs, "current": _AT["run_id"]}
-    raise ValueError("action 須為 start / status / stop / detail / preview / recipe / marks / list")
+    raise ValueError("action 須為 start / status / stop / detail / preview / recipe / marks / ingest / list")
 
 
 COMMANDS = {

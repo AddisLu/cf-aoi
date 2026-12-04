@@ -66,6 +66,44 @@ public sealed partial class AutotuneViewModel : ObservableObject
         $"{_nodes.Count} 台運算單元（{string.Join(" / ", _nodes.Select(n => n.Name))}）";
     public bool SaveSourceOn => _svc.Config.ShareSetting.SaveSourceImage;
     public string SaveSourceText => SaveSourceOn ? "1 存原圖 ✓" : "1 存原圖（未開）";
+    public string SaveSourceButtonText => SaveSourceOn ? "存原圖：開（按一下關閉）" : "存原圖：關（按一下開啟）";
+
+    /// <summary>步驟 1：開 / 關存原圖（ShareSetting.SaveSourceImage，寫回 appsettings；下一次 CF_LOAD_RECIPE 生效）。</summary>
+    [RelayCommand]
+    private void ToggleSaveSource()
+    {
+        _svc.Config.ShareSetting.SaveSourceImage = !_svc.Config.ShareSetting.SaveSourceImage;
+        try { ConfigLoader.SaveShareSetting(_svc.Config.ShareSetting, ConfigBasePath); }
+        catch (Exception ex) { StatusMessage = $"存原圖設定寫檔失敗：{ex.Message}"; }
+        StatusMessage = SaveSourceOn ? "存原圖已開：下一片進來（CF_LOAD_RECIPE 之後）IP 會存每台原圖；取完一片後按「使用最新原圖」。"
+                                     : "存原圖已關。";
+        _svc.Log.Info($"自動調整：存原圖 {(SaveSourceOn ? "開" : "關")}");
+        RefreshCounts();
+    }
+
+    /// <summary>步驟 1→2：叫每台 Spark 把最新一片原圖轉檔，玻璃資料夾自動填好。</summary>
+    [RelayCommand]
+    public async Task UseLatestSourceAsync()
+    {
+        StatusMessage = "轉檔中（每台 Spark 把最新一片原圖轉成調參輸入）…";
+        var dirs = new List<string>(); var errs = new List<string>(); var info = new List<string>();
+        foreach (var n in _nodes)
+        {
+            try
+            {
+                var r = await n.Client.AutotuneIngestAsync();
+                dirs.Add(AtJson.S(r?["glass_dir"]));
+                info.Add($"{n.Name} {AtJson.S(r?["glass"])}（{(r?["ccds"] as JsonArray)?.Count ?? 0} 台）");
+            }
+            catch (Exception ex) { errs.Add($"{n.Name}：{ex.Message}"); }
+        }
+        if (dirs.Count == 0) { StatusMessage = "轉檔失敗：" + string.Join("；", errs); return; }
+        GlassDir = dirs[0];
+        StatusMessage = $"已轉檔：{string.Join("、", info)}" +
+                        (dirs.Distinct().Count() > 1 ? $"。⚠ 各台 Spark 的玻璃資料夾不同（{string.Join(" / ", dirs.Distinct())}），請確認是同一片" : "") +
+                        (errs.Count > 0 ? $"。失敗：{string.Join("；", errs)}" : "。按「開始自動調整」。");
+        _svc.Log.Info("自動調整：" + StatusMessage);
+    }
     public string RetryText => $"重調未完成的 {Ccds.Count(c => c.State is AtState.Retry or AtState.Review or AtState.Failed)} 台";
 
     // ── 單台檢查修正 ────────────────────────────────────────
@@ -253,7 +291,10 @@ public sealed partial class AutotuneViewModel : ObservableObject
             _timer?.Stop();
             HasResult = true;
             StatusMessage = "這一輪完成。點台號檢查修正，或直接「下一步：套用」。";
-            if (AutoReviewWhenDone) _ = Task.Delay(8000).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = GoReviewAsync()));   // 總覽完成畫面留 8 s
+            // 展示模式（截圖用）：總覽完成留 8 s → 檢查修正（Mark 載入）留 30 s → 套用頁（只顯示，不按套用）
+            if (AutoReviewWhenDone)
+                _ = Task.Delay(8000).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = GoReviewAsync()))
+                        .ContinueWith(_ => Task.Delay(38000).ContinueWith(__ => Dispatcher.UIThread.Post(() => ShowApply())));
             _svc.Log.Info($"自動調整完成：可用 {Ccds.Count(c => c.State == AtState.Ok)}、" +
                           $"要人看 {Ccds.Count(c => c.State is AtState.Retry or AtState.Review)}、略過 {Ccds.Count(c => c.State == AtState.Bypass)}");
         }
@@ -274,6 +315,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
         OnPropertyChanged(nameof(Subtitle));
         OnPropertyChanged(nameof(SaveSourceOn));
         OnPropertyChanged(nameof(SaveSourceText));
+        OnPropertyChanged(nameof(SaveSourceButtonText));
         RetryUnfinishedCommand.NotifyCanExecuteChanged();
     }
 
