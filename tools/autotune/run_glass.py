@@ -98,18 +98,27 @@ def classify(defs, r, px, py):
                     j += 1
                 if j - i + 1 >= CLUSTER_N:
                     ks = [lst[t][1] for t in range(i, j + 1)]
+                    mn = min(ks)
                     for t in ks:
-                        defs[t]['cluster'] = min(ks + [defs[t].get('cluster', 10 ** 9)])
+                        defs[t]['cluster'] = min(mn, defs[t].get('cluster', 10 ** 9))
                 i = j + 1
     rad = CLUSTER_PITCH * max(px, py)
     for ks in by.values():
         if len(ks) < CLUSTER_N:
             continue
+        # 格點分桶（格寬 = rad）：「±rad 方框內」的點一定在本格或相鄰 8 格 → 結果與逐對比較相同，
+        # 但不是 O(n²)（2026-12-04 spark-03：T320 每點上萬顆，逐對比較卡到整輪 timeout）
+        cell = {}
         for k in ks:
-            near = [j for j in ks if abs(defs[j]['x'] - defs[k]['x']) <= rad and abs(defs[j]['y'] - defs[k]['y']) <= rad]
+            cell.setdefault((int(defs[k]['x'] // rad), int(defs[k]['y'] // rad)), []).append(k)
+        for k in ks:
+            cx, cy = int(defs[k]['x'] // rad), int(defs[k]['y'] // rad)
+            near = [j for gx in (cx - 1, cx, cx + 1) for gy in (cy - 1, cy, cy + 1) for j in cell.get((gx, gy), ())
+                    if abs(defs[j]['x'] - defs[k]['x']) <= rad and abs(defs[j]['y'] - defs[k]['y']) <= rad]
             if len(near) >= CLUSTER_N:
+                mn = min(near)                                   # 先算一次（密集時 near 很大，逐顆重算是 O(m²)）
                 for j in near:
-                    defs[j]['cluster'] = min(near + [defs[j].get('cluster', 10 ** 9)])
+                    defs[j]['cluster'] = min(mn, defs[j].get('cluster', 10 ** 9))
     return defs
 
 
@@ -170,6 +179,33 @@ def cascade_t1(base):
 
 
 T1_DARK, T1_BRIGHT = 0.70, 1.33
+# 第一段粗篩門檻校準（常駐服務）：由鬆到嚴試這些級，兩極各取第一個「單張單 zone 最大候選 ≤ T1_TARGET」的級。
+# 第一級 = 舊固定值 0.70 / 1.33 → 候選不多的台（T550 正常台）結果與以前相同。
+T1_LEVELS = [(0.70, 1.33), (0.66, 1.40), (0.62, 1.47), (0.58, 1.55), (0.54, 1.63), (0.50, 1.72),
+             (0.46, 1.82), (0.42, 1.93), (0.38, 2.05), (0.34, 2.20), (0.30, 2.40)]
+T1_TARGET = 8000     # 單張單 zone 第一段候選上限（服務端爆量保護是 2 萬）
+T1_EVERY = 6         # 校準時每幾張取 1 張
+T1_PROBE = True      # False = 舊的「依雜訊底線換算」
+
+
+def probe_t1(r, pi, search, strip):
+    """常駐服務 t1probe：回 ((暗, 亮) 或 None, 每級紀錄)。"""
+    import socket
+    req = {'cmd': 't1probe', 'dir': os.path.abspath(strip), 'every': T1_EVERY, 'target': T1_TARGET,
+           'recipe_xml': W.make_recipe(r['chips'], r['dummy'], pi, {'dark': 0.5, 'bright': 1.5}, search),
+           'levels': [list(l) for l in T1_LEVELS]}
+    with socket.create_connection(SERVER) as s:
+        s.sendall((json.dumps(req) + '\n').encode())
+        m = json.loads(s.makefile('rb').readline())
+    if not m.get('ok'):
+        return None, m
+    lv = m['levels']
+    d = next((l['dark'] for l in lv if l.get('dark_ok', l['max_dark'] <= T1_TARGET)), None)
+    b = next((l['bright'] for l in lv if l.get('bright_ok', l['max_bright'] <= T1_TARGET)), None)
+    probe = {'levels': lv, 'ms': round(m.get('ms', 0)), 'n_prep': m.get('n_prep')}
+    if d is None or b is None:
+        return None, probe
+    return (round(d, 3), round(b, 3)), probe
 ADAPTIVE_T1 = True   # False = 一律用 --ip-args 的固定值（舊行為）
 
 
@@ -240,8 +276,11 @@ def _server_stream(req, pts, on_point):
                 return m
             if CHECK and m.get('check') != 'same':
                 raise SystemExit(f'快取路徑和原本路徑結果不同：{req["dir"]} t={pts[m["i"]]} {m.get("check")}')
-            d = [{'slice': a[0], 'x': a[1], 'y': a[2], 'type': 'PointBright' if a[3] else 'PointDark', 'size': a[4], 'gl': a[5]}
-                 for a in m['defects']]
+            if m.get('truncated'):
+                d = int(m['n'])                                  # 這一點缺陷太多（服務端只回總數）→ 一定還沒到平台
+            else:
+                d = [{'slice': a[0], 'x': a[1], 'y': a[2], 'type': 'PointBright' if a[3] else 'PointDark', 'size': a[4], 'gl': a[5]}
+                     for a in m['defects']]
             if on_point(m['i'], d):
                 return {}
     finally:
@@ -249,8 +288,10 @@ def _server_stream(req, pts, on_point):
         s.close()
 
 
+POINT_MAX = 20000   # 一個門檻點缺陷超過此數 → 服務端只回總數（不傳明細、不分類），該點視為未到平台
 COARSE = 4          # 先粗後細：粗掃每 COARSE 格（0.01 × 4 = 0.04）取一點
-MAX_POINTS = 30     # 每台每個極性最多算幾個門檻點；粗掃到上限還沒收斂 → 先停（「點位過多，未收斂」）
+MAX_POINTS = 45     # 每台每個極性最多算幾個門檻點（粗 + 細）；到上限還沒收斂 → 先停（「點位過多，未收斂」）。
+                    # 30 時 TGT_PS IP04/05（多顆晶片各要掃到 ~0.45）會觸頂；整輪時間由 --budget-sec 控制
 DEADLINE = None     # 整輪的截止時間（time.time()）；過了就停，沒調完的 CCD 標「本輪時間到」
 
 
@@ -268,7 +309,7 @@ def sweep_ctf(r, pi, search, strip, polarity, start, stop, p, extra):
     fine = sweep_points(polarity, start, stop, 0.01)
     th0 = {'dark': fine[0], 'bright': 9.0} if polarity == 'dark' else {'dark': 0.01, 'bright': fine[0]}
     base_req = {'cmd': 'sweep', 'dir': os.path.abspath(strip), 'recipe_xml': W.make_recipe(r['chips'], r['dummy'], pi, th0, search),
-                'check': CHECK}
+                'check': CHECK, 'max_defects': POINT_MAX}
     ex = dict(zip(extra[::2], extra[1::2]))
     if '--cascade-dark' in ex:
         base_req['cascade_dark'] = float(ex['--cascade-dark'])
@@ -279,10 +320,10 @@ def sweep_ctf(r, pi, search, strip, polarity, start, stop, p, extra):
     def run(idx, enough):
         pts = [fine[j] for j in idx]
         def on_point(i, d):
-            got[idx[i]] = per_chip(d, r['chips'], h, r, pi)
-            if DEADLINE and time.time() > DEADLINE:
+            if DEADLINE and time.time() > DEADLINE:              # 先檢查時限，再做分類（分類可能很久）
                 flags['timeout'] = True
                 return True
+            got[idx[i]] = [d] * nchip if isinstance(d, int) else per_chip(d, r['chips'], h, r, pi)
             return enough()
         if idx:
             meta = _server_stream(dict(base_req, points=[pt(t) for t in pts]), pts, on_point) or {}
@@ -313,9 +354,30 @@ def sweep_ctf(r, pi, search, strip, polarity, start, stop, p, extra):
         c = sub(i)
         return bool(c) and plateau(c, i, bud[i], final=False)[1]
     done = lambda: all(done_i(i) for i in range(nchip))
-    if not done():
-        rest = [j for j in range(min(lo), len(fine)) if j not in got][:max(0, MAX_POINTS * 2 - len(got))]
-        run(rest, done)
+    # 細掃只補每顆晶片自己的視窗 [lo_i, 該晶片第一個「≤ 上限」粗點 + 2]，各視窗聯集一次送；沒到平台的晶片再往後延 COARSE 格。
+    # （舊版從 min(lo) 一路連續掃到底：只要一顆晶片要掃到很嚴的門檻，中間每一格都得掃 → TGT_PS IP03 晶片 2、7 超過 30 點。）
+    last_c = max([j for j in coarse if j in got], default=0)
+    ends = []
+    for i in range(nchip):
+        loc = [j for j in coarse if j in got and got[j][i] <= lim[i]]
+        ends.append(min(len(fine) - 1, (loc[0] if loc else last_c) + 2))
+    while not done() and not flags['timeout']:
+        want = sorted({j for i in range(nchip) if not done_i(i) for j in range(lo[i], ends[i] + 1) if j not in got})
+        if not want:
+            grow = [i for i in range(nchip) if not done_i(i) and ends[i] < len(fine) - 1]
+            if not grow:
+                break
+            for i in grow:
+                ends[i] = min(len(fine) - 1, ends[i] + COARSE)
+            continue
+        left = MAX_POINTS - len(got)                                      # 每極總點數（粗 + 細）≤ MAX_POINTS
+        if left <= 0:
+            flags['cap'] = True
+            break
+        if len(want) > left:
+            flags['cap'] = True
+            want = want[:left]
+        run(want, done)
     res = []
     for i in range(nchip):
         c = sub(i)
@@ -565,7 +627,16 @@ def one_ccd(args):
     # 兩段式（--cascade-*）時第二段投票門檻可以比 DIV 雜訊底線鬆很多（實測 IP04 暗 0.834、亮 1.174）→ 從更鬆的地方開始掃
     casc = any(a.startswith('--cascade') for a in extra)
     if casc and ADAPTIVE_T1:
-        res['cascade_t1'] = list(cascade_t1(base))
+        if SERVER and T1_PROBE:
+            t1, probe = probe_t1(r, pi, search, ccd_dir)
+            res['t1_probe'] = probe
+            if t1 is None:                                            # 最嚴的級也壓不住 → 這台第一段必爆，不必掃
+                res.update({'stage1_flood': True, 'sec': round(time.time() - t0),
+                            'warning': f'第一段粗篩最嚴 {T1_LEVELS[-1]} 仍超過每 zone {T1_TARGET} 顆 → 影像雜訊過大，這台本輪不調'})
+                return res
+            res['cascade_t1'] = list(t1)
+        else:
+            res['cascade_t1'] = list(cascade_t1(base))
         extra = with_t1(extra, res['cascade_t1'])
     d0 = 0.95 if casc else round(base['floor_dark'], 2)
     b0 = 1.05 if casc else round(base['floor_bright'], 2)
@@ -654,6 +725,7 @@ def fmt_th(th):
 
 
 def main():
+    global T1_PROBE, T1_TARGET, MAX_POINTS
     ap = argparse.ArgumentParser()
     ap.add_argument('--glass', required=True, help='含 IPnn/ 子目錄的整片玻璃資料夾')
     ap.add_argument('--ip', required=True)
@@ -671,12 +743,17 @@ def main():
     ap.add_argument('--state', default='~/.cache/cfaoi_autotune/state.json', help='連續調參不 OK 次數的狀態檔（跨次保存）')
     ap.add_argument('--max-tries', type=int, default=3, help='同一台 CCD 連續幾次調參不 OK 就轉人員確認')
     ap.add_argument('--fixed-t1', action='store_true', help='兩段式第一段門檻固定用 --ip-args 的值（不依雜訊底線調整）')
+    ap.add_argument('--t1-from-floor', action='store_true', help='第一段門檻用雜訊底線換算（舊），不做實測校準')
+    ap.add_argument('--t1-target', type=int, default=T1_TARGET,
+                    help='第一段粗篩門檻校準：單張單 zone 候選上限（越小 → 粗篩越嚴、第二段越快，但極弱缺陷第一段就不會抓）')
     ap.add_argument('--budget-sec', type=float, default=240, help='整輪時間上限（秒，0 = 不限）；時間到沒調完的台標「本輪時間到」')
-    ap.add_argument('--max-points', type=int, default=30, help='每台每個極性的粗掃點數上限；到了還沒收斂就先停')
+    ap.add_argument('--max-points', type=int, default=MAX_POINTS, help='每台每個極性的總點數上限（粗 + 細）；到了還沒收斂就先停')
     ap.add_argument('--full-sweep', action='store_true', help='不用先粗後細，逐點掃完（舊行為，驗證用）')
     a = ap.parse_args()
-    global SERVER, CHECK, FRONT_CACHE, ADAPTIVE_T1, CTF, MAX_POINTS, DEADLINE
+    global SERVER, CHECK, FRONT_CACHE, ADAPTIVE_T1, CTF, DEADLINE
     ADAPTIVE_T1 = not a.fixed_t1
+    T1_PROBE = not a.t1_from_floor
+    T1_TARGET = a.t1_target
     CTF, MAX_POINTS = not a.full_sweep, a.max_points
     DEADLINE = time.time() + a.budget_sec if a.budget_sec > 0 else None
     if a.no_front_cache:                         # 不用舊快取：本輪用一個新的暫存資料夾（兩階段之間仍共用）

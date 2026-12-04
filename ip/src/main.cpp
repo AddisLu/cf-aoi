@@ -632,13 +632,18 @@ std::vector<DefectInfo> cpu_blobs(const std::vector<uint8_t>& mask, const cv::Ma
 //      （2026-12-04 spark-03 CFAOI_STAGE1_COMPARE：IP03 150 zone 中 137 相同、13 個 GPU 少於 CPU，最多少 501 / 5631）。
 // 正式 rdma-process（非兩段式、每張個位數缺陷）碰撞機率極低，維持 GPU。
 // 環境變數 CFAOI_STAGE1_COMPARE=1：另算 GPU 版並印出比對（驗證用）。
-DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneConfig& zc) {
+// gpu：常駐服務傳 GPU 鎖進來 → 只在 GPU 運算時佔鎖，CPU 連通統計在鎖外（其他台的請求可同時用 GPU）。
+DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneConfig& zc,
+                              std::recursive_mutex* gpu = nullptr) {
     static const bool compare = std::getenv("CFAOI_STAGE1_COMPARE") != nullptr;
+    std::unique_lock<std::recursive_mutex> g;
+    if (gpu) g = std::unique_lock<std::recursive_mutex>(*gpu);
     if (zc.enable_lsc) return pipe.process_frame(img.data, img.cols, img.rows, zc);   // LSC 改 GPU 端影像 → CPU 統計對不上
     DetectionResult dr;
     if (compare) dr = pipe.process_frame(img.data, img.cols, img.rows, zc);
     std::vector<uint8_t> mask;
     const double ms = pipe.detect_mask(img.data, img.cols, img.rows, zc, mask);
+    if (g.owns_lock()) g.unlock();
     std::vector<DefectInfo> cpu = cpu_blobs(mask, img);
     if (compare) {
         bool same = cpu.size() == dr.defects.size();
@@ -971,15 +976,14 @@ struct AtT1Guard {
     ~AtT1Guard() { g_cascade_t1 = ob; g_cascade_t1d = od; }
 };
 
-// 第一段：與 process_image 的 zone 迴圈前半逐行相同（到 process_frame 為止），再照 cascade_verify 建拼圖。
-// budget：這台第一段拼圖還能用的 bytes（建每個 zone 的拼圖前檢查；不夠 → 該 zone 標 flood、不建）
-std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& zones, const cv::Mat& gray,
-                              const std::string& panel_id, int slice_index, double* budget = nullptr) {
-    std::vector<AtZone> out;
-    const long y_off = recipe_is_panel_coords(zones, gray.rows) ? (long)slice_index * gray.rows : 0;
-    for (const auto& z : zones) {
+// 一個 zone 進第一段前的準備（ROI 切出、逐列正規化、補邊）：與 process_image 的 zone 迴圈前半逐行相同。
+struct AtPrep { cv::Rect r; cv::Mat sub; Pad pad; int zw = 0, zh = 0; ZoneConfig zc; };
+
+// t1b / t1d：第一段粗篩門檻（≤ 0 = 用全域 --cascade-*）；明確傳值，多台並行時不必暫改全域。
+bool at_prep(const ZoneConfig& z, const cv::Mat& gray, long y_off, const std::string& panel_id, AtPrep& o,
+             float t1b = 0.0f, float t1d = 0.0f) {
         cv::Rect r = zone_rect(z, gray.cols, gray.rows, y_off);
-        if (r.empty()) continue;
+        if (r.empty()) return false;
         cv::Mat sub = gray(r);
         cv::Mat sub_cont = (sub.isContinuous() && !g_row_norm) ? sub : sub.clone();
         if (g_row_norm) row_normalize(sub_cont, z.pitch_y);
@@ -1004,9 +1008,28 @@ std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& 
         zc.width = sub_cont.cols;
         zc.height = sub_cont.rows;
         zc.panel_id = panel_id;
-        zc.BTH = g_cascade_t1;     // 兩極都開兩段式（at_fast_ok）且 algo_mode==0 才走這裡
-        zc.DTH = g_cascade_t1d;
-        DetectionResult dr = stage1_detect(pipe, sub_cont, zc);
+        zc.BTH = t1b > 0 ? t1b : g_cascade_t1;     // 兩極都開兩段式（at_fast_ok）且 algo_mode==0 才走這裡
+        zc.DTH = t1d > 0 ? t1d : g_cascade_t1d;
+        o.r = r; o.sub = sub_cont; o.pad = pad; o.zw = zw; o.zh = zh; o.zc = zc;
+        return true;
+}
+
+// 第一段：準備（at_prep）→ 粗篩（stage1_detect）→ 照 cascade_verify 建拼圖。
+// budget：這台第一段拼圖還能用的 bytes（建每個 zone 的拼圖前檢查；不夠 → 該 zone 標 flood、不建）
+std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& zones, const cv::Mat& gray,
+                              const std::string& panel_id, int slice_index, double* budget = nullptr,
+                              float t1b = 0.0f, float t1d = 0.0f, std::recursive_mutex* gpu = nullptr) {
+    std::vector<AtZone> out;
+    const long y_off = recipe_is_panel_coords(zones, gray.rows) ? (long)slice_index * gray.rows : 0;
+    for (const auto& z : zones) {
+        AtPrep pp;
+        if (!at_prep(z, gray, y_off, panel_id, pp, t1b, t1d)) continue;
+        const cv::Rect r = pp.r;
+        const cv::Mat sub_cont = pp.sub;
+        const Pad pad = pp.pad;
+        const int zw = pp.zw, zh = pp.zh;
+        const ZoneConfig& zc = pp.zc;
+        DetectionResult dr = stage1_detect(pipe, sub_cont, zc, gpu);
 
         AtZone a;
         a.zone_index = z.zone_index; a.r = r; a.z = z; a.pad = pad; a.zw = zw; a.zh = zh;
@@ -1060,6 +1083,7 @@ void at_stage2_gpu(GpuPipeline& pipe, const std::vector<AtZone>& zs, float dth, 
 
 struct AtDef { int slice, x, y, bright, size; float gl; };
 
+
 // 第二段（CPU 部分）+ 後處理：與 cascade_verify 後半 + process_image 後半相同（可多張平行）。
 void at_stage2_cpu(const std::vector<AtZone>& zs, const std::vector<std::vector<uint8_t>>& masks, const cv::Mat& gray,
                    const RecipeSavingConfig& saving_cfg, int slice, std::vector<AtDef>& out) {
@@ -1096,7 +1120,8 @@ std::string at_geom_key(const std::string& dir, const std::string& xml) {
 int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::string& bind_ip, int port,
                         double max_cache_gb) {
     using nlohmann::json;
-    std::mutex gpu_mtx, cache_mtx;
+    std::recursive_mutex gpu_mtx;          // 可重入：檢查路徑持鎖時呼叫 process_image → stage1_detect
+    std::mutex cache_mtx, build_mtx;       // build_mtx：第一段一次只建一台（記憶體額度才算得準），但 CPU 部分不佔 GPU
     std::map<std::string, std::shared_ptr<std::vector<AtImage>>> images;     // dir → 解碼後影像
     std::map<std::string, std::list<std::string>::iterator> lru_pos;
     std::list<std::string> lru;                                              // 最近用的在前
@@ -1208,6 +1233,70 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                     auto v = load_dir(req.value("dir", ""), ms);
                     if (!v) send_line({{"ok", false}, {"err", "讀不到影像資料夾"}});
                     else send_line({{"ok", true}, {"n", v->size()}, {"ms", ms}});
+                } else if (cmd == "t1probe") {
+                    // 兩段式第一段粗篩門檻校準：抽樣（每 every 張取 1 張），由鬆到嚴試 levels [[暗, 亮], ...]，
+                    // 回每一級「單張單 zone 的最大候選數」（暗 / 亮分開，計法同第一段 cpu_blobs）；兩極都 ≤ target 就停。
+                    // run_glass 取兩極各自第一個 ≤ target 的級。2026-12-04：T320 由雜訊底線換算的 t1 仍在 DIV 雜訊裡，
+                    // 8/10 台第一段每 zone 上萬候選 → 改以實測候選數決定。
+                    const std::string dir = req.value("dir", "");
+                    double load_ms = 0;
+                    auto imgs = load_dir(dir, load_ms);
+                    if (!imgs) { send_line({{"ok", false}, {"err", "讀不到影像資料夾"}}); continue; }
+                    std::vector<ZoneConfig> zones = ZoneConfigAdapter::from_recipe_xml_content(req.value("recipe_xml", ""), base);
+                    const int every = std::max(1, req.value("every", 6));
+                    const size_t target = req.value("target", 8000);
+                    auto t0 = std::chrono::steady_clock::now();
+                    std::vector<AtPrep> preps;
+                    for (size_t i = 0; i < imgs->size(); i += every) {
+                        const auto& im = (*imgs)[i];
+                        const long y_off = recipe_is_panel_coords(zones, im.gray.rows) ? (long)im.slice * im.gray.rows : 0;
+                        for (const auto& z : zones) {
+                            AtPrep pp;
+                            if (at_prep(z, im.gray, y_off, im.name, pp)) preps.push_back(std::move(pp));
+                        }
+                    }
+                    json levels = json::array();
+                    bool gone = false, okd = false, okb = false;
+                    // 一顆 zone 的某一極候選數，> cap 時只回 cap+1（夠判定就停）：先數像素（每個 blob ≥ 1 px，像素 ≤ cap 即不超過），
+                    // 再數未過濾的連通元件（≥ 過濾後），都超過才跑完整 cpu_blobs 規則。
+                    auto count_pol = [&](const std::vector<uint8_t>& mask, const cv::Mat& sub, int v, size_t cap) -> size_t {
+                        const cv::Mat m(sub.rows, sub.cols, CV_8UC1, const_cast<uint8_t*>(mask.data()));
+                        const cv::Mat bin = (m == v);
+                        const size_t px = (size_t)cv::countNonZero(bin);
+                        if (px <= cap) return px;                       // 上界已在額度內（實際 blob 數 ≤ 像素數）
+                        cv::Mat lab;
+                        const size_t ncc = (size_t)cv::connectedComponents(bin, lab, 8, CV_32S) - 1;
+                        if (ncc <= cap) return ncc;                     // 未過濾的元件數也在額度內
+                        size_t n = 0;
+                        for (const auto& x : cpu_blobs(mask, sub)) if ((x.is_bright ? 255 : 128) == v) ++n;
+                        return n;
+                    };
+                    for (const auto& lv : req["levels"]) {
+                        if (client_gone(fd)) { gone = true; break; }
+                        const float d = lv[0].get<float>(), b = lv[1].get<float>();
+                        size_t md = 0, mb = 0;
+                        bool fail_d = okd, fail_b = okb;               // 已找到的極不用再算（視同不必判）
+                        for (const auto& pp : preps) {
+                            if (fail_d && fail_b) break;                // 兩極在這一級都已確定超過 → 換下一級
+                            ZoneConfig zc = pp.zc;
+                            zc.DTH = d; zc.BTH = b;
+                            std::vector<uint8_t> mask;
+                            {
+                                std::lock_guard<std::recursive_mutex> g(gpu_mtx); // 只在 GPU 運算時佔鎖；計數在鎖外，各台可同時算
+                                pipe.detect_mask(pp.sub.data, pp.sub.cols, pp.sub.rows, zc, mask);
+                            }
+                            if (!fail_d) { md = std::max(md, count_pol(mask, pp.sub, 128, target)); fail_d = md > target; }
+                            if (!fail_b) { mb = std::max(mb, count_pol(mask, pp.sub, 255, target)); fail_b = mb > target; }
+                        }
+                        levels.push_back({{"dark", d}, {"bright", b}, {"max_dark", okd ? 0 : md}, {"max_bright", okb ? 0 : mb},
+                                          {"dark_ok", !okd && md <= target}, {"bright_ok", !okb && mb <= target}});
+                        okd = okd || md <= target;
+                        okb = okb || mb <= target;
+                        if (okd && okb) break;
+                    }
+                    if (gone) { ::close(fd); return; }
+                    send_line({{"ok", true}, {"levels", levels}, {"n_prep", preps.size()}, {"target", target},
+                               {"ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()}});
                 } else if (cmd == "sweep") {
                     const std::string dir = req.value("dir", "");
                     double load_ms = 0;
@@ -1216,6 +1305,7 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                     const std::string xml = req.value("recipe_xml", "");
                     std::vector<ZoneConfig> zones = ZoneConfigAdapter::from_recipe_xml_content(xml, base);
                     const bool check = req.value("check", 0) != 0;
+                    const int max_defects = req.value("max_defects", 0);
                     const float rq_b = req.value("cascade_bright", 0.0f), rq_d = req.value("cascade_dark", 0.0f);
                     bool fast = (rq_b > 0 ? rq_b : g_cascade_t1) > 0.0f && (rq_d > 0 ? rq_d : g_cascade_t1d) > 0.0f;
                     for (const auto& z : zones) if (z.algo_mode != 0) fast = false;
@@ -1235,7 +1325,7 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                             s1->key = key;
                             bool over = false, gone = false;
                             {
-                                std::lock_guard<std::mutex> g(gpu_mtx);   // 第一段一次只建一台 → 額度在鎖內算才準
+                                std::lock_guard<std::mutex> bl(build_mtx);   // 第一段一次只建一台 → 額度在鎖內算才準
                                 double others = 0;
                                 {
                                     std::lock_guard<std::mutex> lk(cache_mtx);
@@ -1243,10 +1333,10 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                                     others = bytes_of();
                                 }
                                 double budget = std::max(0.0, max_cache_gb * 1e9 - others);
-                                AtT1Guard t1g(rq_b, rq_d);
                                 for (auto& im : *imgs) {
                                     if (client_gone(fd)) { gone = true; break; }   // client 已斷線（例：被 timeout 砍）→ 不再白算
-                                    s1->per_image.push_back(at_stage1(pipe, zones, im.gray, im.name, im.slice, &budget));
+                                    s1->per_image.push_back(at_stage1(pipe, zones, im.gray, im.name, im.slice, &budget,
+                                                                      rq_b, rq_d, &gpu_mtx));
                                     for (const auto& a : s1->per_image.back()) {
                                         s1->bytes += a.mosaic.total() + a.cand.size() * sizeof(DefectInfo);
                                         s1->flood_zones += a.flood ? 1 : 0;
@@ -1275,6 +1365,10 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                     }
                     bool alive = true;
                     const auto& pts = req["points"];
+                    // （2026-12-04 試過「掃描中淘汰候選、重建拼圖」：重建改變相鄰格子，格子邊界的投票讀到不同鄰居 →
+                    //  --check 在 TGT_PS IP03 t=0.91 不同，已撤掉。拼圖版面必須與第一段建好的完全一致。）
+                    std::vector<std::vector<AtZone>> none;
+                    std::vector<std::vector<AtZone>>& Z = s1 ? s1->per_image : none;
                     for (size_t k = 0; k < pts.size() && alive; ++k) {
                         const float dth = pts[k][0].get<float>(), bth = pts[k][1].get<float>();
                         auto t0 = std::chrono::steady_clock::now();
@@ -1282,7 +1376,7 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                         int n = 0;
                         std::string check_msg;
                         {
-                            std::unique_lock<std::mutex> g(gpu_mtx);
+                            std::unique_lock<std::recursive_mutex> g(gpu_mtx);
                             std::vector<ZoneConfig> zp = zones;
                             for (auto& z : zp) { z.DTH = dth; z.BTH = bth; }
                             if (fast) {
@@ -1294,15 +1388,16 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                                     const size_t b1 = std::min(N, b0 + B);
                                     std::vector<std::vector<std::vector<uint8_t>>> masks(b1 - b0);
                                     if (!g.owns_lock()) g.lock();
-                                    for (size_t i = b0; i < b1; ++i) at_stage2_gpu(pipe, s1->per_image[i], dth, bth, masks[i - b0]);
+                                    for (size_t i = b0; i < b1; ++i) at_stage2_gpu(pipe, Z[i], dth, bth, masks[i - b0]);
                                     if (!check) g.unlock();                 // CPU 部分不佔 GPU 鎖 → 其他台的請求可同時用 GPU
                                     std::atomic<size_t> nx{b0};
                                     std::vector<std::thread> th;
                                     const int nt = (int)std::min<size_t>(b1 - b0, 8);
                                     for (int t = 0; t < nt; ++t)
                                         th.emplace_back([&]() {
-                                            for (size_t i; (i = nx++) < b1;)
-                                                at_stage2_cpu(s1->per_image[i], masks[i - b0], (*imgs)[i].gray, saving, (*imgs)[i].slice, per[i]);
+                                            for (size_t i; (i = nx++) < b1;) {
+                                                at_stage2_cpu(Z[i], masks[i - b0], (*imgs)[i].gray, saving, (*imgs)[i].slice, per[i]);
+                                            }
                                         });
                                     for (auto& t : th) t.join();
                                 }
@@ -1330,6 +1425,10 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                         json line = {{"i", k}, {"dark", dth}, {"bright", bth}, {"n", n},
                                      {"ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count()},
                                      {"defects", defs}};
+                        if (max_defects > 0 && n > max_defects) {     // 太多 → 只回總數（client 不必收、也不必分類上萬顆）
+                            line["defects"] = json::array();
+                            line["truncated"] = true;
+                        }
                         if (!check_msg.empty()) line["check"] = check_msg;
                         alive = send_line(line);
                     }
