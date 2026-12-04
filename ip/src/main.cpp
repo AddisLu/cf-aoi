@@ -943,8 +943,20 @@ struct AtZone {                    // 一張圖、一個 zone 的第一段結果
     Pad pad; int zw = 0, zh = 0, guard = 0;
     std::vector<DefectInfo> cand;  // 第一段候選（兩極都要確認 → 全部是候選）
     cv::Mat mosaic; int pw = 0, ph = 0, cols = 0, c = 6;
+    bool flood = false;
 };
-struct AtStage1 { std::string key; std::vector<std::vector<AtZone>> per_image; double ms = 0; };
+struct AtStage1 {
+    std::string key; std::vector<std::vector<AtZone>> per_image; double ms = 0;
+    size_t bytes = 0;          // 拼圖 + 候選佔用（算進 --autotune-cache-gb）
+    int flood_zones = 0;       // 第一段候選爆量（> CFAOI_STAGE1_MAX）而不建拼圖的 zone 數
+};
+
+// 第一段每個 zone 的候選上限：超過 = 雜訊爆量（粗篩門檻落在雜訊裡 / 影像異常）→ 不建拼圖、回報 flood，
+// 由 run_glass 判重調 / 略過。2026-12-04 spark-02：T320 沒有上限時一台拼圖吃到 ~117 GB → 系統 OOM 砍掉服務。
+size_t at_stage1_max() {
+    static const size_t v = std::getenv("CFAOI_STAGE1_MAX") ? std::strtoul(std::getenv("CFAOI_STAGE1_MAX"), nullptr, 10) : 20000;
+    return v;
+}
 
 bool at_fast_ok() { return g_cascade_t1 > 0.0f && g_cascade_t1d > 0.0f; }
 
@@ -960,8 +972,9 @@ struct AtT1Guard {
 };
 
 // 第一段：與 process_image 的 zone 迴圈前半逐行相同（到 process_frame 為止），再照 cascade_verify 建拼圖。
+// budget：這台第一段拼圖還能用的 bytes（建每個 zone 的拼圖前檢查；不夠 → 該 zone 標 flood、不建）
 std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& zones, const cv::Mat& gray,
-                              const std::string& panel_id, int slice_index) {
+                              const std::string& panel_id, int slice_index, double* budget = nullptr) {
     std::vector<AtZone> out;
     const long y_off = recipe_is_panel_coords(zones, gray.rows) ? (long)slice_index * gray.rows : 0;
     for (const auto& z : zones) {
@@ -999,10 +1012,19 @@ std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& 
         a.zone_index = z.zone_index; a.r = r; a.z = z; a.pad = pad; a.zw = zw; a.zh = zh;
         a.guard = g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard;
         a.cand = dr.defects;       // bth、dth 皆 > 0（掃描時關掉的極用 9.0 / 0.01，仍 > 0）→ 全部是候選
+        if (a.cand.size() > at_stage1_max()) {                 // 爆量：不建拼圖（記憶體 / 時間都會失控）
+            a.flood = true;
+            a.cand.clear();
+        }
         const int mx = zc.pitch_x * g_cascade_pt + zc.search_range_x + 2, my = zc.pitch_y * g_cascade_pt + zc.search_range_y + 2;
         a.pw = 2 * (mx + a.c); a.ph = 2 * (my + a.c);
         const int MW = 2048;
         a.cols = MW / a.pw;
+        if (!a.cand.empty() && budget) {
+            const double need = (double)((a.cand.size() + a.cols - 1) / a.cols) * a.ph * 2048 + a.cand.size() * sizeof(DefectInfo);
+            if (need > *budget) { a.flood = true; a.cand.clear(); }   // 記憶體額度用完 → 這台本輪放棄（run_glass 判重調）
+            else *budget -= need;
+        }
         if (!a.cand.empty()) {
             const int rows = ((int)a.cand.size() + a.cols - 1) / a.cols;
             a.mosaic = cv::Mat::zeros(rows * a.ph, MW, CV_8UC1);
@@ -1079,7 +1101,12 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
     std::map<std::string, std::list<std::string>::iterator> lru_pos;
     std::list<std::string> lru;                                              // 最近用的在前
     std::map<std::string, std::shared_ptr<AtStage1>> stage1;                  // dir → 最近一份第一段（每台一份）
-    auto bytes_of = [&]() { double b = 0; for (auto& kv : images) for (auto& im : *kv.second) b += im.gray.total(); return b; };
+    auto bytes_of = [&]() {                        // 影像 + 第一段拼圖（呼叫端持有 cache_mtx）
+        double b = 0;
+        for (auto& kv : images) for (auto& im : *kv.second) b += im.gray.total();
+        for (auto& kv : stage1) b += kv.second->bytes;
+        return b;
+    };
 
     auto load_dir = [&](const std::string& dir, double& ms) -> std::shared_ptr<std::vector<AtImage>> {
         {
@@ -1132,6 +1159,11 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
         return v;
     };
 
+    auto client_gone = [](int fd) {                // 對方已關閉連線（recv 窺看回 0）
+        char c;
+        const ssize_t k = ::recv(fd, &c, 1, MSG_PEEK | MSG_DONTWAIT);
+        return k == 0;
+    };
     auto handle = [&](int fd) {
         auto send_line = [&](const json& j) -> bool {
             const std::string s = j.dump() + "\n";
@@ -1201,12 +1233,44 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                             auto t0 = std::chrono::steady_clock::now();
                             s1 = std::make_shared<AtStage1>();
                             s1->key = key;
-                            std::lock_guard<std::mutex> g(gpu_mtx);
-                            AtT1Guard t1g(rq_b, rq_d);
-                            for (auto& im : *imgs) s1->per_image.push_back(at_stage1(pipe, zones, im.gray, im.name, im.slice));
+                            bool over = false, gone = false;
+                            {
+                                std::lock_guard<std::mutex> g(gpu_mtx);   // 第一段一次只建一台 → 額度在鎖內算才準
+                                double others = 0;
+                                {
+                                    std::lock_guard<std::mutex> lk(cache_mtx);
+                                    stage1.erase(dir);                       // 同資料夾舊的第一段先放掉
+                                    others = bytes_of();
+                                }
+                                double budget = std::max(0.0, max_cache_gb * 1e9 - others);
+                                AtT1Guard t1g(rq_b, rq_d);
+                                for (auto& im : *imgs) {
+                                    if (client_gone(fd)) { gone = true; break; }   // client 已斷線（例：被 timeout 砍）→ 不再白算
+                                    s1->per_image.push_back(at_stage1(pipe, zones, im.gray, im.name, im.slice, &budget));
+                                    for (const auto& a : s1->per_image.back()) {
+                                        s1->bytes += a.mosaic.total() + a.cand.size() * sizeof(DefectInfo);
+                                        s1->flood_zones += a.flood ? 1 : 0;
+                                    }
+                                    if (s1->flood_zones > 0) { over = true; break; }   // 已爆量 / 額度用完 → 不必建完
+                                }
+                            }
+                            if (gone) { ::close(fd); return; }
                             s1->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+                            if (over) {
+                                std::cout << "[autotune] " << dir << " 第一段候選爆量或拼圖超過記憶體額度（" << s1->flood_zones
+                                          << " 個 zone）→ 放棄這台\n" << std::flush;
+                                send_line({{"ok", false}, {"err", "第一段候選爆量或拼圖超過記憶體額度"}, {"flood_zones", s1->flood_zones}});
+                                continue;
+                            }
                             std::lock_guard<std::mutex> lk(cache_mtx);
                             stage1[dir] = s1;
+                            while (bytes_of() > max_cache_gb * 1e9 && lru.size() > 1) {   // 超過上限 → 放掉最久沒用的其他資料夾
+                                std::string old;
+                                for (auto it = lru.rbegin(); it != lru.rend(); ++it) if (*it != dir) { old = *it; break; }
+                                if (old.empty()) break;
+                                lru.erase(lru_pos[old]); lru_pos.erase(old); images.erase(old); stage1.erase(old);
+                                std::cout << "[autotune] 記憶體超過 " << max_cache_gb << " GB，釋放 " << old << "\n" << std::flush;
+                            }
                         }
                     }
                     bool alive = true;
@@ -1223,20 +1287,25 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                             for (auto& z : zp) { z.DTH = dth; z.BTH = bth; }
                             if (fast) {
                                 // GPU：逐張投票拿 mask（快）；CPU：連通 + 後處理分給多條執行緒（慢的部分），結果依原順序組回
-                                const size_t N = imgs->size();
-                                std::vector<std::vector<std::vector<uint8_t>>> masks(N);
-                                for (size_t i = 0; i < N; ++i) at_stage2_gpu(pipe, s1->per_image[i], dth, bth, masks[i]);
-                                if (!check) g.unlock();                     // CPU 部分不佔 GPU 鎖 → 其他台的請求可同時用 GPU
+                                // 分批（每批 8 張）：投票 mask 和拼圖一樣大，整台一次全留會讓記憶體翻倍
+                                const size_t N = imgs->size(), B = 8;
                                 std::vector<std::vector<AtDef>> per(N);
-                                std::atomic<size_t> nx{0};
-                                std::vector<std::thread> th;
-                                const int nt = (int)std::min<size_t>(N, 8);
-                                for (int t = 0; t < nt; ++t)
-                                    th.emplace_back([&]() {
-                                        for (size_t i; (i = nx++) < N;)
-                                            at_stage2_cpu(s1->per_image[i], masks[i], (*imgs)[i].gray, saving, (*imgs)[i].slice, per[i]);
-                                    });
-                                for (auto& t : th) t.join();
+                                for (size_t b0 = 0; b0 < N; b0 += B) {
+                                    const size_t b1 = std::min(N, b0 + B);
+                                    std::vector<std::vector<std::vector<uint8_t>>> masks(b1 - b0);
+                                    if (!g.owns_lock()) g.lock();
+                                    for (size_t i = b0; i < b1; ++i) at_stage2_gpu(pipe, s1->per_image[i], dth, bth, masks[i - b0]);
+                                    if (!check) g.unlock();                 // CPU 部分不佔 GPU 鎖 → 其他台的請求可同時用 GPU
+                                    std::atomic<size_t> nx{b0};
+                                    std::vector<std::thread> th;
+                                    const int nt = (int)std::min<size_t>(b1 - b0, 8);
+                                    for (int t = 0; t < nt; ++t)
+                                        th.emplace_back([&]() {
+                                            for (size_t i; (i = nx++) < b1;)
+                                                at_stage2_cpu(s1->per_image[i], masks[i - b0], (*imgs)[i].gray, saving, (*imgs)[i].slice, per[i]);
+                                        });
+                                    for (auto& t : th) t.join();
+                                }
                                 for (const auto& v : per)
                                     for (const auto& d : v) { defs.push_back({d.slice, d.x, d.y, d.bright, d.size, d.gl}); ++n; }
                             } else {
@@ -1265,7 +1334,9 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                         alive = send_line(line);
                     }
                     if (alive) send_line({{"done", true}, {"fast", fast}, {"cached", cached}, {"load_ms", load_ms},
-                                          {"stage1_ms", s1 ? s1->ms : 0.0}, {"n_images", imgs->size()}});
+                                          {"stage1_ms", s1 ? s1->ms : 0.0}, {"n_images", imgs->size()},
+                                          {"flood_zones", s1 ? s1->flood_zones : 0},
+                                          {"stage1_gb", s1 ? s1->bytes / 1e9 : 0.0}});
                 } else {
                     send_line({{"ok", false}, {"err", "未知命令 " + cmd}});
                 }

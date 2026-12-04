@@ -63,7 +63,9 @@ def where(d, chips, h, W, H, px, py):
     for i, c in enumerate(chips):
         if c['y0'] <= Y < c['y1'] and c['x0'] <= d['x'] < c['x1']:
             bx, by = EDGE_PITCH * px, EDGE_PITCH * py
-            for side, dist, inner in (('L', d['x'] - c['x0'], c['x0'] > 0), ('R', c['x1'] - 1 - d['x'], c['x1'] < W),
+            # 亮度分段（split_bands）的段界不是晶片邊：只有 ex0 == x0（最左段）/ ex1 == x1（最右段）才是真的左右邊
+            real_l, real_r = c.get('ex0', c['x0']) == c['x0'], c.get('ex1', c['x1']) == c['x1']
+            for side, dist, inner in (('L', d['x'] - c['x0'], c['x0'] > 0 and real_l), ('R', c['x1'] - 1 - d['x'], c['x1'] < W and real_r),
                                       ('T', Y - c['y0'], c['y0'] > 0), ('B', c['y1'] - 1 - Y, c['y1'] < H)):
                 if inner and dist < (bx if side in 'LR' else by):
                     return f'edge:{i}:{side}'
@@ -233,15 +235,15 @@ def _server_stream(req, pts, on_point):
         for line in f:
             m = json.loads(line)
             if 'err' in m:
-                raise SystemExit(f'autotune-server 錯誤：{m["err"]}')
+                return m                                   # 例：第一段拼圖超過記憶體上限 → 呼叫端判這台重調，不中斷整輪
             if m.get('done'):
-                return
+                return m
             if CHECK and m.get('check') != 'same':
                 raise SystemExit(f'快取路徑和原本路徑結果不同：{req["dir"]} t={pts[m["i"]]} {m.get("check")}')
             d = [{'slice': a[0], 'x': a[1], 'y': a[2], 'type': 'PointBright' if a[3] else 'PointDark', 'size': a[4], 'gl': a[5]}
                  for a in m['defects']]
             if on_point(m['i'], d):
-                return
+                return {}
     finally:
         f.close()
         s.close()
@@ -283,10 +285,16 @@ def sweep_ctf(r, pi, search, strip, polarity, start, stop, p, extra):
                 return True
             return enough()
         if idx:
-            _server_stream(dict(base_req, points=[pt(t) for t in pts]), pts, on_point)
+            meta = _server_stream(dict(base_req, points=[pt(t) for t in pts]), pts, on_point) or {}
+            if meta.get('err'):
+                flags['error'] = meta['err']
+            if meta.get('flood_zones'):
+                flags['flood'] = max(flags.get('flood', 0), int(meta['flood_zones']))
     coarse = list(range(0, len(fine), COARSE))[:MAX_POINTS]
     located = lambda: all(any(j in got and got[j][i] <= lim[i] for j in coarse) for i in range(nchip))
     run(coarse, located)
+    if flags.get('error') or flags.get('flood'):
+        return [(fine[j], got[j]) for j in sorted(got)], [(fine[0], False)] * nchip, dict(flags, points=len(got))
     if flags['timeout']:
         return [(fine[j], got[j]) for j in sorted(got)], [(fine[0], False)] * nchip, dict(flags, points=len(got))
     if not located():
@@ -462,6 +470,8 @@ def triage(defs, r, px, py, paths, allow_fix=True):
             sh = int(round(EDGE_PITCH * (px if side in 'LR' else py)))
             key = {'L': 'x0', 'R': 'x1', 'T': 'y0', 'B': 'y1'}[side]
             c[key] += sh if side in 'LT' else -sh
+            if side in 'LR':                                         # 配方用 ex0 / ex1 當處理範圍 → 一起移
+                c['ex' + key[1]] = c[key]
             fixes.append({'chip': int(ci), 'side': side, 'n': len(ds), 'shrink_px': sh})
     return cands, arts, fixes
 
@@ -574,6 +584,13 @@ def one_ccd(args):
         cb = sweep(ip, r, pi, search, ccd_dir, work, extra, 'bright', b0, 2.5, 0.01, p_bright)
         pdk = [plateau(cd, i, bd[i]) for i in range(len(r['chips']))]
         pbr = [plateau(cb, i, bb[i]) for i in range(len(r['chips']))]
+    bad = [f.get('error') or (f'{f["flood"]} 個 zone' if f.get('flood') else '') for f in sweep_flags.values()]
+    bad = [b for b in bad if b]
+    if bad:
+        # 第一段候選爆量：粗篩門檻落在雜訊裡或影像異常 → 這台不調（門檻會被假的低計數帶偏），判重調
+        res.update({'stage1_flood': True, 'sweep_flags': sweep_flags, 'sec': round(time.time() - t0),
+                    'warning': f'第一段候選爆量（{bad[0]}）→ 影像雜訊過大或粗篩門檻不當，這台本輪不調'})
+        return res
     if any(f.get('timeout') for f in sweep_flags.values()):
         res.update({'timeout': True, 'sweep_flags': sweep_flags, 'curve_dark': cd, 'curve_bright': cb,
                     'warning': '本輪時間到，掃描未完成 → 下一輪再調', 'sec': round(time.time() - t0)})
@@ -586,10 +603,13 @@ def one_ccd(args):
         plats.append([td, tb])
         ths.append({'dark': round(td * (1 - safety), 3), 'bright': round(tb * (1 + safety), 3)})
         flags.append([] if okd and okb else (['點位過多，未收斂'] if cap else ['雜訊壓不住']))
+    # 某顆晶片門檻明顯比其他鬆：只告警、不判重調。只數 AA 區後多數晶片在掃描起點就到平台（中位數被拉到 ~0.93），
+    # 亮度分段（暗段）本來就需要較鬆的門檻 → 用「偏離中位數」判失敗會大量誤判（2026-12-04 TGT_PS：8 台被誤判重調）。
     md, mb = float(np.median([t[0] for t in plats])), float(np.median([t[1] for t in plats]))
-    for i, (td, tb) in enumerate(plats):
-        if td < md - 0.08 or tb > mb + 0.12:
-            flags[i].append(f'門檻明顯比其他晶片鬆（{td}/{tb} vs 中位數 {md:.2f}/{mb:.2f}）→ 檢查是否含外圍/髒污')
+    loose = [f'晶片 {i}（{r["chips"][i].get("band", "")}）{td}/{tb}' for i, (td, tb) in enumerate(plats)
+             if td < md - 0.08 or tb > mb + 0.12]
+    if loose:
+        res['note_loose'] = f'門檻比其他晶片鬆（中位數 {md:.2f}/{mb:.2f}）：' + '、'.join(loose)
     th = ths
     defs, log = count(ip, r, pi, search, th, ccd_dir, work, extra)
     # 依位置 / 類別分流：AA 區內、有對比 → 候選（送標註）；其餘 → 假點（不送標註），並依位置修正設定
@@ -719,7 +739,7 @@ def main():
     apply_decisions(results, a)
     print(f'{"CCD":5s} {"pitch":>13s} {"晶片":>4s} {"IOI":>3s} {"底線 暗/亮":>13s} {"門檻 暗/亮":>13s} {"候選":>4s} {"實檢":>7s}')
     for r in results:
-        if r['status'] != 'OK':
+        if r['status'] != 'OK' or r.get('status_why'):
             print(f'{r["ccd"]:5s} [{STATUS_TEXT[r["status"]]}] {r["status_why"]}')
         if 'error' in r or ('warning' in r and 'th' not in r):
             print(f'{r["ccd"]:5s} 亮度 {r.get("glass_brightness")}  {r.get("error") or r.get("warning")}')
@@ -754,7 +774,7 @@ def decide(r):
     BYPASS：相機 / 光源 / 鏡頭問題（影像本身不可用）→ 這台不自動調參、不套用，立即通知人員查硬體；其他 CCD 照常。
     RETRY ：影像可用但調參不理想（雜訊壓不住、某顆晶片門檻明顯偏離）→ 換下一片再調；連續失敗達上限 → REVIEW。
     OK    ：可套用（「比其他 CCD 暗」只告警，照常可用）。"""
-    if r.get('timeout'):
+    if r.get('timeout') or r.get('stage1_flood'):
         return 'RETRY', r.get('warning', '本輪時間到')
     if 'error' in r:
         return 'BYPASS', f'{r["error"]} → 查鏡頭對焦、相機視野、光源'
@@ -765,7 +785,7 @@ def decide(r):
     bad = [f'晶片 {i}：{"、".join(c.get("flags") or [])}' for i, c in enumerate(r.get('chips') or []) if c.get('flags')]
     if bad:
         return 'RETRY', '；'.join(bad)
-    note = r.get('warning', '')
+    note = '；'.join(x for x in (r.get('warning', ''), r.get('note_loose', '')) if x)
     ncl = (r.get('artifact_counts') or {}).get('cluster', 0)
     if ncl >= CLUSTER_WARN:
         # 成串 / 直線不影響門檻、不進點缺陷標註，但可能是真的線狀缺陷（刮傷）或鏡頭 / 玻璃髒污 → 交人員看假點圖
