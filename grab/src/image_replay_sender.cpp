@@ -5,7 +5,9 @@
 //
 // 設計：dependency-free（不連 OpenCV；damac 無 libopencv-dev）。
 //   影像解碼交給 Python(PIL) 端，本程式只從 stdin 讀「已解碼的 Mono8 raw bytes」並經 RDMA 送出。
-//   stdin 協議（重複）：一行文字 "cam_id seq\n"  接著  width*height bytes 的 Mono8 raw。
+//   stdin 協議（重複）：一行文字 "cam_id seq [slice total panel_hash]\n"  接著  width*height bytes 的 Mono8 raw。
+//   （後三欄選用：模擬一片面板逐張送 slice / total_slice / panelId，讓 IP rdma-process 走跟相機一樣的
+//    逐片邏輯——每台配方 / 每台對位（ReferY 所在那張）/ 存原圖檔名；不帶 = slice 0 / total 1 / 固定 panel。）
 //   （cam_id = CCD 編號，IP 端據此命名 CCD{cam}_{seq}；seq = 全域遞增，slot=seq%n_slots。）
 //
 // 用法：
@@ -51,9 +53,9 @@ int main(int argc, char** argv) {
     // 逐幀：讀 header 行 → 讀 fb bytes → send_frame
     while (fgets(line, sizeof(line), stdin)) {
         if (line[0] == '\n' || line[0] == '\0') continue;
-        unsigned cam = 0;
+        unsigned cam = 0, slice = 0, total = 1, panel = 0xCFA01CF0u;
         unsigned long long seq = 0;
-        if (sscanf(line, "%u %llu", &cam, &seq) != 2) {
+        if (sscanf(line, "%u %llu %u %u %x", &cam, &seq, &slice, &total, &panel) < 2) {
             fprintf(stderr, "[replay] 壞 header 行: %s", line);
             break;
         }
@@ -62,9 +64,8 @@ int main(int argc, char** argv) {
             fprintf(stderr, "[replay] payload 短讀 %zu/%zu（EOF？）\n", got, fb);
             break;
         }
-        // panel_id_hash 不重要（IP rdma-process 以 camId+seq 命名）；填固定值
-        sender.send_frame((uint16_t)cam, (uint64_t)seq, 0xCFA01CF0u,
-                          buf.data(), (uint32_t)fb, W, H, /*slice*/0, /*total_slice*/1,
+        sender.send_frame((uint16_t)cam, (uint64_t)seq, (uint32_t)panel,
+                          buf.data(), (uint32_t)fb, W, H, (uint16_t)slice, (uint16_t)total,
                           RdmaSender::crc_of(buf.data(), (uint32_t)fb));
         ++sent;
         if (sent <= 5 || sent % 20 == 0)
