@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""自動調參「檢查修正」頁的後端小工具（節點代理 AUTOTUNE preview / recipe 呼叫；也可手動跑）。
+"""自動調參「檢查修正」頁的後端小工具（marks：對位 Mark 候選＋樣板圖，見 marks()）（節點代理 AUTOTUNE preview / recipe 呼叫；也可手動跑）。
 
   preview：整條（一台 CCD 全部 slice）縮圖 → JPEG，給 Control 畫晶片框 / IOI / 候選。
       review_tool.py preview --ccd-dir <玻璃>/IP05 --out <run>/out/IP05/preview.jpg [--max-h 9000]
@@ -9,6 +9,7 @@
   recipe：result.json ＋ 人工修正 → RecipeInfo.xml（stdout）。
       review_tool.py recipe --result <run>/out/IP05/result.json [--edits edits.json]
       edits.json：{"th": [{"dark": .., "bright": ..}, ...]（每顆晶片，可 null = 沿用自動值）,
+                   "mark": {"x": 中心x, "y": 整條中心y, "search": 600, "pattern": "mark_IP05.png"}（可省略 = 不對位）,
                    "chips": [{"x0":..,"y0":..,"x1":..,"y1":..}, ...]（可省略 = 沿用；長度須與自動結果相同）}
 """
 import argparse
@@ -48,6 +49,38 @@ def preview(a):
     print(json.dumps(meta))
 
 
+def marks(a):
+    """對位 Mark 候選（mark_pick.py）＋每個候選的樣板圖（全解析度 PNG base64）→ stdout JSON；結果快取在 --out。"""
+    import base64
+    import subprocess
+    import cv2
+    if not (os.path.isfile(a.out) and os.path.getmtime(a.out) >= os.path.getmtime(a.result)):
+        r = json.load(open(a.result, encoding='utf-8'))
+        args = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mark_pick.py'),
+                a.ccd_dir, '-k', str(a.k), '--json', a.out + '.raw.json']
+        if r.get('pitch'):
+            args += ['--pitch', f'{r["pitch"][0]},{r["pitch"][1]}']
+        rc = subprocess.run(args, capture_output=True, text=True, timeout=90)
+        if rc.returncode != 0:
+            raise SystemExit(f'mark_pick 失敗：{(rc.stderr or rc.stdout).strip()[-300:]}')
+        m = json.load(open(a.out + '.raw.json', encoding='utf-8'))
+        out = []
+        for c in m.get('candidates', [])[:a.k]:
+            img = cv2.imread(os.path.join(a.ccd_dir, c['file']), cv2.IMREAD_GRAYSCALE)
+            if img is None:
+                continue
+            g = img[c['y0']:c['y0'] + c['size'], c['x0']:c['x0'] + c['size']]
+            ok, png = cv2.imencode('.png', g)
+            out.append({k: c.get(k) for k in ('rank', 'slice', 'x', 'y', 'x0', 'y0', 'size', 'panel_y', 'uniq', 'uniq_150',
+                                              'subpix_err', 'passed', 'kind', 'tag', 'why', 'flags')}
+                       | {'golden_png_base64': base64.b64encode(png.tobytes()).decode() if ok else ''})
+        res = {'ccd': r.get('ccd'), 'search': m.get('search'), 'warnings': m.get('warnings', []),
+               'elapsed_s': m.get('elapsed_s'), 'candidates': out}
+        json.dump(res, open(a.out + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False)
+        os.replace(a.out + '.tmp', a.out)
+    sys.stdout.write(open(a.out, encoding='utf-8').read())
+
+
 def recipe(a):
     import recipe_writer as W
     r = json.load(open(a.result, encoding='utf-8'))
@@ -72,7 +105,24 @@ def recipe(a):
             c.update(x0=x0, y0=y0, x1=x1, y1=y1)
             c.pop('ex0', None)                               # 人工框 = 實際檢測範圍
             c.pop('ex1', None)
-    sys.stdout.write(W.make_recipe(chips, r.get('ioi') or [], tuple(r['pitch_int']), th, (1, 1)))
+    xml = W.make_recipe(chips, r.get('ioi') or [], tuple(r['pitch_int']), th, (1, 1))
+    mk = e.get('mark')
+    if mk:   # 人員選定的對位 Mark：ReferX / ReferY = Mark 中心（整條座標，與晶片框同一套）；樣板檔由 Control 存在該台配方資料夾
+        x, y, sw = int(mk['x']), int(mk['y']), int(mk.get('search', 600))
+        if not (0 <= x and 0 <= y and 100 <= sw <= 4000):
+            raise SystemExit(f'Mark 不合理：{mk}')
+        pat = os.path.basename(str(mk.get('pattern', f'mark_{r.get("ccd", "")}.png')))
+        i0, i1 = xml.index('<M_AlignRoi>'), xml.index('</M_AlignRoi>') + len('</M_AlignRoi>')
+        xml = xml[:i0] + f"""<M_AlignRoi>
+    <AlignEnable>true</AlignEnable>
+    <AlignResultSave>true</AlignResultSave>
+    <PatternPath>{pat}</PatternPath>
+    <ReferX>{x}</ReferX>
+    <ReferY>{y}</ReferY>
+    <SearchWidth>{sw}</SearchWidth>
+    <SearchHeight>{sw}</SearchHeight>
+  </M_AlignRoi>""" + xml[i1:]
+    sys.stdout.write(xml)
 
 
 def main():
@@ -82,11 +132,16 @@ def main():
     p.add_argument('--ccd-dir', required=True)
     p.add_argument('--out', required=True)
     p.add_argument('--max-h', type=int, default=9000)
+    p = sub.add_parser('marks')
+    p.add_argument('--ccd-dir', required=True)
+    p.add_argument('--result', required=True)
+    p.add_argument('--out', required=True)
+    p.add_argument('-k', type=int, default=4)
     p = sub.add_parser('recipe')
     p.add_argument('--result', required=True)
     p.add_argument('--edits')
     a = ap.parse_args()
-    {'preview': preview, 'recipe': recipe}[a.cmd](a)
+    {'preview': preview, 'recipe': recipe, 'marks': marks}[a.cmd](a)
 
 
 if __name__ == '__main__':
