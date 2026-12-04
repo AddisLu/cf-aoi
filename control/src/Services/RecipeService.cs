@@ -108,6 +108,22 @@ public sealed class RecipeService
         return map;
     }
 
+    /// <summary>每台 CCD 的偵測參數（camId → {cascade_dark, cascade_bright, edge_fill, edge_fill_guard}）：該台有 RecipeInfo.xml
+    /// 且有 DetectOptions.json 才算 → LOAD_RECIPE cam_detect（ip/CLAUDE.md 不變式 26：線上要用調參時同一組，否則門檻不成立）。</summary>
+    public const string DetectFile = "DetectOptions.json";
+    public Dictionary<int, System.Text.Json.Nodes.JsonObject> LoadCamDetect(string recipeName)
+    {
+        var map = new Dictionary<int, System.Text.Json.Nodes.JsonObject>();
+        foreach (var cam in LoadCamRecipeXmls(recipeName).Keys)
+        {
+            var f = Path.Combine(Path.GetDirectoryName(RecipeXmlPath(recipeName, $"IP{cam:00}"))!, DetectFile);
+            if (!File.Exists(f)) continue;
+            try { if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(f)) is System.Text.Json.Nodes.JsonObject o) map[cam] = o; }
+            catch (Exception ex) { _log.Warn($"IP{cam:00} {DetectFile} 讀取失敗：{ex.Message} → 這台用 IP 端 CLI 偵測參數"); }
+        }
+        return map;
+    }
+
     /// <summary>寫一台 CCD 的配方（XML 先解析驗證，壞的不寫）。</summary>
     public void SaveCamRecipeXml(string recipeName, int camId, string xml)
     {

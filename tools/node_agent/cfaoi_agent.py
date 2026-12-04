@@ -494,6 +494,22 @@ def _at_summary(run_dir):
     return rows
 
 
+def _at_detect(result_json):
+    """這台調參時 IP 用的偵測參數（線上 IP 要用同一組，否則門檻不成立）→ LOAD_RECIPE cam_detect（ip/CLAUDE.md 不變式 26）。
+    兩段式門檻取該台 result.json 的 cascade_t1 [暗, 亮]（t1probe 會逐台校準），補邊 / guard 取 AT_IP_ARGS。"""
+    toks = AT_IP_ARGS.split()
+    arg = lambda k, d: toks[toks.index(k) + 1] if k in toks and toks.index(k) + 1 < len(toks) else d
+    det = {"cascade_dark": float(arg("--cascade-dark", 0)), "cascade_bright": float(arg("--cascade-bright", 0)),
+           "edge_fill": int(arg("--edge-fill", 0)), "edge_fill_guard": int(arg("--edge-fill-guard", 2))}
+    try:
+        t1 = json.load(open(result_json, encoding="utf-8")).get("cascade_t1")
+        if t1 and len(t1) == 2:
+            det["cascade_dark"], det["cascade_bright"] = float(t1[0]), float(t1[1])
+    except (OSError, ValueError):
+        pass
+    return det
+
+
 def cmd_autotune(p):
     if ROLE != "ip":
         raise ValueError("自動調參只在 IP（Spark）節點")
@@ -607,7 +623,7 @@ def cmd_autotune(p):
         rc = subprocess.run(args, capture_output=True, text=True, timeout=30)
         if rc.returncode != 0:
             raise ValueError((rc.stderr or rc.stdout).strip()[-300:])
-        return {"ccd": ccd, "xml": rc.stdout, "edited": bool(edits)}
+        return {"ccd": ccd, "xml": rc.stdout, "edited": bool(edits), "detect": _at_detect(res)}
     if action == "list":
         runs = sorted(os.listdir(AT_ROOT))[-20:] if os.path.isdir(AT_ROOT) else []
         return {"runs": runs, "current": _AT["run_id"]}

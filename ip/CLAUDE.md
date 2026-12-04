@@ -523,3 +523,10 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
       預設 0.011：旋轉樣板分數須比 0° 高出此值才採用；T550 IP24 模擬純平移分數差 ≤0.0087、真轉 0.5° ≥0.0148）
       ＋**細角度**（最佳角與相鄰角分數拋物線內插，凹且 |偏移|∈[0.35,1] step 時以細角重算 shift/score/angle；下限 0.35 防真角在格點上時被半像素不對稱推離，spark-03 Stage1B −1° 案曾偏 0.137°）。
       ⚠️ 門檻 0.011 由單一 Mark 模擬挑出，換 Mark / 換 angle_step 須重驗；`angle_deg` 現可為非格點值。
+26. **偵測參數跟著配方（LOAD_RECIPE `detect` / `cam_detect`，2026-12-04）**：`detect = {cascade_dark, cascade_bright,
+    edge_fill, edge_fill_guard}` 套到預設 zones；`cam_detect = {"<camId>": {...}}` 套到該台 `cam_recipes` 的 zones（沒有對應
+    cam_recipes 的台 → 警告忽略）。套上的 zone `detect_set = true` → 該 zone 的兩段式門檻 / 補邊 / guard **優先於 CLI**
+    （`--cascade-* / --edge-fill / --edge-fill-guard`）；cascade 沒給 = 0 = 該組關兩段式；edge_fill / guard 沒給 → 取 CLI，再沒有取配方 / ini。
+    值域不合（cascade_dark 0 或 (0,1)、cascade_bright 0 或 (1,5]、edge_fill 0/1、guard 0..64）或 key 錯 → 整筆 ERR。
+    沒帶 = 行為不變。**為什麼**：自動調參的門檻是在「兩段式 0.70/1.33 + 補邊 + guard 16」下調的，線上 rdma-process 沒帶同樣
+    參數 → 每台約 5.8 萬顆爆量（2026-12-04 RDMA 重播 TGT_G 實測）；帶了之後每台缺陷數與調參完全一致。只 rdma-process 套用。

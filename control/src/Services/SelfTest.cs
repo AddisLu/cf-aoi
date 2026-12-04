@@ -613,6 +613,7 @@ public static class SelfTest
                         "recipe" => new JsonObject
                         {
                             ["ccd"] = (string?)p["ccd"], ["edited"] = p["edits"] is not null,
+                            ["detect"] = new JsonObject { ["cascade_dark"] = 0.7, ["cascade_bright"] = 1.33, ["edge_fill"] = 1, ["edge_fill_guard"] = 16 },
                             ["xml"] = p["edits"]?["mark"] is { } mk
                                 ? xml.Replace("<Recipe>\n", $"<Recipe>\n  <M_AlignRoi>\n    <AlignEnable>true</AlignEnable>\n    <PatternPath>{(string?)mk["pattern"]}</PatternPath>\n" +
                                               $"    <ReferX>{(int?)mk["x"]}</ReferX>\n    <ReferY>{(int?)mk["y"]}</ReferY>\n  </M_AlignRoi>\n")
@@ -725,10 +726,13 @@ public static class SelfTest
         await svc.Connection.Ip.ConnectAsync("127.0.0.1", ((System.Net.IPEndPoint)ipL.LocalEndpoint).Port);
         await svc.Connection.Ip.LoadRecipeAsync("AT_TEST", "P1", xml, bypassCams: svc.Config.Grab.BypassCcds,
                                                 camRecipes: svc.Recipes.LoadCamRecipeXmls("AT_TEST"),
-                                                camGoldens: svc.Recipes.LoadCamGoldens("AT_TEST"));
+                                                camGoldens: svc.Recipes.LoadCamGoldens("AT_TEST"),
+                                                camDetect: svc.Recipes.LoadCamDetect("AT_TEST"));
         Check(got?["cam_recipes"] is JsonObject cr && cr.Count == 3 && ((string?)cr["2"])!.Contains("<DetectRoiList>"),
               "LOAD_RECIPE cam_recipes 3 台（key = camId）");
         Check(got?["bypass_cams"]?.ToJsonString() == "[3]", "LOAD_RECIPE bypass_cams [3]");
+        Check(got?["cam_detect"] is JsonObject cdt && cdt.Count == 3 && cdt["4"]?["cascade_bright"]?.GetValue<double>() == 1.33
+              && cdt["4"]?["edge_fill_guard"]?.GetValue<int>() == 16, "LOAD_RECIPE cam_detect 3 台（兩段式 0.70/1.33、補邊、guard 16）");
         Check(got?["cam_goldens"] is JsonObject cg && cg.Count == 1 && ((string?)cg["2"])?.StartsWith("iVBOR") == true,
               "LOAD_RECIPE cam_goldens：只有 IP02（選了 Mark）帶樣板 PNG");
 

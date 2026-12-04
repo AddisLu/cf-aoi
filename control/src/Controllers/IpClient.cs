@@ -77,7 +77,8 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
                                            CancellationToken ct = default,
                                            IEnumerable<int>? bypassCams = null,
                                            IReadOnlyDictionary<int, string>? camRecipes = null,
-                                           IReadOnlyDictionary<int, string>? camGoldens = null)
+                                           IReadOnlyDictionary<int, string>? camGoldens = null,
+                                           IReadOnlyDictionary<int, JsonObject>? camDetect = null)
     {
         var prms = new JsonObject
         {
@@ -109,6 +110,13 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
             var cg = new JsonObject();
             foreach (var kv in camGoldens) cg[kv.Key.ToString()] = kv.Value;
             prms["cam_goldens"] = cg;
+        }
+        // 每台偵測參數（兩段式門檻 / 補邊 / guard；自動調參時的同一組）：{"5": {...}, …}（ip/CLAUDE.md 不變式 26）
+        if (camDetect is { Count: > 0 })
+        {
+            var cd = new JsonObject();
+            foreach (var kv in camDetect) cd[kv.Key.ToString()] = kv.Value.DeepClone();
+            prms["cam_detect"] = cd;
         }
         return SendCommandAsync("LOAD_RECIPE", prms, ct);
     }

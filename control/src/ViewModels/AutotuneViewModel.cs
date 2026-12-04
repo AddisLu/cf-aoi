@@ -527,6 +527,9 @@ public sealed partial class AutotuneViewModel : ObservableObject
                     var n = c.Edits.Chips?.Count ?? Math.Max(c.NChips, c.Edits.Th.Keys.DefaultIfEmpty(-1).Max() + 1);
                     var r = await c.Node!.Client.AutotuneRecipeAsync(c.RunId, c.Id, c.Edits.ToJson(n, c.CamId));
                     _svc.Recipes.SaveCamRecipeXml(recipe, c.CamId, AtJson.S(r?["xml"]));
+                    // 這台調參時的偵測參數（兩段式門檻 / 補邊）→ DetectOptions.json → LOAD_RECIPE cam_detect
+                    if (r?["detect"] is JsonObject det)
+                        _svc.Recipes.SaveCamFile(recipe, c.CamId, RecipeService.DetectFile, System.Text.Encoding.UTF8.GetBytes(det.ToJsonString()));
                     if (c.Edits.Mark is { GoldenPng.Length: > 0 } mk)
                         _svc.Recipes.SaveCamFile(recipe, c.CamId, AtEdits.MarkFile(c.CamId), mk.GoldenPng);
                     c.Applied = true;
@@ -617,6 +620,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
                 {
                     // 只拿掉自動調整寫的檔（RecipeInfo.xml、對位樣板 mark_IPnn.png），資料夾內其他東西不動
                     foreach (var f in Directory.GetFiles(d).Where(f => Path.GetFileName(f) == "RecipeInfo.xml" ||
+                                                                       Path.GetFileName(f) == RecipeService.DetectFile ||
                                                                        Path.GetFileName(f).StartsWith("mark_IP")))
                         File.Delete(f);
                 }

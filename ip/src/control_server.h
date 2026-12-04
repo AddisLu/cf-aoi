@@ -76,6 +76,14 @@
 #include "config/zone_config_adapter.h"  // IoiRect（#23）
 #include "align_engine.h"               // AlignRoiConfig
 
+// LOAD_RECIPE detect / cam_detect 的偵測參數（-1 / 0 = 沒指定 → 用 CLI 全域）。
+struct DetectOpts {
+    float cascade_bright  = 0.0f;   // 0 = 關，否則 (1, 5]
+    float cascade_dark    = 0.0f;   // 0 = 關，否則 (0, 1)
+    int   edge_fill       = -1;     // 0 / 1；-1 = 沒指定
+    int   edge_fill_guard = -1;     // 0..64；-1 = 沒指定
+};
+
 class ControlServer {
 public:
     // load_recipe handler：recipe 為名稱/路徑（同機）、recipe_xml 為配方內容（跨機，優先）。
@@ -137,6 +145,17 @@ public:
     //   （handler 據此解析每台 zones；不需要改 handler 簽名）。沒帶 = 空 map。
     // ioi_list_for_cam()：該台有 per-cam 配方 → 該台 IOI（可能為空）；否則 = ioi_list()（預設配方）。
     //   per-cam IOI 只在 load_recipe handler 回 OK 後才換上（失敗保留舊表，與 zones 一致）。
+    // 偵測參數跟著配方（LOAD_RECIPE detect / cam_detect）：同 cam_recipe_xmls，只在 handler 內呼叫有意義。
+    std::map<int, DetectOpts> cam_detect_opts() const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        return pending_cam_detect_;
+    }
+    bool default_detect_opts(DetectOpts& o) const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        if (pending_has_detect_) o = pending_detect_;
+        return pending_has_detect_;
+    }
+
     std::map<int, std::string> cam_recipe_xmls() const {
         std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
         return pending_cam_xml_;
@@ -213,6 +232,9 @@ private:
     ShareFlags         share_flags_;
     std::set<int>      bypass_cams_;   // 略過的 CCD（camId）；每次 LOAD_RECIPE 覆寫（沒帶 = 清空）
     std::map<int, std::string>          pending_cam_xml_;  // 本次 LOAD_RECIPE 的 cam_recipes（給 handler 讀）
+    std::map<int, DetectOpts>           pending_cam_detect_;   // 本次 cam_detect（給 handler 讀）
+    bool                                pending_has_detect_ = false;
+    DetectOpts                          pending_detect_;       // 本次 detect（預設 zones 用）
     std::map<int, std::vector<IoiRect>> cam_ioi_;          // per-cam IOI；LOAD_RECIPE OK 才覆寫（沒帶 = 清空）
     std::map<int, AlignRoiConfig>       cam_align_;        // per-cam 對位（cam_goldens）；LOAD_RECIPE OK 才覆寫（沒帶 = 清空）
     AlignRoiConfig     align_roi_cfg_;

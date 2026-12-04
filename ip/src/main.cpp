@@ -104,6 +104,25 @@ static int   g_cascade_choose = 7;       // --cascade-choose（8×PitchTime 路�
 static int   g_row_norm = 0;             // --row-norm 1：逐列亮度正規化（線掃光源閃爍 / 換張曝光跳動）
 static int   g_edge_fill_guard = -1;     // --edge-fill-guard N：補過的邊最外 N 列/欄不報（覆寫 ini；-1 = 用 ini）
 
+// 每個 zone 實際用的偵測參數：detect_set（LOAD_RECIPE detect / cam_detect）→ zone 值；否則 CLI 全域。
+static int   zone_edge_fill(const ZoneConfig& z)  { return z.detect_set ? z.edge_fill : (g_edge_fill_override >= 0 ? g_edge_fill_override : z.edge_fill); }
+static int   zone_edge_guard(const ZoneConfig& z) { return z.detect_set ? z.edge_fill_guard : (g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard); }
+static float zone_t1b(const ZoneConfig& z)        { return z.detect_set ? z.cascade_bright : g_cascade_t1; }
+static float zone_t1d(const ZoneConfig& z)        { return z.detect_set ? z.cascade_dark : g_cascade_t1d; }
+// LOAD_RECIPE detect / cam_detect → 該組 zones（沒指定的 edge_fill / guard 取 CLI 全域，再沒有取配方 / ini）。
+// cascade 沒指定 = 0 = 該組關兩段式（明確語意：帶了 detect 就以它為準）。
+static void apply_detect(std::vector<ZoneConfig>& zs, const DetectOpts& o) {
+    for (auto& z : zs) {
+        const int ef = g_edge_fill_override >= 0 ? g_edge_fill_override : z.edge_fill;
+        const int eg = g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard;
+        z.detect_set      = true;
+        z.cascade_bright  = o.cascade_bright;
+        z.cascade_dark    = o.cascade_dark;
+        z.edge_fill       = o.edge_fill >= 0 ? o.edge_fill : ef;
+        z.edge_fill_guard = o.edge_fill_guard >= 0 ? o.edge_fill_guard : eg;
+    }
+}
+
 struct Args {
     std::string mode = "offline-file";
     int control_port = 8200;
@@ -772,7 +791,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         if (g_row_norm) row_normalize(sub_cont, z.pitch_y);
 
         // 補邊：死區寬 = kernel margin（2×pitch + search），平移 3 pitch（見 periodic_pad）
-        const int ef = g_edge_fill_override >= 0 ? g_edge_fill_override : z.edge_fill;
+        const int ef = zone_edge_fill(z);
         Pad pad;
         const int zw = sub_cont.cols, zh = sub_cont.rows;
         if (ef) {
@@ -796,23 +815,24 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.height = sub_cont.rows;
         zc.panel_id = panel_id;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
-        const bool cas_b = g_cascade_t1 > 0.0f && z.algo_mode == 0, cas_d = g_cascade_t1d > 0.0f && z.algo_mode == 0;
+        const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI
+        const bool cas_b = t1b > 0.0f && z.algo_mode == 0, cas_d = t1d > 0.0f && z.algo_mode == 0;
         const bool cascade = cas_b || cas_d;
-        if (cas_b) zc.BTH = g_cascade_t1;                            // 第一段：放鬆門檻粗篩
-        if (cas_d) zc.DTH = g_cascade_t1d;
+        if (cas_b) zc.BTH = t1b;                                     // 第一段：放鬆門檻粗篩
+        if (cas_d) zc.DTH = t1d;
         const float vb = cas_b ? z.BTH : 0.0f, vd = cas_d ? z.DTH : 0.0f;   // 第二段投票門檻 = 配方
 
         DetectionResult dr = cascade ? stage1_detect(pipe, sub_cont, zc)
                                      : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
         if (cascade) dr.process_time_ms += cascade_verify(pipe, dr, sub_cont, zc, vb, vd);
         const bool padded = pad.l || pad.r || pad.t || pad.b;
-        if (padded) unpad_result(dr, pad, g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard, zw, zh);
+        if (padded) unpad_result(dr, pad, zone_edge_guard(z), zw, zh);
 
         if (verify) {
             DetectionResult dr2 = cascade ? stage1_detect(pipe, sub_cont, zc)
                                           : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
             if (cascade) cascade_verify(pipe, dr2, sub_cont, zc, vb, vd);
-            if (padded) unpad_result(dr2, pad, g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard, zw, zh);
+            if (padded) unpad_result(dr2, pad, zone_edge_guard(z), zw, zh);
             std::string diff = first_determinism_diff(dr, dr2);
             if (!diff.empty()) {
                 verify_failed = true;
@@ -849,7 +869,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zr.zone = z;
         zr.zone.edge_fill = 0;   // DeathMargin 顯示：補過的邊 = 0、沒補的邊（晶片邊）照常
         zr.pad_l = pad.l ? 1 : 0; zr.pad_r = pad.r ? 1 : 0; zr.pad_t = pad.t ? 1 : 0; zr.pad_b = pad.b ? 1 : 0;
-        zr.pad_guard = g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard;
+        zr.pad_guard = zone_edge_guard(z);
         zr.result = std::move(dr);
         agg.total_time_ms += zr.result.process_time_ms;
         agg.zones.push_back(std::move(zr));
@@ -2101,6 +2121,20 @@ int main(int argc, char** argv) {
                         }
                         cam_list += (cam_list.empty() ? "" : ",") + std::string(ipn);
                     }
+                    // 偵測參數跟著配方：detect → 預設 zones；cam_detect → 該台 zones（cam_detect 有、cam_recipes 沒有的台 → 警告忽略）
+                    DetectOpts dopt;
+                    const bool has_det = ctrl_srv.default_detect_opts(dopt);
+                    if (has_det) apply_detect(z, dopt);
+                    int n_det = 0;
+                    for (const auto& kv : ctrl_srv.cam_detect_opts()) {
+                        auto it = cz.find(kv.first);
+                        if (it == cz.end()) {
+                            std::cerr << "[rdma-process] ⚠ cam_detect camId " << kv.first << " 沒有對應的 cam_recipes → 忽略\n";
+                            continue;
+                        }
+                        apply_detect(it->second, kv.second);
+                        ++n_det;
+                    }
                     const size_t n_cam = cz.size();
                     std::lock_guard<std::mutex> lk(zones_mtx);
                     zones = std::move(z);
@@ -2110,6 +2144,7 @@ int main(int argc, char** argv) {
                               << (recipe_xml.empty() ? ("'" + recipe + "'") : "(inline xml)")
                               << " panel=" << panel << " → " << zones.size() << " zones；per-cam 配方 "
                               << n_cam << " 台" << (n_cam ? "（" + cam_list + "）" : std::string())
+                              << "；偵測參數 預設 " << (has_det ? "配方帶" : "CLI") << "、每台 " << n_det << " 台"
                               << "\n";
                     diag::FlightRecorder::instance().record_recipe(
                         (recipe_xml.empty() ? recipe : recipe + " (inline xml)") +

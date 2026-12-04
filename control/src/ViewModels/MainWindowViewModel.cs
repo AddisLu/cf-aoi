@@ -175,7 +175,8 @@ public partial class MainWindowViewModel : ViewModelBase
                                                       shareFlags: _svc.Config.ShareSetting.BuildShareFlagsJson(),
                                                       bypassCams: _svc.Config.Grab.BypassCcds,
                                                       camRecipes: _svc.Recipes.LoadCamRecipeXmls(Store.SelectedRecipe),
-                                                      camGoldens: _svc.Recipes.LoadCamGoldens(Store.SelectedRecipe));
+                                                      camGoldens: _svc.Recipes.LoadCamGoldens(Store.SelectedRecipe),
+                                                      camDetect: _svc.Recipes.LoadCamDetect(Store.SelectedRecipe));
             if (resp?["status"]?.GetValue<string>() == "OK") _log.Info($"LOAD_RECIPE {Store.SelectedRecipe} OK");
             else _log.Error($"LOAD_RECIPE 失敗：{resp?.ToJsonString()}");
         }

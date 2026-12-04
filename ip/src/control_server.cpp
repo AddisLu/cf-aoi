@@ -463,6 +463,9 @@ void ControlServer::handle_client(int fd) {
             std::map<int, std::string> cam_xml;
             std::map<int, std::vector<IoiRect>> cam_ioi;
             std::map<int, AlignRoiConfig> cam_align;     // per-cam 對位（cam_goldens）；handler OK 才換上
+            std::map<int, DetectOpts> cam_det;           // 偵測參數跟著配方（cam_detect）
+            DetectOpts det;                              // 預設 zones 的偵測參數（detect）
+            bool has_det = false;
             {
                 std::string cam_err;
                 if (params.contains("cam_recipes") && !params["cam_recipes"].is_null()) {
@@ -551,6 +554,39 @@ void ControlServer::handle_client(int fd) {
                             std::cerr << "[AlignRoi] cam_goldens camId " << kv.first
                                       << " 沒有對應的 cam_recipes → 忽略\n";
                 }
+                // 偵測參數跟著配方（選填）：detect = {cascade_dark, cascade_bright, edge_fill, edge_fill_guard}（預設 zones）、
+                // cam_detect = {"5": {...}, …}（該台 cam_recipes 的 zones）。值域不合 / key 錯 → 整筆 ERR。
+                // 自動調參的門檻是在「兩段式 + 補邊」下調的 → 線上要用同一組（ip/CLAUDE.md 不變式 26）。
+                auto parse_det = [&](const json& j, const std::string& who, DetectOpts& o) -> bool {
+                    if (!j.is_object()) { cam_err = who + " 必須是 JSON 物件"; return false; }
+                    o.cascade_dark    = j.value("cascade_dark", 0.0f);
+                    o.cascade_bright  = j.value("cascade_bright", 0.0f);
+                    o.edge_fill       = j.value("edge_fill", -1);
+                    o.edge_fill_guard = j.value("edge_fill_guard", -1);
+                    if (!(o.cascade_dark == 0.0f || (o.cascade_dark > 0.0f && o.cascade_dark < 1.0f)) ||
+                        !(o.cascade_bright == 0.0f || (o.cascade_bright > 1.0f && o.cascade_bright <= 5.0f)) ||
+                        o.edge_fill < -1 || o.edge_fill > 1 || o.edge_fill_guard < -1 || o.edge_fill_guard > 64) {
+                        cam_err = who + " 值域不合（cascade_dark 0 或 (0,1)、cascade_bright 0 或 (1,5]、edge_fill 0/1、"
+                                        "edge_fill_guard 0..64）";
+                        return false;
+                    }
+                    return true;
+                };
+                if (cam_err.empty() && params.contains("detect") && !params["detect"].is_null())
+                    has_det = parse_det(params["detect"], "detect", det);
+                if (cam_err.empty() && params.contains("cam_detect") && !params["cam_detect"].is_null()) {
+                    const json& cd = params["cam_detect"];
+                    if (!cd.is_object()) cam_err = "cam_detect 必須是 JSON 物件 {\"camId\":{...},…}";
+                    else for (auto it = cd.begin(); it != cd.end() && cam_err.empty(); ++it) {
+                        const std::string key = it.key();
+                        int cam = -1; size_t used = 0;
+                        try { cam = std::stoi(key, &used); } catch (...) { used = 0; }
+                        if (used == 0 || used != key.size() || cam < 0) { cam_err = "cam_detect key '" + key + "' 不是 camId"; break; }
+                        if (cam_det.count(cam)) { cam_err = "cam_detect camId " + std::to_string(cam) + " 重複"; break; }
+                        DetectOpts o;
+                        if (parse_det(it.value(), "cam_detect camId " + std::to_string(cam), o)) cam_det[cam] = o;
+                    }
+                }
                 if (!cam_err.empty()) {
                     FR_RECORD_INCIDENT("recipe_load", cam_err);
                     reply(fd, {{"seq", seq}, {"status", "ERR"}, {"error", cam_err}});
@@ -587,6 +623,9 @@ void ControlServer::handle_client(int fd) {
                         if (v.is_number_integer()) bypass_cams_.insert(v.get<int>());
                 // per-cam 配方：本次 xml 交給 handler 讀（cam_recipe_xmls()）；IOI 等 handler OK 才換上
                 pending_cam_xml_ = cam_xml;
+                pending_cam_detect_ = cam_det;
+                pending_has_detect_ = has_det;
+                pending_detect_ = det;
                 if (params.contains("share_flags")) {
                     const auto& sf = params["share_flags"];
                     share_flags_.tuning_recipe    = sf.value("tuning_recipe",    false);
@@ -626,10 +665,13 @@ void ControlServer::handle_client(int fd) {
             {
                 std::lock_guard<std::mutex> slk(saving_cfg_mtx_);
                 pending_cam_xml_.clear();                        // 只在 handler 呼叫期間有效
+                pending_cam_detect_.clear();
+                pending_has_detect_ = false;
                 if (ok) cam_ioi_ = std::move(cam_ioi);           // 失敗保留舊 per-cam IOI（與 zones 一致）
                 if (ok) cam_align_ = std::move(cam_align);       // per-cam 對位同上（沒帶 cam_goldens = 清空）
             }
             if (ok && !cam_xml.empty()) resp["cam_recipes"] = cam_xml.size();   // 沒帶 → 回應格式不變
+            if (ok && (has_det || !cam_det.empty())) resp["detect"] = {{"default", has_det}, {"cams", cam_det.size()}};
             if (ok && params.contains("cam_goldens") && !params["cam_goldens"].is_null())
                 resp["cam_align"] = cam_align_count();                          // 實際啟用對位的台數
             resp["status"] = ok ? "OK" : "ERR";

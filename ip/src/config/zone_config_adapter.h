@@ -65,6 +65,12 @@ struct ZoneConfig {
     // 原本的邊緣改為單邊比對；補邊區的缺陷丟掉、座標扣回。kernel 本體不動。
     int edge_fill = 0;
     int edge_fill_guard = 2;     // 補過的邊最外 N 列/欄不報（實測 T550 換張處前 1–2 列相位跳動）
+    // 偵測參數跟著配方（LOAD_RECIPE detect / cam_detect，2026-12-04）：detect_set = true 時本 zone 的
+    // edge_fill / edge_fill_guard / cascade_* 優先於 CLI 全域（--edge-fill / --cascade-* / --edge-fill-guard）。
+    // 自動調參的門檻是在「兩段式 + 補邊」下調的，線上 IP 沒帶同樣參數 → 每台約 5.8 萬顆爆量（實機重播實測）。
+    bool  detect_set     = false;
+    float cascade_bright = 0.0f; // 第一段亮粗篩門檻（0 = 關）
+    float cascade_dark   = 0.0f; // 第一段暗粗篩門檻（0 = 關）
 
     // === 演算法模式 ===
     // 0 = DIV（比例式 center/mean₈ vs BTH/DTH，gpu_algo kernel）
