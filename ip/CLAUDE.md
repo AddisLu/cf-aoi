@@ -538,3 +538,15 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
     incident `save_backpressure`），`--save-drop-when-full` 改略過（incident `save_drop`）。GET_STATUS `save_async_*`。
     實測主迴圈每張 = process_image + 0.34 ms（avg）。offline-file / offline-tcp 不受影響（async = nullptr，同步路徑）。
     ⚠️ PNG 等級：L1 已是有壓縮中最快（L0 快 2.4× 但檔大 2.5×）；L1 + HUFFMAN_ONLY 同速、檔小 21%（像素相同、byte 不同，未採用）。
+28. **第一段候選爆量保護（cascade，2026-12-04）**：IP21 異常影像每張 11–43 萬候選 → 拼圖數百萬列、1.5–4.7 s/張，投票 kernel
+    grid.y 超限 → CUDA invalid argument → 服務崩潰。現在 zone 第一段候選 > `CFAOI_STAGE1_MAX`（預設 20000，與自動調參同一個上限）
+    → 不建拼圖、不投票，候選（未確認）截到 kDefectCap=10000、**不做 Blob/Rule**（候選多是 1–數像素雜訊，BlobMinSize 會洗成 0 →
+    爆量反判乾淨），該 zone 判爆量（defect_flood incident；≥ 爆點門檻 → `--flood-skip-after` 連續爆點停算接手）。
+    拼圖高度超過 65535 × block_dim_y 時分批投票（整列小塊為單位；kernel 本體不動）——只有原本必崩的情況才會分批，能跑的結果不變。
+    實測 IP21 + DEFAULT + 線上參數：31 張不崩，30 張判爆量（DefectCnt 10000），GPU 5–29 ms/張；rdma-process 前 3 張後停算其餘 28 張。
+29. **per-cam 對位背景化（rdma-process，2026-12-04）**：Mark 所在 slice 的 run_align（600×600、13 角 + 細角，~51 ms）原本在主迴圈
+    同步跑 → 75 台 = 3.8 s 全擋在 slice 0。現在交背景 `--align-threads`（預設 3；0 = 同步）：觸發對位的那張與**該台**之後的幀
+    move 出 FrameQueue、排在 per-cam 等待佇列，對位完成（`FrameQueue::wake()` 叫醒 `pop_or_wake`）→ 套平移 → 依序處理；
+    其他台照常。語意同同步版（先對位、本 slice 起用平移後 ROI；失敗不平移 + incident）。遺失標記用收圖當下快照。
+    等待幀總數上限 `--align-hold-max`（預設 32 ≈ 1.3 GB），滿了主迴圈等對位（= 退回同步）。GET_STATUS `align_held` / `align_held_peak`。
+    實測 75 camId × 6 slice：結果與同步版逐筆相同（含 [cam-align] shift），FrameQueue 峰值 7/8 → 1/8，前 75 張主迴圈 4052 → 268 ms。

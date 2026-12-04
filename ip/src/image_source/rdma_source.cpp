@@ -330,6 +330,17 @@ bool RdmaImageSource::next_frame(FrameHeader& hdr, std::vector<uint8_t>& payload
     return true;
 }
 
+int RdmaImageSource::next_frame_or_wake(FrameHeader& hdr, std::vector<uint8_t>& payload) {
+    FrameQueue::Item item;
+    item.payload = std::move(payload);
+    const int r = queue_->pop_or_wake(item);
+    if (r != 1) { payload = std::move(item.payload); return r; }   // 喚醒 / 結束：buffer 還給呼叫端
+    hdr      = item.hdr;
+    payload  = std::move(item.payload);
+    panel_id_ = item.panel_id;
+    return 1;
+}
+
 // ---------------------------------------------------------------------------
 void RdmaImageSource::stop() {
     if (!running_.exchange(false)) return;  // 避免重複 stop

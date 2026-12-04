@@ -78,6 +78,29 @@ public:
         return true;
     }
 
+    // pop 的可喚醒版：背景工作（rdma-process per-cam 對位）完成時呼叫 wake() → 阻塞中的呼叫立即返回，
+    // 讓主迴圈處理「等對位」的幀，不必等下一張影像進來。
+    // 回傳 1 = 取到一幀（同 pop）；0 = 已關閉且清空；-1 = 被 wake()（out 不動，buffer 留在呼叫端）。
+    int pop_or_wake(Item& out) {
+        std::unique_lock<std::mutex> lk(mtx_);
+        cv_.wait(lk, [&] { return closed_ || !q_.empty() || wake_; });
+        if (wake_) { wake_ = false; return -1; }
+        if (q_.empty()) return 0;  // closed
+        if (out.payload.capacity() > 0 && free_.size() < kMaxFree)
+            free_.push_back(std::move(out.payload));
+        out = std::move(q_.front());
+        q_.pop();
+        cv_prod_.notify_one();
+        return 1;
+    }
+    void wake() {
+        {
+            std::lock_guard<std::mutex> lk(mtx_);
+            wake_ = true;
+        }
+        cv_.notify_all();
+    }
+
     // 生產端取一塊可重用的 buffer（沒有就回空的，由呼叫端自行配置）。
     // 回傳的 vector 已 clear()（size=0）但**保留 capacity** → assign() 不會重新配置、不會歸零。
     std::vector<uint8_t> take_buffer() {
@@ -136,6 +159,7 @@ private:
     std::condition_variable cv_prod_;  // push_blocking 等待（有空位），由 pop 觸發
     std::queue<Item> q_;
     bool closed_ = false;
+    bool wake_ = false;    // wake() 待處理（pop_or_wake 取走）
     size_t max_size_ = 0;  // 0 = 無上限（向下相容）；set_max_size 後固定
 
     // 空閒 buffer 池（見 pop()/take_buffer()）。上限刻意小：只需覆蓋「in-flight 幀數」，

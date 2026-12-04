@@ -55,6 +55,8 @@ public:
     // next_frame：阻塞等 FrameQueue 有幀，消費一幀。
     // 回傳 false 代表 queue 關閉（stop() 或信號）。
     bool next_frame(FrameHeader& hdr, std::vector<uint8_t>& payload) override;
+    // 可喚醒版（FrameQueue::pop_or_wake）：1 = 一幀；0 = 結束；-1 = 被 queue.wake()（payload 不動）。
+    int next_frame_or_wake(FrameHeader& hdr, std::vector<uint8_t>& payload);
 
     // 最近一張影像的 panel_id（rdma_source 中為 "rdma_seq_NNN" 合成字串）
     const std::string& current_panel_id() const { return panel_id_; }

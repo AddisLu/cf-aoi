@@ -153,6 +153,9 @@ struct Args {
     int  async_save_threads = 6;   // --async-save-threads N（0 = 舊同步路徑）
     int  async_save_mb      = 1024;// --async-save-mb N（背景持有上限 MB；滿了等待，或 --save-drop-when-full 丟）
     bool save_drop_when_full = false;
+    // rdma-process per-cam 對位背景化：Mark 所在 slice 的 run_align（~51 ms）交背景緒，該台後續幀排隊等
+    int  align_threads  = 3;       // --align-threads N（0 = 舊同步路徑）
+    int  align_hold_max = 32;      // --align-hold-max N（等對位的幀總數上限；滿了主迴圈等對位）
     // bench 模式（量純 GPU 運算速度）
     int  bench_iters = 100;
     int  bench_warmup = 10;
@@ -212,6 +215,9 @@ void usage(const char* prog) {
     "  --async-save-mb <n>   rdma-process：背景存圖持有上限（預設 1024 MB；IOI 幀 buffer 零拷貝計整幀）。\n"
     "                        滿了預設**等待**（主迴圈阻塞、不丟檔；>1s 記 incident save_backpressure）\n"
     "  --save-drop-when-full rdma-process：背景存圖滿了不等、該檔略過（incident save_drop）\n"
+    "  --align-threads <n>   rdma-process：per-cam 對位（cam_goldens）背景緒數（預設 3；0 = 主迴圈同步）。\n"
+    "                        對位中該台的幀排隊等、完成後依序處理（語意不變），其他台照常\n"
+    "  --align-hold-max <n>  rdma-process：等對位的幀總數上限（預設 32 ≈ 1.3 GB；滿了主迴圈等對位完成）\n"
     "  --max-patches <n>     只存前 n 張缺陷小圖（調參加速）\n"
     "  --save-threads <n>    缺陷小圖平行寫入緒數（0=自動）\n"
     "  --verify-deterministic  offline-file：每張圖每個 zone 跑兩次比對 bit-exact，不一致則 fail\n"
@@ -276,6 +282,8 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--async-save-threads") a.async_save_threads = std::stoi(next("--async-save-threads"));
         else if (k == "--async-save-mb") a.async_save_mb = std::stoi(next("--async-save-mb"));
         else if (k == "--save-drop-when-full") a.save_drop_when_full = true;
+        else if (k == "--align-threads") a.align_threads = std::stoi(next("--align-threads"));
+        else if (k == "--align-hold-max") a.align_hold_max = std::stoi(next("--align-hold-max"));
         else if (k == "--bench-iters") a.bench_iters = std::stoi(next("--bench-iters"));
         else if (k == "--bench-warmup") a.bench_warmup = std::stoi(next("--bench-warmup"));
         else if (k == "--bth") a.ov_bth = std::stof(next("--bth"));
@@ -1022,40 +1030,64 @@ std::vector<char> cascade_vote_ok(const std::vector<uint8_t>& mask, int W, int H
 // → 每顆切 (2·(mx+c)) × (2·(my+c)) 小塊拼成拼圖 → DIV 投票（mode 2）跑一次 → 拼圖裡核心 ±c 內有同極票的候選才留下。
 // 不確認的那一極原樣保留。小塊邊界 = 投票 kernel 死區（pitch×PitchTime + search + 1）+ 3×3 SAD 多 1。
 // bth / dth ≤ 0 表示該極不確認。回傳第二段花的時間（host 端到端，含 GPU）。
+size_t at_stage1_max();   // 第一段每 zone 候選上限（CFAOI_STAGE1_MAX，預設 20000），定義見下方自動調參段
+
+// flooded（可 nullptr）：第一段候選 > at_stage1_max() → 不建拼圖、不投票，候選原樣留在 dr（未確認），
+// *flooded = true，由 process_image 截到 kDefectCap 並判該 zone 爆量（defect_flood → 連續爆點停算）。
+// 2026-12-04 IP21 異常影像：每張 11–43 萬候選 → 拼圖數百萬列，1.5–4.7 s/張，投票 kernel grid.y 超限 →
+// CUDA invalid argument（cuda_kernels.cu launchDivVotingKernel）→ 服務崩潰。
 double cascade_verify(GpuPipeline& pipe, DetectionResult& dr, const cv::Mat& img, const ZoneConfig& zc,
-                      float bth, float dth) {
+                      float bth, float dth, bool* flooded = nullptr) {
     auto t0 = std::chrono::steady_clock::now();
     std::vector<DefectInfo> keep, cand;
     for (const auto& d : dr.defects)
         ((d.is_bright ? bth > 0 : dth > 0) ? cand : keep).push_back(d);
     if (cand.empty()) return 0.0;
     if (g_prof_on) g_prof.cand += (long)cand.size();
+    if (cand.size() > at_stage1_max()) {
+        if (flooded) *flooded = true;
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    }
     auto _pm = std::chrono::steady_clock::now();
     const int c = 6;
     const int mx = zc.pitch_x * g_cascade_pt + zc.search_range_x + 2, my = zc.pitch_y * g_cascade_pt + zc.search_range_y + 2;
     const int pw = 2 * (mx + c), ph = 2 * (my + c);
     const int MW = 2048, cols = MW / pw, rows = ((int)cand.size() + cols - 1) / cols;
-    cv::Mat mosaic = cv::Mat::zeros(rows * ph, MW, CV_8UC1);
-    for (size_t i = 0; i < cand.size(); ++i) {
-        const int cx = (int)std::lround(cand[i].center_x), cy = (int)std::lround(cand[i].center_y);
-        const cv::Rect src(cx - pw / 2, cy - ph / 2, pw, ph), clip = src & cv::Rect(0, 0, img.cols, img.rows);
-        if (clip.empty()) continue;
-        const cv::Rect dst((int)(i % cols) * pw + (clip.x - src.x), (int)(i / cols) * ph + (clip.y - src.y), clip.width, clip.height);
-        img(clip).copyTo(mosaic(dst));
-    }
     ZoneConfig z2 = zc;
     z2.algo_mode = 2; z2.pitch_times = g_cascade_pt; z2.choose_amount = g_cascade_choose;
     z2.enable_multiscale = 0; z2.preproc_remap = false; z2.smooth_times2 = 0;
     z2.BTH = bth > 0 ? bth : 9.0f; z2.DTH = dth > 0 ? dth : 0.01f;
-    z2.width = mosaic.cols; z2.height = mosaic.rows;
-    std::vector<uint8_t> vmask;
+    // 投票 kernel 的 grid.y = ceil(高 / block_dim_y) 上限 65535 → 拼圖分批（整列小塊為單位，kernel 本體不動）。
+    // 每塊核心 ±c 的取樣不出本塊（mx ≤ pw/2 − c），分批只在原本會超限（= 原本必崩）時才發生 → 能跑的情況結果不變。
+    const int max_h = 65535 * std::max(1, zc.block_dim_y);
+    const int rows_per = std::max(1, std::min(rows, max_h / ph));
     if (g_prof_on) g_prof.mos += prof_ms(_pm);
-    auto _pv = std::chrono::steady_clock::now();
-    const double vote_ms = pipe.detect_mask(mosaic.data, mosaic.cols, mosaic.rows, z2, vmask);
-    if (g_prof_on) g_prof.vgpu += prof_ms(_pv);
-    auto _pc = std::chrono::steady_clock::now();
-    const std::vector<char> ok = cascade_vote_ok(vmask, mosaic.cols, mosaic.rows, cand, pw, ph, cols, c);
-    if (g_prof_on) g_prof.vcpu += prof_ms(_pc);
+    double vote_ms = 0.0;
+    std::vector<char> ok(cand.size(), 0);
+    for (int r0 = 0; r0 < rows; r0 += rows_per) {
+        _pm = std::chrono::steady_clock::now();
+        const size_t i0 = (size_t)r0 * cols, i1 = std::min(cand.size(), (size_t)(r0 + rows_per) * cols);
+        const std::vector<DefectInfo> bc(cand.begin() + i0, cand.begin() + i1);
+        const int brows = ((int)bc.size() + cols - 1) / cols;
+        cv::Mat mosaic = cv::Mat::zeros(brows * ph, MW, CV_8UC1);
+        for (size_t i = 0; i < bc.size(); ++i) {
+            const int cx = (int)std::lround(bc[i].center_x), cy = (int)std::lround(bc[i].center_y);
+            const cv::Rect src(cx - pw / 2, cy - ph / 2, pw, ph), clip = src & cv::Rect(0, 0, img.cols, img.rows);
+            if (clip.empty()) continue;
+            const cv::Rect dst((int)(i % cols) * pw + (clip.x - src.x), (int)(i / cols) * ph + (clip.y - src.y), clip.width, clip.height);
+            img(clip).copyTo(mosaic(dst));
+        }
+        z2.width = mosaic.cols; z2.height = mosaic.rows;
+        std::vector<uint8_t> vmask;
+        if (g_prof_on) g_prof.mos += prof_ms(_pm);
+        auto _pv = std::chrono::steady_clock::now();
+        vote_ms += pipe.detect_mask(mosaic.data, mosaic.cols, mosaic.rows, z2, vmask);
+        if (g_prof_on) g_prof.vgpu += prof_ms(_pv);
+        auto _pc = std::chrono::steady_clock::now();
+        const std::vector<char> bok = cascade_vote_ok(vmask, mosaic.cols, mosaic.rows, bc, pw, ph, cols, c);
+        if (g_prof_on) g_prof.vcpu += prof_ms(_pc);
+        std::copy(bok.begin(), bok.end(), ok.begin() + i0);
+    }
     for (size_t i = 0; i < cand.size(); ++i) if (ok[i]) keep.push_back(cand[i]);
     dr.defects.swap(keep);
     dr.num_defects = (int)dr.defects.size();
@@ -1165,17 +1197,33 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
 
         DetectionResult dr = cascade ? stage1_detect(pipe, sub_cont, zc)
                                      : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
-        if (cascade) dr.process_time_ms += cascade_verify(pipe, dr, sub_cont, zc, vb, vd);
+        bool s1_flood = false;
+        if (cascade) dr.process_time_ms += cascade_verify(pipe, dr, sub_cont, zc, vb, vd, &s1_flood);
         const bool padded = pad.l || pad.r || pad.t || pad.b;
         auto _pu = std::chrono::steady_clock::now();
         if (padded) unpad_result(dr, pad, zone_edge_guard(z), zw, zh);
         if (g_prof_on) g_prof.unpad += prof_ms(_pu);
+        if (s1_flood) {
+            // 第一段爆量：不投票，候選（未確認）截到 GPU cap → 該 zone 判爆量（≥ 任何 MaxDefectCountPass 門檻 →
+            // 連續爆點停算可接手）；defect_flood incident 由下方過濾前訊號記錄。
+            const size_t n1 = dr.defects.size();
+            if (dr.defects.size() > (size_t)kDefectCap) dr.defects.resize(kDefectCap);
+            dr.num_defects = (int)dr.defects.size();
+            std::cerr << "[Cascade] ⚠ 第一段候選爆量 panel=" << panel_id << " zone=" << z.zone_index
+                      << " 候選=" << n1 << " > 上限 " << at_stage1_max()
+                      << " → 不建拼圖、不投票，判爆量（缺陷數記 " << dr.num_defects << "）\n";
+        }
 
         if (verify) {
             DetectionResult dr2 = cascade ? stage1_detect(pipe, sub_cont, zc)
                                           : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
-            if (cascade) cascade_verify(pipe, dr2, sub_cont, zc, vb, vd);
+            bool s1_flood2 = false;
+            if (cascade) cascade_verify(pipe, dr2, sub_cont, zc, vb, vd, &s1_flood2);
             if (padded) unpad_result(dr2, pad, zone_edge_guard(z), zw, zh);
+            if (s1_flood2) {   // 同上方截斷（兩跑都要同樣處理才可比）
+                if (dr2.defects.size() > (size_t)kDefectCap) dr2.defects.resize(kDefectCap);
+                dr2.num_defects = (int)dr2.defects.size();
+            }
             std::string diff = first_determinism_diff(dr, dr2);
             if (!diff.empty()) {
                 verify_failed = true;
@@ -1189,18 +1237,22 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
 
         // defect_flood 訊號取樣：必須在 apply_blob 之前（過濾後爆量訊號會被洗掉）。
         pre_filter_total += dr.num_defects;
-        if (dr.num_defects >= kDefectCap && flood_zone < 0) {
+        if ((dr.num_defects >= kDefectCap || s1_flood) && flood_zone < 0) {
             flood_zone = z.zone_index;
             flood_zone_n = dr.num_defects;
         }
 
         // Step E Blob 過濾（size 範圍 + 鄰近合併；CPU 後處理，預設 0=關 → 不改結果）。
         // 置於 verify 之後、BypassEdge/Rule 之前（blob 連通元件過濾為最先的後處理層）。
-        defect_rules::apply_blob(dr.defects, z.blob_min_size, z.blob_max_size, z.blob_merge_distance);
+        // 第一段爆量的 zone 不做 Blob / Rule：候選多是 1–數像素雜訊，BlobMinSize 會把 1 萬顆洗成 0 → 爆量影像反被判乾淨
+        // （2026-12-04 IP21 實測 30 張爆量中 14 張變 0）。維持 cap 筆數 → 判 NG、連續爆點停算可接手。
+        if (!s1_flood) {
+            defect_rules::apply_blob(dr.defects, z.blob_min_size, z.blob_max_size, z.blob_merge_distance);
 
-        // #32 邊界略過 + #16 Rule 改判（CPU 後處理；預設全關 → 不改結果）。
-        // 置於 verify 之後：verify 比的是 GPU 兩跑決定性（未過濾）；過濾本身亦決定性。
-        defect_rules::apply(dr.defects, r.x, r.y, gray, gray.cols, gray.rows, saving_cfg);
+            // #32 邊界略過 + #16 Rule 改判（CPU 後處理；預設全關 → 不改結果）。
+            // 置於 verify 之後：verify 比的是 GPU 兩跑決定性（未過濾）；過濾本身亦決定性。
+            defect_rules::apply(dr.defects, r.x, r.y, gray, gray.cols, gray.rows, saving_cfg);
+        }
         dr.num_defects = defect_rules::recount(dr.defects, dr.num_bright, dr.num_dark);
         dr.pass = (dr.num_defects == 0);
 
@@ -2406,6 +2458,7 @@ int main(int argc, char** argv) {
         } else {
             std::cout << "[rdma-process] ⚠ --async-save-threads 0：缺陷小圖/IOI 同步寫（IOI 會卡主迴圈）\n";
         }
+        std::atomic<unsigned> align_held_now{0}, align_held_peak{0};   // per-cam 對位等待幀（GET_STATUS）
         // 連續爆點停算計數（status provider 引用 → 宣告在它之前）
         std::atomic<uint64_t> flood_trips{0}, flood_skipped{0};
         std::cout << "[rdma-process] 連續爆點停算："
@@ -2549,6 +2602,8 @@ int main(int argc, char** argv) {
                 s["save_async_peak_mb"]  = sw.peak_mb;
                 s["save_async_waits"]    = sw.waits;
                 s["save_async_wait_ms"]  = sw.wait_ms;
+                s["align_held"]          = align_held_now.load();
+                s["align_held_peak"]     = align_held_peak.load();
             }
             s["flood_trips"]   = flood_trips.load();
             s["flood_skipped"] = flood_skipped.load();
@@ -2612,11 +2667,342 @@ int main(int argc, char** argv) {
         using lclk = std::chrono::steady_clock;
         auto lms = [](lclk::time_point a, lclk::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
         lclk::time_point lp_end = lclk::now();
-        while (rdma_src.next_frame(hdr, payload)) {
+        // ── per-cam 對位背景化（--align-threads，2026-12-04）──────────────────────────────
+        // 同步版：每台 Mark 所在 slice 在主迴圈跑 run_align（~51 ms）→ 75 台 = 3.8 s 全擋在 slice 0。
+        // 背景版：該張交給對位緒，**該台**這張與之後的幀先排在 per-cam 等待佇列（payload move 出來，不佔 FrameQueue 槽），
+        // 對位完成 → 套平移 → 依序處理；其他台照常。語意同同步版（先對位、本 slice 起用平移後的 ROI；失敗不平移、記 incident）。
+        // 等待幀總數上限 --align-hold-max（滿了主迴圈等對位完成，= 退回同步行為）。
+        struct HeldFrame {
+            FrameHeader hdr;
+            std::vector<uint8_t> payload;
+            size_t depth = 0;
+            FrameLossInfo loss;          // 收圖當下的遺失快照
+            bool gated = false;          // true = 這張就是觸發對位的那張（完成後不再過對位閘）
+            lclk::time_point t_recv;
+        };
+        struct AlignDone { int cam; uint32_t panel; uint16_t slice; AlignResult ar; };
+        struct AlignJob  { int cam; uint32_t panel; uint16_t slice; cv::Mat win; AlignRoiConfig cfg; };
+        std::map<int, std::deque<HeldFrame>> held_by_cam;
+        std::set<int> align_pending;
+        size_t held_now = 0;
+        uint64_t align_async_n = 0, align_calls = 0, align_hold_waits = 0;
+        double align_hold_wait_ms = 0.0, align_max_ms = 0.0, align_sum_ms = 0.0;
+        std::mutex align_mtx;
+        std::condition_variable align_cv;
+        std::deque<AlignJob> align_jobs;
+        std::deque<AlignDone> align_done;
+        bool align_stop = false;
+        std::vector<std::thread> align_pool;
+        for (int i = 0; i < args.align_threads; ++i)
+            align_pool.emplace_back([&] {
+                for (;;) {
+                    AlignJob j;
+                    {
+                        std::unique_lock<std::mutex> lk(align_mtx);
+                        align_cv.wait(lk, [&] { return align_stop || !align_jobs.empty(); });
+                        if (align_jobs.empty()) return;
+                        j = std::move(align_jobs.front());
+                        align_jobs.pop_front();
+                    }
+                    const auto ta = lclk::now();
+                    AlignResult ar = run_align(j.win, j.cfg);
+                    const double ms = lms(ta, lclk::now());
+                    {
+                        std::lock_guard<std::mutex> lk(align_mtx);
+                        align_done.push_back(AlignDone{j.cam, j.panel, j.slice, std::move(ar)});
+                        ++align_calls;
+                        align_sum_ms += ms;
+                        if (ms > align_max_ms) align_max_ms = ms;
+                    }
+                    align_cv.notify_all();
+                    queue.wake();   // 主迴圈可能卡在 pop：叫醒它處理等待中的幀
+                }
+            });
+        if (args.align_threads > 0)
+            std::cout << "[rdma-process] per-cam 對位背景：" << args.align_threads << " 緒，等待幀上限 "
+                      << args.align_hold_max << "（滿了主迴圈等對位）\n";
+        else
+            std::cout << "[rdma-process] per-cam 對位同步（--align-threads 0）\n";
+
+        // 對位結果套進該台狀態（同步版原樣：OK → 平移 cam_zones、印 [cam-align]；失敗 → 不平移、incident）
+        auto apply_align = [&](int cam, uint32_t panel, uint16_t slice, const AlignResult& ar) {
+            std::lock_guard<std::mutex> lk(zones_mtx);
+            CamAlignState& st = cam_align_state[cam];
+            st.attempted = true;
+            st.ok        = ar.ok;
+            st.slice     = (int)slice;
+            st.score     = ar.score;
+            st.angle_deg = ar.angle_deg;
+            st.shift_x   = ar.ok ? ar.shift_x : 0.0;
+            st.shift_y   = ar.ok ? ar.shift_y : 0.0;
+            st.error     = ar.error_msg;
+            if (ar.ok) {
+                auto cit = cam_zones.find(cam);
+                if (cit != cam_zones.end()) apply_align_shift(cit->second, ar.shift_x, ar.shift_y);
+                printf("[cam-align] CCD%02d panel=%u slice=%u shift=(%.2f,%.2f) score=%.3f angle=%.1f°\n",
+                       cam, (unsigned)panel, (unsigned)slice,
+                       ar.shift_x, ar.shift_y, ar.score, ar.angle_deg);
+            } else {
+                const std::string msg = "CCD" + std::to_string(cam) + " panel=" +
+                    std::to_string(panel) + " slice=" + std::to_string(slice) +
+                    " → 不平移：" + ar.error_msg;
+                fprintf(stderr, "[cam-align] ⚠ %s\n", msg.c_str());
+                FR_RECORD_INCIDENT("cam_align_fail", msg);
+            }
+        };
+
+        // 對位閘（LOAD_RECIPE cam_goldens；該台 cam_recipes 的 <M_AlignRoi>）：
+        //   新的一片（panelId 換 / slice0）→ 清該台 shift；收到含 ReferY 的 slice 時在 slice 內
+        //   (ReferX, ReferY − slice×H) 周圍 SearchW×H 匹配 → OK 則平移該台 cam_zones（本 slice 起生效），
+        //   失敗/分數低 → 不平移、記錄（GET_STATUS cam_align + incident）。沒帶 cam_goldens → 整段不執行。
+        // 回傳 true = 已交背景對位（這張要等）；false = 可以直接處理（不需對位 / 同步已做完）。
+        auto align_gate = [&](const FrameHeader& h, const cv::Mat& g) -> bool {
+            AlignRoiConfig acfg;
+            const int cam = (int)h.camId;
+            if (!ctrl_srv.cam_align_config(cam, acfg)) return false;
+            auto clear_shift = [](std::vector<ZoneConfig>& zs) {
+                for (auto& z : zs)
+                    z.aligned_start_x = z.aligned_start_y = z.aligned_end_x = z.aligned_end_y = -1;
+            };
+            const int H = (int)h.height;
+            const int mark_slice = (acfg.refer_y >= 0 && H > 0) ? acfg.refer_y / H : -1;
+            bool run_now = false;
+            {
+                std::lock_guard<std::mutex> lk(zones_mtx);
+                CamAlignState& st = cam_align_state[cam];
+                if (st.panel != h.panelId || (h.totalSlice > 1 && h.sliceIndex == 0)) {
+                    st = CamAlignState{};
+                    st.panel = h.panelId;
+                    auto cit = cam_zones.find(cam);
+                    if (cit != cam_zones.end()) clear_shift(cit->second);
+                }
+                run_now = !st.attempted && (int)h.sliceIndex == mark_slice;
+            }
+            if (!run_now) return false;
+            // 搜尋窗中心 = Refer（不變式 F2）：超出本張的部分以 BORDER_REPLICATE 補，維持 SearchW×H
+            const int sw = acfg.search_width, sh = acfg.search_height;
+            const int cx = acfg.refer_x, cy = acfg.refer_y - (int)h.sliceIndex * H;
+            const cv::Rect want(cx - sw / 2, cy - sh / 2, sw, sh);
+            const cv::Rect in = want & cv::Rect(0, 0, g.cols, g.rows);
+            AlignResult ar;
+            if (sw <= 0 || sh <= 0 || in.area() <= 0) {
+                ar.error_msg = "align_failed: search window outside slice";
+                apply_align(cam, h.panelId, h.sliceIndex, ar);
+                return false;
+            }
+            cv::Mat win;   // copyMakeBorder 產生獨立的一塊 → 背景用不依賴 payload
+            cv::copyMakeBorder(g(in), win,
+                               in.y - want.y, want.br().y - in.br().y,
+                               in.x - want.x, want.br().x - in.br().x,
+                               cv::BORDER_REPLICATE);
+            if (args.align_threads <= 0) {
+                const auto ta = lclk::now();
+                ar = run_align(win, acfg);
+                const double ms = lms(ta, lclk::now());
+                ++align_calls;
+                align_sum_ms += ms;
+                if (ms > align_max_ms) align_max_ms = ms;
+                apply_align(cam, h.panelId, h.sliceIndex, ar);
+                return false;
+            }
+            {
+                std::lock_guard<std::mutex> lk(align_mtx);
+                align_jobs.push_back(AlignJob{cam, h.panelId, h.sliceIndex, std::move(win), std::move(acfg)});
+            }
+            align_cv.notify_all();
+            align_pending.insert(cam);
+            ++align_async_n;
+            return true;
+        };
+
+        auto process_now = [&](const FrameHeader& hdr, std::vector<uint8_t>& payload, size_t depth,
+                               const FrameLossInfo& loss_snap, lclk::time_point lp0, double lp_wait,
+                               lclk::time_point lp_src, lclk::time_point lp_align) {
             sdwd::BusyGuard frame_busy(frame_since_ms);   // watchdog：單張處理計時
+            lclk::time_point lp_snap{}, lp_proc{}, lp_ioi{}, lp_fr{}, lp_edge{}, lp_save{};
+            cv::Mat gray(hdr.height, hdr.width, CV_8UC1, payload.data());
+            char nm[40];
+            std::snprintf(nm, sizeof(nm), "CCD%02u_%06llu",
+                          (unsigned)hdr.camId, (unsigned long long)hdr.frameSeq);
+            const std::string name = nm;
+                // 該台有 per-cam 配方（LOAD_RECIPE cam_recipes）→ 用該台 zones；否則預設 zones
+            std::vector<ZoneConfig> z_snapshot;
+            {
+                std::lock_guard<std::mutex> lk(zones_mtx);
+                auto cit = cam_zones.find((int)hdr.camId);
+                z_snapshot = (cit != cam_zones.end()) ? cit->second : zones;
+            }
+            // LOAD_RECIPE 過 → 用 server 解析的 saving/ioi（CF_ 鏈）；否則維持 CLI 靜態載入
+            RecipeSavingConfig frame_saving_cfg =
+                recipe_loaded.load() ? ctrl_srv.saving_config() : cli_saving_cfg;
+            diag::FrameScene scene = make_scene_params(z_snapshot, name, hdr);
+            scene.queue_depth = (int64_t)depth;   // 水位快照（原漏填 → incident 時查不到塞車徵兆）
+            diag::FlightRecorder::instance().set_scene(scene);
+            // 爆點門檻 = 配方 MaxDefectCountPass（≥0 才算有設），否則預設 1000（與 Control 配方預設一致）
+            const int flood_thr = frame_saving_cfg.max_defect_count_pass >= 0
+                                      ? frame_saving_cfg.max_defect_count_pass : kFloodThresholdDefault;
+            FloodState& fst = flood_by_cam[hdr.camId];
+            if (fst.panel != hdr.panelId || (hdr.totalSlice > 1 && hdr.sliceIndex == 0))
+                fst = FloodState{hdr.panelId};
+            auto t0 = std::chrono::steady_clock::now();
+            if (g_prof_on) lp_snap = t0;
+            InspectionResult res;
+            if (fst.tripped) {
+                // 停算：不送 GPU、不存小圖/overlay；仍寫 ResultInfo（DefectCnt=爆點門檻值、pass=false）
+                // 讓上位機每張都有結果可對帳，且不會把未檢測的幀當成乾淨。
+                res.panel_id     = name;
+                res.image_width  = (int)hdr.width;
+                res.image_height = (int)hdr.height;
+                if (!z_snapshot.empty()) res.recipe_name = z_snapshot.front().recipe_name;
+                res.flood_skip   = FloodSkipInfo{true, flood_thr, fst.consecutive};
+                ++flood_skipped;
+            } else {
+                res = process_image(pipe, z_snapshot, gray, name,
+                                    /*verify*/false, verify_failed,
+                                    frame_saving_cfg, machine_optical, hdr.sliceIndex);
+                if (args.flood_skip_after > 0) {
+                    if (res.total_defects() >= flood_thr) {
+                        if (++fst.consecutive >= args.flood_skip_after) {
+                            fst.tripped = true;
+                            ++flood_trips;
+                            const std::string msg = "cam" + std::to_string(hdr.camId) + " 連續 " +
+                                std::to_string(fst.consecutive) + " 張缺陷數 ≥ " + std::to_string(flood_thr) +
+                                "（本張 " + std::to_string(res.total_defects()) + "，" + name +
+                                "）→ 本片剩餘幀停算、判 NG";
+                            fprintf(stderr, "[爆點] %s\n", msg.c_str());
+                            FR_RECORD_INCIDENT("defect_flood_skip", msg);
+                        }
+                    } else {
+                        fst.consecutive = 0;
+                    }
+                }
+            }
+            if (g_prof_on) lp_proc = lclk::now();
+            res.ioi_list = ioi_for_slice(recipe_loaded.load() ? ctrl_srv.ioi_list_for_cam(hdr.camId) : file_ioi,
+                                         z_snapshot, (int)hdr.height, hdr.sliceIndex);
+            if (g_prof_on) lp_ioi = lclk::now();
+            double proc_ms = std::chrono::duration<double, std::milli>(
+                std::chrono::steady_clock::now() - t0).count();
+            sum_proc_ms += proc_ms;
+            if (proc_ms > max_proc_ms) max_proc_ms = proc_ms;
+            fill_scene_results(scene, res);
+            diag::FlightRecorder::instance().record_frame(scene);
+            diag::FlightRecorder::instance().tick_stats(scene.gpu_ms, scene.num_defects,
+                                                        scene.queue_depth);
+            if (g_prof_on) lp_fr = lclk::now();
+            // 前緣/尾緣健檢（GPU 計時區外）：多 slice → 逐 slice 模式（slice0 前緣/末 slice 尾緣，
+            // 37 台 slice0 前緣行號 spread = 啟動 skew 實測）；單幀（totalSlice<=1）→ 全圖模式。
+            if (hdr.totalSlice > 1)
+                apply_edge_check_slice(edge_cfg, gray, hdr, res, edge_ctr, edge_leading_state);
+            else
+                apply_edge_check(edge_cfg, gray, res, edge_ctr);
+            // 本片若有遺失 → 寫進 ResultInfo.json 的 frame_loss（XML 不動，保 CF_GET_RESULT 鏈）
+            if (loss_snap.incomplete()) {   // 收圖當下的快照（等對位的幀稍後處理，語意同同步版）
+                res.frame_loss = loss_snap;
+                FR_RECORD_INCIDENT("frame_loss",
+                    "cam" + std::to_string(hdr.camId) + " 本片遺失 " +
+                    std::to_string(loss_snap.lost_frames) + " 幀 → panel_incomplete");
+            }
+            if (g_prof_on) lp_edge = lclk::now();
+            // 缺陷小圖張數/尺寸依配方 recipe_saving（LOAD_RECIPE 後）；原本 rdma-process 只用 CLI 預設
+            // （無上限），配方的 MaxSaveDefectCount 在生產路徑不生效 → 爆量時一張可寫 10000 張小圖。
+            SaveOptions frame_save_opt = rdma_save_opt;
+            if (recipe_loaded.load()) {
+                frame_save_opt.max_patches = frame_saving_cfg.max_save_defect_count;
+                frame_save_opt.save_width  = frame_saving_cfg.save_defect_width;
+                frame_save_opt.save_height = frame_saving_cfg.save_defect_height;
+            }
+            // IOI 要存 → 幀 buffer 整塊交給背景 writer（零拷貝；IOI 是 ROI view，寫完交還池子）
+            std::shared_ptr<std::vector<uint8_t>> frame_keep;
+            if (save_async && frame_save_opt.save_patches && !res.ioi_list.empty()) {
+                frame_keep = save_writer.adopt_frame(payload);
+                frame_save_opt.frame_keep = frame_keep;   // nullptr（drop 模式滿了）→ IOI 改 clone 再交
+            }
+            const uint8_t* frame_px = frame_keep ? frame_keep->data() : payload.data();
+            std::string panel_dir;
+            ResultSaver::save(res, frame_px, hdr.width, hdr.height,
+                              args.output, args.ip_name, frame_save_opt, &panel_dir);
+            frame_save_opt.frame_keep.reset();
+            if (frame_keep && overlay_async && (args.overlay_always || res.total_defects() > 0)) {
+                // payload 已交給 save_writer，overlay 要另一塊（只有「有缺陷 + 有 IOI」的幀）
+                payload = queue.take_buffer();
+                payload.assign(frame_keep->begin(), frame_keep->end());
+            }
+            frame_keep.reset();   // 背景工作仍持有 → 寫完才交還
+            if (g_prof_on) lp_save = lclk::now();
+            if (overlay_async && (args.overlay_always || res.total_defects() > 0)) {
+                const uint64_t dropped_before = overlay_writer.stats().dropped;
+                if (!overlay_writer.try_submit(ResultSaver::overlay_file(panel_dir, res), payload,
+                                               (int)hdr.width, (int)hdr.height,
+                                               ResultSaver::overlay_boxes(res, (int)hdr.width, (int)hdr.height))) {
+                    const uint64_t n = dropped_before + 1;
+                    if (n <= 5 || n % 50 == 0)
+                        fprintf(stderr, "[overlay] 背景忙碌（%d 幀 in-flight）→ 略過 %s 的 overlay"
+                                "（累計略過 %llu；缺陷清單/小圖已完整寫出）\n",
+                                args.overlay_inflight, name.c_str(), (unsigned long long)n);
+                }
+            }
+            ++processed;
+            lp_end = lclk::now();
+            if (g_prof_on)
+                printf("[LOOP] %s defects=%d wait=%.2f pre=%.2f align=%.2f snap=%.2f proc=%.2f ioi=%.2f fr=%.2f edge=%.2f save=%.2f ovl=%.2f busy=%.2f\n",
+                       name.c_str(), res.total_defects(), lp_wait, lms(lp0, lp_src), lms(lp_src, lp_align),
+                       lms(lp_align, lp_snap), lms(lp_snap, lp_proc), lms(lp_proc, lp_ioi), lms(lp_ioi, lp_fr),
+                       lms(lp_fr, lp_edge), lms(lp_edge, lp_save), lms(lp_save, lp_end), lms(lp0, lp_end));
+            if (processed <= 5 || processed % 20 == 0)
+                printf("[rdma-process] #%d %s defects=%d proc=%.1fms queue=%zu/%zu recv_ok=%llu\n",
+                       processed, name.c_str(), res.total_defects(), proc_ms,
+                       queue.size(), queue.max_size(),
+                       (unsigned long long)rdma_src.recv_ok());
+        };
+
+        auto hold = [&](FrameHeader& h, std::vector<uint8_t>& pl, size_t depth, const FrameLossInfo& loss, bool gated) {
+            HeldFrame f;
+            f.hdr = h; f.payload = std::move(pl); pl = {}; f.depth = depth; f.loss = loss; f.gated = gated;
+            f.t_recv = lclk::now();
+            held_by_cam[(int)h.camId].push_back(std::move(f));
+            ++held_now;
+            if (held_now > align_held_peak.load()) align_held_peak = (unsigned)held_now;
+            align_held_now = (unsigned)held_now;
+        };
+
+        // 收完成的對位 → 套用 → 依序處理該台等待中的幀（遇到下一個需要對位的幀就停，等它完成）
+        auto drain_align = [&]() {
+            std::deque<AlignDone> done;
+            {
+                std::lock_guard<std::mutex> lk(align_mtx);
+                done.swap(align_done);
+            }
+            for (auto& d : done) {
+                apply_align(d.cam, d.panel, d.slice, d.ar);
+                align_pending.erase(d.cam);
+                auto& dq = held_by_cam[d.cam];
+                while (!dq.empty() && !align_pending.count(d.cam)) {
+                    HeldFrame& f = dq.front();
+                    if (!f.gated) {
+                        const cv::Mat g(f.hdr.height, f.hdr.width, CV_8UC1, f.payload.data());
+                        if (align_gate(f.hdr, g)) { f.gated = true; break; }
+                    }
+                    HeldFrame cur = std::move(dq.front());
+                    dq.pop_front();
+                    --held_now;
+                    align_held_now = (unsigned)held_now;
+                    const auto t = lclk::now();
+                    process_now(cur.hdr, cur.payload, cur.depth, cur.loss, t, 0.0, t, t);
+                    queue.recycle(std::move(cur.payload));
+                }
+            }
+        };
+
+        for (;;) {
+            const int got = (args.align_threads > 0) ? rdma_src.next_frame_or_wake(hdr, payload)
+                                                     : (rdma_src.next_frame(hdr, payload) ? 1 : 0);
+            if (got == 0) break;
+            if (args.align_threads > 0) drain_align();
+            if (got < 0) continue;   // 只是被對位完成叫醒
             const lclk::time_point lp0 = lclk::now();
             const double lp_wait = lms(lp_end, lp0);
-            lclk::time_point lp_src{}, lp_align{}, lp_snap{}, lp_proc{}, lp_ioi{}, lp_fr{}, lp_edge{}, lp_save{};
+            lclk::time_point lp_src{};
             // ① 新的一片（slice0）→ 該台的遺失計數歸零
             // ⚠️ 已知限制（docs/code_review_20260802.md I7）：連續模式 grab 送 totalSlice=1 →
             //    此歸零條件永不成立，一次 CRC 失敗後該 cam 之後每幀都被標 panel_incomplete（誤報方向，保守）。
@@ -2696,210 +3082,56 @@ int main(int argc, char** argv) {
             }
 
             if (g_prof_on) lp_src = lclk::now();
-            // per-cam 對位（LOAD_RECIPE cam_goldens；該台 cam_recipes 的 <M_AlignRoi>）：
-            //   新的一片（panelId 換 / slice0）→ 清該台 shift；收到含 ReferY 的 slice 時在 slice 內
-            //   (ReferX, ReferY − slice×H) 周圍 SearchW×H 匹配 → OK 則平移該台 cam_zones（本 slice 起生效），
-            //   失敗/分數低 → 不平移、記錄（GET_STATUS cam_align + incident）。沒帶 cam_goldens → 整段不執行。
-            {
-                AlignRoiConfig acfg;
-                const int cam = (int)hdr.camId;
-                if (ctrl_srv.cam_align_config(cam, acfg)) {
-                    auto clear_shift = [](std::vector<ZoneConfig>& zs) {
-                        for (auto& z : zs)
-                            z.aligned_start_x = z.aligned_start_y = z.aligned_end_x = z.aligned_end_y = -1;
-                    };
-                    const int H = (int)hdr.height;
-                    const int mark_slice = (acfg.refer_y >= 0 && H > 0) ? acfg.refer_y / H : -1;
-                    bool run_now = false;
-                    {
-                        std::lock_guard<std::mutex> lk(zones_mtx);
-                        CamAlignState& st = cam_align_state[cam];
-                        if (st.panel != hdr.panelId || (hdr.totalSlice > 1 && hdr.sliceIndex == 0)) {
-                            st = CamAlignState{};
-                            st.panel = hdr.panelId;
-                            auto cit = cam_zones.find(cam);
-                            if (cit != cam_zones.end()) clear_shift(cit->second);
-                        }
-                        run_now = !st.attempted && (int)hdr.sliceIndex == mark_slice;
-                    }
-                    if (run_now) {
-                        // 搜尋窗中心 = Refer（不變式 F2）：超出本張的部分以 BORDER_REPLICATE 補，維持 SearchW×H
-                        const int sw = acfg.search_width, sh = acfg.search_height;
-                        const int cx = acfg.refer_x, cy = acfg.refer_y - (int)hdr.sliceIndex * H;
-                        const cv::Rect want(cx - sw / 2, cy - sh / 2, sw, sh);
-                        const cv::Rect in = want & cv::Rect(0, 0, gray.cols, gray.rows);
-                        AlignResult ar;
-                        if (sw <= 0 || sh <= 0 || in.area() <= 0) {
-                            ar.error_msg = "align_failed: search window outside slice";
-                        } else {
-                            cv::Mat win;
-                            cv::copyMakeBorder(gray(in), win,
-                                               in.y - want.y, want.br().y - in.br().y,
-                                               in.x - want.x, want.br().x - in.br().x,
-                                               cv::BORDER_REPLICATE);
-                            ar = run_align(win, acfg);
-                        }
-                        std::lock_guard<std::mutex> lk(zones_mtx);
-                        CamAlignState& st = cam_align_state[cam];
-                        st.attempted = true;
-                        st.ok        = ar.ok;
-                        st.slice     = (int)hdr.sliceIndex;
-                        st.score     = ar.score;
-                        st.angle_deg = ar.angle_deg;
-                        st.shift_x   = ar.ok ? ar.shift_x : 0.0;
-                        st.shift_y   = ar.ok ? ar.shift_y : 0.0;
-                        st.error     = ar.error_msg;
-                        if (ar.ok) {
-                            auto cit = cam_zones.find(cam);
-                            if (cit != cam_zones.end()) apply_align_shift(cit->second, ar.shift_x, ar.shift_y);
-                            printf("[cam-align] CCD%02d panel=%u slice=%u shift=(%.2f,%.2f) score=%.3f angle=%.1f°\n",
-                                   cam, (unsigned)hdr.panelId, (unsigned)hdr.sliceIndex,
-                                   ar.shift_x, ar.shift_y, ar.score, ar.angle_deg);
-                        } else {
-                            const std::string msg = "CCD" + std::to_string(cam) + " panel=" +
-                                std::to_string(hdr.panelId) + " slice=" + std::to_string(hdr.sliceIndex) +
-                                " → 不平移：" + ar.error_msg;
-                            fprintf(stderr, "[cam-align] ⚠ %s\n", msg.c_str());
-                            FR_RECORD_INCIDENT("cam_align_fail", msg);
-                        }
-                    }
-                }
-            }
-
-            if (g_prof_on) lp_align = lclk::now();
-            // 該台有 per-cam 配方（LOAD_RECIPE cam_recipes）→ 用該台 zones；否則預設 zones
-            std::vector<ZoneConfig> z_snapshot;
-            {
-                std::lock_guard<std::mutex> lk(zones_mtx);
-                auto cit = cam_zones.find((int)hdr.camId);
-                z_snapshot = (cit != cam_zones.end()) ? cit->second : zones;
-            }
-            // LOAD_RECIPE 過 → 用 server 解析的 saving/ioi（CF_ 鏈）；否則維持 CLI 靜態載入
-            RecipeSavingConfig frame_saving_cfg =
-                recipe_loaded.load() ? ctrl_srv.saving_config() : cli_saving_cfg;
-            diag::FrameScene scene = make_scene_params(z_snapshot, name, hdr);
-            scene.queue_depth = (int64_t)depth;   // 水位快照（原漏填 → incident 時查不到塞車徵兆）
-            diag::FlightRecorder::instance().set_scene(scene);
-            // 爆點門檻 = 配方 MaxDefectCountPass（≥0 才算有設），否則預設 1000（與 Control 配方預設一致）
-            const int flood_thr = frame_saving_cfg.max_defect_count_pass >= 0
-                                      ? frame_saving_cfg.max_defect_count_pass : kFloodThresholdDefault;
-            FloodState& fst = flood_by_cam[hdr.camId];
-            if (fst.panel != hdr.panelId || (hdr.totalSlice > 1 && hdr.sliceIndex == 0))
-                fst = FloodState{hdr.panelId};
-            auto t0 = std::chrono::steady_clock::now();
-            if (g_prof_on) lp_snap = t0;
-            InspectionResult res;
-            if (fst.tripped) {
-                // 停算：不送 GPU、不存小圖/overlay；仍寫 ResultInfo（DefectCnt=爆點門檻值、pass=false）
-                // 讓上位機每張都有結果可對帳，且不會把未檢測的幀當成乾淨。
-                res.panel_id     = name;
-                res.image_width  = (int)hdr.width;
-                res.image_height = (int)hdr.height;
-                if (!z_snapshot.empty()) res.recipe_name = z_snapshot.front().recipe_name;
-                res.flood_skip   = FloodSkipInfo{true, flood_thr, fst.consecutive};
-                ++flood_skipped;
-            } else {
-                res = process_image(pipe, z_snapshot, gray, name,
-                                    /*verify*/false, verify_failed,
-                                    frame_saving_cfg, machine_optical, hdr.sliceIndex);
-                if (args.flood_skip_after > 0) {
-                    if (res.total_defects() >= flood_thr) {
-                        if (++fst.consecutive >= args.flood_skip_after) {
-                            fst.tripped = true;
-                            ++flood_trips;
-                            const std::string msg = "cam" + std::to_string(hdr.camId) + " 連續 " +
-                                std::to_string(fst.consecutive) + " 張缺陷數 ≥ " + std::to_string(flood_thr) +
-                                "（本張 " + std::to_string(res.total_defects()) + "，" + name +
-                                "）→ 本片剩餘幀停算、判 NG";
-                            fprintf(stderr, "[爆點] %s\n", msg.c_str());
-                            FR_RECORD_INCIDENT("defect_flood_skip", msg);
-                        }
-                    } else {
-                        fst.consecutive = 0;
-                    }
-                }
-            }
-            if (g_prof_on) lp_proc = lclk::now();
-            res.ioi_list = ioi_for_slice(recipe_loaded.load() ? ctrl_srv.ioi_list_for_cam(hdr.camId) : file_ioi,
-                                         z_snapshot, (int)hdr.height, hdr.sliceIndex);
-            if (g_prof_on) lp_ioi = lclk::now();
-            double proc_ms = std::chrono::duration<double, std::milli>(
-                std::chrono::steady_clock::now() - t0).count();
-            sum_proc_ms += proc_ms;
-            if (proc_ms > max_proc_ms) max_proc_ms = proc_ms;
-            fill_scene_results(scene, res);
-            diag::FlightRecorder::instance().record_frame(scene);
-            diag::FlightRecorder::instance().tick_stats(scene.gpu_ms, scene.num_defects,
-                                                        scene.queue_depth);
-            if (g_prof_on) lp_fr = lclk::now();
-            // 前緣/尾緣健檢（GPU 計時區外）：多 slice → 逐 slice 模式（slice0 前緣/末 slice 尾緣，
-            // 37 台 slice0 前緣行號 spread = 啟動 skew 實測）；單幀（totalSlice<=1）→ 全圖模式。
-            if (hdr.totalSlice > 1)
-                apply_edge_check_slice(edge_cfg, gray, hdr, res, edge_ctr, edge_leading_state);
-            else
-                apply_edge_check(edge_cfg, gray, res, edge_ctr);
-            // 本片若有遺失 → 寫進 ResultInfo.json 的 frame_loss（XML 不動，保 CF_GET_RESULT 鏈）
-            {
+            const FrameLossInfo loss_snap = [&] {
                 auto it = loss_by_cam.find(hdr.camId);
-                if (it != loss_by_cam.end() && it->second.incomplete()) {
-                    res.frame_loss = it->second;
-                    FR_RECORD_INCIDENT("frame_loss",
-                        "cam" + std::to_string(hdr.camId) + " 本片遺失 " +
-                        std::to_string(it->second.lost_frames) + " 幀 → panel_incomplete");
+                return it != loss_by_cam.end() ? it->second : FrameLossInfo{};
+            }();
+            const int cam_i = (int)hdr.camId;
+            // 等待幀滿了 → 主迴圈等對位完成（退回同步行為；先處理完成的那幾台）
+            if (args.align_threads > 0 && held_now >= (size_t)std::max(1, args.align_hold_max) && !align_pending.empty()) {
+                const auto tw = lclk::now();
+                ++align_hold_waits;
+                while (held_now >= (size_t)std::max(1, args.align_hold_max) && !align_pending.empty()) {
+                    {
+                        std::unique_lock<std::mutex> lk(align_mtx);
+                        align_cv.wait(lk, [&] { return !align_done.empty(); });
+                    }
+                    drain_align();
                 }
+                align_hold_wait_ms += lms(tw, lclk::now());
             }
-            if (g_prof_on) lp_edge = lclk::now();
-            // 缺陷小圖張數/尺寸依配方 recipe_saving（LOAD_RECIPE 後）；原本 rdma-process 只用 CLI 預設
-            // （無上限），配方的 MaxSaveDefectCount 在生產路徑不生效 → 爆量時一張可寫 10000 張小圖。
-            SaveOptions frame_save_opt = rdma_save_opt;
-            if (recipe_loaded.load()) {
-                frame_save_opt.max_patches = frame_saving_cfg.max_save_defect_count;
-                frame_save_opt.save_width  = frame_saving_cfg.save_defect_width;
-                frame_save_opt.save_height = frame_saving_cfg.save_defect_height;
+            if (align_pending.count(cam_i)) {            // 該台正在對位 → 排在後面
+                hold(hdr, payload, depth, loss_snap, false);
+                continue;
             }
-            // IOI 要存 → 幀 buffer 整塊交給背景 writer（零拷貝；IOI 是 ROI view，寫完交還池子）
-            std::shared_ptr<std::vector<uint8_t>> frame_keep;
-            if (save_async && frame_save_opt.save_patches && !res.ioi_list.empty()) {
-                frame_keep = save_writer.adopt_frame(payload);
-                frame_save_opt.frame_keep = frame_keep;   // nullptr（drop 模式滿了）→ IOI 改 clone 再交
+            if (align_gate(hdr, gray)) {                  // 這張觸發對位 → 等完成再處理
+                hold(hdr, payload, depth, loss_snap, true);
+                continue;
             }
-            const uint8_t* frame_px = frame_keep ? frame_keep->data() : payload.data();
-            std::string panel_dir;
-            ResultSaver::save(res, frame_px, hdr.width, hdr.height,
-                              args.output, args.ip_name, frame_save_opt, &panel_dir);
-            frame_save_opt.frame_keep.reset();
-            if (frame_keep && overlay_async && (args.overlay_always || res.total_defects() > 0)) {
-                // payload 已交給 save_writer，overlay 要另一塊（只有「有缺陷 + 有 IOI」的幀）
-                payload = queue.take_buffer();
-                payload.assign(frame_keep->begin(), frame_keep->end());
-            }
-            frame_keep.reset();   // 背景工作仍持有 → 寫完才交還
-            if (g_prof_on) lp_save = lclk::now();
-            if (overlay_async && (args.overlay_always || res.total_defects() > 0)) {
-                const uint64_t dropped_before = overlay_writer.stats().dropped;
-                if (!overlay_writer.try_submit(ResultSaver::overlay_file(panel_dir, res), payload,
-                                               (int)hdr.width, (int)hdr.height,
-                                               ResultSaver::overlay_boxes(res, (int)hdr.width, (int)hdr.height))) {
-                    const uint64_t n = dropped_before + 1;
-                    if (n <= 5 || n % 50 == 0)
-                        fprintf(stderr, "[overlay] 背景忙碌（%d 幀 in-flight）→ 略過 %s 的 overlay"
-                                "（累計略過 %llu；缺陷清單/小圖已完整寫出）\n",
-                                args.overlay_inflight, name.c_str(), (unsigned long long)n);
-                }
-            }
-            ++processed;
-            lp_end = lclk::now();
-            if (g_prof_on)
-                printf("[LOOP] %s defects=%d wait=%.2f pre=%.2f align=%.2f snap=%.2f proc=%.2f ioi=%.2f fr=%.2f edge=%.2f save=%.2f ovl=%.2f busy=%.2f\n",
-                       name.c_str(), res.total_defects(), lp_wait, lms(lp0, lp_src), lms(lp_src, lp_align),
-                       lms(lp_align, lp_snap), lms(lp_snap, lp_proc), lms(lp_proc, lp_ioi), lms(lp_ioi, lp_fr),
-                       lms(lp_fr, lp_edge), lms(lp_edge, lp_save), lms(lp_save, lp_end), lms(lp0, lp_end));
-            if (processed <= 5 || processed % 20 == 0)
-                printf("[rdma-process] #%d %s defects=%d proc=%.1fms queue=%zu/%zu recv_ok=%llu\n",
-                       processed, name.c_str(), res.total_defects(), proc_ms,
-                       queue.size(), queue.max_size(),
-                       (unsigned long long)rdma_src.recv_ok());
+            const lclk::time_point lp_align = lclk::now();
+            process_now(hdr, payload, depth, loss_snap, lp0, lp_wait, lp_src, lp_align);
         }
+        // 收尾：等完所有對位、處理完等待中的幀
+        while (!align_pending.empty()) {
+            {
+                std::unique_lock<std::mutex> lk(align_mtx);
+                align_cv.wait(lk, [&] { return !align_done.empty(); });
+            }
+            drain_align();
+        }
+        {
+            std::lock_guard<std::mutex> lk(align_mtx);
+            align_stop = true;
+        }
+        align_cv.notify_all();
+        for (auto& t : align_pool) t.join();
+        if (align_calls > 0)
+            printf("[rdma-process] per-cam 對位：%llu 次（背景 %llu）  每次 avg/max=%.1f/%.1fms  等待幀峰值 %u／上限 %d"
+                   "  滿了等待 %llu 次 累計 %.0f ms\n",
+                   (unsigned long long)align_calls, (unsigned long long)align_async_n,
+                   align_sum_ms / (double)align_calls, align_max_ms,
+                   align_held_peak.load(), args.align_hold_max,
+                   (unsigned long long)align_hold_waits, align_hold_wait_ms);
 
         rdma_src.stop();
         if (bypassed_frames > 0)
