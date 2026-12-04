@@ -21,6 +21,7 @@
  */
 
 #include <algorithm>
+#include <cstdlib>
 #include <atomic>
 #include <chrono>
 #include <thread>
@@ -39,6 +40,7 @@
 #include <filesystem>
 #include <list>
 #include <regex>
+#include <set>
 #include <sys/stat.h>
 #include <unistd.h>
 #include <limits.h>
@@ -572,6 +574,93 @@ void row_normalize(cv::Mat& img, int pitch_y) {
     }
 }
 
+// 與 GPU blob 統計（kernelFusedFlattenBlobStats + kernelSparseCollectDefects）相同規則的 CPU 版：
+// 同極 8 連通；過濾 大小 1..300、長寬比 / 密度；center = Σx / 個數（float）、avg_brightness = Σ灰階 / 個數、
+// label = 該 blob 最小像素索引（= GPU CCL 的 root）；依 canonical key 排序。沒有 MAX_DEFECTS / 雜湊上限 → 決定性。
+std::vector<DefectInfo> cpu_blobs(const std::vector<uint8_t>& mask, const cv::Mat& img) {
+    const int W = img.cols, H = img.rows;
+    const cv::Mat m(H, W, CV_8UC1, const_cast<uint8_t*>(mask.data()));
+    std::vector<DefectInfo> out;
+    for (const int v : {255, 128}) {
+        const cv::Mat bin = (m == v);
+        cv::Mat lab, st, cen;
+        const int n = cv::connectedComponentsWithStats(bin, lab, st, cen, 8, CV_32S);
+        for (int k = 1; k < n; ++k) {
+            const int count = st.at<int>(k, cv::CC_STAT_AREA);
+            if (count < 1 || count > 300) continue;
+            const int x0 = st.at<int>(k, cv::CC_STAT_LEFT), y0 = st.at<int>(k, cv::CC_STAT_TOP);
+            const int bw = st.at<int>(k, cv::CC_STAT_WIDTH), bh = st.at<int>(k, cv::CC_STAT_HEIGHT);
+            const float aspect = bh > 0 ? (float)bw / (float)bh : 999.0f;
+            const float density = (float)count / (float)(bw * bh);
+            if ((aspect > 5.0f && density < 0.3f) || (aspect < (1.0f / 5.0f) && density < 0.3f) ||
+                aspect > 8.0f || aspect < 0.125f) continue;
+            long long sx = 0, sy = 0, sb = 0;
+            int first = -1;
+            for (int y = y0; y < y0 + bh; ++y) {
+                const int* lr = lab.ptr<int>(y);
+                const uint8_t* ir = img.ptr<uint8_t>(y);
+                for (int x = x0; x < x0 + bw; ++x)
+                    if (lr[x] == k) {
+                        if (first < 0) first = y * W + x;
+                        sx += x; sy += y; sb += ir[x];
+                    }
+            }
+            DefectInfo d{};
+            d.label = first;
+            d.center_x = (float)sx / (float)count;          // GPU：float 累加（整數和 < 2^24 為精確）再除以 count
+            d.center_y = (float)sy / (float)count;
+            d.size = count;
+            d.avg_brightness = (float)sb / (float)count;
+            d.min_x = x0; d.max_x = x0 + bw - 1; d.min_y = y0; d.max_y = y0 + bh - 1;
+            d.is_bright = v == 255 ? 1 : 0;
+            out.push_back(d);
+        }
+    }
+    std::sort(out.begin(), out.end(), [](const DefectInfo& a, const DefectInfo& b) {
+        if (a.label != b.label) return a.label < b.label;
+        if (a.center_y != b.center_y) return a.center_y < b.center_y;
+        if (a.center_x != b.center_x) return a.center_x < b.center_x;
+        return a.size < b.size;
+    });
+    return out;
+}
+
+// 兩段式第一段：GPU 只做偵測（mask），連通統計一律在 CPU（cpu_blobs，同規則、無上限、無雜湊碰撞）。
+// 為何不用 GPU blob 統計：第一段放鬆門檻時每 zone 上千～上萬候選——
+//   ① 撞 MAX_DEFECTS(10000) 時留下哪些取決於執行緒競爭（spark-03：TGT_PS slice 8–15 --verify-deterministic 失敗）；
+//   ② 沒撞上限也會穩定漏：label % 65536 雜湊碰撞把兩個 blob 的統計併成一筆，併後超過大小/形狀過濾就整筆消失
+//      （2026-12-04 spark-03 CFAOI_STAGE1_COMPARE：IP03 150 zone 中 137 相同、13 個 GPU 少於 CPU，最多少 501 / 5631）。
+// 正式 rdma-process（非兩段式、每張個位數缺陷）碰撞機率極低，維持 GPU。
+// 環境變數 CFAOI_STAGE1_COMPARE=1：另算 GPU 版並印出比對（驗證用）。
+DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneConfig& zc) {
+    static const bool compare = std::getenv("CFAOI_STAGE1_COMPARE") != nullptr;
+    if (zc.enable_lsc) return pipe.process_frame(img.data, img.cols, img.rows, zc);   // LSC 改 GPU 端影像 → CPU 統計對不上
+    DetectionResult dr;
+    if (compare) dr = pipe.process_frame(img.data, img.cols, img.rows, zc);
+    std::vector<uint8_t> mask;
+    const double ms = pipe.detect_mask(img.data, img.cols, img.rows, zc, mask);
+    std::vector<DefectInfo> cpu = cpu_blobs(mask, img);
+    if (compare) {
+        bool same = cpu.size() == dr.defects.size();
+        for (size_t i = 0; same && i < cpu.size(); ++i) {
+            const auto &a = cpu[i], &b = dr.defects[i];
+            same = a.label == b.label && a.center_x == b.center_x && a.center_y == b.center_y && a.size == b.size &&
+                   a.avg_brightness == b.avg_brightness && a.min_x == b.min_x && a.max_x == b.max_x &&
+                   a.min_y == b.min_y && a.max_y == b.max_y && a.is_bright == b.is_bright;
+        }
+        std::cout << "[Stage1Compare] " << zc.panel_id << " " << (same ? "same" : "DIFF") << " gpu=" << dr.defects.size()
+                  << " cpu=" << cpu.size() << "\n";
+    }
+    DetectionResult r;
+    r.panel_id = zc.panel_id; r.image_width = img.cols; r.image_height = img.rows;
+    r.process_time_ms = ms;
+    r.defects = std::move(cpu);
+    r.num_defects = (int)r.defects.size();
+    for (const auto& d : r.defects) (d.is_bright ? r.num_bright : r.num_dark)++;
+    r.pass = r.num_defects == 0;
+    return r;
+}
+
 // 兩段式第二段的判定（CPU，決定性）。mask = 候選拼圖的投票結果（0 / 128 暗 / 255 亮，GPU detect_mask）。
 // 規則與原本 GPU 路徑相同：同極 8 連通成 blob；blob 過濾同 kernelSparseCollectDefects（大小 1..300、長寬比 / 密度）；
 // 任一通過的 blob，其外接框內任一點落在某候選格子核心 ±c、且同極 → 該候選保留。
@@ -707,13 +796,15 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         if (cas_d) zc.DTH = g_cascade_t1d;
         const float vb = cas_b ? z.BTH : 0.0f, vd = cas_d ? z.DTH : 0.0f;   // 第二段投票門檻 = 配方
 
-        DetectionResult dr = pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
+        DetectionResult dr = cascade ? stage1_detect(pipe, sub_cont, zc)
+                                     : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
         if (cascade) dr.process_time_ms += cascade_verify(pipe, dr, sub_cont, zc, vb, vd);
         const bool padded = pad.l || pad.r || pad.t || pad.b;
         if (padded) unpad_result(dr, pad, g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard, zw, zh);
 
         if (verify) {
-            DetectionResult dr2 = pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
+            DetectionResult dr2 = cascade ? stage1_detect(pipe, sub_cont, zc)
+                                          : pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
             if (cascade) cascade_verify(pipe, dr2, sub_cont, zc, vb, vd);
             if (padded) unpad_result(dr2, pad, g_edge_fill_guard >= 0 ? g_edge_fill_guard : z.edge_fill_guard, zw, zh);
             std::string diff = first_determinism_diff(dr, dr2);
@@ -857,6 +948,17 @@ struct AtStage1 { std::string key; std::vector<std::vector<AtZone>> per_image; d
 
 bool at_fast_ok() { return g_cascade_t1 > 0.0f && g_cascade_t1d > 0.0f; }
 
+// 每個 sweep 請求可指定自己的第一段粗篩門檻（依該台實測雜訊底線，見 run_glass.cascade_t1）：
+// 在 gpu_mtx 內暫時換掉全域 g_cascade_t1 / g_cascade_t1d，離開範圍還原。只能在持有 gpu_mtx 時使用。
+struct AtT1Guard {
+    float ob, od;
+    AtT1Guard(float b, float d) : ob(g_cascade_t1), od(g_cascade_t1d) {
+        if (b > 0) g_cascade_t1 = b;
+        if (d > 0) g_cascade_t1d = d;
+    }
+    ~AtT1Guard() { g_cascade_t1 = ob; g_cascade_t1d = od; }
+};
+
 // 第一段：與 process_image 的 zone 迴圈前半逐行相同（到 process_frame 為止），再照 cascade_verify 建拼圖。
 std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& zones, const cv::Mat& gray,
                               const std::string& panel_id, int slice_index) {
@@ -891,7 +993,7 @@ std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& 
         zc.panel_id = panel_id;
         zc.BTH = g_cascade_t1;     // 兩極都開兩段式（at_fast_ok）且 algo_mode==0 才走這裡
         zc.DTH = g_cascade_t1d;
-        DetectionResult dr = pipe.process_frame(sub_cont.data, sub_cont.cols, sub_cont.rows, zc);
+        DetectionResult dr = stage1_detect(pipe, sub_cont, zc);
 
         AtZone a;
         a.zone_index = z.zone_index; a.r = r; a.z = z; a.pad = pad; a.zw = zw; a.zh = zh;
@@ -921,27 +1023,37 @@ std::vector<AtZone> at_stage1(GpuPipeline& pipe, const std::vector<ZoneConfig>& 
     return out;
 }
 
-// 第二段 + 後處理：與 cascade_verify 後半 + process_image 後半相同。回傳本張所有 zone 的最終缺陷（含 ROI 位移）。
-void at_stage2(GpuPipeline& pipe, std::vector<AtZone>& zs, const cv::Mat& gray, float dth, float bth,
-               const RecipeSavingConfig& saving_cfg, int slice, nlohmann::json& out, int& n) {
-    for (auto& a : zs) {
+// 第二段（GPU 部分）：本張每個 zone 的候選拼圖投票 → mask。GPU 一次只能一個呼叫端（gpu_mtx 內呼叫）。
+void at_stage2_gpu(GpuPipeline& pipe, const std::vector<AtZone>& zs, float dth, float bth,
+                   std::vector<std::vector<uint8_t>>& masks) {
+    masks.assign(zs.size(), {});
+    for (size_t k = 0; k < zs.size(); ++k) {
+        const AtZone& a = zs[k];
+        if (a.cand.empty()) continue;
+        ZoneConfig z2 = a.z2;
+        z2.BTH = bth > 0 ? bth : 9.0f; z2.DTH = dth > 0 ? dth : 0.01f;
+        pipe.detect_mask(a.mosaic.data, a.mosaic.cols, a.mosaic.rows, z2, masks[k]);
+    }
+}
+
+struct AtDef { int slice, x, y, bright, size; float gl; };
+
+// 第二段（CPU 部分）+ 後處理：與 cascade_verify 後半 + process_image 後半相同（可多張平行）。
+void at_stage2_cpu(const std::vector<AtZone>& zs, const std::vector<std::vector<uint8_t>>& masks, const cv::Mat& gray,
+                   const RecipeSavingConfig& saving_cfg, int slice, std::vector<AtDef>& out) {
+    for (size_t k = 0; k < zs.size(); ++k) {
+        const AtZone& a = zs[k];
         DetectionResult dr;
         if (!a.cand.empty()) {
-            ZoneConfig z2 = a.z2;
-            z2.BTH = bth > 0 ? bth : 9.0f; z2.DTH = dth > 0 ? dth : 0.01f;
-            std::vector<uint8_t> vmask;
-            pipe.detect_mask(a.mosaic.data, a.mosaic.cols, a.mosaic.rows, z2, vmask);
-            const std::vector<char> ok = cascade_vote_ok(vmask, a.mosaic.cols, a.mosaic.rows, a.cand, a.pw, a.ph, a.cols, a.c);
+            const std::vector<char> ok = cascade_vote_ok(masks[k], a.mosaic.cols, a.mosaic.rows, a.cand, a.pw, a.ph, a.cols, a.c);
             for (size_t i = 0; i < a.cand.size(); ++i) if (ok[i]) dr.defects.push_back(a.cand[i]);
             dr.num_defects = (int)dr.defects.size();
         }
         if (a.pad.l || a.pad.r || a.pad.t || a.pad.b) unpad_result(dr, a.pad, a.guard, a.zw, a.zh);
         defect_rules::apply_blob(dr.defects, a.z.blob_min_size, a.z.blob_max_size, a.z.blob_merge_distance);
         defect_rules::apply(dr.defects, a.r.x, a.r.y, gray, gray.cols, gray.rows, saving_cfg);
-        for (const auto& d : dr.defects) {
+        for (const auto& d : dr.defects)
             out.push_back({slice, a.r.x + (int)d.center_x, a.r.y + (int)d.center_y, d.is_bright ? 1 : 0, d.size, d.avg_brightness});
-            ++n;
-        }
     }
 }
 
@@ -1072,13 +1184,14 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                     const std::string xml = req.value("recipe_xml", "");
                     std::vector<ZoneConfig> zones = ZoneConfigAdapter::from_recipe_xml_content(xml, base);
                     const bool check = req.value("check", 0) != 0;
-                    bool fast = at_fast_ok();
+                    const float rq_b = req.value("cascade_bright", 0.0f), rq_d = req.value("cascade_dark", 0.0f);
+                    bool fast = (rq_b > 0 ? rq_b : g_cascade_t1) > 0.0f && (rq_d > 0 ? rq_d : g_cascade_t1d) > 0.0f;
                     for (const auto& z : zones) if (z.algo_mode != 0) fast = false;
                     const RecipeSavingConfig saving;
                     std::shared_ptr<AtStage1> s1;
                     bool cached = false;
                     if (fast) {
-                        const std::string key = at_geom_key(dir, xml);
+                        const std::string key = at_geom_key(dir, xml) + "|t1=" + std::to_string(rq_b) + "/" + std::to_string(rq_d);
                         {
                             std::lock_guard<std::mutex> lk(cache_mtx);
                             auto it = stage1.find(dir);
@@ -1089,6 +1202,7 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                             s1 = std::make_shared<AtStage1>();
                             s1->key = key;
                             std::lock_guard<std::mutex> g(gpu_mtx);
+                            AtT1Guard t1g(rq_b, rq_d);
                             for (auto& im : *imgs) s1->per_image.push_back(at_stage1(pipe, zones, im.gray, im.name, im.slice));
                             s1->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
                             std::lock_guard<std::mutex> lk(cache_mtx);
@@ -1104,13 +1218,29 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                         int n = 0;
                         std::string check_msg;
                         {
-                            std::lock_guard<std::mutex> g(gpu_mtx);
+                            std::unique_lock<std::mutex> g(gpu_mtx);
                             std::vector<ZoneConfig> zp = zones;
                             for (auto& z : zp) { z.DTH = dth; z.BTH = bth; }
                             if (fast) {
-                                for (size_t i = 0; i < imgs->size(); ++i)
-                                    at_stage2(pipe, s1->per_image[i], (*imgs)[i].gray, dth, bth, saving, (*imgs)[i].slice, defs, n);
+                                // GPU：逐張投票拿 mask（快）；CPU：連通 + 後處理分給多條執行緒（慢的部分），結果依原順序組回
+                                const size_t N = imgs->size();
+                                std::vector<std::vector<std::vector<uint8_t>>> masks(N);
+                                for (size_t i = 0; i < N; ++i) at_stage2_gpu(pipe, s1->per_image[i], dth, bth, masks[i]);
+                                if (!check) g.unlock();                     // CPU 部分不佔 GPU 鎖 → 其他台的請求可同時用 GPU
+                                std::vector<std::vector<AtDef>> per(N);
+                                std::atomic<size_t> nx{0};
+                                std::vector<std::thread> th;
+                                const int nt = (int)std::min<size_t>(N, 8);
+                                for (int t = 0; t < nt; ++t)
+                                    th.emplace_back([&]() {
+                                        for (size_t i; (i = nx++) < N;)
+                                            at_stage2_cpu(s1->per_image[i], masks[i], (*imgs)[i].gray, saving, (*imgs)[i].slice, per[i]);
+                                    });
+                                for (auto& t : th) t.join();
+                                for (const auto& v : per)
+                                    for (const auto& d : v) { defs.push_back({d.slice, d.x, d.y, d.bright, d.size, d.gl}); ++n; }
                             } else {
+                                AtT1Guard t1g(rq_b, rq_d);
                                 bool vf = false;
                                 for (auto& im : *imgs) {
                                     InspectionResult res = process_image(pipe, zp, im.gray, im.name, false, vf, saving, {}, im.slice);
@@ -1118,6 +1248,7 @@ int run_autotune_server(GpuPipeline& pipe, const ZoneConfig& base, const std::st
                                 }
                             }
                             if (check && fast) {                            // 對照：原本的完整路徑
+                                AtT1Guard t1g(rq_b, rq_d);
                                 json ref = json::array();
                                 bool vf = false;
                                 for (auto& im : *imgs) {
@@ -1824,6 +1955,8 @@ int main(int argc, char** argv) {
         std::map<uint16_t, FloodState> flood_by_cam;
         uint64_t last_seq_seen = 0;      // 0 = 尚未收過任何幀
         uint64_t total_lost = 0;
+        std::set<uint64_t> bypass_logged;   // (camId, panelId) 已印過「略過」的組合（每片每台只印一次）
+        uint64_t bypassed_frames = 0;
         auto t_start = std::chrono::steady_clock::now();
 
         while (rdma_src.next_frame(hdr, payload)) {
@@ -1887,6 +2020,16 @@ int main(int argc, char** argv) {
             std::snprintf(nm, sizeof(nm), "CCD%02u_%06llu",
                           (unsigned)hdr.camId, (unsigned long long)hdr.frameSeq);
             std::string name = nm;
+
+            // 略過的 CCD（相機 / 光源異常；Control 經 LOAD_RECIPE bypass_cams 指定）：照收、不檢測、不寫結果。
+            // 上位機由 Control 的 CF_GET_RESULT 第 3 參數得知「未檢」（2026-12-04 Addis 決定：不檢並回報上位）。
+            if (ctrl_srv.is_bypassed(hdr.camId)) {
+                if (bypass_logged.insert(((uint64_t)hdr.camId << 32) | hdr.panelId).second)
+                    printf("[rdma-process] CCD%02u 已設為略過（相機/光源異常）→ 本片不檢測 panel=%u\n",
+                           (unsigned)hdr.camId, (unsigned)hdr.panelId);
+                ++bypassed_frames;
+                continue;
+            }
 
             std::vector<ZoneConfig> z_snapshot;
             { std::lock_guard<std::mutex> lk(zones_mtx); z_snapshot = zones; }
@@ -1992,6 +2135,9 @@ int main(int argc, char** argv) {
         }
 
         rdma_src.stop();
+        if (bypassed_frames > 0)
+            printf("[rdma-process] 略過的 CCD 共 %llu 幀未檢測（相機/光源異常，已由 Control 回報上位機）\n",
+                   (unsigned long long)bypassed_frames);
         overlay_writer.stop();   // 寫完排隊中的 overlay（buffer 交還 queue 池）再收尾
         if (flood_trips.load() > 0)
             printf("[rdma-process] 連續爆點停算：觸發 %llu 次（台×片），停算 %llu 幀（DefectCnt=門檻值、判 NG）\n",

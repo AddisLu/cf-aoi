@@ -449,6 +449,11 @@ void ControlServer::handle_client(int fd) {
                 // #23 興趣區（DetectIoiList）：每次 LOAD_RECIPE 由 recipe_xml 重新解析（無則清空）
                 ioi_list_ = recipe_xml.empty() ? std::vector<IoiRect>{}
                                                : ZoneConfigAdapter::parse_ioi_list(recipe_xml);
+                // 略過的 CCD：每次 LOAD_RECIPE 以 Control 送來的清單為準（沒帶 = 全部照常檢測）
+                bypass_cams_.clear();
+                if (params.contains("bypass_cams") && params["bypass_cams"].is_array())
+                    for (const auto& v : params["bypass_cams"])
+                        if (v.is_number_integer()) bypass_cams_.insert(v.get<int>());
                 if (params.contains("share_flags")) {
                     const auto& sf = params["share_flags"];
                     share_flags_.tuning_recipe    = sf.value("tuning_recipe",    false);

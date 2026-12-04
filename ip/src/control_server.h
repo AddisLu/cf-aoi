@@ -56,6 +56,7 @@
 #include <condition_variable>
 #include <functional>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
 #include <unordered_map>
@@ -98,6 +99,13 @@ public:
     RecipeSavingConfig saving_config() const {
         std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
         return saving_cfg_;
+    }
+
+    // 略過的 CCD（相機 / 光源異常）：LOAD_RECIPE 的 bypass_cams（camId 清單，= CCD 編號）。
+    // rdma-process 收到這些 CCD 的幀照收、不檢測、不寫結果；Control 以 CF_GET_RESULT 第 3 參數告知上位機「未檢」。
+    bool is_bypassed(int cam_id) const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        return bypass_cams_.count(cam_id) > 0;
     }
 
     // LOAD_RECIPE 解析的共用旗標（mutex 保護）；offline-tcp 迴圈快照後決定是否存圖。
@@ -157,6 +165,7 @@ private:
     RecipeSavingConfig saving_cfg_;
     std::vector<IoiRect> ioi_list_;   // #23 LOAD_RECIPE 解析的興趣區
     ShareFlags         share_flags_;
+    std::set<int>      bypass_cams_;   // 略過的 CCD（camId）；每次 LOAD_RECIPE 覆寫（沒帶 = 清空）
     AlignRoiConfig     align_roi_cfg_;
 
     // 結果回傳 rendezvous（key = panel_id；offline review 為循序單一請求）
