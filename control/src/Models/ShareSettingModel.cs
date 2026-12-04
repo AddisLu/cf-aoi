@@ -1,3 +1,5 @@
+using System.Text.Json.Nodes;
+
 namespace CfAoiControl.Models;
 
 /// <summary>
@@ -20,4 +22,12 @@ public sealed class ShareSettingModel
     public bool TuningRecipe { get; set; } = false;      // 空跑不檢測（新流程未啟用）
     public bool SaveFullImage { get; set; } = false;     // 存合圖（多-frame/MIL，未啟用）
     public bool BypassAlignment { get; set; } = false;   // 略過對位（新版無 MIL 對位）
+
+    // LOAD_RECIPE 的 share_flags（IP control_server 解析 tuning_recipe / save_source_image）。
+    // 2026-12-04 前沒有任何呼叫端帶這個欄位（code_review C2）→ 「存原圖」勾了 IP 也收不到。
+    public JsonObject BuildShareFlagsJson() => new()
+    {
+        ["tuning_recipe"] = TuningRecipe,
+        ["save_source_image"] = SaveSourceImage,
+    };
 }

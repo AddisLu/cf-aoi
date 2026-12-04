@@ -68,6 +68,13 @@ public:
     //    n_slots==1 時恆滿、100% drop（buffer 計算器最低會回 1，低記憶體機器要注意）。
     //    另：writer thread 取出時 swap 走 slot.data，故「啟動一次配置」的預配置在第二輪後失效
     //    （會重新配置一次），屬效能面、不影響正確性。（docs/code_review_20260802.md I16）
+    // ring 還有空位嗎（主路徑先問，滿了就不做 ~40 MB 的 payload 複製；仍可能在 submit 前被填滿 → submit 照常 drop）。
+    bool has_room() {
+        if (!running_.load()) return false;
+        std::lock_guard<std::mutex> lk(mtx_);
+        return (head_ + 1) % n_slots_ != tail_;
+    }
+
     void submit(const std::string& panel_id, uint32_t width, uint32_t height,
                 std::vector<uint8_t> payload) {
         if (!running_.load()) return;

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using System.Net.Sockets;
 using System.Text;
@@ -95,6 +97,34 @@ public sealed class AgentClient
 
     public Task<JsonNode?> PowerAsync(string action, CancellationToken ct = default)
         => CallAsync("POWER", new JsonObject { ["action"] = action, ["confirm"] = true }, TimeSpan.FromSeconds(10), ct);
+
+    // ── 自動調參（只在 IP / Spark 節點；tools/node_agent/cfaoi_agent.py cmd_autotune）──────────────
+    // 一輪：AutotuneStartAsync 起 run_glass（背景）→ 每幾秒 AutotuneStatusAsync 看進度與摘要 →
+    // 要看單台細節（晶片框、門檻、曲線、候選、假點）用 AutotuneDetailAsync。兩台 Spark 各給一半 CCD。
+
+    /// <summary>開始一輪。glassDir：Spark 上的玻璃資料夾（IPnn/IPnn_Origin*.tif）；ccds 空 = 全部。回 run_id。</summary>
+    public Task<JsonNode?> AutotuneStartAsync(string glassDir, IEnumerable<string>? ccds, int budgetSec = 240,
+                                              int jobs = 6, int t1Target = 8000, CancellationToken ct = default)
+    {
+        var arr = new JsonArray();
+        foreach (var c in ccds ?? Enumerable.Empty<string>()) arr.Add(c);
+        return CallAsync("AUTOTUNE", new JsonObject
+        {
+            ["action"] = "start", ["glass_dir"] = glassDir, ["ccds"] = arr,
+            ["budget_sec"] = budgetSec, ["jobs"] = jobs, ["t1_target"] = t1Target,
+        }, TimeSpan.FromSeconds(15), ct);
+    }
+
+    /// <summary>進度：running、elapsed_s、done_ccds、summary（每台 status/why/th_median/candidates/artifacts）、log_tail。</summary>
+    public Task<JsonNode?> AutotuneStatusAsync(string? runId = null, CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "status", ["run_id"] = runId ?? "" }, TimeSpan.FromSeconds(10), ct);
+
+    /// <summary>單台細節（檢查修正頁）：chips、ioi、th、plateau、curve_dark/bright、candidates、artifacts、edge_fix…</summary>
+    public Task<JsonNode?> AutotuneDetailAsync(string runId, string ccd, CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "detail", ["run_id"] = runId, ["ccd"] = ccd }, TimeSpan.FromSeconds(15), ct);
+
+    public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
+        => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);
 }
 
 public sealed class AgentException : Exception

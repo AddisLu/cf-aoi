@@ -38,6 +38,7 @@
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #include <filesystem>
+#include <fstream>
 #include <list>
 #include <regex>
 #include <set>
@@ -2045,6 +2046,23 @@ int main(int argc, char** argv) {
         ctrl_srv.set_image_ingest_enabled(false);
         ctrl_srv.set_ai_enabled(pipe.ai_enabled());
         ctrl_srv.set_output_dir(args.output);
+        // 存原圖（LOAD_RECIPE share_flags.save_source_image；Control「自動調整 → 存原圖」）：raw Mono8 非同步寫
+        // <output>/source/P{panelId}_CCD{camId}_S{slice}-{total}_Q{seq}_{W}x{H}_source.bin（ingest_source.py 轉成調參輸入）。
+        // 2026-12-04 前 rdma-process 沒接這段（只有 offline-tcp 有）→ 旗標設了也不存。ring 滿 → drop + incident，主路徑不阻塞。
+        SourceImageWriter src_writer;
+        {
+            const size_t frame_bytes = (size_t)(base.width > 0 ? base.width : 8192) * (size_t)(base.height > 0 ? base.height : 5000);
+            size_t host_avail = 0;                                   // MemAvailable（含可回收的 page cache；freeram 會偏小）
+            {
+                std::ifstream mi("/proc/meminfo");
+                std::string k; size_t v = 0; std::string unit;
+                while (mi >> k >> v >> unit) if (k == "MemAvailable:") { host_avail = v * 1024; break; }
+            }
+            const size_t n_src = args.max_src_ring_size > 0
+                ? (size_t)args.max_src_ring_size
+                : std::max<size_t>(2, std::min<size_t>(host_avail / 4 / frame_bytes, 32));
+            src_writer.init(n_src, args.output, frame_bytes, args.test_source_writer_delay_ms);
+        }
         ctrl_srv.set_load_recipe_handler(
             [&](const std::string& recipe, const std::string& recipe_xml,
                 const std::string& panel, std::string& err) -> bool {
@@ -2199,6 +2217,14 @@ int main(int argc, char** argv) {
                            (unsigned)hdr.camId, (unsigned)hdr.panelId);
                 ++bypassed_frames;
                 continue;
+            }
+            if (ctrl_srv.share_flags().save_source_image && src_writer.has_room()) {   // 存原圖（略過的 CCD 不存；ring 滿不複製）
+                char sn[96];
+                std::snprintf(sn, sizeof(sn), "P%08X_CCD%02u_S%04u-%04u_Q%06llu_%ux%u",
+                              (unsigned)hdr.panelId, (unsigned)hdr.camId, (unsigned)hdr.sliceIndex,
+                              (unsigned)hdr.totalSlice, (unsigned long long)hdr.frameSeq,
+                              (unsigned)hdr.width, (unsigned)hdr.height);
+                src_writer.submit(sn, hdr.width, hdr.height, std::vector<uint8_t>(payload));   // copy：payload 之後還要用
             }
 
             std::vector<ZoneConfig> z_snapshot;
