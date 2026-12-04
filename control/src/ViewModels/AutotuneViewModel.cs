@@ -145,6 +145,19 @@ public sealed partial class AutotuneViewModel : ObservableObject
             Ccds.Add(new AtCcdItem(i, _nodes[Math.Min(_nodes.Count - 1, (i - 1) * _nodes.Count / ccdCount)]));
     }
 
+    /// <summary>工程測試：只用一個節點代理、只調指定的 CCD（--autotune-demo / selftest autotune-live）。</summary>
+    public void UseSingleNode(string name, AgentClient client, IEnumerable<int> cams)
+    {
+        _nodes.Clear(); Ccds.Clear();
+        var node = new AtNode(name, client);
+        _nodes.Add(node);
+        foreach (var c in cams.Distinct().OrderBy(x => x)) Ccds.Add(new AtCcdItem(c, node));
+        RefreshCounts();
+    }
+
+    /// <summary>展示模式：本輪結束自動打開第一台的檢查修正（給無法點選的遠端截圖驗證）。</summary>
+    public bool AutoReviewWhenDone { get; set; }
+
     [RelayCommand] private void ShowOverview() { Screen = "overview"; RefreshCounts(); }
     [RelayCommand] private void ShowApply() { Screen = "apply"; RefreshCounts(); LoadVersions(); }
 
@@ -238,6 +251,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
             _timer?.Stop();
             HasResult = true;
             StatusMessage = "這一輪完成。點台號檢查修正，或直接「下一步：套用」。";
+            if (AutoReviewWhenDone) _ = GoReviewAsync();
             _svc.Log.Info($"自動調整完成：可用 {Ccds.Count(c => c.State == AtState.Ok)}、" +
                           $"要人看 {Ccds.Count(c => c.State is AtState.Retry or AtState.Review)}、略過 {Ccds.Count(c => c.State == AtState.Bypass)}");
         }

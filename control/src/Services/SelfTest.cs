@@ -56,6 +56,7 @@ public static class SelfTest
                 case "speed":     return await SpeedTest();
                 case "agents":    return await AgentsTest(cfg);
                 case "autotune":  return await AutotuneTest();
+                case "autotune-live": return await AutotuneLiveTest(rest);
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
@@ -712,6 +713,65 @@ public static class SelfTest
         la.Stop(); lb.Stop(); ipL.Stop();
         try { System.IO.Directory.Delete(tmp, true); } catch { }
         Console.WriteLine(fail == 0 ? "autotune ✓ 全部通過" : $"autotune ✗ {fail} 項失敗");
+        return fail == 0 ? 0 : 1;
+    }
+
+    // ── 自動調整實機：連真的 Spark 節點代理跑一輪（不改正式配方 / appsettings：配方與設定寫到暫存目錄）
+    //    --selftest autotune-live <host> <port> <Spark 上的玻璃資料夾> <IP04,IP16> [budget_sec]
+    private static async Task<int> AutotuneLiveTest(string[] rest)
+    {
+        if (rest.Length < 4) { Console.WriteLine("用法：--selftest autotune-live <host> <port> <glass_dir> <IP04,IP16> [budget_sec]"); return 2; }
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cfaoi_atlive_" + DateTime.Now.ToString("HHmmss"));
+        System.IO.Directory.CreateDirectory(tmp);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(tmp, "appsettings.json"), "{}");
+        var svc = AppServices.Build();
+        svc.Config.Paths.RecipeDir = System.IO.Path.Combine(tmp, "recipes");
+        svc.Config.Grab.BypassCcds = new List<int>();
+        if (rest.Length > 4 && int.TryParse(rest[4], out var bud)) svc.Config.Autotune.BudgetSec = bud;
+        svc.RecipeStore.SelectedRecipe = "AT_LIVE";
+        var cams = rest[3].Split(',').Select(c => int.Parse(c.Trim()[2..])).ToList();
+        var vm = new ViewModels.AutotuneViewModel(svc, false) { GlassDir = rest[2], ConfigBasePath = tmp };
+        vm.UseSingleNode("live", new Controllers.AgentClient(rest[0], int.Parse(rest[1])), cams);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        await vm.StartRoundAsync(null);
+        Check(vm.Running, $"開始一輪（{vm.StatusMessage}）");
+        while (vm.Running && sw.Elapsed.TotalSeconds < svc.Config.Autotune.BudgetSec + 120)
+        {
+            await Task.Delay(2000);
+            await vm.PollAsync();
+            Console.WriteLine($"  … {vm.ElapsedText}  " + string.Join(" ", vm.Ccds.Select(c => $"{c.Id}:{c.Label}")));
+        }
+        Check(!vm.Running, $"本輪結束（{sw.Elapsed.TotalSeconds:0} s）");
+        foreach (var c in vm.Ccds) Console.WriteLine($"  {c.Id} {c.StateText} 門檻 {c.ThText} 晶片 {c.RoiText} {c.Why}");
+        var first = vm.Ccds.FirstOrDefault(c => c.NChips > 0);
+        Check(first is not null, "至少一台有結果");
+        if (first is not null)
+        {
+            vm.Selected = first;
+            await vm.LoadReviewAsync(first);
+            Check(vm.Detail is { Chips.Count: > 0 }, $"{first.Id} detail：{vm.Detail?.Chips.Count} 顆晶片、候選 {vm.Detail?.Candidates.Count}、曲線 {vm.Detail?.CurveDark.Count} 點");
+            var p = await first.Node!.Client.AutotunePreviewAsync(first.RunId, first.Id);
+            var jpg = Convert.FromBase64String(AtJson.S(p?["jpg_base64"]));
+            Check(jpg.Length > 1000 && jpg[0] == 0xFF && jpg[1] == 0xD8, $"{first.Id} 縮圖 JPEG {jpg.Length} bytes、{AtJson.I(p?["width"])}×{AtJson.I(p?["height"])}");
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(tmp, $"{first.Id}_preview.jpg"), jpg);
+            vm.SelectChip(0);
+            Check(vm.LiveCount.Length > 0, $"晶片 0 門檻 {vm.DarkTh:0.00}/{vm.BrightTh:0.00} → {vm.LiveCount}");
+            vm.DarkTh = Math.Round(Math.Max(0.30, vm.DarkTh - 0.05), 2);
+            vm.UseThresholdsCommand.Execute(null);
+        }
+        await vm.ApplyOnlineAsync();
+        Console.WriteLine($"  {vm.ApplyMessage}");
+        var camXml = svc.Recipes.LoadCamRecipeXmls("AT_LIVE");
+        Check(camXml.Count == vm.Ccds.Count(c => c.Applied), $"每台配方檔 {camXml.Count} 台：{string.Join(",", camXml.Keys.Select(k => $"IP{k:00}"))}");
+        if (first is not null && camXml.TryGetValue(first.CamId, out var x))
+        {
+            var r = new System.Xml.Serialization.XmlSerializer(typeof(RecipeModel)).Deserialize(new System.IO.StringReader(x)) as RecipeModel;
+            Check(r?.DetectRoiList.Count == vm.Detail?.Chips.Count, $"{first.Id} 配方 DetectRoi {r?.DetectRoiList.Count} 個");
+        }
+        Console.WriteLine($"  暫存目錄（含縮圖與配方）：{tmp}");
+        Console.WriteLine(fail == 0 ? "autotune-live 全部通過" : $"autotune-live {fail} 項失敗");
         return fail == 0 ? 0 : 1;
     }
 
