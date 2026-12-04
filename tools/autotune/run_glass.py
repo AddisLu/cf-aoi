@@ -639,6 +639,9 @@ def one_ccd(args):
             res['cascade_t1'] = list(cascade_t1(base))
         extra = with_t1(extra, res['cascade_t1'])
     d0 = 0.95 if casc else round(base['floor_dark'], 2)
+    # 暗門檻掃描終點：預設 0.40；粗篩門檻比 0.40 嚴（雜訊大的型號，例 T320 0.34）時跟著往下延，否則平台可能在掃描範圍外
+    # （2026-12-04 T320 IP03 晶片 2、3：掃到 0.40 仍「雜訊壓不住」，雜訊底線 ~0.43）
+    d_stop = min(0.40, res['cascade_t1'][0]) if res.get('cascade_t1') else 0.40
     b0 = 1.05 if casc else round(base['floor_bright'], 2)
     if DEADLINE and time.time() > DEADLINE:
         res['timeout'] = True
@@ -647,11 +650,11 @@ def one_ccd(args):
     bd, bb = budgets(r['chips'], p_dark), budgets(r['chips'], p_bright)
     sweep_flags = {}
     if SERVER and CTF:
-        cd, pdk, fd = sweep_ctf(r, pi, search, ccd_dir, 'dark', d0, 0.40, p_dark, extra)
+        cd, pdk, fd = sweep_ctf(r, pi, search, ccd_dir, 'dark', d0, d_stop, p_dark, extra)
         cb, pbr, fb = sweep_ctf(r, pi, search, ccd_dir, 'bright', b0, 2.5, p_bright, extra)
         sweep_flags = {'dark': fd, 'bright': fb}
     else:
-        cd = sweep(ip, r, pi, search, ccd_dir, work, extra, 'dark', d0, 0.40, 0.01, p_dark)
+        cd = sweep(ip, r, pi, search, ccd_dir, work, extra, 'dark', d0, d_stop, 0.01, p_dark)
         cb = sweep(ip, r, pi, search, ccd_dir, work, extra, 'bright', b0, 2.5, 0.01, p_bright)
         pdk = [plateau(cd, i, bd[i]) for i in range(len(r['chips']))]
         pbr = [plateau(cb, i, bb[i]) for i in range(len(r['chips']))]

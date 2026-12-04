@@ -458,8 +458,120 @@ def cmd_power(p):
     return {"action": action, "in_s": 1.5}
 
 
+# ── 自動調參（Control「自動調整」頁 → 兩台 Spark 各跑半片）──────────────────────────────
+# 代理只負責：起 / 查 / 停 run_glass.py（一次一輪），轉換線上存的原圖（ingest_source.py），回傳結果摘要與單台細節。
+# 調參本身在 run_glass + 常駐 autotune-server（systemd-run --user，MemoryMax 40G、OOMScoreAdjust 1000）。
+AT_PY = os.path.expanduser(os.environ.get("AUTOTUNE_PY", "python3"))              # 有 numpy / cv2 的 venv python
+AT_REPO = os.path.expanduser(os.environ.get("AUTOTUNE_REPO", REPO))               # 含 tools/autotune 與 ip/build/cfaoi_ip
+AT_SERVER = os.environ.get("AUTOTUNE_SERVER", "127.0.0.1:8210")
+AT_ROOT = os.path.join(OUTPUT_DIR, "autotune")                                     # 每輪：<AT_ROOT>/<run_id>/
+AT_GLASS_ROOTS = [os.path.realpath(os.path.expanduser(p)) for p in
+                  os.environ.get("AUTOTUNE_GLASS_ROOTS", f"{OUTPUT_DIR},~/Addis/test image").split(",") if p.strip()]
+AT_IP_ARGS = "--edge-fill 1 --cascade-dark 0.70 --cascade-bright 1.33 --edge-fill-guard 16"
+_AT = {"proc": None, "run_id": "", "started": 0.0, "dir": ""}
+_AT_LOCK = threading.Lock()
+
+
+def _at_glass_ok(path):
+    rp = os.path.realpath(os.path.expanduser(path))
+    return os.path.isdir(rp) and any(rp == r or rp.startswith(r + os.sep) for r in AT_GLASS_ROOTS), rp
+
+
+def _at_summary(run_dir):
+    """glass_summary.json → 每台精簡結果（給總覽頁）。"""
+    p = os.path.join(run_dir, "out", "glass_summary.json")
+    if not os.path.isfile(p):
+        return None
+    rows = []
+    for r in json.load(open(p, encoding="utf-8")):
+        th = r.get("th") or []
+        rows.append({"ccd": r.get("ccd"), "status": r.get("status"), "why": r.get("status_why", ""),
+                     "brightness": r.get("glass_brightness"), "n_chips": len(r.get("chips") or []),
+                     "th_median": [round(sorted(t["dark"] for t in th)[len(th) // 2], 3),
+                                   round(sorted(t["bright"] for t in th)[len(th) // 2], 3)] if th else None,
+                     "candidates": len(r.get("candidates") or []), "artifacts": r.get("artifact_counts") or {},
+                     "cascade_t1": r.get("cascade_t1"), "sec": r.get("sec")})
+    return rows
+
+
+def cmd_autotune(p):
+    if ROLE != "ip":
+        raise ValueError("自動調參只在 IP（Spark）節點")
+    action = p.get("action", "status")
+    with _AT_LOCK:
+        proc = _AT["proc"]
+        running = proc is not None and proc.poll() is None
+        if action == "start":
+            if running:
+                raise RuntimeError(f"已有一輪在跑（{_AT['run_id']}）")
+            ok, glass = _at_glass_ok(p.get("glass_dir", ""))
+            if not ok:
+                raise ValueError(f"glass_dir 不存在或不在允許的根目錄：{AT_GLASS_ROOTS}")
+            ccds = [c for c in p.get("ccds", []) if isinstance(c, str) and len(c) == 4 and c[:2] == "IP" and c[2:].isdigit()]
+            budget = max(60, min(int(p.get("budget_sec", 240)), 600))
+            jobs = max(1, min(int(p.get("jobs", 6)), 8))
+            t1_target = max(500, min(int(p.get("t1_target", 8000)), 20000))
+            run_id = time.strftime("%Y%m%d_%H%M%S")
+            run_dir = os.path.join(AT_ROOT, run_id)
+            os.makedirs(run_dir, exist_ok=True)
+            args = [AT_PY, "-u", os.path.join(AT_REPO, "tools/autotune/run_glass.py"), "--glass", glass,
+                    "--ip", os.path.join(AT_REPO, "ip/build/cfaoi_ip"), "--server", AT_SERVER,
+                    "--jobs", str(jobs), "--budget-sec", str(budget), "--t1-target", str(t1_target),
+                    "--out", os.path.join(run_dir, "out"), "--ip-args", AT_IP_ARGS]
+            if ccds:
+                args += ["--ccds", ",".join(ccds)]
+            log = open(os.path.join(run_dir, "run.log"), "w", encoding="utf-8")
+            _AT.update(proc=subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, cwd=AT_REPO,
+                                             start_new_session=True),
+                       run_id=run_id, started=time.time(), dir=run_dir)
+            json.dump({"glass_dir": glass, "ccds": ccds, "budget_sec": budget, "jobs": jobs, "t1_target": t1_target,
+                       "started": _AT["started"]}, open(os.path.join(run_dir, "params.json"), "w"), ensure_ascii=False)
+            return {"run_id": run_id, "running": True}
+        if action == "stop":
+            if not running:
+                return {"run_id": _AT["run_id"], "running": False}
+            os.killpg(proc.pid, 15)                    # 自己起的那一組（start_new_session）
+            proc.wait(timeout=20)
+            return {"run_id": _AT["run_id"], "running": False, "stopped": True}
+    if action == "status":
+        run_id = p.get("run_id") or _AT["run_id"]
+        run_dir = os.path.join(AT_ROOT, run_id) if run_id else ""
+        if not run_dir or not os.path.isdir(run_dir):
+            return {"run_id": run_id, "running": False, "exists": False}
+        tail = ""
+        try:
+            with open(os.path.join(run_dir, "run.log"), encoding="utf-8", errors="replace") as f:
+                tail = "".join(f.readlines()[-30:])
+        except OSError:
+            pass
+        out_dir = os.path.join(run_dir, "out")
+        done_ccds = sorted(d for d in (os.listdir(out_dir) if os.path.isdir(out_dir) else [])
+                           if os.path.isfile(os.path.join(out_dir, d, "result.json")))
+        is_cur = run_id == _AT["run_id"] and _AT["proc"] is not None
+        return {"run_id": run_id, "running": bool(is_cur and _AT["proc"].poll() is None),
+                "returncode": _AT["proc"].poll() if is_cur else None,
+                "elapsed_s": round(time.time() - _AT["started"], 1) if is_cur else None,
+                "done_ccds": done_ccds, "summary": _at_summary(run_dir), "log_tail": tail}
+    if action == "detail":                             # 單台：晶片框、門檻、候選、假點、曲線（給檢查修正頁）
+        run_id, ccd = p.get("run_id", ""), p.get("ccd", "")
+        if not (run_id.replace("_", "").isdigit() and len(ccd) == 4 and ccd.startswith("IP") and ccd[2:].isdigit()):
+            raise ValueError("run_id / ccd 格式不對")
+        f = os.path.join(AT_ROOT, run_id, "out", ccd, "result.json")
+        if not os.path.isfile(f):
+            raise ValueError(f"{ccd} 沒有結果（略過或還沒跑完）")
+        r = json.load(open(f, encoding="utf-8"))
+        keep = ("ccd", "pitch", "chips", "ioi", "th", "plateau", "curve_dark", "curve_bright", "candidates", "artifacts",
+                "artifact_counts", "edge_fix", "cascade_t1", "glass_brightness", "inspected_of_glass", "warning", "note_loose")
+        return {k: r.get(k) for k in keep}
+    if action == "list":
+        runs = sorted(os.listdir(AT_ROOT))[-20:] if os.path.isdir(AT_ROOT) else []
+        return {"runs": runs, "current": _AT["run_id"]}
+    raise ValueError("action 須為 start / status / stop / detail / list")
+
+
 COMMANDS = {
     "CHECK_HEALTH": lambda p: {"role": ROLE},
+    "AUTOTUNE": cmd_autotune,
     "STATUS": lambda p: status(),
     "SERVICE": cmd_service,
     "LOGS": cmd_logs,
