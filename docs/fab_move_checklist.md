@@ -26,6 +26,14 @@
 - [ ] Windows：Control 免安裝包解壓到 `C:\Users\<帳號>\cf-aoi\`，跑 `Create-Desktop-Shortcut.cmd`、
       `Enable-Autostart.cmd`；第一次啟動防火牆選「允許」
 - [ ] 上位機程式（同仁提供）在同一台 Windows 安裝好，連 `127.0.0.1:8787`
+- [ ] **自動調參的 Python 相依（2026-12-04 加）**：兩台 Spark 的系統 Python 沒有 numpy / opencv，
+      現在是 venv 用 pip 連網裝的（spark-03 `~/Addis/cf-aoi/.venv-autotune`、spark-02 `~/autotune_runs/.venv`）。
+      進場前用 `pip download -d wheels numpy opencv-python-headless`（aarch64、同 Python 版本）把 wheel 存到 USB，
+      並實測斷網時 `pip install --no-index --find-links wheels ...` 能重建；兩台 venv 位置統一。
+- [ ] **autotune-server 常駐服務**：做成 systemd（開機自啟、Restart=always、只綁 127.0.0.1），
+      斷電復電後不需人工啟動；影像快取在記憶體，重開後由調參程式自動重新載入（不依賴任何網路資源）。
+- [ ] **AI 判斷用的模型權重**（若採用本地視覺模型 / 小型分類模型）：權重檔放本機、`HF_HUB_OFFLINE=1`，
+      斷網實測可載入；不可在執行時才從 Hugging Face 下載。
 
 ## B2. 機台資料夾與 LoopEngineering（詳見 CLAUDE.md §2「機台資料夾」）
 
@@ -65,6 +73,10 @@
 - [ ] 相機線**不必照順序**（身分存在相機裡），但每台相機貼 CCD 編號，方便換相機時對照
 - [ ] 交換機 console USB 線跟著 Grab 走（`/dev/ttyUSB0`）
 - [ ] 若換成 **SN2201**：到貨先設好 1G 埠 / MTU 9000，並更新 runbook（5945 的設定指令不適用）
+- [ ] **拆掉 DownGrab 借網給 UpGrab 的 NAT**（2026-12-03 臨時設、當晚為了遠端連線存檔到 `/etc/iptables/rules.v4`）：
+      外部流量不該和相機串流擠同一條 100G。拆法：刪 `nat POSTROUTING -s 192.168.4.0/24 -o enx462915a23ad2 -j MASQUERADE`
+      與 `mangle FORWARD … TCPMSS --clamp-mss-to-pmtu` 兩條、FORWARD 政策視需要改回 DROP，再 `sudo netfilter-persistent save`
+      （只刪不存，重開機又會回來）；UpGrab 的預設路由 `via 192.168.4.3` 一併移除。
 
 ## F. 相機
 
