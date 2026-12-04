@@ -332,7 +332,57 @@ std::vector<IoiRect> ioi_for_slice(const std::vector<IoiRect>& in, const std::ve
 
 // 平移量自動對齊：整數 pitch × 3 與真實週期可能差 1 px 以上（T550 Y：3×18 = 54，真實 3×18.41 ≈ 55.2）
 // → 在 nominal ±3 內找與原圖最吻合（平均絕對差最小）的平移。axis 0 = 沿列（Y）、1 = 沿欄（X）。
+// 快速版：一次走過資料，同時累加所有候選平移的 Σ|a−b|（整數），比較用的 d = Σ / 像素數 與舊版逐一 cv::norm 完全相同
+// （cv::norm NORM_L1 對 uint8 回傳的就是精確整數和）→ 選出的平移相同。舊版保留為 best_shift_ref（CFAOI_SHIFT_REF=1 用舊版）。
+int best_shift_ref(const cv::Mat& sub, int axis, bool from_end, int nominal, int L);
+static const bool g_shift_ref = std::getenv("CFAOI_SHIFT_REF") != nullptr;
 int best_shift(const cv::Mat& sub, int axis, bool from_end, int nominal, int L) {
+    if (g_shift_ref) return best_shift_ref(sub, axis, from_end, nominal, L);
+    const int n = axis == 0 ? sub.rows : sub.cols;
+    const int s0 = std::max(1, nominal - 3), s1 = nominal + 3;
+    long long acc[16] = {0};
+    bool ok[16] = {false};
+    for (int s = s0; s <= s1; ++s) ok[s - s0] = n >= s + L;
+    const int a0 = from_end ? n - L : 0;
+    if (axis == 0) {                                     // 沿列：第 a0+k 列 vs 第 b0(s)+k 列，整列 SAD
+        const int W = sub.cols;
+        for (int s = s0; s <= s1; ++s) {
+            if (!ok[s - s0]) continue;
+            const int b0 = from_end ? n - L - s : s;
+            long long t = 0;
+            for (int k = 0; k < L; ++k) {
+                const uint8_t* a = sub.ptr<uint8_t>(a0 + k);
+                const uint8_t* b = sub.ptr<uint8_t>(b0 + k);
+                int r = 0;
+                for (int x = 0; x < W; ++x) r += std::abs((int)a[x] - (int)b[x]);
+                t += r;
+            }
+            acc[s - s0] = t;
+        }
+    } else {                                             // 沿欄：每列取 [a0, a0+L) vs [b0(s), b0(s)+L)
+        for (int y = 0; y < sub.rows; ++y) {
+            const uint8_t* row = sub.ptr<uint8_t>(y);
+            const uint8_t* a = row + a0;
+            for (int s = s0; s <= s1; ++s) {
+                if (!ok[s - s0]) continue;
+                const uint8_t* b = row + (from_end ? n - L - s : s);
+                int r = 0;
+                for (int k = 0; k < L; ++k) r += std::abs((int)a[k] - (int)b[k]);
+                acc[s - s0] += r;
+            }
+        }
+    }
+    const double tot = axis == 0 ? (double)L * sub.cols : (double)sub.rows * L;
+    int best = nominal; double bd = 1e18;
+    for (int s = s0; s <= s1; ++s) {
+        if (!ok[s - s0]) continue;
+        const double d = (double)acc[s - s0] / tot;
+        if (d < bd) { bd = d; best = s; }
+    }
+    return best;
+}
+
+int best_shift_ref(const cv::Mat& sub, int axis, bool from_end, int nominal, int L) {
     // from_end：用尾端（下/右）那段比對——補下/右邊時，相位要對齊的是尾端，不是開頭
     int best = nominal; double bd = 1e18;
     const int n = axis == 0 ? sub.rows : sub.cols;
@@ -353,17 +403,18 @@ int best_shift(const cv::Mat& sub, int axis, bool from_end, int nominal, int L) 
 // 補的值 = 往內平移 shift 的像素（≈ 3 pitch，自動對齊）；先補左右（中段列），再補上下（含左右 → 四角也有值）。
 struct Pad { int l = 0, r = 0, t = 0, b = 0; };
 // 計時（CFAOI_PROF=1）：每張 process_image 印各段 ms；未設時只多一次 bool 判斷。
-struct ProfAcc { double pad=0, s1gpu=0, s1cpu=0, mos=0, vgpu=0, vcpu=0, unpad=0, post=0; long cand=0, s1n=0; int zones=0; std::string shifts; };
+struct ProfAcc { double pad=0, s1gpu=0, s1cpu=0, mos=0, vgpu=0, vcpu=0, unpad=0, post=0, bs=0, ppad=0, up=0, det=0, sel=0; long cand=0, s1n=0; int zones=0; std::string shifts; };
 static ProfAcc g_prof;
 static const bool g_prof_on = std::getenv("CFAOI_PROF") != nullptr;
 static inline double prof_ms(std::chrono::steady_clock::time_point a) {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a).count(); }
 
-cv::Mat periodic_pad(const cv::Mat& sub, const Pad& p, int sl, int sr, int st, int sb) {
+// dst != nullptr：直接寫進呼叫端的連續緩衝（大小須為 (H+t+b)×(W+l+r)，例如 GPU 上傳暫存區），省一次配置與複製。
+cv::Mat periodic_pad(const cv::Mat& sub, const Pad& p, int sl, int sr, int st, int sb, uint8_t* dst = nullptr) {
     const int W = sub.cols, H = sub.rows;
     if ((p.l && (sl < p.l || W < sl)) || (p.r && (sr < p.r || W < sr)) ||
         (p.t && (st < p.t || H < st)) || (p.b && (sb < p.b || H < sb))) return cv::Mat();
-    cv::Mat out(H + p.t + p.b, W + p.l + p.r, CV_8UC1);
+    cv::Mat out = dst ? cv::Mat(H + p.t + p.b, W + p.l + p.r, CV_8UC1, dst) : cv::Mat(H + p.t + p.b, W + p.l + p.r, CV_8UC1);
     // 各列互不相依（左右補只讀本列；上下補的來源列 i+st ≥ p.t、p.t+H+i−sb < p.t+H 都在原影像區）→ 分段並行，結果不變
     cv::parallel_for_(cv::Range(0, H), [&](const cv::Range& rg) {
         for (int k = rg.start; k < rg.end; ++k) {
@@ -676,9 +727,11 @@ static void sparse_components(const std::vector<int>& xs, const std::vector<int>
         }
     }
 }
-static size_t sparse_max_px(int W, int H) { return std::max<size_t>(200000, (size_t)W * H / 50); }   // >2% 像素 → 整張 CCL
+// 稀疏連通 O(非零像素)、整張 CCL O(面積)；兩者輸出相同 → 門檻只影響速度。>25% 才退回整張（爆量張的拼圖投票也走稀疏）
+static size_t sparse_max_px(int W, int H) { return std::max<size_t>(200000, (size_t)W * H / 4); }
 static const bool g_sparse_off = std::getenv("CFAOI_SPARSE_CCL") && std::string(std::getenv("CFAOI_SPARSE_CCL")) == "0";
 static const bool g_sparse_cmp = std::getenv("CFAOI_SPARSE_COMPARE") != nullptr;   // 稀疏 vs 整張 逐筆比對（驗證用）
+static const bool g_stage_on = !(std::getenv("CFAOI_STAGE") && std::string(std::getenv("CFAOI_STAGE")) == "0");   // 直接寫 GPU 上傳暫存區
 static const bool g_gpu_sparse = !(std::getenv("CFAOI_GPU_SPARSE") && std::string(std::getenv("CFAOI_GPU_SPARSE")) == "0");   // 第一段 GPU 壓縮回傳
 
 static std::vector<DefectInfo> cpu_blobs_dense(const std::vector<uint8_t>& mask, const cv::Mat& img) {
@@ -844,7 +897,7 @@ DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneC
     const double ms = (g_gpu_sparse && !g_sparse_off)
         ? pipe.detect_sparse(img.data, img.cols, img.rows, zc, sparse_max_px(img.cols, img.rows), sp_idx, sp_val, mask, dense)
         : pipe.detect_mask(img.data, img.cols, img.rows, zc, mask);
-    if (g_prof_on) g_prof.s1gpu += prof_ms(_p0);
+    if (g_prof_on) { g_prof.s1gpu += prof_ms(_p0); const auto t = pipe.last_timing(); g_prof.up += t.upload; g_prof.det += t.detect; g_prof.sel += t.select; }
     if (g.owns_lock()) g.unlock();
     auto _p1 = std::chrono::steady_clock::now();
     std::vector<DefectInfo> cpu;
@@ -1023,6 +1076,13 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
     int  flood_zone = -1, flood_zone_n = 0;   // defect_flood：GPU 過濾前訊號
     long pre_filter_total = 0;
     const long y_off = recipe_is_panel_coords(zones, gray.rows) ? (long)slice_index * gray.rows : 0;
+    {   // 預先配到「整張 + 最大補邊」→ 同一張內 zone 尺寸變化不再觸發 GPU 重配（首張 / 換配方的尖峰）
+        static thread_local long reserved = 0;
+        int mpx = 0, mpy = 0;
+        for (const auto& z : zones) { mpx = std::max(mpx, 2 * z.pitch_x + z.fast_search_range); mpy = std::max(mpy, 2 * z.pitch_y + z.fast_search_range); }
+        const long need = (long)(gray.cols + 2 * mpx) * (gray.rows + 2 * mpy);
+        if (need > reserved) { pipe.reserve(gray.cols + 2 * mpx, gray.rows + 2 * mpy); reserved = need; }
+    }
     for (const auto& z : zones) {
         cv::Rect r = zone_rect(z, gray.cols, gray.rows, y_off);
         if (r.empty()) continue;                           // panel 座標：此 zone 不在本張
@@ -1046,16 +1106,36 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             want.b = r.y + r.height == gray.rows ? my : 0;
             // 每一邊各自對齊（真實週期非整數 → 開頭與尾端的最佳整數平移可能不同）
             // 4 邊各自獨立（只讀 sub_cont）→ 並行；結果與依序呼叫相同
-            auto f_sl = std::async(std::launch::async, [&] { return best_shift(sub_cont, 1, false, 3 * z.pitch_x, std::max(mx, 8)); });
-            auto f_sr = std::async(std::launch::async, [&] { return best_shift(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8)); });
-            auto f_st = std::async(std::launch::async, [&] { return best_shift(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8)); });
-            const int sb = best_shift(sub_cont, 0, true,  3 * z.pitch_y, std::max(my, 8));
-            const int sl = f_sl.get(), sr = f_sr.get(), st = f_st.get();
+            // 只算真的要補的邊（沒補的邊 periodic_pad 不會用到它的平移量 → 結果不變）；要算的幾邊並行
+            auto _pbs = std::chrono::steady_clock::now();
+            const int sl = want.l ? best_shift(sub_cont, 1, false, 3 * z.pitch_x, std::max(mx, 8)) : 0;
+            const int sr = want.r ? best_shift(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8)) : 0;
+            const int st = want.t ? best_shift(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8)) : 0;
+            const int sb = want.b ? best_shift(sub_cont, 0, true,  3 * z.pitch_y, std::max(my, 8)) : 0;
+            if (g_sparse_cmp) {                                   // 驗證：快速版 vs 舊版 cv::norm 版
+                const bool same = (!want.l || sl == best_shift_ref(sub_cont, 1, false, 3 * z.pitch_x, std::max(mx, 8))) &&
+                                  (!want.r || sr == best_shift_ref(sub_cont, 1, true,  3 * z.pitch_x, std::max(mx, 8))) &&
+                                  (!want.t || st == best_shift_ref(sub_cont, 0, false, 3 * z.pitch_y, std::max(my, 8))) &&
+                                  (!want.b || sb == best_shift_ref(sub_cont, 0, true,  3 * z.pitch_y, std::max(my, 8)));
+                std::cout << "[SparseCompare] shift " << (same ? "same" : "DIFF") << "\n";
+            }
+            if (g_prof_on) g_prof.bs += prof_ms(_pbs);
             if (g_prof_on) g_prof.shifts += " z" + std::to_string(z.zone_index) + ":" + std::to_string(sl) + "/" + std::to_string(sr) + "/" + std::to_string(st) + "/" + std::to_string(sb);
-            cv::Mat padded = periodic_pad(sub_cont, want, sl, sr, st, sb);
+            auto _ppd = std::chrono::steady_clock::now();
+            // 補邊結果直接寫進 GPU 上傳暫存區（verify 會重跑同一 zone、中途被拼圖覆寫 → verify 時不用暫存區）
+            uint8_t* stage = (g_stage_on && !verify) ? pipe.stage_input(zw + want.l + want.r, zh + want.t + want.b) : nullptr;
+            cv::Mat padded = periodic_pad(sub_cont, want, sl, sr, st, sb, stage);
+            if (g_prof_on) g_prof.ppad += prof_ms(_ppd);
             if (!padded.empty()) { pad = want; sub_cont = padded; }
         }
-        if (!sub_cont.isContinuous()) sub_cont = sub_cont.clone();
+        if (!sub_cont.isContinuous()) {                     // 非全寬 zone：逐列直接抄進暫存區（省 clone 與上傳時的再複製）
+            if (g_stage_on && !verify) {
+                uint8_t* stage = pipe.stage_input(sub_cont.cols, sub_cont.rows);
+                cv::Mat dst(sub_cont.rows, sub_cont.cols, CV_8UC1, stage);
+                sub_cont.copyTo(dst);
+                sub_cont = dst;
+            } else sub_cont = sub_cont.clone();
+        }
         if (g_prof_on) g_prof.pad += prof_ms(_pp);
 
         ZoneConfig zc = z;  // 帶入實際影像尺寸
@@ -1135,7 +1215,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
     }
     if (flood_zone >= 0 || pre_filter_total >= kDefectCap)
         record_defect_flood(panel_id, flood_zone, flood_zone_n, pre_filter_total);
-    if (g_prof_on) { std::printf("[PROF] %s zones=%d s1n=%ld cand=%ld total=%.2f pad=%.2f s1gpu=%.2f s1cpu=%.2f mos=%.2f vgpu=%.2f vcpu=%.2f unpad=%.2f shifts=%s\n", panel_id.c_str(), g_prof.zones, g_prof.s1n, g_prof.cand, prof_ms(_ptot), g_prof.pad, g_prof.s1gpu, g_prof.s1cpu, g_prof.mos, g_prof.vgpu, g_prof.vcpu, g_prof.unpad, g_prof.shifts.c_str()); std::fflush(stdout); }
+    if (g_prof_on) { std::printf("[PROF] %s zones=%d s1n=%ld cand=%ld total=%.2f pad=%.2f s1gpu=%.2f s1cpu=%.2f mos=%.2f vgpu=%.2f vcpu=%.2f unpad=%.2f bs=%.2f ppad=%.2f up=%.2f det=%.2f sel=%.2f shifts=%s\n", panel_id.c_str(), g_prof.zones, g_prof.s1n, g_prof.cand, prof_ms(_ptot), g_prof.pad, g_prof.s1gpu, g_prof.s1cpu, g_prof.mos, g_prof.vgpu, g_prof.vcpu, g_prof.unpad, g_prof.bs, g_prof.ppad, g_prof.up, g_prof.det, g_prof.sel, g_prof.shifts.c_str()); std::fflush(stdout); }
     return agg;
 }
 

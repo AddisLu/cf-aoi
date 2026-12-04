@@ -65,6 +65,16 @@ public:
 
     // 同 detect_mask，但在 GPU 上先壓縮（sparse_select.cu）：只回傳非零像素的線性索引（遞增）與值（128 / 255）。
     // 非零像素 > max_px → 改回整張 mask（dense=true、mask 有值、idx/val 為空），呼叫端走整張 CCL。回傳 GPU 時間（ms）。
+    // 計時（CFAOI_PROF=1 時才填，含同步）：最近一次 detect_* 的 上傳 / 偵測 / 壓縮回傳 ms
+    // 暫存區：配好 w×h 並回傳 host 端的上傳暫存區（zero-copy mapped / pinned）。呼叫端直接寫入後，
+    // 以同一指標呼叫 detect_* 即可省掉一次整張 memcpy。下一次任何 detect/process_frame 都會覆寫它。
+    uint8_t* stage_input(int w, int h);
+    // 預先配到最大尺寸（含稀疏回傳緩衝）→ 避免處理中途因 zone 變大重配（首張尖峰）
+    void reserve(int w, int h);
+
+    struct Timing { double upload = 0, detect = 0, select = 0; };
+    Timing last_timing() const;
+
     double detect_sparse(const uint8_t* img, int w, int h, const ZoneConfig& cfg, size_t max_px,
                          std::vector<int>& idx, std::vector<uint8_t>& val,
                          std::vector<uint8_t>& mask, bool& dense);

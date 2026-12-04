@@ -17,6 +17,8 @@
 #include "gpu_pipeline.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 
@@ -91,7 +93,8 @@ public:
             width = w;
             height = h;
             total_pixels = (size_t)w * h;
-            CUDA_CHECK(cudaMemset(d_binary, 0, capacity * sizeof(uint8_t)));
+            // 只用到前 w×h（索引 y*w+x）→ 只清這段；超出的部分本次用不到（下次用到前同樣會先清）
+            CUDA_CHECK(cudaMemset(d_binary, 0, total_pixels * sizeof(uint8_t)));
             return;
         }
         if (allocated) deallocate();
@@ -166,13 +169,15 @@ public:
     // 自 cv::Mat 版本改寫：直接吃 host raw 指標（w*h bytes, Mono8）。
     // 先 memcpy 進 pinned / mapped staging 取得穩定的 async 傳輸，
     // 再搬到 d_input（kernel cache-friendly access）。
+    // 呼叫端已直接寫進暫存區（hostStage）→ 省掉一次整張 memcpy
+    uint8_t* hostStage() { return use_zero_copy ? h_mapped_input : h_pinned; }
     void uploadImage(const uint8_t* host_data, cudaStream_t stream = 0) {
         if (use_zero_copy) {
-            std::memcpy(h_mapped_input, host_data, total_pixels);
+            if (host_data != h_mapped_input) std::memcpy(h_mapped_input, host_data, total_pixels);
             CUDA_CHECK(cudaMemcpyAsync(d_input, d_mapped_input, total_pixels,
                                        cudaMemcpyDeviceToDevice, stream));
         } else {
-            std::memcpy(h_pinned, host_data, total_pixels);
+            if (host_data != h_pinned) std::memcpy(h_pinned, host_data, total_pixels);
             CUDA_CHECK(cudaMemcpyAsync(d_input, h_pinned, total_pixels,
                                        cudaMemcpyHostToDevice, stream));
         }
@@ -227,6 +232,20 @@ public:
     // 稀疏回傳（detect_sparse）緩衝：依最大像素數懶配置
     int* d_sp_idx = nullptr; uint8_t* d_sp_val = nullptr; int* d_sp_num = nullptr;
     void* d_sp_temp = nullptr; size_t sp_cap = 0, sp_temp_bytes = 0;
+    GpuPipeline::Timing tm{};
+    const bool prof = std::getenv("CFAOI_PROF") != nullptr;
+    void reserve_sparse(size_t n) {
+        if (n <= sp_cap) return;
+        if (d_sp_idx) cudaFree(d_sp_idx);
+        if (d_sp_val) cudaFree(d_sp_val);
+        if (d_sp_temp) cudaFree(d_sp_temp);
+        CUDA_CHECK(cudaMalloc(&d_sp_idx, n * sizeof(int)));
+        CUDA_CHECK(cudaMalloc(&d_sp_val, n));
+        sp_temp_bytes = sparse_select_temp_bytes((int)n);
+        CUDA_CHECK(cudaMalloc(&d_sp_temp, sp_temp_bytes));
+        if (!d_sp_num) CUDA_CHECK(cudaMalloc(&d_sp_num, sizeof(int)));
+        sp_cap = n;
+    }
     struct SparseReq { size_t max_px; std::vector<int>* idx; std::vector<uint8_t>* val; bool* dense; };
 
     explicit GpuPipelineImpl(const std::string& ai_model_dir) {
@@ -275,7 +294,10 @@ public:
         CUDA_CHECK(cudaEventRecord(ev_start, stream));
 
         // Step 2: 上傳影像
+        auto _t0 = std::chrono::steady_clock::now();
         gpu_mem.uploadImage(img, stream);
+        if (prof) { CUDA_CHECK(cudaStreamSynchronize(stream)); tm.upload = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _t0).count(); }
+        auto _t1 = std::chrono::steady_clock::now();
 
         // Step 2.5: Lens Shading Correction（可選，預設關閉以保 bit-exact）
         dim3 blockDim(cfg.block_dim_x, cfg.block_dim_y);
@@ -356,9 +378,12 @@ public:
             }
         }
 
+        if (prof) { CUDA_CHECK(cudaStreamSynchronize(stream)); tm.detect = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _t1).count(); }
+        auto _t2 = std::chrono::steady_clock::now();
         if (mask_out && sp) {                          // GPU 壓縮：只下載非零像素（索引遞增）
             const size_t n = (size_t)w * h;
-            if (n > sp_cap) {
+            reserve_sparse(n);
+            if (false) {
                 if (d_sp_idx) cudaFree(d_sp_idx);
                 if (d_sp_val) cudaFree(d_sp_val);
                 if (d_sp_temp) cudaFree(d_sp_temp);
@@ -390,6 +415,7 @@ public:
             }
             CUDA_CHECK(cudaEventRecord(ev_stop, stream));
             CUDA_CHECK(cudaStreamSynchronize(stream));
+            if (prof) tm.select = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - _t2).count();
             float mask_ms = 0;
             CUDA_CHECK(cudaEventElapsedTime(&mask_ms, ev_start, ev_stop));
             result.process_time_ms = (double)mask_ms;
@@ -479,6 +505,18 @@ DetectionResult GpuPipeline::process_frame(const uint8_t* img, int w, int h,
 double GpuPipeline::detect_mask(const uint8_t* img, int w, int h, const ZoneConfig& cfg,
                                 std::vector<uint8_t>& mask) {
     return impl_->run(img, w, h, cfg, &mask).process_time_ms;
+}
+
+GpuPipeline::Timing GpuPipeline::last_timing() const { return impl_->tm; }
+
+uint8_t* GpuPipeline::stage_input(int w, int h) {
+    impl_->gpu_mem.allocate(w, h, MAX_DEFECTS);
+    return impl_->gpu_mem.hostStage();
+}
+
+void GpuPipeline::reserve(int w, int h) {
+    impl_->gpu_mem.allocate(w, h, MAX_DEFECTS);          // 一次配到最大尺寸 → 之後較小的 zone 不再重配
+    impl_->reserve_sparse((size_t)w * h);
 }
 
 double GpuPipeline::detect_sparse(const uint8_t* img, int w, int h, const ZoneConfig& cfg, size_t max_px,
