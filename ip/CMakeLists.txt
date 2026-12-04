@@ -71,6 +71,7 @@ add_executable(cfaoi_ip
     src/image_source/tcp_source.cpp
     src/result_saver.cpp
     src/overlay_writer.cpp
+    src/async_image_writer.cpp       # 🆕 缺陷小圖 / IOI 背景寫檔（rdma-process）
     src/control_server.cpp
     src/align_engine.cpp
     src/edge_check.cpp

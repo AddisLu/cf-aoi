@@ -5,7 +5,8 @@
 //
 // 設計：dependency-free（不連 OpenCV；damac 無 libopencv-dev）。
 //   影像解碼交給 Python(PIL) 端，本程式只從 stdin 讀「已解碼的 Mono8 raw bytes」並經 RDMA 送出。
-//   stdin 協議（重複）：一行文字 "cam_id seq [slice total panel_hash]\n"  接著  width*height bytes 的 Mono8 raw。
+//   stdin 協議（重複）：一行文字 "cam_id seq [slice total panel_hash [crc32]]\n"  接著  width*height bytes 的 Mono8 raw。
+//   （crc32 = 呼叫端預先算好的 IEEE CRC-32（hex，= zlib.crc32）→ 本程式不再逐幀算，重播吞吐不被單緒 CRC 限住。）
 //   （後三欄選用：模擬一片面板逐張送 slice / total_slice / panelId，讓 IP rdma-process 走跟相機一樣的
 //    逐片邏輯——每台配方 / 每台對位（ReferY 所在那張）/ 存原圖檔名；不帶 = slice 0 / total 1 / 固定 panel。）
 //   （cam_id = CCD 編號，IP 端據此命名 CCD{cam}_{seq}；seq = 全域遞增，slot=seq%n_slots。）
@@ -53,9 +54,10 @@ int main(int argc, char** argv) {
     // 逐幀：讀 header 行 → 讀 fb bytes → send_frame
     while (fgets(line, sizeof(line), stdin)) {
         if (line[0] == '\n' || line[0] == '\0') continue;
-        unsigned cam = 0, slice = 0, total = 1, panel = 0xCFA01CF0u;
+        unsigned cam = 0, slice = 0, total = 1, panel = 0xCFA01CF0u, crc = 0;
         unsigned long long seq = 0;
-        if (sscanf(line, "%u %llu %u %u %x", &cam, &seq, &slice, &total, &panel) < 2) {
+        const int nf = sscanf(line, "%u %llu %u %u %x %x", &cam, &seq, &slice, &total, &panel, &crc);
+        if (nf < 2) {
             fprintf(stderr, "[replay] 壞 header 行: %s", line);
             break;
         }
@@ -66,7 +68,7 @@ int main(int argc, char** argv) {
         }
         sender.send_frame((uint16_t)cam, (uint64_t)seq, (uint32_t)panel,
                           buf.data(), (uint32_t)fb, W, H, (uint16_t)slice, (uint16_t)total,
-                          RdmaSender::crc_of(buf.data(), (uint32_t)fb));
+                          nf >= 6 ? (uint32_t)crc : RdmaSender::crc_of(buf.data(), (uint32_t)fb));
         ++sent;
         if (sent <= 5 || sent % 20 == 0)
             fprintf(stderr, "[replay] sent cam=%u seq=%llu (#%u)\n", cam, seq, sent);

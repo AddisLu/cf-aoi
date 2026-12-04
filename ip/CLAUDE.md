@@ -530,3 +530,11 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
     值域不合（cascade_dark 0 或 (0,1)、cascade_bright 0 或 (1,5]、edge_fill 0/1、guard 0..64）或 key 錯 → 整筆 ERR。
     沒帶 = 行為不變。**為什麼**：自動調參的門檻是在「兩段式 0.70/1.33 + 補邊 + guard 16」下調的，線上 rdma-process 沒帶同樣
     參數 → 每台約 5.8 萬顆爆量（2026-12-04 RDMA 重播 TGT_G 實測）；帶了之後每台缺陷數與調參完全一致。只 rdma-process 套用。
+27. **缺陷小圖 / IOI 背景寫檔（AsyncImageWriter，rdma-process，2026-12-04）**：`CFAOI_PROF=1` 主迴圈分段（`[LOOP]` / `[SAVEPROF]`）
+    實測每張 avg 68 ms 中 60 ms 是 ResultSaver 同步寫 IOI PNG（2766×5000 級，PNG L1 ~100 ms/張，max 341 ms），檢測只有 7.8 ms。
+    改為 `SaveOptions.async` 非空時小圖（已 clone）/ IOI 排入背景 N 緒（`--async-save-threads`，預設 6，nice 10）；有 IOI 的幀
+    payload 整塊 `adopt_frame` 交給 writer（**零拷貝**，IOI 是 ROI view，寫完交還 FrameQueue 池）。PNG 參數不變 → 檔案逐 byte 相同
+    （寫檔順序不保證）；ResultInfo json/xml 仍同步寫。持有上限 `--async-save-mb`（預設 1024）滿了**預設等待**（不丟檔，> 1 s 記
+    incident `save_backpressure`），`--save-drop-when-full` 改略過（incident `save_drop`）。GET_STATUS `save_async_*`。
+    實測主迴圈每張 = process_image + 0.34 ms（avg）。offline-file / offline-tcp 不受影響（async = nullptr，同步路徑）。
+    ⚠️ PNG 等級：L1 已是有壓縮中最快（L0 快 2.4× 但檔大 2.5×）；L1 + HUFFMAN_ONLY 同速、檔小 21%（像素相同、byte 不同，未採用）。

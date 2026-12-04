@@ -19,12 +19,15 @@
  */
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "gpu/gpu_pipeline.h"            // DetectionResult
 #include "config/zone_config_adapter.h"  // ZoneConfig
 #include "edge_check.h"                  // EdgeCheckResult（玻璃前緣/尾緣健檢）
+
+class AsyncImageWriter;   // async_image_writer.h
 
 // 單一 zone 的檢測結果（缺陷座標為 ROI-local）。
 struct ZoneResult {
@@ -101,6 +104,11 @@ struct SaveOptions {
     int  threads       = 0;      // 缺陷小圖平行寫入緒數；0 → 自動（hardware_concurrency）
     int  save_width    = 100;    // 缺陷小圖寬（px）；對應 recipe_saving.save_defect_width
     int  save_height   = 100;    // 缺陷小圖高（px）；對應 recipe_saving.save_defect_height
+    // rdma-process 背景存圖（AsyncImageWriter）：非空 → 缺陷小圖 / IOI 圖改排入背景寫（同 PNG 參數、
+    // 檔案內容相同、寫檔順序不保證）；ResultInfo json/xml 仍同步寫。nullptr = 原同步路徑（offline 調參）。
+    AsyncImageWriter* async = nullptr;
+    // async 時：img 所在的幀 buffer（adopt_frame 取得）→ IOI 直接用 ROI view 零拷貝；空 → IOI 先 clone。
+    std::shared_ptr<std::vector<uint8_t>> frame_keep;
 };
 
 namespace ResultSaver {

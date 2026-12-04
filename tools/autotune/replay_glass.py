@@ -18,6 +18,8 @@ import subprocess
 import sys
 import time
 
+import zlib
+
 import cv2
 
 
@@ -53,7 +55,8 @@ def main():
                 img = cv2.imread(p, cv2.IMREAD_GRAYSCALE)
                 if img is None or img.shape != (h, w):
                     raise SystemExit(f'{p} 讀不到或尺寸不符')
-                cache[(c, i)] = img.tobytes()
+                b = img.tobytes()
+                cache[(c, i)] = (b, zlib.crc32(b))      # CRC 先算好（= 送端 crc_of 的 IEEE CRC-32）
         print(f'[replay_glass] 預載 {len(cache)} 張、{len(cache) * w * h / 2**30:.1f} GB、{time.time() - t0:.0f} s', flush=True)
 
     def frame(c, i):
@@ -63,7 +66,8 @@ def main():
         img = cv2.imread(paths[c][j], cv2.IMREAD_GRAYSCALE)
         if img is None or img.shape != (h, w):
             raise SystemExit(f'{paths[c][j]} 讀不到或尺寸不符')
-        return img.tobytes()
+        b = img.tobytes()
+        return b, zlib.crc32(b)
 
     host, port = a.dest.split(':')
     panel = int(a.panel, 16)
@@ -73,8 +77,9 @@ def main():
     try:
         for i in range(n):
             for cam, src in cams:
-                p.stdin.write(f'{cam} {seq} {i} {n} {panel:x}\n'.encode())
-                p.stdin.write(frame(src, i))
+                b, crc = frame(src, i)
+                p.stdin.write(f'{cam} {seq} {i} {n} {panel:x} {crc:x}\n'.encode())
+                p.stdin.write(b)
                 seq += 1
         p.stdin.close()
     finally:

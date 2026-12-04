@@ -1,8 +1,10 @@
 #include "result_saver.h"
+#include "async_image_writer.h"
 
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <iomanip>
 #include <ctime>
 #include <filesystem>
@@ -299,6 +301,12 @@ int save(const InspectionResult& r,
          std::string* out_panel_dir) {
     const int save_width  = opt.save_width;
     const int save_height = opt.save_height;
+    static const bool sv_prof = std::getenv("CFAOI_PROF") != nullptr;   // 分段計時（[SAVEPROF]）
+    const auto sv0 = std::chrono::steady_clock::now();
+    auto sv_ms = [&](std::chrono::steady_clock::time_point t) {
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); };
+    double sv_dir = 0, sv_clean = 0, sv_dm = 0, sv_json = 0, sv_xml = 0, sv_ioi = 0, sv_log = 0;
+    auto svt = std::chrono::steady_clock::now();
     // ---- 資料夾結構：<out>/<yyyyMMdd>/<panelId>_<recipeName>/（對齊 legacy）----
     const std::string date = today_yyyymmdd();
     const std::string basename = panel_folder_name(r);   // ResultInfo 檔名前綴 = panel 夾名
@@ -306,6 +314,7 @@ int save(const InspectionResult& r,
     fs::create_directories(panel_dir);
     if (out_panel_dir) *out_panel_dir = panel_dir;
     const std::string& dst = panel_dir;   // 缺陷圖 / ResultInfo 都落在 panel 夾
+    if (sv_prof) { sv_dir = sv_ms(svt); svt = std::chrono::steady_clock::now(); }
 
     // ---- 清舊檔（無條件）：每次 save = 一次新偵測，本層舊 Defect_*/舊 .bmp 一律先清掉 ----
     // 否則跨次 Test 換 IpName(IP01→IP02)/換參數 → 不同檔名堆疊，DefectSort 會數到 N 倍（曾見 1122=561×2）。
@@ -326,6 +335,7 @@ int save(const InspectionResult& r,
         }
     }
 
+    if (sv_prof) { sv_clean = sv_ms(svt); svt = std::chrono::steady_clock::now(); }
     // ---- 0. 多 ROI 邊界死區可見化 ----
     // gpu_algo 8-Way kernel 會跳過距 ROI 邊緣 margin 內的像素（cuda_kernels.cu:135-145）：
     //   margin_x = pitch_x*2 + fast_search_range, margin_y = pitch_y*2 + fast_search_range
@@ -351,12 +361,14 @@ int save(const InspectionResult& r,
         }
     }
 
+    if (sv_prof) { sv_dm = sv_ms(svt); svt = std::chrono::steady_clock::now(); }
     // ---- 1. 新版 JSON（legacy 欄位名）----
     {
         std::ofstream f(dst + "/" + basename + "_ResultInfo.json");
         f << to_json(r);
     }
 
+    if (sv_prof) { sv_json = sv_ms(svt); svt = std::chrono::steady_clock::now(); }
     // ---- 2. legacy JudgeResult XML ----
     {
         std::ofstream os(dst + "/" + basename + "_ResultInfo.xml");
@@ -401,6 +413,7 @@ int save(const InspectionResult& r,
         os << "</JudgeResult>\n";
     }
 
+    if (sv_prof) { sv_xml = sv_ms(svt); svt = std::chrono::steady_clock::now(); }
     // ---- 3. 缺陷小圖（legacy Defect_ 命名）+ 4. overlay ----
     // 效能：crop（單緒、快）→ 平行寫檔（imwrite 是瓶頸，對不同檔案 thread-safe）。
     //       overlay 改 PNG（BMP 全圖未壓縮 ~163MB 寫太慢）；調參階段可關圖/限張數。
@@ -458,7 +471,11 @@ int save(const InspectionResult& r,
     // -- 平行寫缺陷小圖 --
     auto t_patch0 = clk::now();
     std::atomic<int> saved{0};
-    if (!tasks.empty()) {
+    if (!tasks.empty() && opt.async) {
+        // 背景寫：主迴圈只交出（小圖已 clone）；saved = 已排入數
+        for (auto& t : tasks)
+            if (opt.async->submit(std::move(t.first), std::move(t.second), png_fast)) ++saved;
+    } else if (!tasks.empty()) {
         unsigned nthreads = opt.threads > 0 ? (unsigned)opt.threads
                                             : std::max(1u, std::thread::hardware_concurrency());
         nthreads = std::min<unsigned>(nthreads, (unsigned)tasks.size());
@@ -485,6 +502,7 @@ int save(const InspectionResult& r,
     double ov_ms = ms(t_ov0, clk::now());
 
     // -- #23 興趣區（IOI）裁切存圖（與缺陷無關；固定存這些監看區，對齊 legacy DetectIoiList）--
+    svt = std::chrono::steady_clock::now();
     int ioi_saved = 0;
     if (opt.save_patches && !r.ioi_list.empty()) {
         for (size_t i = 0; i < r.ioi_list.size(); ++i) {
@@ -494,14 +512,23 @@ int save(const InspectionResult& r,
             int x2 = std::min(w, std::max(io.start_x, io.end_x));
             int y2 = std::min(h, std::max(io.start_y, io.end_y));
             if (x2 <= x1 || y2 <= y1) continue;
-            cv::Mat region = gray(cv::Rect(x1, y1, x2 - x1, y2 - y1)).clone();
+            const cv::Rect rc(x1, y1, x2 - x1, y2 - y1);
             std::string fn = dst + "/Ioi_" + ip_tag + "_" + (i < 10 ? "0" : "") + std::to_string(i)
                            + "_X" + std::to_string(x1) + "_Y" + std::to_string(y1) + ".png";
-            if (cv::imwrite(fn, region, png_fast)) ++ioi_saved;
+            if (opt.async) {
+                // 有 frame_keep → ROI view 零拷貝（buffer 活到寫完）；沒有 → clone
+                cv::Mat region = opt.frame_keep ? gray(rc) : gray(rc).clone();
+                if (opt.async->submit(std::move(fn), region, png_fast, opt.frame_keep)) ++ioi_saved;
+            } else {
+                cv::Mat region = gray(rc).clone();
+                if (cv::imwrite(fn, region, png_fast)) ++ioi_saved;
+            }
         }
-        if (ioi_saved > 0) std::cout << "[IOI] 存興趣區圖 " << ioi_saved << " 張\n";
+        if (ioi_saved > 0) std::cout << "[IOI] " << (opt.async ? "排入背景存興趣區圖 " : "存興趣區圖 ")
+                                     << ioi_saved << " 張\n";
     }
 
+    if (sv_prof) { sv_ioi = sv_ms(svt); svt = std::chrono::steady_clock::now(); }
     double gpu_ms = 0.0;
     for (const auto& z : r.zones) gpu_ms += z.result.process_time_ms;
 
@@ -526,6 +553,13 @@ int save(const InspectionResult& r,
               << (skip_overlay_no_defect ? " [跳過 overlay：0 缺陷]" : "")
               << (opt.max_patches >= 0 ? (" [限 " + std::to_string(opt.max_patches) + " 張]") : "")
               << "\n";
+    if (sv_prof) {
+        sv_log = sv_ms(svt);
+        std::printf("[SAVEPROF] %s total=%.2f dir=%.2f clean=%.2f dm=%.2f json=%.2f xml=%.2f crop=%.2f patch=%.2f(%d) ovl=%.2f ioi=%.2f(%d) log=%.2f\n",
+                    basename.c_str(), sv_ms(sv0), sv_dir, sv_clean, sv_dm, sv_json, sv_xml, crop_ms, patch_ms,
+                    (int)tasks.size(), ov_ms, sv_ioi, ioi_saved, sv_log);
+        std::fflush(stdout);
+    }
     return saved.load();
 }
 

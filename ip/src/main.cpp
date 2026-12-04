@@ -65,6 +65,7 @@
 #include "control_server.h"
 #include "result_saver.h"
 #include "overlay_writer.h"
+#include "async_image_writer.h"
 
 #ifdef CFAOI_HAS_RDMA
 #include "image_source/rdma_source.h"
@@ -148,6 +149,10 @@ struct Args {
     // rdma-process overlay 背景寫檔（OverlayWriter）：檢測主迴圈不再等 1 秒的 PNG 壓縮
     int  overlay_threads  = 4;     // --overlay-threads N（背景寫檔緒數，低優先權）
     int  overlay_inflight = 6;     // --overlay-inflight N（同時持有幀數上限；滿了該張 overlay 略過）
+    // rdma-process 缺陷小圖 / IOI 背景寫檔（AsyncImageWriter）：主迴圈不再等 IOI PNG（實測 avg 60 ms/張）
+    int  async_save_threads = 6;   // --async-save-threads N（0 = 舊同步路徑）
+    int  async_save_mb      = 1024;// --async-save-mb N（背景持有上限 MB；滿了等待，或 --save-drop-when-full 丟）
+    bool save_drop_when_full = false;
     // bench 模式（量純 GPU 運算速度）
     int  bench_iters = 100;
     int  bench_warmup = 10;
@@ -202,6 +207,11 @@ void usage(const char* prog) {
     "                        buffer（零拷貝），不等 PNG 壓縮（Spark 實測 ~1.05s/張）\n"
     "  --overlay-inflight <n> rdma-process：背景同時持有幀數上限（預設 6 ≈ 246MB）。滿了該張 overlay\n"
     "                        略過（缺陷清單/小圖照存），寧可少一張疊圖也不讓管線塞車掉幀\n"
+    "  --async-save-threads <n> rdma-process：缺陷小圖 / IOI 圖背景寫檔緒數（預設 6，nice 10；0 = 同步寫）。\n"
+    "                        檔案內容與同步路徑相同（同 PNG 參數），寫檔順序不保證；ResultInfo 仍同步寫\n"
+    "  --async-save-mb <n>   rdma-process：背景存圖持有上限（預設 1024 MB；IOI 幀 buffer 零拷貝計整幀）。\n"
+    "                        滿了預設**等待**（主迴圈阻塞、不丟檔；>1s 記 incident save_backpressure）\n"
+    "  --save-drop-when-full rdma-process：背景存圖滿了不等、該檔略過（incident save_drop）\n"
     "  --max-patches <n>     只存前 n 張缺陷小圖（調參加速）\n"
     "  --save-threads <n>    缺陷小圖平行寫入緒數（0=自動）\n"
     "  --verify-deterministic  offline-file：每張圖每個 zone 跑兩次比對 bit-exact，不一致則 fail\n"
@@ -263,6 +273,9 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--save-threads") a.save_threads = std::stoi(next("--save-threads"));
         else if (k == "--overlay-threads") a.overlay_threads = std::stoi(next("--overlay-threads"));
         else if (k == "--overlay-inflight") a.overlay_inflight = std::stoi(next("--overlay-inflight"));
+        else if (k == "--async-save-threads") a.async_save_threads = std::stoi(next("--async-save-threads"));
+        else if (k == "--async-save-mb") a.async_save_mb = std::stoi(next("--async-save-mb"));
+        else if (k == "--save-drop-when-full") a.save_drop_when_full = true;
         else if (k == "--bench-iters") a.bench_iters = std::stoi(next("--bench-iters"));
         else if (k == "--bench-warmup") a.bench_warmup = std::stoi(next("--bench-warmup"));
         else if (k == "--bth") a.ov_bth = std::stof(next("--bth"));
@@ -2378,6 +2391,21 @@ int main(int argc, char** argv) {
         } else if (rdma_save_opt.save_overlay) {
             std::cout << "[rdma-process] ⚠ --overlay-threads 0：overlay 同步寫（會卡檢測主迴圈 ~1s/張）\n";
         }
+        // 缺陷小圖 / IOI 背景寫（AsyncImageWriter）：同 overlay，宣告在 queue 之後（recycle 回呼引用 queue）。
+        // IOI 幀 payload 整塊 move 給 writer（零拷貝），寫完交還 FrameQueue 池。
+        const bool save_async = args.async_save_threads > 0;
+        AsyncImageWriter save_writer(
+            save_async ? (unsigned)args.async_save_threads : 1u,
+            (size_t)std::max(64, args.async_save_mb) << 20, args.save_drop_when_full,
+            [&queue](std::vector<uint8_t>&& b) { queue.recycle(std::move(b)); });
+        if (save_async) {
+            rdma_save_opt.async = &save_writer;
+            std::cout << "[rdma-process] 缺陷小圖/IOI 背景寫檔：" << args.async_save_threads << " 緒（nice 10）"
+                      << "  上限 " << std::max(64, args.async_save_mb) << " MB  滿了"
+                      << (args.save_drop_when_full ? "略過該檔（--save-drop-when-full）" : "等待（不丟檔）") << "\n";
+        } else {
+            std::cout << "[rdma-process] ⚠ --async-save-threads 0：缺陷小圖/IOI 同步寫（IOI 會卡主迴圈）\n";
+        }
         // 連續爆點停算計數（status provider 引用 → 宣告在它之前）
         std::atomic<uint64_t> flood_trips{0}, flood_skipped{0};
         std::cout << "[rdma-process] 連續爆點停算："
@@ -2512,6 +2540,15 @@ int main(int argc, char** argv) {
                 s["overlay_written"]  = ov.written;
                 s["overlay_dropped"]  = ov.dropped;
                 s["overlay_inflight"] = ov.inflight;
+                const auto sw = save_writer.stats();
+                s["save_async_written"]  = sw.written;
+                s["save_async_failed"]   = sw.failed;
+                s["save_async_dropped"]  = sw.dropped;
+                s["save_async_queued"]   = sw.queued;
+                s["save_async_peak"]     = sw.peak;
+                s["save_async_peak_mb"]  = sw.peak_mb;
+                s["save_async_waits"]    = sw.waits;
+                s["save_async_wait_ms"]  = sw.wait_ms;
             }
             s["flood_trips"]   = flood_trips.load();
             s["flood_skipped"] = flood_skipped.load();
@@ -2571,8 +2608,15 @@ int main(int argc, char** argv) {
         uint64_t bypassed_frames = 0;
         auto t_start = std::chrono::steady_clock::now();
 
+        // CFAOI_PROF：主迴圈分段計時（每張一行 [LOOP]；未設時只多 bool 判斷）
+        using lclk = std::chrono::steady_clock;
+        auto lms = [](lclk::time_point a, lclk::time_point b) { return std::chrono::duration<double, std::milli>(b - a).count(); };
+        lclk::time_point lp_end = lclk::now();
         while (rdma_src.next_frame(hdr, payload)) {
             sdwd::BusyGuard frame_busy(frame_since_ms);   // watchdog：單張處理計時
+            const lclk::time_point lp0 = lclk::now();
+            const double lp_wait = lms(lp_end, lp0);
+            lclk::time_point lp_src{}, lp_align{}, lp_snap{}, lp_proc{}, lp_ioi{}, lp_fr{}, lp_edge{}, lp_save{};
             // ① 新的一片（slice0）→ 該台的遺失計數歸零
             // ⚠️ 已知限制（docs/code_review_20260802.md I7）：連續模式 grab 送 totalSlice=1 →
             //    此歸零條件永不成立，一次 CRC 失敗後該 cam 之後每幀都被標 panel_incomplete（誤報方向，保守）。
@@ -2651,6 +2695,7 @@ int main(int argc, char** argv) {
                 src_writer.submit(sn, hdr.width, hdr.height, std::vector<uint8_t>(payload));   // copy：payload 之後還要用
             }
 
+            if (g_prof_on) lp_src = lclk::now();
             // per-cam 對位（LOAD_RECIPE cam_goldens；該台 cam_recipes 的 <M_AlignRoi>）：
             //   新的一片（panelId 換 / slice0）→ 清該台 shift；收到含 ReferY 的 slice 時在 slice 內
             //   (ReferX, ReferY − slice×H) 周圍 SearchW×H 匹配 → OK 則平移該台 cam_zones（本 slice 起生效），
@@ -2721,6 +2766,7 @@ int main(int argc, char** argv) {
                 }
             }
 
+            if (g_prof_on) lp_align = lclk::now();
             // 該台有 per-cam 配方（LOAD_RECIPE cam_recipes）→ 用該台 zones；否則預設 zones
             std::vector<ZoneConfig> z_snapshot;
             {
@@ -2741,6 +2787,7 @@ int main(int argc, char** argv) {
             if (fst.panel != hdr.panelId || (hdr.totalSlice > 1 && hdr.sliceIndex == 0))
                 fst = FloodState{hdr.panelId};
             auto t0 = std::chrono::steady_clock::now();
+            if (g_prof_on) lp_snap = t0;
             InspectionResult res;
             if (fst.tripped) {
                 // 停算：不送 GPU、不存小圖/overlay；仍寫 ResultInfo（DefectCnt=爆點門檻值、pass=false）
@@ -2772,8 +2819,10 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+            if (g_prof_on) lp_proc = lclk::now();
             res.ioi_list = ioi_for_slice(recipe_loaded.load() ? ctrl_srv.ioi_list_for_cam(hdr.camId) : file_ioi,
                                          z_snapshot, (int)hdr.height, hdr.sliceIndex);
+            if (g_prof_on) lp_ioi = lclk::now();
             double proc_ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - t0).count();
             sum_proc_ms += proc_ms;
@@ -2782,6 +2831,7 @@ int main(int argc, char** argv) {
             diag::FlightRecorder::instance().record_frame(scene);
             diag::FlightRecorder::instance().tick_stats(scene.gpu_ms, scene.num_defects,
                                                         scene.queue_depth);
+            if (g_prof_on) lp_fr = lclk::now();
             // 前緣/尾緣健檢（GPU 計時區外）：多 slice → 逐 slice 模式（slice0 前緣/末 slice 尾緣，
             // 37 台 slice0 前緣行號 spread = 啟動 skew 實測）；單幀（totalSlice<=1）→ 全圖模式。
             if (hdr.totalSlice > 1)
@@ -2798,6 +2848,7 @@ int main(int argc, char** argv) {
                         std::to_string(it->second.lost_frames) + " 幀 → panel_incomplete");
                 }
             }
+            if (g_prof_on) lp_edge = lclk::now();
             // 缺陷小圖張數/尺寸依配方 recipe_saving（LOAD_RECIPE 後）；原本 rdma-process 只用 CLI 預設
             // （無上限），配方的 MaxSaveDefectCount 在生產路徑不生效 → 爆量時一張可寫 10000 張小圖。
             SaveOptions frame_save_opt = rdma_save_opt;
@@ -2806,9 +2857,24 @@ int main(int argc, char** argv) {
                 frame_save_opt.save_width  = frame_saving_cfg.save_defect_width;
                 frame_save_opt.save_height = frame_saving_cfg.save_defect_height;
             }
+            // IOI 要存 → 幀 buffer 整塊交給背景 writer（零拷貝；IOI 是 ROI view，寫完交還池子）
+            std::shared_ptr<std::vector<uint8_t>> frame_keep;
+            if (save_async && frame_save_opt.save_patches && !res.ioi_list.empty()) {
+                frame_keep = save_writer.adopt_frame(payload);
+                frame_save_opt.frame_keep = frame_keep;   // nullptr（drop 模式滿了）→ IOI 改 clone 再交
+            }
+            const uint8_t* frame_px = frame_keep ? frame_keep->data() : payload.data();
             std::string panel_dir;
-            ResultSaver::save(res, payload.data(), hdr.width, hdr.height,
+            ResultSaver::save(res, frame_px, hdr.width, hdr.height,
                               args.output, args.ip_name, frame_save_opt, &panel_dir);
+            frame_save_opt.frame_keep.reset();
+            if (frame_keep && overlay_async && (args.overlay_always || res.total_defects() > 0)) {
+                // payload 已交給 save_writer，overlay 要另一塊（只有「有缺陷 + 有 IOI」的幀）
+                payload = queue.take_buffer();
+                payload.assign(frame_keep->begin(), frame_keep->end());
+            }
+            frame_keep.reset();   // 背景工作仍持有 → 寫完才交還
+            if (g_prof_on) lp_save = lclk::now();
             if (overlay_async && (args.overlay_always || res.total_defects() > 0)) {
                 const uint64_t dropped_before = overlay_writer.stats().dropped;
                 if (!overlay_writer.try_submit(ResultSaver::overlay_file(panel_dir, res), payload,
@@ -2822,6 +2888,12 @@ int main(int argc, char** argv) {
                 }
             }
             ++processed;
+            lp_end = lclk::now();
+            if (g_prof_on)
+                printf("[LOOP] %s defects=%d wait=%.2f pre=%.2f align=%.2f snap=%.2f proc=%.2f ioi=%.2f fr=%.2f edge=%.2f save=%.2f ovl=%.2f busy=%.2f\n",
+                       name.c_str(), res.total_defects(), lp_wait, lms(lp0, lp_src), lms(lp_src, lp_align),
+                       lms(lp_align, lp_snap), lms(lp_snap, lp_proc), lms(lp_proc, lp_ioi), lms(lp_ioi, lp_fr),
+                       lms(lp_fr, lp_edge), lms(lp_edge, lp_save), lms(lp_save, lp_end), lms(lp0, lp_end));
             if (processed <= 5 || processed % 20 == 0)
                 printf("[rdma-process] #%d %s defects=%d proc=%.1fms queue=%zu/%zu recv_ok=%llu\n",
                        processed, name.c_str(), res.total_defects(), proc_ms,
@@ -2834,6 +2906,15 @@ int main(int argc, char** argv) {
             printf("[rdma-process] 略過的 CCD 共 %llu 幀未檢測（相機/光源異常，已由 Control 回報上位機）\n",
                    (unsigned long long)bypassed_frames);
         overlay_writer.stop();   // 寫完排隊中的 overlay（buffer 交還 queue 池）再收尾
+        save_writer.stop();      // 寫完排隊中的缺陷小圖 / IOI
+        if (save_async) {
+            const auto sw = save_writer.stats();
+            printf("[rdma-process] 背景存圖：寫出 %llu／失敗 %llu／略過 %llu  IOI 幀 %llu  峰值 %u 檔 %.0f MB"
+                   "  主迴圈等待 %llu 次 累計 %.0f ms 最長 %.0f ms  每檔 avg/max=%.0f/%.0fms（不計入 proc）\n",
+                   (unsigned long long)sw.written, (unsigned long long)sw.failed, (unsigned long long)sw.dropped,
+                   (unsigned long long)sw.frames, sw.peak, sw.peak_mb, (unsigned long long)sw.waits,
+                   sw.wait_ms, sw.wait_max_ms, sw.avg_ms, sw.max_ms);
+        }
         if (flood_trips.load() > 0)
             printf("[rdma-process] 連續爆點停算：觸發 %llu 次（台×片），停算 %llu 幀（DefectCnt=門檻值、判 NG）\n",
                    (unsigned long long)flood_trips.load(), (unsigned long long)flood_skipped.load());
