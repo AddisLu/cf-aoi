@@ -146,6 +146,9 @@ public sealed class AutotuneStripView : Control
                 ctx.DrawRectangle(new SolidColorBrush(((ISolidColorBrush)brush).Color, 0.06), pen, s);
                 var th = i < _th.Count ? $" ・ {AtJson.F2(_th[i].Dark)} / {AtJson.F2(_th[i].Bright)}" : "";
                 var label = $"晶片 {i}{th}{(edited ? " ・ 已修改" : "")}{(flagged ? " ・ " + string.Join("、", c.Flags) : "")}";
+                // 窄晶片：標籤寬度超過框寬就只標編號（避免蓋到隔壁晶片的標籤）
+                var ft = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, 12, brush);
+                if (ft.Width + 12 > s.Width) label = $"{i}{(edited ? "*" : "")}";
                 Text(ctx, label, new Point(Math.Max(s.X, 0) + 6, Math.Max(s.Y, 0) + 4), brush, 12);
                 if (i == _sel)
                     foreach (var h in Handles(s)) ctx.FillRectangle(sel, h);

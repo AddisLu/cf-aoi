@@ -251,7 +251,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
             _timer?.Stop();
             HasResult = true;
             StatusMessage = "這一輪完成。點台號檢查修正，或直接「下一步：套用」。";
-            if (AutoReviewWhenDone) _ = GoReviewAsync();
+            if (AutoReviewWhenDone) _ = Task.Delay(8000).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = GoReviewAsync()));   // 總覽完成畫面留 8 s
             _svc.Log.Info($"自動調整完成：可用 {Ccds.Count(c => c.State == AtState.Ok)}、" +
                           $"要人看 {Ccds.Count(c => c.State is AtState.Retry or AtState.Review)}、略過 {Ccds.Count(c => c.State == AtState.Bypass)}");
         }
