@@ -11,7 +11,9 @@
  *
  * MIL → OpenCV 差距對策：
  *   旋轉：多角度搜尋（angle_range_deg ± step），不用 M_ROTATION
- *   次像素：拋物線擬合（parabolic fit），不用 M_BILINEAR
+ *   次像素：3×3 2D 二次曲面擬合（退化時退回 X/Y 各自拋物線），不用 M_BILINEAR
+ *   旋轉樣板補角：BORDER_REPLICATE（不補黑，避免黑角主導 NCC）
+ *   角度：0° 遲滯（angle_hysteresis）＋相鄰角拋物線細角度、以細角重算 shift
  *   正規化：TM_CCOEFF_NORMED 部分等效 M_NORMALIZED
  *
  * 對位頻率：每片一次（CF_GRAB_START → CHECK_ALIGN），套回後沿用到下次 LOAD_RECIPE。
@@ -47,6 +49,7 @@ struct AlignRoiConfig {
     float   score_threshold = 0.6f;
     float   angle_range_deg = 3.0f;  // ±N 度，可調（recipe 或命令列）
     float   angle_step_deg  = 0.5f;
+    float   angle_hysteresis = 0.011f;  // 旋轉樣板分數須比 0° 高出此值才採用（防純半像素平移誤選 ±step 角）
 };
 
 struct AlignResult {

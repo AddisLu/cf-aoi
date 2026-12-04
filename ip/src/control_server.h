@@ -16,9 +16,12 @@
  *   GET_STATUS               → 回 status_provider() 的 JSON（各模式自填：queue/recv/edge/zones…）
  *   LOAD_RECIPE              params{recipe, recipe_xml(跨機優先), panel_id,
  *                                   recipe_saving{…}, share_flags{…}, golden_png_base64?,
- *                                   bypass_cams?[camId…], cam_recipes?{"camId":"<xml>",…}}
+ *                                   bypass_cams?[camId…], cam_recipes?{"camId":"<xml>",…},
+ *                                   cam_goldens?{"camId":"<PNG base64>",…}}
  *                            → 解析存圖/旗標/對位設定 + 呼叫 load_recipe handler（三域守門）
  *                            cam_recipes：每台 CCD 各自配方（僅 rdma-process 套用）；沒帶 = 全部用 recipe_xml
+ *                            cam_goldens?{"camId":"<PNG base64>",…}：每台對位 golden（配該台 cam_recipes 的
+ *                            <M_AlignRoi>；僅 rdma-process 在收到含 ReferY 的 slice 時自行對位，見 main.cpp）
  *
  * ── 影像注入（**僅 offline-tcp**；rdma 模式由 set_image_ingest_enabled(false) 誠實 ERR 擋掉）──
  *   SEND_IMAGE_STREAM_BEGIN  → 重置 frame_seq，回 OK
@@ -148,6 +151,27 @@ public:
         return cam_ioi_.size();
     }
 
+    // per-cam 對位（LOAD_RECIPE cam_goldens + 該台 cam_recipes 的 <M_AlignRoi>）。
+    // 只收 AlignEnable=true 且有 golden 的台；沒帶 cam_goldens = 空表（行為不變）。
+    // LOAD_RECIPE OK 才換上（失敗保留舊表，與 per-cam zones/IOI 一致）。golden 為 cv::Mat 共享 header（唯讀）。
+    bool cam_align_config(int cam_id, AlignRoiConfig& out) const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        auto it = cam_align_.find(cam_id);
+        if (it == cam_align_.end()) return false;
+        out = it->second;
+        return true;
+    }
+    std::set<int> cam_align_cams() const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        std::set<int> s;
+        for (const auto& kv : cam_align_) s.insert(kv.first);
+        return s;
+    }
+    size_t cam_align_count() const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        return cam_align_.size();
+    }
+
     // SEND_IMAGE_FOR_REVIEW 的 debug 旗標：true → 該次存全部 patch（調參需要看小圖）；
     // false（預設）→ 只存結果+overlay 加速。由主處理迴圈讀取決定 SaveOptions。
     bool review_save_patches() const { return review_save_patches_.load(); }
@@ -190,6 +214,7 @@ private:
     std::set<int>      bypass_cams_;   // 略過的 CCD（camId）；每次 LOAD_RECIPE 覆寫（沒帶 = 清空）
     std::map<int, std::string>          pending_cam_xml_;  // 本次 LOAD_RECIPE 的 cam_recipes（給 handler 讀）
     std::map<int, std::vector<IoiRect>> cam_ioi_;          // per-cam IOI；LOAD_RECIPE OK 才覆寫（沒帶 = 清空）
+    std::map<int, AlignRoiConfig>       cam_align_;        // per-cam 對位（cam_goldens）；LOAD_RECIPE OK 才覆寫（沒帶 = 清空）
     AlignRoiConfig     align_roi_cfg_;
 
     // 結果回傳 rendezvous（key = panel_id；offline review 為循序單一請求）

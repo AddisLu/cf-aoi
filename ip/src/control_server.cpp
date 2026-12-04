@@ -301,6 +301,36 @@ bool cs_tag_int(const std::string& xml, const std::string& tag, int& v) {
     try { v = std::stoi(s); return true; } catch (...) { return false; }
 }
 
+// 從 RecipeInfo.xml 的 <M_AlignRoi> 取 AlignEnable/ReferX/ReferY/SearchWidth/SearchHeight
+// （全片 recipe_xml 與 per-cam cam_recipes 共用；golden 由呼叫端另外填）。
+AlignRoiConfig cs_parse_align_roi(const std::string& xml) {
+    AlignRoiConfig a;
+    a.align_enable = false;
+    if (xml.empty()) return a;
+    size_t ar_s = xml.find("<M_AlignRoi>");
+    size_t ar_e = xml.find("</M_AlignRoi>");
+    if (ar_s == std::string::npos || ar_e == std::string::npos) return a;
+    std::string ar = xml.substr(ar_s, ar_e - ar_s + 13);
+    std::string val;
+    if (cs_extract_tag(ar, "AlignEnable", val))
+        a.align_enable = (val == "true" || val == "True" || val == "1");
+    int iv;
+    if (cs_tag_int(ar, "ReferX", iv))       a.refer_x       = iv;
+    if (cs_tag_int(ar, "ReferY", iv))       a.refer_y       = iv;
+    if (cs_tag_int(ar, "SearchWidth", iv))  a.search_width  = iv;
+    if (cs_tag_int(ar, "SearchHeight", iv)) a.search_height = iv;
+    return a;
+}
+
+// golden PNG base64 → 8-bit 灰階 Mat（解碼失敗回空 Mat）。
+cv::Mat cs_decode_golden(const std::string& b64) {
+    if (b64.empty()) return cv::Mat();
+    auto bytes = base64_decode(b64);
+    if (bytes.empty()) return cv::Mat();
+    std::vector<uint8_t> buf(bytes.begin(), bytes.end());
+    try { return cv::imdecode(buf, cv::IMREAD_GRAYSCALE); } catch (...) { return cv::Mat(); }
+}
+
 // 讀整個檔案為 bytes。
 std::vector<uint8_t> read_file_bytes(const fs::path& p) {
     std::ifstream f(p, std::ios::binary);
@@ -432,6 +462,7 @@ void ControlServer::handle_client(int fd) {
             // 沒帶 / null / {} = 清空 per-cam 表（全部台用 recipe_xml，行為與舊版相同）。
             std::map<int, std::string> cam_xml;
             std::map<int, std::vector<IoiRect>> cam_ioi;
+            std::map<int, AlignRoiConfig> cam_align;     // per-cam 對位（cam_goldens）；handler OK 才換上
             {
                 std::string cam_err;
                 if (params.contains("cam_recipes") && !params["cam_recipes"].is_null()) {
@@ -460,6 +491,65 @@ void ControlServer::handle_client(int fd) {
                             cam_ioi[cam] = ZoneConfigAdapter::parse_ioi_list(cam_xml[cam]);
                         }
                     }
+                }
+                // per-cam 對位（選填）：cam_goldens = {"5":"<PNG base64>", …}（key = camId 字串）。
+                // 每台對位 = 該台 cam_recipes xml 的 <M_AlignRoi> + 該台 golden。
+                // 格式錯 / 解碼失敗 → 整筆 ERR（寫明哪一台）；AlignEnable=true 但無 golden → 該台停用 + 警告。
+                std::map<int, cv::Mat> cam_gold;
+                if (cam_err.empty() && params.contains("cam_goldens") && !params["cam_goldens"].is_null()) {
+                    const json& cg = params["cam_goldens"];
+                    if (!cg.is_object()) {
+                        cam_err = "cam_goldens 必須是 JSON 物件 {\"camId\":\"<PNG base64>\",…}";
+                    } else {
+                        for (auto it = cg.begin(); it != cg.end(); ++it) {
+                            const std::string key = it.key();
+                            int cam = -1;
+                            size_t used = 0;
+                            try { cam = std::stoi(key, &used); } catch (...) { used = 0; }
+                            if (used == 0 || used != key.size() || cam < 0) {
+                                cam_err = "cam_goldens key '" + key + "' 不是 camId（非負整數）";
+                                break;
+                            }
+                            char ipn[16];
+                            std::snprintf(ipn, sizeof(ipn), "IP%02d", cam);
+                            if (cam_gold.count(cam)) {
+                                cam_err = "cam_goldens camId " + std::to_string(cam) + "（" + ipn + "）重複（key '" + key + "'）";
+                                break;
+                            }
+                            if (!it.value().is_string() || it.value().get<std::string>().empty()) {
+                                cam_err = "cam_goldens camId " + std::to_string(cam) + "（" + ipn + "）的 PNG base64 為空或非字串";
+                                break;
+                            }
+                            cv::Mat g = cs_decode_golden(it.value().get<std::string>());
+                            if (g.empty()) {
+                                cam_err = "cam_goldens camId " + std::to_string(cam) + "（" + ipn + "）PNG 解碼失敗";
+                                break;
+                            }
+                            cam_gold[cam] = g;
+                        }
+                    }
+                }
+                if (cam_err.empty()) {
+                    for (const auto& kv : cam_xml) {
+                        AlignRoiConfig a = cs_parse_align_roi(kv.second);
+                        if (!a.align_enable) continue;            // 該台沒開對位 → 不建表（行為同無 per-cam 對位）
+                        char ipn[16];
+                        std::snprintf(ipn, sizeof(ipn), "IP%02d", kv.first);
+                        auto git = cam_gold.find(kv.first);
+                        if (git == cam_gold.end()) {
+                            std::cerr << "[AlignRoi] " << ipn << " AlignEnable=true 但 cam_goldens 沒帶該台 golden，該台對位停用\n";
+                            continue;
+                        }
+                        a.golden = git->second;
+                        std::cout << "[AlignRoi] " << ipn << " golden " << a.golden.cols << "×" << a.golden.rows
+                                  << " Refer=(" << a.refer_x << "," << a.refer_y << ") Search="
+                                  << a.search_width << "×" << a.search_height << "\n";
+                        cam_align[kv.first] = a;
+                    }
+                    for (const auto& kv : cam_gold)
+                        if (!cam_xml.count(kv.first))
+                            std::cerr << "[AlignRoi] cam_goldens camId " << kv.first
+                                      << " 沒有對應的 cam_recipes → 忽略\n";
                 }
                 if (!cam_err.empty()) {
                     FR_RECORD_INCIDENT("recipe_load", cam_err);
@@ -504,24 +594,8 @@ void ControlServer::handle_client(int fd) {
                 }
                 // 解析 AlignRoi（每次 LOAD_RECIPE 覆蓋，對位 aligned_* 由 SET_ALIGN 套回）
                 {
-                    AlignRoiConfig new_align;
-                    new_align.align_enable = false;
-                    // 從 recipe_xml 的 <M_AlignRoi> 區塊取座標
-                    if (!recipe_xml.empty()) {
-                        size_t ar_s = recipe_xml.find("<M_AlignRoi>");
-                        size_t ar_e = recipe_xml.find("</M_AlignRoi>");
-                        if (ar_s != std::string::npos && ar_e != std::string::npos) {
-                            std::string ar = recipe_xml.substr(ar_s, ar_e - ar_s + 13);
-                            std::string val;
-                            if (cs_extract_tag(ar, "AlignEnable", val))
-                                new_align.align_enable = (val == "true" || val == "True" || val == "1");
-                            int iv;
-                            if (cs_tag_int(ar, "ReferX", iv))       new_align.refer_x       = iv;
-                            if (cs_tag_int(ar, "ReferY", iv))       new_align.refer_y       = iv;
-                            if (cs_tag_int(ar, "SearchWidth", iv))  new_align.search_width  = iv;
-                            if (cs_tag_int(ar, "SearchHeight", iv)) new_align.search_height = iv;
-                        }
-                    }
+                    // 從 recipe_xml 的 <M_AlignRoi> 區塊取座標（與 per-cam 共用 cs_parse_align_roi）
+                    AlignRoiConfig new_align = cs_parse_align_roi(recipe_xml);
                     // 解碼 golden PNG（network-clean：Control 傳 base64，IP 在記憶體持有）
                     if (new_align.align_enable) {
                         std::string b64 = params.value("golden_png_base64", "");
@@ -553,8 +627,11 @@ void ControlServer::handle_client(int fd) {
                 std::lock_guard<std::mutex> slk(saving_cfg_mtx_);
                 pending_cam_xml_.clear();                        // 只在 handler 呼叫期間有效
                 if (ok) cam_ioi_ = std::move(cam_ioi);           // 失敗保留舊 per-cam IOI（與 zones 一致）
+                if (ok) cam_align_ = std::move(cam_align);       // per-cam 對位同上（沒帶 cam_goldens = 清空）
             }
             if (ok && !cam_xml.empty()) resp["cam_recipes"] = cam_xml.size();   // 沒帶 → 回應格式不變
+            if (ok && params.contains("cam_goldens") && !params["cam_goldens"].is_null())
+                resp["cam_align"] = cam_align_count();                          // 實際啟用對位的台數
             resp["status"] = ok ? "OK" : "ERR";
             if (!ok) resp["error"] = err.empty() ? "no load_recipe handler" : err;
             reply(fd, resp);

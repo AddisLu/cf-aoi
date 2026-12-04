@@ -2047,6 +2047,17 @@ int main(int argc, char** argv) {
         // per-cam 配方（LOAD_RECIPE cam_recipes）：camId → 該台 zones；沒有的台用預設 zones。
         // 每次 LOAD_RECIPE 整表覆寫（沒帶 = 清空）；zones_mtx 保護。
         std::map<int, std::vector<ZoneConfig>> cam_zones;
+        // per-cam 對位（LOAD_RECIPE cam_goldens）：每台每片最近一次結果（GET_STATUS 用）；zones_mtx 保護。
+        // 只有 ctrl_srv 有該台對位設定的台才會出現在表內 → 沒帶 cam_goldens 時恆空。
+        struct CamAlignState {
+            uint32_t panel = 0;          // 本片 panelId
+            bool attempted = false;      // 本片已在 Mark slice 試過（成功/失敗都算，每片只算一次）
+            bool ok = false;
+            int slice = -1;              // 跑對位的 slice
+            double shift_x = 0.0, shift_y = 0.0, score = 0.0, angle_deg = 0.0;
+            std::string error;
+        };
+        std::map<int, CamAlignState> cam_align_state;
         std::atomic<bool> recipe_loaded{false};  // 首次 LOAD_RECIPE 後改用 server 的 saving/ioi 設定
         ControlServer ctrl_srv(args.control_port, queue);
         ctrl_srv.set_image_ingest_enabled(false);
@@ -2113,9 +2124,11 @@ int main(int argc, char** argv) {
                 }
             });
         ctrl_srv.set_set_align_handler([&](double shift_x, double shift_y) {
+            const std::set<int> self_align = ctrl_srv.cam_align_cams();   // 先取（不在 zones_mtx 內拿另一把鎖）
             std::lock_guard<std::mutex> lk(zones_mtx);
             apply_align_shift(zones, shift_x, shift_y);  // F1：全幅 zone 跳過，不塌成 1px
-            for (auto& kv : cam_zones) apply_align_shift(kv.second, shift_x, shift_y);   // per-cam 同步套回
+            for (auto& kv : cam_zones)                   // per-cam 同步套回；有自己對位（cam_goldens）的台不覆寫
+                if (!self_align.count(kv.first)) apply_align_shift(kv.second, shift_x, shift_y);
         });
         ctrl_srv.set_status_provider([&]() -> std::string {
             json s;
@@ -2139,6 +2152,24 @@ int main(int argc, char** argv) {
             std::lock_guard<std::mutex> lk(zones_mtx);
             s["zones"] = zones.size();
             s["cam_recipes"] = cam_zones.size();   // per-cam 配方台數（0 = 全部用預設配方）
+            if (!cam_align_state.empty()) {        // per-cam 對位最近一次結果（沒帶 cam_goldens → 不出此欄）
+                json ca = json::object();
+                for (const auto& kv : cam_align_state) {
+                    const auto& st = kv.second;
+                    json o;
+                    o["panel"]     = st.panel;
+                    o["attempted"] = st.attempted;
+                    o["ok"]        = st.ok;
+                    o["slice"]     = st.slice;
+                    o["shift_x"]   = st.shift_x;
+                    o["shift_y"]   = st.shift_y;
+                    o["score"]     = st.score;
+                    o["angle_deg"] = st.angle_deg;
+                    if (!st.error.empty()) o["error"] = st.error;
+                    ca[std::to_string(kv.first)] = o;
+                }
+                s["cam_align"] = ca;
+            }
             return s.dump();
         });
         if (!ctrl_srv.start()) return 3;
@@ -2252,6 +2283,76 @@ int main(int argc, char** argv) {
                               (unsigned)hdr.totalSlice, (unsigned long long)hdr.frameSeq,
                               (unsigned)hdr.width, (unsigned)hdr.height);
                 src_writer.submit(sn, hdr.width, hdr.height, std::vector<uint8_t>(payload));   // copy：payload 之後還要用
+            }
+
+            // per-cam 對位（LOAD_RECIPE cam_goldens；該台 cam_recipes 的 <M_AlignRoi>）：
+            //   新的一片（panelId 換 / slice0）→ 清該台 shift；收到含 ReferY 的 slice 時在 slice 內
+            //   (ReferX, ReferY − slice×H) 周圍 SearchW×H 匹配 → OK 則平移該台 cam_zones（本 slice 起生效），
+            //   失敗/分數低 → 不平移、記錄（GET_STATUS cam_align + incident）。沒帶 cam_goldens → 整段不執行。
+            {
+                AlignRoiConfig acfg;
+                const int cam = (int)hdr.camId;
+                if (ctrl_srv.cam_align_config(cam, acfg)) {
+                    auto clear_shift = [](std::vector<ZoneConfig>& zs) {
+                        for (auto& z : zs)
+                            z.aligned_start_x = z.aligned_start_y = z.aligned_end_x = z.aligned_end_y = -1;
+                    };
+                    const int H = (int)hdr.height;
+                    const int mark_slice = (acfg.refer_y >= 0 && H > 0) ? acfg.refer_y / H : -1;
+                    bool run_now = false;
+                    {
+                        std::lock_guard<std::mutex> lk(zones_mtx);
+                        CamAlignState& st = cam_align_state[cam];
+                        if (st.panel != hdr.panelId || (hdr.totalSlice > 1 && hdr.sliceIndex == 0)) {
+                            st = CamAlignState{};
+                            st.panel = hdr.panelId;
+                            auto cit = cam_zones.find(cam);
+                            if (cit != cam_zones.end()) clear_shift(cit->second);
+                        }
+                        run_now = !st.attempted && (int)hdr.sliceIndex == mark_slice;
+                    }
+                    if (run_now) {
+                        // 搜尋窗中心 = Refer（不變式 F2）：超出本張的部分以 BORDER_REPLICATE 補，維持 SearchW×H
+                        const int sw = acfg.search_width, sh = acfg.search_height;
+                        const int cx = acfg.refer_x, cy = acfg.refer_y - (int)hdr.sliceIndex * H;
+                        const cv::Rect want(cx - sw / 2, cy - sh / 2, sw, sh);
+                        const cv::Rect in = want & cv::Rect(0, 0, gray.cols, gray.rows);
+                        AlignResult ar;
+                        if (sw <= 0 || sh <= 0 || in.area() <= 0) {
+                            ar.error_msg = "align_failed: search window outside slice";
+                        } else {
+                            cv::Mat win;
+                            cv::copyMakeBorder(gray(in), win,
+                                               in.y - want.y, want.br().y - in.br().y,
+                                               in.x - want.x, want.br().x - in.br().x,
+                                               cv::BORDER_REPLICATE);
+                            ar = run_align(win, acfg);
+                        }
+                        std::lock_guard<std::mutex> lk(zones_mtx);
+                        CamAlignState& st = cam_align_state[cam];
+                        st.attempted = true;
+                        st.ok        = ar.ok;
+                        st.slice     = (int)hdr.sliceIndex;
+                        st.score     = ar.score;
+                        st.angle_deg = ar.angle_deg;
+                        st.shift_x   = ar.ok ? ar.shift_x : 0.0;
+                        st.shift_y   = ar.ok ? ar.shift_y : 0.0;
+                        st.error     = ar.error_msg;
+                        if (ar.ok) {
+                            auto cit = cam_zones.find(cam);
+                            if (cit != cam_zones.end()) apply_align_shift(cit->second, ar.shift_x, ar.shift_y);
+                            printf("[cam-align] CCD%02d panel=%u slice=%u shift=(%.2f,%.2f) score=%.3f angle=%.1f°\n",
+                                   cam, (unsigned)hdr.panelId, (unsigned)hdr.sliceIndex,
+                                   ar.shift_x, ar.shift_y, ar.score, ar.angle_deg);
+                        } else {
+                            const std::string msg = "CCD" + std::to_string(cam) + " panel=" +
+                                std::to_string(hdr.panelId) + " slice=" + std::to_string(hdr.sliceIndex) +
+                                " → 不平移：" + ar.error_msg;
+                            fprintf(stderr, "[cam-align] ⚠ %s\n", msg.c_str());
+                            FR_RECORD_INCIDENT("cam_align_fail", msg);
+                        }
+                    }
+                }
             }
 
             // 該台有 per-cam 配方（LOAD_RECIPE cam_recipes）→ 用該台 zones；否則預設 zones

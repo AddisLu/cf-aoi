@@ -140,6 +140,7 @@ RDMA N-slot 接收 → seq 連續性檢查 + 二次 CRC 驗證統計（`CFAOI_RD
 - `share_flags.save_source_image` → 原始 payload 非同步落盤（`source_image_writer.h`，不變式 19）
 - `overlay_on_defect_only`（生產預設）→ 0 缺陷不寫 overlay（8160×5000 PNG 實測 ~410ms/幀）
 - 每台 CCD 各自配方：LOAD_RECIPE `cam_recipes`（見不變式 25）→ 每幀依 `hdr.camId` 取該台 zones/IOI
+- 每台 CCD 各自對位：LOAD_RECIPE `cam_goldens`（見不變式 25）→ 該台收到含 ReferY 的 slice 時 IP 自行匹配、平移該台 zones
 - 串流中 8200 可用：LOAD_RECIPE（`zones_mtx` 換配方）/ SET_ALIGN / GET_STATUS / DefectSort 查詢；
   影像注入命令（SEND_IMAGE_* / REVIEW_LOCAL_IMAGE）誠實 ERR 擋掉（來源是 RDMA）
 - 含收圖遺失對帳（`frame_loss` → ResultInfo.json `panel_incomplete`）與逐 slice edge_check
@@ -491,6 +492,34 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
       預設 zones 與 per-cam zones/IOI 全保留舊值（saving/預設 IOI/bypass 等仍有既有 I6 撕裂限制）。
       成功時 OK 回應帶 `cam_recipes: N`。
     - **僅 rdma-process 套用**：每幀 `zones_mtx` 下依 `hdr.camId` 取 `cam_zones`（無則預設 zones），
-      IOI 用 `ControlServer::ioi_list_for_cam()`；SET_ALIGN 同步套到每台；GET_STATUS 帶 `cam_recipes` 台數；
+      IOI 用 `ControlServer::ioi_list_for_cam()`；SET_ALIGN 同步套到每台（有 cam_goldens 自行對位的台除外）；GET_STATUS 帶 `cam_recipes` 台數；
       log 與 `record_recipe` label 印「per-cam 配方 N 台」。offline-tcp 收到只印警告、全部用 `recipe_xml`。
     - handler 簽名不變：handler 內以 `ControlServer::cam_recipe_xmls()` 讀**本次**的每台 xml（只在呼叫期間有效）。
+    - **per-cam 對位（`cam_goldens`，2026-12-04）**：選填 `cam_goldens = {"<camId>": "<Mark 樣板 PNG 的 base64>", …}`
+      （key 同 cam_recipes；PNG 以 `IMREAD_GRAYSCALE` 解碼）。每台對位設定 = **該台 cam_recipes xml 的 `<M_AlignRoi>`**
+      （AlignEnable / ReferX / ReferY / SearchWidth / SearchHeight；ReferY 為**整條拼接座標** = slice×張高 + slice 內 y）
+      ＋該台 golden。語意：
+      - **沒帶 / null = 清空 per-cam 對位表 → 行為完全不變**（主迴圈整段不執行、GET_STATUS 不出 `cam_align` 欄、
+        SET_ALIGN 照舊套全部台）。每次 LOAD_RECIPE 整表重設，LOAD_RECIPE OK 才換上（失敗保留舊表）。
+      - **格式錯**（非物件、key 非整數、重複、值空/非字串）**或 PNG 解碼失敗 → 整筆 ERR**，訊息寫明 `camId N（IPnn）`，不動任何設定。
+      - 該台 AlignEnable=true 但 cam_goldens 沒帶該台 → **該台對位停用 + stderr 警告**（不整筆失敗，比照全片）；
+        cam_goldens 有、但沒有對應 cam_recipes 的台 → 警告後忽略。成功且有帶 cam_goldens 時 OK 回應帶 `cam_align: 啟用台數`。
+      - **何時算 / 怎麼套（僅 rdma-process，`main.cpp` 主迴圈、z_snapshot 之前）**：
+        新的一片（該台 panelId 換，或 totalSlice>1 且 slice0）→ 清該台 cam_zones 的 `aligned_*`（-1）；
+        `sliceIndex == ReferY / 張高` 的那張 → 以 slice 內 (ReferX, ReferY − slice×H) 為中心裁 SearchW×H
+        （超出本張以 `BORDER_REPLICATE` 補，維持窗中心 = Refer，不變式 F2）→ `run_align` →
+        OK 則 `apply_align_shift(cam_zones[cam])`，**本 slice 起**（含本張）用平移後 zones；
+        score 不足 / 窗在張外 → 不平移、stderr + `cam_align_fail` incident。每片每台只算一次。
+      - **限制**：Mark slice 之前的 slice 用未平移 zones；Mark 跨 slice 接縫時窗會補邊 → 分數偏低可能失敗；
+        片中 LOAD_RECIPE 換表後本片剩餘 slice 不平移；全片 SET_ALIGN **不覆寫**有自己對位的台。
+        CHECK_ALIGN（Control 預裁 ROI）維持全片語意，與 per-cam 無關。
+      - GET_STATUS `cam_align = {"<camId>": {panel, attempted, ok, slice, shift_x, shift_y, score, angle_deg, error?}}`。
+      - **成本**：每台每片一次 CPU `run_align`（600×600 窗、192 樣板、13 角）在 RDMA 主迴圈同步執行，
+        37 台 × 數十 ms 需上機量測是否吃進節拍。
+    - **align_engine 精度修正（2026-12-04）**：旋轉樣板補角改 `BORDER_REPLICATE`（舊補 0 → 亮背景黑角主導 NCC，
+      真轉 0.5° 常選回 0°）；次像素改 **3×3 2D 二次曲面最小平方擬合**（含 xy 交叉項，斜向脊狀峰），
+      退化/非極大/偏移 >1px 退回 X/Y 各自拋物線。補角修好後 ±0.5° 樣板會與「純半像素平移」競爭
+      （旋轉 ≈ 長水平邊的 y 向模糊，誤選帶 ~0.43px 偏差）→ 加 **0° 角度遲滯**（`AlignRoiConfig.angle_hysteresis`
+      預設 0.011：旋轉樣板分數須比 0° 高出此值才採用；T550 IP24 模擬純平移分數差 ≤0.0087、真轉 0.5° ≥0.0148）
+      ＋**細角度**（最佳角與相鄰角分數拋物線內插，凹且 |偏移|∈[0.35,1] step 時以細角重算 shift/score/angle；下限 0.35 防真角在格點上時被半像素不對稱推離，spark-03 Stage1B −1° 案曾偏 0.137°）。
+      ⚠️ 門檻 0.011 由單一 Mark 模擬挑出，換 Mark / 換 angle_step 須重驗；`angle_deg` 現可為非格點值。
