@@ -27,7 +27,7 @@ namespace CfAoiControl.Controllers;
 ///   - CF_GRAB_START|{timeoutMs}                （範例 40000）
 ///   - CF_CHECK_ALIGN                            → OK|{camStatus}|{shiftX}|{shiftY}
 ///   - CF_SET_ALIGN|{result}|{shiftX}|{shiftY}
-///   - CF_GET_RESULT                             → OK|{IP0_ResultInfo.xml,IP1_...}|{900,50,...}
+///   - CF_GET_RESULT                             → OK|{IP0_ResultInfo.xml,IP1_...}|{900,50,...}|{未檢 CCD，例 CCD05,CCD12}
 ///     （回各 IP 的 ResultInfo.xml 路徑 + 缺陷數，逗號分隔，**非 JSON**）
 /// 內部把命令轉成對 IP 的 JSON 呼叫（透過 callbacks，ViewModel 不直接碰 TCP）。
 /// 不變式：上位機命令名稱/格式不可更改；連線失敗不阻塞啟動。
@@ -42,7 +42,8 @@ public sealed class UpstreamServer : IDisposable
     public const string CF_GET_RESULT   = "CF_GET_RESULT";
     public const string CF_STOP         = "CF_STOP";
 
-    public sealed record GetResultPayload(string FilePaths, string DefectCounts);
+    // NotInspected：略過（不檢）的 CCD，逗號分隔（例 "CCD05,CCD12"）→ 回應第 3 參數；上位機據此決定放行 / 停線。
+    public sealed record GetResultPayload(string FilePaths, string DefectCounts, string NotInspected = "");
 
     // CHECK_ALIGN 回應：ok=false 代表對位失敗（score 過低），由上位機決策（釘點 3）
     public sealed record CheckAlignPayload(bool Ok, double ShiftX, double ShiftY, string Error = "");
@@ -232,7 +233,7 @@ public sealed class UpstreamServer : IDisposable
             case CF_GET_RESULT:
             {
                 var r = OnGetResult is null ? new GetResultPayload("", "0") : await OnGetResult();
-                return new Reply(true, r.FilePaths, r.DefectCounts);
+                return new Reply(true, r.FilePaths, r.DefectCounts, r.NotInspected);
             }
             case CF_STOP:
             {

@@ -35,7 +35,10 @@ public static class UpstreamWiring
                 var xml = svc.Recipes.ToXmlString(svc.RecipeStore.Recipe);
                 // #16/#32 + 存圖設定：per-recipe RecipeSaving 經 recipe_saving 一併送 IP
                 var saving = svc.RecipeStore.RecipeSaving.BuildRecipeSavingJson();
-                var resp = await svc.Connection.Ip.LoadRecipeAsync(recipe, panelId, xml, recipeSaving: saving);
+                var resp = await svc.Connection.Ip.LoadRecipeAsync(recipe, panelId, xml, recipeSaving: saving,
+                                                                   bypassCams: svc.Config.Grab.BypassCcds);
+                if (svc.Config.Grab.BypassCcds.Count > 0)
+                    svc.Log.Warn($"CF_LOAD_RECIPE：略過的 CCD（不檢，CF_GET_RESULT 第 3 參數回報上位機）：{NotInspected(svc)}");
                 var ipOk = resp?["status"]?.GetValue<string>() == "OK";
                 if (!ipOk)
                 {
@@ -129,18 +132,22 @@ public static class UpstreamWiring
                 var resp = await svc.Connection.Ip.ListDefectFoldersAsync("");
                 var folders = resp?["folders"]?.AsArray();
                 if (folders is null || folders.Count == 0)
-                    return new UpstreamServer.GetResultPayload("", "0");
+                    return new UpstreamServer.GetResultPayload("", "0", NotInspected(svc));
                 var paths  = string.Join(",", folders.Select(f => f?["folder_name"]?.GetValue<string>() ?? ""));
                 var counts = string.Join(",", folders.Select(f =>
                 {
                     try { return (f?["defect_count"]?.GetValue<int>() ?? 0).ToString(); } catch { return "0"; }
                 }));
-                return new UpstreamServer.GetResultPayload(paths, counts);
+                return new UpstreamServer.GetResultPayload(paths, counts, NotInspected(svc));
             }
-            catch { return new UpstreamServer.GetResultPayload("", "0"); }
+            catch { return new UpstreamServer.GetResultPayload("", "0", NotInspected(svc)); }
         };
 
         // OnCheckAlign / OnSetAlign：對位仍不綁 → UpstreamServer 回誠實失敗（決策 A，待 #1/Step4）。
         // OnGrabStart / OnStop 已於上方接真 GrabClient（2026-07-21 觸發鏈）；Grab 離線時自然 ERR。
     }
+
+    // 未檢 CCD 清單（CF_GET_RESULT 第 3 參數）：例 "CCD05,CCD12"；沒有略過 = ""。
+    private static string NotInspected(AppServices svc) =>
+        string.Join(",", svc.Config.Grab.BypassCcds.Distinct().OrderBy(n => n).Select(n => $"CCD{n:00}"));
 }

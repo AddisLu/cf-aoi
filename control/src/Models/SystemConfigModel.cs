@@ -28,6 +28,11 @@ public sealed class GrabConfig
     // 每片每台張數（CF_GRAB_START → Grab GRAB_START params.frames_per_panel）。
     // 0 = 連續取像（legacy）；生產應設 N = ⌈(前緣裕度+玻璃長+尾緣裕度)/每張行程⌉（觸發設計 plan）。
     public int FramesPerPanel { get; set; } = 0;
+
+    // 略過的 CCD 編號（= camId；相機 / 光源異常時由人員或自動調參判定 BYPASS 後設定）。
+    // 2026-12-04 Addis 決定：略過的 CCD「不檢並回報上位」→ LOAD_RECIPE 帶 bypass_cams 給 IP（照收不檢），
+    // CF_GET_RESULT 第 3 參數回報未檢清單（例 "CCD05,CCD12"）。空 = 全部照常檢測。
+    public List<int> BypassCcds { get; set; } = new();
 }
 
 // 節點代理（商業化階段 2；tools/node_agent/cfaoi_agent.py，port 8300）：Control 遠端查狀態/重啟/看 log/

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -72,7 +74,8 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
                                            JsonObject? recipeSaving = null,
                                            JsonObject? shareFlags = null,
                                            string? goldenPngBase64 = null,
-                                           CancellationToken ct = default)
+                                           CancellationToken ct = default,
+                                           IEnumerable<int>? bypassCams = null)
     {
         var prms = new JsonObject
         {
@@ -86,6 +89,10 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
             prms["share_flags"] = shareFlags;
         if (goldenPngBase64 is not null)
             prms["golden_png_base64"] = goldenPngBase64;
+        // 略過的 CCD（照收不檢）。IP 每次 LOAD_RECIPE 以此為準，沒帶 = 全部照常檢測。
+        var bp = new JsonArray();
+        foreach (var c in bypassCams ?? Enumerable.Empty<int>()) bp.Add(c);
+        prms["bypass_cams"] = bp;
         return SendCommandAsync("LOAD_RECIPE", prms, ct);
     }
 
