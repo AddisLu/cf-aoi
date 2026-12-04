@@ -18,7 +18,11 @@
 //   cfaoi_grab --rdma-dest 192.168.3.1:18515 [options]
 //
 // 選項：
-//   --rdma-dest   IP:PORT    Spark IP 端的 RDMA server（必填）
+//   --rdma-dest   IP:PORT    Spark IP 端的 RDMA server（必填；--rdma-dest-map 有 "default" 時可省略）
+//   --rdma-dest-map PATH     選填：每台相機各自的 RDMA 目的地 JSON（格式見 rdma_dest_map.h）。
+//                            每個不同目的地一條連線（一個 RdmaSender + 自己的 send 鎖與 seq）；
+//                            ARM 時「本次開啟的相機用到的目的地」全部連上才算成功。不給 = 全部走 --rdma-dest。
+//   --print-rdma-routes      印出 cam_id→目的地路由表後直接結束（不開相機、不連 RDMA；查設定用）
 //   --cam-count   N|ALL      啟用相機台數（預設 1；ALL = 列舉到的全部）
 //   --frames-per-panel N     每片每台張數（預設 0 = 連續；GRAB_START params 可覆蓋）
 //   --cam-id      N          單台模式 cam_id（預設 0；多台依列舉順序 0..N-1）
@@ -58,6 +62,7 @@
 #include "cam_manager.h"
 #include "control_server.h"
 #include "rdma_sender.h"
+#include "rdma_dest_map.h"
 #include "../../shared/FrameHeader.h"
 
 #include <sched.h>
@@ -71,6 +76,8 @@
 #include <cerrno>
 #include <cstring>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -230,6 +237,8 @@ static bool apply_cpu_affinity(const std::string& spec) {
 int main(int argc, char** argv) {
     // ---- 解析 CLI ----
     std::string rdma_dest;
+    std::string rdma_map_path;                 // 空 = 不分流（全部走 --rdma-dest，舊行為）
+    bool        print_routes = false;
     int         cam_count   = 1;       // 1 = 單台（legacy）；0 = ALL；N = 前 N 台
     int         cli_frames  = 0;       // 每片每台張數預設（0 = 連續；GRAB_START 可覆蓋）
     uint16_t    cam_id      = 0;       // 單台模式使用；多台依列舉順序派 0..N-1
@@ -252,6 +261,8 @@ int main(int argc, char** argv) {
             return (i + 1 < argc) ? argv[++i] : "";
         };
         if      (a == "--rdma-dest")   rdma_dest    = next();
+        else if (a == "--rdma-dest-map") rdma_map_path = next();
+        else if (a == "--print-rdma-routes") print_routes = true;
         else if (a == "--cam-count")   { std::string v = next();
                                          cam_count = (v == "ALL" || v == "all") ? 0 : atoi(v.c_str()); }
         else if (a == "--frames-per-panel") cli_frames = atoi(next());
@@ -272,6 +283,22 @@ int main(int argc, char** argv) {
         else { fprintf(stderr, "未知參數：%s\n", a.c_str()); return 1; }
     }
 
+    // ---- 每台 RDMA 目的地（--rdma-dest-map）；格式錯 = 啟動中止（不可默默全送預設）----
+    RdmaDestMap dest_map;
+    if (!rdma_map_path.empty()) {
+        std::string map_err;
+        if (!rdma_dest_map_load(rdma_map_path, dest_map, map_err)) {
+            fprintf(stderr, "[main] --rdma-dest-map 載入失敗：%s\n", map_err.c_str()); return 1;
+        }
+        if (!dest_map.default_dest.empty()) {
+            if (!rdma_dest.empty() && rdma_dest != dest_map.default_dest) {
+                fprintf(stderr, "[main] --rdma-dest %s 與 --rdma-dest-map 的 default %s 不一致；"
+                        "擇一指定或改成相同\n", rdma_dest.c_str(), dest_map.default_dest.c_str());
+                return 1;
+            }
+            rdma_dest = dest_map.default_dest;
+        }
+    }
     if (rdma_dest.empty()) {
         fprintf(stderr, "必填：--rdma-dest IP:PORT\n"); return 1;
     }
@@ -291,6 +318,18 @@ int main(int argc, char** argv) {
     std::string rdma_host, rdma_port;
     if (!parse_host_port(rdma_dest, rdma_host, rdma_port)) {
         fprintf(stderr, "--rdma-dest 格式錯誤，應為 IP:PORT\n"); return 1;
+    }
+    if (!rdma_map_path.empty() || print_routes) {
+        // 路由表：明列的 cam_id → 指定目的地；其餘 → default（= --rdma-dest）
+        std::map<std::string, std::vector<int>> by_dest;
+        for (auto& kv : dest_map.cams) by_dest[kv.second].push_back(kv.first);
+        printf("[main] RDMA 路由：default → %s（未列出的 cam_id）\n", rdma_dest.c_str());
+        for (auto& kv : by_dest) {
+            std::string ids;
+            for (int id : kv.second) ids += (ids.empty() ? "" : ",") + std::to_string(id);
+            printf("[main] RDMA 路由：%s ← %zu 台 cam_id [%s]\n", kv.first.c_str(), kv.second.size(), ids.c_str());
+        }
+        if (print_routes) return 0;
     }
 
     // ---- 設定檔路徑解析（見 exe_dir 註解；一律印絕對路徑，漂移可直接從 log 看出）----
@@ -322,8 +361,71 @@ int main(int argc, char** argv) {
     mgr.set_backend(backend);
     mgr.set_roi(roi);
     mgr.set_line_rate(line_rate);
-    RdmaSender    sender;
     ControlServer ctrl(ctrl_port);
+
+    // ---- RDMA 目的地：每個不同 IP:PORT 一個 RdmaSender（--rdma-dest-map；沒給 = 只有 default 一個）----
+    // 每個目的地自己的 send 鎖與 frame seq：
+    //  - 鎖：各條 QP 互不相干 → 不同 Spark 的送圖可平行（單一目的地時等同原本的 send_mtx）。
+    //  - seq：rdma_sender 以 buf_idx=seq%n_buf 選送端緩衝、流量控制是計數式 → 每條 QP 上的 seq 必須
+    //    連續（順序 == wire 順序）；IP 端 rdma-process 也以「seq 跳號」判定掉幀並把進行中的片全標不完整。
+    //    若沿用全域 seq 分給兩台 Spark，兩邊都會看到連續跳號 → 送端緩衝錯位 + IP 端每片都被判漏幀。
+    //    故 seq 為「每目的地」唯一且單調（單一目的地時與原本全域 seq 完全相同）。
+    struct RdmaDest {
+        std::string host, port;
+        RdmaSender  sender;
+        std::mutex  send_mtx;
+        uint64_t    seq = 0;                 // send_mtx 保護；跨片不歸零（理由見 GRAB_START 註解）
+        std::vector<int> cams_cfg;           // map 明列送這裡的 cam_id（default 另含未列出者）
+    };
+    std::map<std::string, std::unique_ptr<RdmaDest>> rdma_dests;   // key = "IP:PORT"
+    auto get_dest = [&](const std::string& d) -> RdmaDest* {
+        auto& p = rdma_dests[d];
+        if (!p) { p.reset(new RdmaDest); parse_host_port(d, p->host, p->port); }
+        return p.get();
+    };
+    RdmaDest* const default_dest = get_dest(rdma_dest);
+    std::vector<RdmaDest*> route_tbl;        // cam_id → 目的地（nullptr/越界 = default）；啟動後唯讀
+    for (auto& kv : dest_map.cams) {
+        RdmaDest* d = get_dest(kv.second);
+        d->cams_cfg.push_back(kv.first);
+        if ((size_t)kv.first >= route_tbl.size()) route_tbl.resize((size_t)kv.first + 1, nullptr);
+        route_tbl[(size_t)kv.first] = d;
+    }
+    auto route = [&](int cid) -> RdmaDest* {
+        return (cid >= 0 && (size_t)cid < route_tbl.size() && route_tbl[cid]) ? route_tbl[cid] : default_dest;
+    };
+    std::vector<RdmaDest*> armed_dests;      // 本次 ARM 連上的目的地（state_mtx 保護）
+    // 聚合統計（狀態 JSON 原欄位 = 全部目的地加總）
+    auto sum_sent_frames = [&] { uint64_t n = 0; for (auto& kv : rdma_dests) n += kv.second->sender.sent_frames(); return n; };
+    auto sum_sent_bytes  = [&] { uint64_t n = 0; for (auto& kv : rdma_dests) n += kv.second->sender.sent_bytes();  return n; };
+    // rdma_connected：本次 ARM 用到的目的地全部仍連著（單一目的地時 = 原 sender.is_connected()）
+    auto all_connected = [&] {
+        if (armed_dests.empty()) return false;
+        for (auto* d : armed_dests) if (!d->sender.is_connected()) return false;
+        return true;
+    };
+    // 每目的地明細（狀態 JSON 的 rdma_dests）；呼叫端須持 state_mtx（讀 mgr.entries/armed_dests）。
+    // cams = 目前開啟且路由到此的 cam_id（未 ARM 時為空）；cams_cfg = map 明列；default=true 收未列出者。
+    auto dests_json = [&]() -> json {
+        json arr = json::array();
+        for (auto& kv : rdma_dests) {
+            RdmaDest* d = kv.second.get();
+            json cams = json::array();
+            for (auto& e : mgr.entries()) if (route(e.cam_id) == d) cams.push_back(e.cam_id);
+            const bool in_use = std::find(armed_dests.begin(), armed_dests.end(), d) != armed_dests.end();
+            arr.push_back({{"dest", kv.first}, {"default", d == default_dest},
+                           {"in_use", in_use},
+                           {"connected", d->sender.is_connected()},
+                           {"sent_frames", d->sender.sent_frames()},
+                           {"sent_bytes", d->sender.sent_bytes()},
+                           {"cams", cams}, {"cams_cfg", d->cams_cfg}});
+        }
+        return arr;
+    };
+    auto disconnect_all = [&] {
+        for (auto& kv : rdma_dests) kv.second->sender.disconnect();
+        armed_dests.clear();
+    };
 
     // ---- Gap #21：MAC↔cam_id 穩定映射（越早載越好，LIST_CAMERAS/ARM 都要用）----
     // 檔案不存在 = 合法的舊行為（warn 提示）；檔案存在但格式錯 = 直接中止，
@@ -360,7 +462,7 @@ int main(int argc, char** argv) {
         note.cmd = cmd; note.cmd_status = ok ? "OK" : "ERR"; note.cmd_ts_ms = now_ms();
         if (!ok) {
             // ARM 失敗只有兩種來源：RDMA 連不上（G201）或相機開不起來（G101）；其餘歸 G302（命令被拒）
-            note.err_code = err == "RDMA connect failed" ? "G201"
+            note.err_code = err.rfind("RDMA connect failed", 0) == 0 ? "G201"
                           : (std::string(cmd) == "GRAB_ARM" || err.find("相機") != std::string::npos ||
                              err.find("cam") != std::string::npos) ? "G101" : "G302";
             note.err_msg = std::string(cmd) + "：" + err;
@@ -371,10 +473,9 @@ int main(int argc, char** argv) {
     // state_mtx，會與「GRAB_STOP 持 state_mtx → stop_all() → thread.join()」形成鎖環而死結
     // （2026-07-30 實機 gdb 確認：連續模式必死，state_mtx 永久被持有 → 8100 全掛，只能 kill -9）。
     std::atomic<uint32_t> panel_hash{frame_panel_hash(panel_id)};
-    std::atomic<uint64_t> frame_seq{0};
 
     // ---- 每片切片狀態（GRAB_START 時設定；grab threads 啟動前就緒）----
-    std::mutex            send_mtx;            // N 相機 thread 共用一條 RDMA QP → 序列化
+    // send 鎖改為每目的地一把（RdmaDest::send_mtx）：共用同一條 QP 的相機 thread 才需要序列化
     std::atomic<uint32_t> total_slice{1};      // frames_per_panel（0/連續 → 1，legacy 語意）
     std::vector<uint32_t> slice_seq;           // 每台自己的 slice 計數（各 thread 只動自己那格）
 
@@ -394,14 +495,16 @@ int main(int argc, char** argv) {
         // 留在鎖內會讓 37 台共用的單一 QP 全部序列化（上限 ~50 幀/s < 需求 88.8 幀/s）。
         // 此處 data 是本相機 thread 自己的 pylon 緩衝，併發計算彼此無關，安全。
         const uint32_t crc = RdmaSender::crc_of(data, bytes);
-        std::lock_guard<std::mutex> lk(send_mtx);
+        RdmaDest* d = route(cid);                     // 啟動後唯讀表，免鎖
+        std::lock_guard<std::mutex> lk(d->send_mtx);
         // ⚠️ seq 必須在 send_mtx 內指派：送端 buffer(rdma_sender buf_idx=seq%n_buf) 與遠端
         // slot(slot_id=seq%n_slots) 都由 seq 導出，但流量控制是「計數式」(poll_one / posted-recv
         // credit) → 只有「seq 順序 == wire 順序」時環才安全。若在鎖外指派，多相機 thread 會讓
         // 兩者成為置換關係 → slot 可能在收端 memcpy 前被重寫（2026-07-30 實機：2 台+背壓 err=9/20
         // CRC 損毀，1 台或無背壓皆 0）。
-        uint64_t seq = ++frame_seq;  // atomic + send_mtx：全域唯一且單調，順序 == wire 順序
-        sender.send_frame(cid, seq, phash, data, bytes, w, h,
+        // （多目的地：seq 為每目的地計數，理由見 RdmaDest 註解；單一目的地 = 原全域 seq）
+        uint64_t seq = ++d->seq;     // d->send_mtx 內：該 QP 上唯一且單調，順序 == wire 順序
+        d->sender.send_frame(cid, seq, phash, data, bytes, w, h,
                           slice, (uint16_t)(total > 65535u ? 65535u : total), crc);
     };
 
@@ -441,17 +544,44 @@ int main(int argc, char** argv) {
             }
         }
 
-        // 連 RDMA（冪等；frame_cap = 陣列最大 PayloadSize）
-        if (!sender.is_connected() &&
-            !sender.connect(rdma_host.c_str(), rdma_port.c_str(),
-                            (size_t)mgr.max_payload())) {
-            mgr.stop_all();
-            err = "RDMA connect failed";
-            return false;
+        // 連 RDMA（冪等；frame_cap = 陣列最大 PayloadSize）。
+        // 需要的目的地 = 本次開啟的相機路由到的目的地；**全部**連上才算 ARM 成功，
+        // 任一連不上 → 全部斷開 + 停相機 + 錯誤訊息寫明哪個目的地（不可半連：那幾台會靜默丟幀）。
+        std::vector<RdmaDest*> need;
+        for (auto& e : mgr.entries()) {
+            RdmaDest* d = route(e.cam_id);
+            if (std::find(need.begin(), need.end(), d) == need.end()) need.push_back(d);
         }
+        if (need.empty()) need.push_back(default_dest);   // 防呆（open_all 成功時不會空）
+        // 上次 ARM 用到、這次不用的目的地 → 斷開（避免佔著 Spark 端連線）
+        for (auto& kv : rdma_dests)
+            if (std::find(need.begin(), need.end(), kv.second.get()) == need.end())
+                kv.second->sender.disconnect();
+        for (auto* d : need) {
+            if (d->sender.is_connected()) continue;
+            if (!d->sender.connect(d->host.c_str(), d->port.c_str(), (size_t)mgr.max_payload())) {
+                disconnect_all();
+                mgr.stop_all();
+                // 單一目的地（沒給 map）維持原字串；多目的地附上是哪一個
+                err = rdma_map_path.empty() ? "RDMA connect failed"
+                                            : "RDMA connect failed: " + d->host + ":" + d->port;
+                return false;
+            }
+        }
+        armed_dests = need;
         armed = true;
-        printf("[main] GRAB_ARM  %zu 台就緒  rdma→%s:%s（等觸發）\n",
-               mgr.size(), rdma_host.c_str(), rdma_port.c_str());
+        if (rdma_map_path.empty()) {
+            printf("[main] GRAB_ARM  %zu 台就緒  rdma→%s:%s（等觸發）\n",
+                   mgr.size(), rdma_host.c_str(), rdma_port.c_str());
+        } else {
+            std::string ds;
+            for (auto* d : need) {
+                size_t n = 0;
+                for (auto& e : mgr.entries()) n += route(e.cam_id) == d ? 1 : 0;
+                ds += (ds.empty() ? "" : "  ") + d->host + ":" + d->port + "(" + std::to_string(n) + "台)";
+            }
+            printf("[main] GRAB_ARM  %zu 台就緒  rdma→%s（等觸發）\n", mgr.size(), ds.c_str());
+        }
         return true;
     };
 
@@ -488,7 +618,7 @@ int main(int argc, char** argv) {
         const int n_frames = frames_per_panel > 0 ? frames_per_panel : cli_frames;
 
         // 切片狀態就緒後才 start（grab threads 啟動前 slice_seq 已定，無競態）
-        // ⚠️ 不重置 frame_seq：它是「全域唯一且單調」的，跨片歸零會 ①片界連續兩筆打到同一 slot
+        // ⚠️ 不重置 frame seq（每目的地 RdmaDest::seq）：它在該 QP 上「唯一且單調」，跨片歸零會 ①片界連續兩筆打到同一 slot
         //   （slot=seq%n_slots）→ 覆寫風險 ②IP 端 rdma-validate 報 seq 跳躍 ③rdma-process 以
         //   frameSeq 命名 panel 夾 → 下一片與上一片同名，result_saver 清舊檔會抹掉上一片結果。
         //   片內序號請用 sliceIndex/totalSlice（下面 slice_seq 才是 per-panel 狀態）。
@@ -510,12 +640,12 @@ int main(int argc, char** argv) {
         std::lock_guard<std::mutex> lk(state_mtx);
         if (!grabbing && !armed) return;
         mgr.stop_all();
-        sender.disconnect();
+        disconnect_all();
         grabbing = false;
         armed    = false;
         printf("[main] GRAB_STOP  已送 %llu 幀（%llu bytes）\n",
-               (unsigned long long)sender.sent_frames(),
-               (unsigned long long)sender.sent_bytes());
+               (unsigned long long)sum_sent_frames(),
+               (unsigned long long)sum_sent_bytes());
         note_cmd("GRAB_STOP", true);
     });
 
@@ -667,6 +797,7 @@ int main(int argc, char** argv) {
         uint64_t grabbed, dropped, sent_f, sent_b;
         uint32_t tslice;
         std::vector<CamManager::Fault> faults;
+        json dj;                             // 有 --rdma-dest-map 才附 rdma_dests（沒給 = 回應與舊版逐字相同）
         {
             std::lock_guard<std::mutex> lk(state_mtx);
             g       = grabbing;
@@ -675,10 +806,11 @@ int main(int argc, char** argv) {
             running = mgr.running_count();
             grabbed = mgr.total_grabbed();
             dropped = mgr.total_dropped();
-            sent_f  = sender.sent_frames();
-            sent_b  = sender.sent_bytes();
+            sent_f  = sum_sent_frames();
+            sent_b  = sum_sent_bytes();
             tslice  = total_slice.load(std::memory_order_relaxed);
             faults  = mgr.faults();          // B1：拔線/斷電中止的台（本行程仍活著）
+            if (!rdma_map_path.empty()) dj = dests_json();
         }
         char buf[352];
         snprintf(buf, sizeof(buf),
@@ -702,7 +834,9 @@ int main(int argc, char** argv) {
         }
         std::string out = buf;
         out += ",\"faulted\":" + std::to_string(faults.size());
-        out += ",\"faulted_cams\":" + fj.dump() + "}";
+        out += ",\"faulted_cams\":" + fj.dump();
+        if (!rdma_map_path.empty()) out += ",\"rdma_dests\":" + dj.dump();
+        out += "}";
         return out;
     });
 
@@ -757,7 +891,7 @@ int main(int argc, char** argv) {
             j["started_ms"] = started_ms;
             j["backend"] = mgr.backend_name();
             j["cam_count_want"] = cam_count;          // 0 = ALL
-            j["rdma_dest"] = rdma_host + ":" + rdma_port;
+            j["rdma_dest"] = rdma_host + ":" + rdma_port;   // default 目的地（分流明細見 rdma_dests）
             j["ctrl_port"] = ctrl_port;
             j["control_client"] = ctrl.client_ip();   // 空字串 = 沒有 Control 連著
             {
@@ -783,9 +917,10 @@ int main(int argc, char** argv) {
                 j["running"] = running;
                 j["grabbed"] = mgr.total_grabbed();
                 j["dropped"] = mgr.total_dropped();
-                j["sent_frames"] = sender.sent_frames();
-                j["sent_bytes"] = sender.sent_bytes();
-                j["rdma_connected"] = sender.is_connected();
+                j["sent_frames"] = sum_sent_frames();          // 全部目的地加總
+                j["sent_bytes"] = sum_sent_bytes();
+                j["rdma_connected"] = all_connected();         // 本次 ARM 用到的目的地全部連著
+                j["rdma_dests"] = dests_json();
                 j["faulted"] = faults.size();
                 json cd = json::array();
                 for (auto& e : mgr.entries()) {
@@ -802,14 +937,20 @@ int main(int argc, char** argv) {
                     act.push_back({{"code", "G110"}, {"level", "error"},
                                    {"msg", "cam" + std::to_string(f.cam_id) +
                                            (f.ccd_id.empty() ? "" : "（" + f.ccd_id + "）") + " 取像中斷：" + f.message}});
-                if (armed && !sender.is_connected())
-                    act.push_back({{"code", "G202"}, {"level", "error"}, {"msg", "RDMA 已斷線（送圖失敗後不會自動重連，需 GRAB_STOP → GRAB_ARM）"}});
+                if (armed && !all_connected()) {
+                    std::string which;
+                    for (auto* d : armed_dests)
+                        if (!d->sender.is_connected()) which += (which.empty() ? "" : ",") + d->host + ":" + d->port;
+                    act.push_back({{"code", "G202"}, {"level", "error"}, {"msg", "RDMA 已斷線" +
+                                   (rdma_map_path.empty() ? std::string() : "（" + which + "）") +
+                                   "（送圖失敗後不會自動重連，需 GRAB_STOP → GRAB_ARM）"}});
+                }
                 if (mgr.total_dropped() > 0)
                     act.push_back({{"code", "G120"}, {"level", "warn"},
                                    {"msg", "有 " + std::to_string(mgr.total_dropped()) + " 張相機幀不完整被作廢（網路掉包）"}});
                 j["active"] = act;
                 j["state"] = !faults.empty() ? "FAULT"
-                           : (armed && !sender.is_connected()) ? "FAULT"
+                           : (armed && !all_connected()) ? "FAULT"
                            : (grabbing && running > 0) ? "GRABBING"
                            : grabbing ? "DONE"            // 收滿自動停，等下一片或 GRAB_STOP
                            : armed ? "ARMED" : "IDLE";
@@ -835,7 +976,7 @@ int main(int argc, char** argv) {
         std::lock_guard<std::mutex> lk(state_mtx);
         if (grabbing) {
             mgr.stop_all();
-            sender.disconnect();
+            disconnect_all();
             grabbing = false;
         }
     }

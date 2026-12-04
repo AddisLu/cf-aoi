@@ -192,7 +192,9 @@ grab/
 
 | 旗標 | 預設 | 說明 |
 |------|------|------|
-| `--rdma-dest IP:PORT` | （必填）| Spark IP 端 RDMA server（如 192.168.3.1:18515）|
+| `--rdma-dest IP:PORT` | （必填）| Spark IP 端 RDMA server（如 192.168.3.1:18515）；`--rdma-dest-map` 有 `default` 時可省略（兩者都給須相同）|
+| `--rdma-dest-map PATH` | （無）| 每台相機各自的 RDMA 目的地（見不變式 13）。不給 = 全部走 `--rdma-dest`（舊行為）|
+| `--print-rdma-routes` | — | 印出 cam_id→目的地路由表後結束（不開相機、不連 RDMA）|
 | `--cam-count N\|ALL` | 1 | 啟用台數；ALL = 列舉到的全部 |
 | `--frames-per-panel N` | 0 | 每片每台張數（0=連續；GRAB_START params 可覆蓋）|
 | `--cam-id N` | 0 | 單台模式的 FrameHeader.camId（legacy）|
@@ -341,3 +343,17 @@ grab/
      0x064C/65C/66C IP/mask/gw）並讀回比對——iPORT 韌體 WRITEMEM 寫 GenICam 區會回 SUCCESS 卻寫 0。
      模擬裝置實測：三種防呆擋下、寫入讀回正確、grab LIST_CAMERAS 綁定 CCD38/cam_id 38（bind_source=user_id）。
      **ForceIP 未在實體驗**（模擬裝置綁主機網卡，不能改它的 IP）。
+
+13. **多 Spark 分流：`--rdma-dest-map`（2026-12-04）**：JSON
+   `{"default":"IP:PORT", "cams":{"5":"IP:PORT"}, "dests":{"IP:PORT":[6,7,8]}}`（cams/dests 擇一或並用，
+   `_` 開頭鍵為註解；解析在 `src/rdma_dest_map.h`）。格式錯／同台兩個目的地／未知鍵 → **啟動中止**（不默默全送 default）。
+   - 每個不同目的地一個 `RdmaSender` + 自己的 send 鎖 + **自己的 frame seq**（每目的地從 1 連續遞增）。
+     **seq 不可跨目的地共用全域計數**：送端緩衝 `buf_idx=seq%n_buf` 與計數式流控要求同一 QP 上 seq 連續；
+     IP 端 rdma-process 又把 seq 跳號當掉幀、把進行中的片全標不完整。沒給 map 時只有一個目的地 = 原全域 seq。
+   - GRAB_ARM：本次開啟的相機路由到的目的地**全部**連上才成功；任一失敗 → 全斷 + 停相機，
+     err=`RDMA connect failed: IP:PORT`（G201）。沒給 map 時 err 字串與舊版相同。
+   - 狀態：`sent_frames`/`sent_bytes` = 加總；`rdma_connected` = 本次 ARM 的目的地全部連著；
+     `rdma_dests:[{dest,default,in_use,connected,sent_frames,sent_bytes,cams,cams_cfg}]`
+     （狀態檔一律有；8100 狀態只在有 map 時附加，沒 map 時回應與舊版逐字相同）。
+   - 一個 IP 端 RDMA server（IP:PORT）只能接一個 grab 行程：上排 pylon grab 與下排 ebus grab 若要送同一台 Spark，須用不同 port。
+   - 測試：`grab/test/rdma_dest_map/`。
