@@ -490,7 +490,7 @@ def _at_summary(run_dir):
                      "th_median": [round(sorted(t["dark"] for t in th)[len(th) // 2], 3),
                                    round(sorted(t["bright"] for t in th)[len(th) // 2], 3)] if th else None,
                      "candidates": len(r.get("candidates") or []), "artifacts": r.get("artifact_counts") or {},
-                     "cascade_t1": r.get("cascade_t1"), "sec": r.get("sec")})
+                     "cascade_t1": r.get("cascade_t1"), "sec": r.get("sec"), "fails": r.get("fails")})
     return rows
 
 
@@ -561,12 +561,47 @@ def cmd_autotune(p):
             raise ValueError(f"{ccd} 沒有結果（略過或還沒跑完）")
         r = json.load(open(f, encoding="utf-8"))
         keep = ("ccd", "pitch", "chips", "ioi", "th", "plateau", "curve_dark", "curve_bright", "candidates", "artifacts",
-                "artifact_counts", "edge_fix", "cascade_t1", "glass_brightness", "inspected_of_glass", "warning", "note_loose")
+                "artifact_counts", "edge_fix", "cascade_t1", "glass_brightness", "inspected_of_glass", "warning", "note_loose",
+                "slice_h", "width", "height", "n_slices")
         return {k: r.get(k) for k in keep}
+    if action in ("preview", "recipe"):                # 檢查修正頁：整條縮圖 / 依人工修正重產配方
+        run_id, ccd = p.get("run_id", ""), p.get("ccd", "")
+        if not (run_id.replace("_", "").isdigit() and len(ccd) == 4 and ccd.startswith("IP") and ccd[2:].isdigit()):
+            raise ValueError("run_id / ccd 格式不對")
+        ccd_out = os.path.join(AT_ROOT, run_id, "out", ccd)
+        tool = os.path.join(AT_REPO, "tools/autotune/review_tool.py")
+        if action == "preview":
+            jpg = os.path.join(ccd_out, "preview.jpg")
+            if not (os.path.isfile(jpg) and os.path.isfile(jpg + ".json")):
+                params = json.load(open(os.path.join(AT_ROOT, run_id, "params.json"), encoding="utf-8"))
+                ok, glass = _at_glass_ok(params.get("glass_dir", ""))
+                if not ok:
+                    raise ValueError("這一輪的玻璃資料夾已不存在")
+                rc = subprocess.run([AT_PY, tool, "preview", "--ccd-dir", os.path.join(glass, ccd), "--out", jpg],
+                                    capture_output=True, text=True, timeout=120)
+                if rc.returncode != 0:
+                    raise RuntimeError(f"縮圖失敗：{(rc.stderr or rc.stdout).strip()[-300:]}")
+            meta = json.load(open(jpg + ".json"))
+            with open(jpg, "rb") as f:
+                meta["jpg_base64"] = base64.b64encode(f.read()).decode()
+            return meta
+        res = os.path.join(ccd_out, "result.json")
+        if not os.path.isfile(res):
+            raise ValueError(f"{ccd} 沒有結果（略過或還沒跑完）")
+        args = [AT_PY, tool, "recipe", "--result", res]
+        edits = p.get("edits")
+        if edits:
+            ef = os.path.join(ccd_out, "edits.json")     # 留檔：人工改了什麼（之後回饋演算法）
+            json.dump(edits, open(ef, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+            args += ["--edits", ef]
+        rc = subprocess.run(args, capture_output=True, text=True, timeout=30)
+        if rc.returncode != 0:
+            raise ValueError((rc.stderr or rc.stdout).strip()[-300:])
+        return {"ccd": ccd, "xml": rc.stdout, "edited": bool(edits)}
     if action == "list":
         runs = sorted(os.listdir(AT_ROOT))[-20:] if os.path.isdir(AT_ROOT) else []
         return {"runs": runs, "current": _AT["run_id"]}
-    raise ValueError("action 須為 start / status / stop / detail / list")
+    raise ValueError("action 須為 start / status / stop / detail / preview / recipe / list")
 
 
 COMMANDS = {

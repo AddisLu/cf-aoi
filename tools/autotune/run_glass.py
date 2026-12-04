@@ -612,7 +612,8 @@ def one_ccd(args):
     pi = (int(round(px)), int(round(py)))
     h = r['slice_h']
     res = {'glass_dir': os.path.dirname(ccd_dir.rstrip('/')), 'ccd': name, 'pitch': [round(px, 2), round(py, 2)], 'pitch_int': pi, 'chips': r['chips'], 'ioi': r['dummy'],
-           'roi_frac': r['roi_frac'], 'pattern_frac': r['pattern_frac'], 'n_slices': len(paths)}
+           'roi_frac': r['roi_frac'], 'pattern_frac': r['pattern_frac'], 'n_slices': len(paths),
+           'slice_h': h, 'width': r['width'], 'height': r['height']}
     res['glass_brightness'] = r.get('glass_brightness')
     if r.get('pitch_first'):
         res['pitch_first'] = r['pitch_first']
