@@ -426,6 +426,47 @@ void ControlServer::handle_client(int fd) {
             std::string recipe = params.value("recipe", "");
             std::string recipe_xml = params.value("recipe_xml", "");  // 跨機：配方內容
             std::string panel = params.value("panel_id", "");
+            // per-cam 配方（選填）：cam_recipes = {"5":"<RecipeInfo.xml>", "12":"<xml>", …}（key = camId 字串）。
+            // 先驗格式＋解析每台 IOI，**任何一台不合格 → 整個 LOAD_RECIPE 回 ERR、不動任何設定**。
+            // 每台 zones 由 load_recipe handler 經 cam_recipe_xmls() 解析（守門失敗同樣整筆 ERR）。
+            // 沒帶 / null / {} = 清空 per-cam 表（全部台用 recipe_xml，行為與舊版相同）。
+            std::map<int, std::string> cam_xml;
+            std::map<int, std::vector<IoiRect>> cam_ioi;
+            {
+                std::string cam_err;
+                if (params.contains("cam_recipes") && !params["cam_recipes"].is_null()) {
+                    const json& cr = params["cam_recipes"];
+                    if (!cr.is_object()) {
+                        cam_err = "cam_recipes 必須是 JSON 物件 {\"camId\":\"<xml>\",…}";
+                    } else {
+                        for (auto it = cr.begin(); it != cr.end(); ++it) {
+                            const std::string key = it.key();
+                            int cam = -1;
+                            size_t used = 0;
+                            try { cam = std::stoi(key, &used); } catch (...) { used = 0; }
+                            if (used == 0 || used != key.size() || cam < 0) {
+                                cam_err = "cam_recipes key '" + key + "' 不是 camId（非負整數）";
+                                break;
+                            }
+                            if (cam_xml.count(cam)) {
+                                cam_err = "cam_recipes camId " + std::to_string(cam) + " 重複（key '" + key + "'）";
+                                break;
+                            }
+                            if (!it.value().is_string() || it.value().get<std::string>().empty()) {
+                                cam_err = "cam_recipes camId " + std::to_string(cam) + " 的 xml 為空或非字串";
+                                break;
+                            }
+                            cam_xml[cam] = it.value().get<std::string>();
+                            cam_ioi[cam] = ZoneConfigAdapter::parse_ioi_list(cam_xml[cam]);
+                        }
+                    }
+                }
+                if (!cam_err.empty()) {
+                    FR_RECORD_INCIDENT("recipe_load", cam_err);
+                    reply(fd, {{"seq", seq}, {"status", "ERR"}, {"error", cam_err}});
+                    continue;
+                }
+            }
             // recipe_saving / share_flags / align_roi：選填；缺省 = 保留預設值（向下相容）
             // ⚠️ 已知限制（docs/code_review_20260802.md I6）：本區塊**先寫入**這些設定，之後才呼叫
             //    load_recipe_ 做三域守門驗證；守門拒載時 zones 維持舊值、但 saving/ioi/share_flags/align
@@ -454,6 +495,8 @@ void ControlServer::handle_client(int fd) {
                 if (params.contains("bypass_cams") && params["bypass_cams"].is_array())
                     for (const auto& v : params["bypass_cams"])
                         if (v.is_number_integer()) bypass_cams_.insert(v.get<int>());
+                // per-cam 配方：本次 xml 交給 handler 讀（cam_recipe_xmls()）；IOI 等 handler OK 才換上
+                pending_cam_xml_ = cam_xml;
                 if (params.contains("share_flags")) {
                     const auto& sf = params["share_flags"];
                     share_flags_.tuning_recipe    = sf.value("tuning_recipe",    false);
@@ -506,6 +549,12 @@ void ControlServer::handle_client(int fd) {
             }
             std::string err;
             bool ok = load_recipe_ ? load_recipe_(recipe, recipe_xml, panel, err) : false;
+            {
+                std::lock_guard<std::mutex> slk(saving_cfg_mtx_);
+                pending_cam_xml_.clear();                        // 只在 handler 呼叫期間有效
+                if (ok) cam_ioi_ = std::move(cam_ioi);           // 失敗保留舊 per-cam IOI（與 zones 一致）
+            }
+            if (ok && !cam_xml.empty()) resp["cam_recipes"] = cam_xml.size();   // 沒帶 → 回應格式不變
             resp["status"] = ok ? "OK" : "ERR";
             if (!ok) resp["error"] = err.empty() ? "no load_recipe handler" : err;
             reply(fd, resp);

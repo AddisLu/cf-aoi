@@ -1696,6 +1696,9 @@ int main(int argc, char** argv) {
                     std::cout << "[Recipe] LOAD_RECIPE "
                               << (recipe_xml.empty() ? ("'" + recipe + "'") : "(inline xml)")
                               << " panel=" << panel << " → " << zones.size() << " zones\n";
+                    if (!server.cam_recipe_xmls().empty())
+                        std::cerr << "[Recipe] ⚠ cam_recipes（per-cam 配方）僅 rdma-process 支援，"
+                                     "本模式忽略、全部台用 recipe_xml\n";
                     // 行車紀錄：LOAD_RECIPE 成功留痕（守門判定後每 zone 的 algo_mode/參數）。
                     // 「載錯但合法」（守門誤分類/靜默預設/換錯配方）事後可從 _diag 還原。
                     diag::FlightRecorder::instance().record_recipe(
@@ -2040,7 +2043,10 @@ int main(int argc, char** argv) {
         // ⚠️ 必須在 rdma_src.init() **之前** start：init 內 accept_conn() 會阻塞等 Grab
         // 的 RDMA 連線；若 8200 排在其後，IP 起動到 Grab ARM 之間心跳連不上（實測 refused）。
         RdmaImageSource rdma_src;                // 先宣告（status provider 引用；計數器 pre-init 安全為 0）
-        std::mutex zones_mtx;                    // LOAD_RECIPE 可在串流中更新 zones
+        std::mutex zones_mtx;                    // LOAD_RECIPE 可在串流中更新 zones（含 cam_zones）
+        // per-cam 配方（LOAD_RECIPE cam_recipes）：camId → 該台 zones；沒有的台用預設 zones。
+        // 每次 LOAD_RECIPE 整表覆寫（沒帶 = 清空）；zones_mtx 保護。
+        std::map<int, std::vector<ZoneConfig>> cam_zones;
         std::atomic<bool> recipe_loaded{false};  // 首次 LOAD_RECIPE 後改用 server 的 saving/ioi 設定
         ControlServer ctrl_srv(args.control_port, queue);
         ctrl_srv.set_image_ingest_enabled(false);
@@ -2070,15 +2076,34 @@ int main(int argc, char** argv) {
                     auto z = recipe_xml.empty()
                         ? ZoneConfigAdapter::from_recipe_xml(recipe, base)
                         : ZoneConfigAdapter::from_recipe_xml_content(recipe_xml, base);
+                    // per-cam 配方：全部台解析成功才一起換上；任一台失敗 → 整筆 ERR（寫明哪一台），不半套用
+                    std::map<int, std::vector<ZoneConfig>> cz;
+                    std::string cam_list;
+                    for (const auto& kv : ctrl_srv.cam_recipe_xmls()) {
+                        char ipn[16];
+                        std::snprintf(ipn, sizeof(ipn), "IP%02d", kv.first);
+                        try {
+                            cz[kv.first] = ZoneConfigAdapter::from_recipe_xml_content(kv.second, base);
+                        } catch (const std::exception& e) {
+                            throw RecipeError("cam_recipes camId " + std::to_string(kv.first) +
+                                              "（" + ipn + "）配方解析失敗：" + e.what());
+                        }
+                        cam_list += (cam_list.empty() ? "" : ",") + std::string(ipn);
+                    }
+                    const size_t n_cam = cz.size();
                     std::lock_guard<std::mutex> lk(zones_mtx);
                     zones = std::move(z);
+                    cam_zones = std::move(cz);
                     recipe_loaded = true;
                     std::cout << "[rdma-process] LOAD_RECIPE "
                               << (recipe_xml.empty() ? ("'" + recipe + "'") : "(inline xml)")
-                              << " panel=" << panel << " → " << zones.size() << " zones\n";
+                              << " panel=" << panel << " → " << zones.size() << " zones；per-cam 配方 "
+                              << n_cam << " 台" << (n_cam ? "（" + cam_list + "）" : std::string())
+                              << "\n";
                     diag::FlightRecorder::instance().record_recipe(
                         (recipe_xml.empty() ? recipe : recipe + " (inline xml)") +
-                            " panel=" + panel,
+                            " panel=" + panel + " per_cam=" + std::to_string(n_cam) +
+                            (n_cam ? " [" + cam_list + "]" : std::string()),
                         zones_to_snaps(zones));
                     return true;
                 } catch (const RecipeError& e) {
@@ -2090,6 +2115,7 @@ int main(int argc, char** argv) {
         ctrl_srv.set_set_align_handler([&](double shift_x, double shift_y) {
             std::lock_guard<std::mutex> lk(zones_mtx);
             apply_align_shift(zones, shift_x, shift_y);  // F1：全幅 zone 跳過，不塌成 1px
+            for (auto& kv : cam_zones) apply_align_shift(kv.second, shift_x, shift_y);   // per-cam 同步套回
         });
         ctrl_srv.set_status_provider([&]() -> std::string {
             json s;
@@ -2112,6 +2138,7 @@ int main(int argc, char** argv) {
             s["flood_skipped"] = flood_skipped.load();
             std::lock_guard<std::mutex> lk(zones_mtx);
             s["zones"] = zones.size();
+            s["cam_recipes"] = cam_zones.size();   // per-cam 配方台數（0 = 全部用預設配方）
             return s.dump();
         });
         if (!ctrl_srv.start()) return 3;
@@ -2227,8 +2254,13 @@ int main(int argc, char** argv) {
                 src_writer.submit(sn, hdr.width, hdr.height, std::vector<uint8_t>(payload));   // copy：payload 之後還要用
             }
 
+            // 該台有 per-cam 配方（LOAD_RECIPE cam_recipes）→ 用該台 zones；否則預設 zones
             std::vector<ZoneConfig> z_snapshot;
-            { std::lock_guard<std::mutex> lk(zones_mtx); z_snapshot = zones; }
+            {
+                std::lock_guard<std::mutex> lk(zones_mtx);
+                auto cit = cam_zones.find((int)hdr.camId);
+                z_snapshot = (cit != cam_zones.end()) ? cit->second : zones;
+            }
             // LOAD_RECIPE 過 → 用 server 解析的 saving/ioi（CF_ 鏈）；否則維持 CLI 靜態載入
             RecipeSavingConfig frame_saving_cfg =
                 recipe_loaded.load() ? ctrl_srv.saving_config() : cli_saving_cfg;
@@ -2273,7 +2305,7 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            res.ioi_list = ioi_for_slice(recipe_loaded.load() ? ctrl_srv.ioi_list() : file_ioi,
+            res.ioi_list = ioi_for_slice(recipe_loaded.load() ? ctrl_srv.ioi_list_for_cam(hdr.camId) : file_ioi,
                                          z_snapshot, (int)hdr.height, hdr.sliceIndex);
             double proc_ms = std::chrono::duration<double, std::milli>(
                 std::chrono::steady_clock::now() - t0).count();

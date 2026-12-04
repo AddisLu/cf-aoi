@@ -15,8 +15,10 @@
  *   CHECK_HEALTH             → {"status":"OK","ai":bool}（Control 心跳；每次往返都要快）
  *   GET_STATUS               → 回 status_provider() 的 JSON（各模式自填：queue/recv/edge/zones…）
  *   LOAD_RECIPE              params{recipe, recipe_xml(跨機優先), panel_id,
- *                                   recipe_saving{…}, share_flags{…}, golden_png_base64?}
+ *                                   recipe_saving{…}, share_flags{…}, golden_png_base64?,
+ *                                   bypass_cams?[camId…], cam_recipes?{"camId":"<xml>",…}}
  *                            → 解析存圖/旗標/對位設定 + 呼叫 load_recipe handler（三域守門）
+ *                            cam_recipes：每台 CCD 各自配方（僅 rdma-process 套用）；沒帶 = 全部用 recipe_xml
  *
  * ── 影像注入（**僅 offline-tcp**；rdma 模式由 set_image_ingest_enabled(false) 誠實 ERR 擋掉）──
  *   SEND_IMAGE_STREAM_BEGIN  → 重置 frame_seq，回 OK
@@ -55,6 +57,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -126,6 +129,25 @@ public:
         return ioi_list_;
     }
 
+    // per-cam 配方（LOAD_RECIPE 的 cam_recipes，key = camId）。
+    // cam_recipe_xmls()：**本次** LOAD_RECIPE 帶的每台 xml——在 load_recipe handler 內呼叫才有意義
+    //   （handler 據此解析每台 zones；不需要改 handler 簽名）。沒帶 = 空 map。
+    // ioi_list_for_cam()：該台有 per-cam 配方 → 該台 IOI（可能為空）；否則 = ioi_list()（預設配方）。
+    //   per-cam IOI 只在 load_recipe handler 回 OK 後才換上（失敗保留舊表，與 zones 一致）。
+    std::map<int, std::string> cam_recipe_xmls() const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        return pending_cam_xml_;
+    }
+    std::vector<IoiRect> ioi_list_for_cam(int cam_id) const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        auto it = cam_ioi_.find(cam_id);
+        return it != cam_ioi_.end() ? it->second : ioi_list_;
+    }
+    size_t cam_recipe_count() const {
+        std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
+        return cam_ioi_.size();
+    }
+
     // SEND_IMAGE_FOR_REVIEW 的 debug 旗標：true → 該次存全部 patch（調參需要看小圖）；
     // false（預設）→ 只存結果+overlay 加速。由主處理迴圈讀取決定 SaveOptions。
     bool review_save_patches() const { return review_save_patches_.load(); }
@@ -166,6 +188,8 @@ private:
     std::vector<IoiRect> ioi_list_;   // #23 LOAD_RECIPE 解析的興趣區
     ShareFlags         share_flags_;
     std::set<int>      bypass_cams_;   // 略過的 CCD（camId）；每次 LOAD_RECIPE 覆寫（沒帶 = 清空）
+    std::map<int, std::string>          pending_cam_xml_;  // 本次 LOAD_RECIPE 的 cam_recipes（給 handler 讀）
+    std::map<int, std::vector<IoiRect>> cam_ioi_;          // per-cam IOI；LOAD_RECIPE OK 才覆寫（沒帶 = 清空）
     AlignRoiConfig     align_roi_cfg_;
 
     // 結果回傳 rendezvous（key = panel_id；offline review 為循序單一請求）

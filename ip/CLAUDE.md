@@ -139,6 +139,7 @@ RDMA N-slot 接收 → seq 連續性檢查 + 二次 CRC 驗證統計（`CFAOI_RD
 `process_image`（GPU 檢測）→ `ResultSaver`。Step 4 存圖與 Step 5 生產由**同一模式＋存圖控制**承接：
 - `share_flags.save_source_image` → 原始 payload 非同步落盤（`source_image_writer.h`，不變式 19）
 - `overlay_on_defect_only`（生產預設）→ 0 缺陷不寫 overlay（8160×5000 PNG 實測 ~410ms/幀）
+- 每台 CCD 各自配方：LOAD_RECIPE `cam_recipes`（見不變式 25）→ 每幀依 `hdr.camId` 取該台 zones/IOI
 - 串流中 8200 可用：LOAD_RECIPE（`zones_mtx` 換配方）/ SET_ALIGN / GET_STATUS / DefectSort 查詢；
   影像注入命令（SEND_IMAGE_* / REVIEW_LOCAL_IMAGE）誠實 ERR 擋掉（來源是 RDMA）
 - 含收圖遺失對帳（`frame_loss` → ResultInfo.json `panel_incomplete`）與逐 slice edge_check
@@ -480,3 +481,16 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
       - Stage 1 `align_verify` 14/14 PASS：sub-pixel 誤差全 <0.1px（最差 L2=0.087px）；旋轉角度誤差 0.000°。
       - Stage 2 `verify_alignment.py` 8/8 PASS：n0=7 缺陷基準；面板偏移 7px→CHECK_ALIGN ShiftX=7.001 誤差<0.001px→SET_ALIGN→偵測 n_aligned=7＝n0（對位後缺陷數不變，不爆量）。
       - Stage 3A 空白 ROI → ok=false ERR + score=0.000；eff_* fallback/套回邏輯全 PASS。
+25. **per-cam 配方（LOAD_RECIPE `cam_recipes`，2026-12-04）**：選填參數
+    `cam_recipes = {"<camId>": "<該台 RecipeInfo.xml 內容>", …}`（key = camId 十進位字串，IPnn 的 nn；
+    value = 自動調參每台產出的 RecipeInfo.xml，晶片 ROI 為整條拼接座標）。
+    - **沒帶 / null / `{}` = 行為完全不變**：全部台用 `recipe_xml`；回應不多欄位。
+    - **每次 LOAD_RECIPE 整表重設**（沒帶 = 清空 per-cam 表），與 `bypass_cams` 同語意。
+    - **全有或全無**：格式錯（非物件、key 非整數、camId 重複、xml 空/非字串）→ control_server 直接 ERR、
+      不動任何設定；任一台守門失敗 → handler 丟 `RecipeError`（訊息寫明 `camId N（IPnn）`）→ 整筆 ERR，
+      預設 zones 與 per-cam zones/IOI 全保留舊值（saving/預設 IOI/bypass 等仍有既有 I6 撕裂限制）。
+      成功時 OK 回應帶 `cam_recipes: N`。
+    - **僅 rdma-process 套用**：每幀 `zones_mtx` 下依 `hdr.camId` 取 `cam_zones`（無則預設 zones），
+      IOI 用 `ControlServer::ioi_list_for_cam()`；SET_ALIGN 同步套到每台；GET_STATUS 帶 `cam_recipes` 台數；
+      log 與 `record_recipe` label 印「per-cam 配方 N 台」。offline-tcp 收到只印警告、全部用 `recipe_xml`。
+    - handler 簽名不變：handler 內以 `ControlServer::cam_recipe_xmls()` 讀**本次**的每台 xml（只在呼叫期間有效）。
