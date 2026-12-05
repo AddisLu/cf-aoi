@@ -192,7 +192,7 @@ svg text{font-family:inherit}
 <div class="box warn"><b class="t">1G SFP 模組不夠</b>交換機上只有 6 顆 1G SFP（裝在 WGE1/0/33、35、37、39、41、43）。上排 37 台需要 37 顆 → 少 31 顆；下排 18 台也要 → 全部算起來少 49 顆。<b>週一最多同時接 6 台相機。</b>實驗室現有 6 台 Basler＋1 台 iPORT（CCD53），要選 6 台接，另一台留在原處或先不接。</div>
 
 <div class="step" data-id="p1"><input type="checkbox"><div class="what"><span class="no">1-1</span>決定這次接哪 6 台、插哪 6 個埠</div>
-  <div class="row"><span class="lbl-do">做什麼</span><span>在表格「附錄 A」填好：相機 → 交換機埠（只能用 33/35/37/39/41/43）。建議先接 6 台 Basler（上排 Camera 1–6，192.168.5.1–6），iPORT CCD53 留在 DownGrab 直插當對照。</span></div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>在表格「附錄 A」填好：相機 → 交換機埠（只能用 33/35/37/39/41/43）。建議先接 6 台 Basler，<b>綁成下排編號 Camera 38–43（192.168.4.38–43）</b>讓 DownGrab 取像（理由見 4-2）；iPORT CCD53 留在 DownGrab 直插當對照。</span></div>
   <div class="row"><span class="lbl-ok">通過</span><span>每台相機都有對應埠，填在附錄 A。</span></div>
   <div class="row"><span class="lbl-ng">不通過</span><span>要接超過 6 台 → 先補 SFP（決定 H），週一只驗 6 台。</span></div>
   <div class="note"><input data-k="n-p1" placeholder="備註"></div></div>
@@ -244,7 +244,7 @@ svg text{font-family:inherit}
 
 <div class="step" data-id="h1"><input type="checkbox"><div class="what"><span class="no">3-1</span>四張主機卡都線上</div>
   <div class="row"><span class="lbl-do">做什麼</span><span>按「重新讀取」。</span></div>
-  <div class="row"><span class="lbl-ok">通過</span><span>上排 Grab、下排 Grab、上排 IP（spark-02）、下排 IP（spark-03）四張卡都是綠色「線上」，服務都是「● 執行中」（下排 Grab 剛停止，顯示「已停止」是正常的）。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>上排 Grab、下排 Grab、上排 IP（spark-02）、下排 IP（spark-03）四張卡都是綠色「線上」，服務都是「● 執行中」（下排 Grab 剛停止，顯示「已停止」是正常的）。<br><b>另外確認 DownGrab 那張卡的標題是「下排 Grab」</b>（排別由 appsettings <code>Agents</code> 裡 grab 的順序決定：第一台 = 上排、第二台 = 下排）。如果 DownGrab 顯示成「上排 Grab」，4-2 的歸屬會反過來 → 回報主控調整 Agents 順序或 <code>config/machine_setup.json</code> 的 <code>grabs[].row</code>。</span></div>
   <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「沒有設定節點代理」→ appsettings <code>Agents</code> 少這台（決定 F）。</li><li>「連不上」→ 代理沒跑或 <code>ALLOW</code> 沒放 Control 的網段（決定 A、D）。在該主機看 <code>systemctl status cfaoi-agent</code>。</li><li>「網口：讀不到（代理版本較舊？）」→ 代理沒更新（決定 A）。</li></ul></span></div>
   <div class="note"><input data-k="n-h1" placeholder="備註"></div></div>
 
@@ -279,13 +279,13 @@ svg text{font-family:inherit}
 <div class="step" data-id="c1"><input type="checkbox"><div class="what"><span class="no">4-1</span>掃描相機</div>
   <div class="row"><span class="lbl-do">做什麼</span><span>按「掃描相機」（會掃兩台 Grab 的所有網卡，依 MAC 合併）。</span></div>
   <div class="row"><span class="lbl-ok">通過</span><span>摘要列「找到 N 台」= 這次接的台數（＋留在原處的）。每台都出現在表格。</span></div>
-  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「某 Grab 沒有回應」→ 該台節點代理沒回應，回 3-1。</li><li>少了幾台 → 畫面會列出編號：① 相機電源燈 ② 交換機埠燈 ③ 重插 / 換線 / 換埠 ④ 再掃。</li><li>一台都沒有 → DownGrab 相機口沒有該網段 IP（3-2）。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「某 Grab 沒有回應」→ 該台節點代理沒回應，回 3-1。</li><li>少了幾台 → 畫面會列出編號：① 相機電源燈 ② 交換機埠燈 ③ 重插 / 換線 / 換埠 ④ 再掃。</li><li>一台都沒有 → 先看相機電源燈與交換機埠燈（2-2）；偵測是廣播、不分網段，不是缺位址造成的。</li></ul></span></div>
   <div class="note"><input data-k="n-c1" placeholder="備註（找到幾台）"></div></div>
 
 <div class="step" data-id="c2"><input type="checkbox"><div class="what"><span class="no">4-2</span>每台相機「在哪裡看到」</div>
   <div class="row"><span class="lbl-do">做什麼</span><span>看表格「在哪裡看到」欄。因為交換機是同一個 VLAN，會出現「<code>X › 網卡</code>（Y 也看得到）」。</span></div>
-  <div class="row"><span class="lbl-ok">通過</span><span>這次接到交換機的相機，<b>主要的那一台是 DownGrab › enp1s0f1np1</b>（後面寫 UpGrab 也看得到沒關係）。留在 DownGrab 直插的相機是 DownGrab 的 I350 網卡。</span></div>
-  <div class="row"><span class="lbl-ng">不通過</span><span><b>寫的是「UpGrab › enp1s0f1np1（DownGrab 也看得到）」</b>：Control 會把這台記成 UpGrab 的相機，② 就會叫 UpGrab 去開它。<br>處理：<ul><li>記下是哪幾台，<b>不要按 ② 套用</b>，先回報主控（這是已知的限制：兩台都看得到時取先掃到的那台）。</li><li>主控同意後的暫時做法：關 Control → 編輯 <code>config/machine_setup.json</code>，該 Camera 的 <code>"grab"</code> 改成下排 Grab 的代理名 → 開 Control 回到 ①（不要再掃描，否則會被改回）。</li></ul></span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>歸屬依<b>排別</b>決定（2026-12-05 起，commit 1ed047b）：Camera 1–37 歸<b>上排 Grab</b>、38–55 歸<b>下排 Grab</b>，不是誰先掃到。這次要讓 <b>DownGrab</b> 收的相機，「在哪裡看到」主要那台應是 <code>DownGrab › enp1s0f1np1</code>（後面寫 UpGrab 也看得到沒關係）。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><b>寫的是「UpGrab › …」</b>：代表這台綁的是上排編號（1–37），會交給 UpGrab 取像。週一要驗 DownGrab → spark-03，二選一：<ul><li><b>（建議）A：這 6 台 Basler 綁成下排編號 Camera 38–43</b>（IP 192.168.4.38–43，和 DownGrab 相機口 192.168.4.3 同網段，<b>不用加位址</b>）。Basler 綁到下排會跳「⚠ 在下排」警告，<b>照樣可以套用</b>。正式裝到上排時再重綁回 1–37（名稱與 IP 可重寫）。</li><li>B：綁成 Camera 1–6 → 由 UpGrab 取像、送 spark-02。要 UpGrab 與 spark-02 這條路都通（UpGrab 代理允許清單、控制網），週一不建議。</li></ul></span></div>
   <div class="note"><input data-k="n-c2" placeholder="備註"></div></div>
 
 <div class="step" data-id="c3"><input type="checkbox"><div class="what"><span class="no">4-3</span>綁定與套用 IP</div>
