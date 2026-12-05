@@ -18,7 +18,7 @@ namespace CfAoiControl.Services;
 ///   --selftest recipe &lt;recipeName&gt;             產生 RecipeInfo.xml 供 IP 載入（step 2 前半）
 ///   --selftest send   &lt;image&gt; &lt;recipeName&gt;     offline-tcp：連 IP 送圖讀回結果（step 4）
 /// </summary>
-public static class SelfTest
+public static partial class SelfTest
 {
     public static async Task<int> RunAsync(string[] args)
     {
@@ -63,6 +63,8 @@ public static class SelfTest
                 case "issues-live": return await IssuesLiveTest(rest);
                 case "hosts":     return await HostsTest();
                 case "agentver":  return await AgentVersionTest();
+                case "logging":   return await LoggingTest();      // W3 紀錄落地（SelfTest.Logging.cs）
+                case "timeouts":  return await TimeoutsTest();     // W4 逾時（SelfTest.Timeouts.cs）
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
