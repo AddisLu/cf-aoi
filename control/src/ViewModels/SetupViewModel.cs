@@ -232,6 +232,15 @@ public sealed partial class SetupViewModel : ObservableObject
                 var ifs = string.Join("、", (data?["ifaces"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
                                               .Select(i => (string?)i["name"]));
                 ScanNotes.Add($"{name}：{devs.Count} 台（網卡 {ifs}）" + ((bool?)data?["grab_active"] == true ? " ・ 產線 Grab 執行中" : ""));
+                // 插上去就掃得到（GVCP 廣播不分網段），但取像要這台 Grab 有「自己那排」的網段位址 → 缺就提示去 ⓪ 加
+                var row = RowOfGrab(name);
+                var netPre = row == "up" ? "192.168.5." : row == "down" ? "192.168.4." : null;
+                var hasNet = (data?["ifaces"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+                    .SelectMany(i => (i["addrs"] as JsonArray ?? new JsonArray()).Select(a => (string?)a ?? ""))
+                    .Any(a => netPre is not null && a.StartsWith(netPre));
+                if (netPre is not null && !hasNet)
+                    ScanNotes.Add($"⚠ {name} 沒有 {netPre}x 位址：{(row == "up" ? "上排" : "下排")}相機看得到、可以改名和 IP，但不能取像。" +
+                                  $"→「⓪ 主機與網路」在接交換機的相機網口按「設定」，加 {netPre}200/24、MTU 9000 →「試套用」→「確認保留」。");
                 foreach (var o in devs.OfType<JsonObject>())
                 {
                     var d = SetupDevice.From(o, name);

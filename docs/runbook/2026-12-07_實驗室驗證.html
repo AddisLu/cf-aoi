@@ -227,10 +227,10 @@ svg text{font-family:inherit}
 <div class="step" data-id="w2"><input type="checkbox"><div class="what"><span class="no">2-2</span>一次換一台：相機改插交換機</div>
   <div class="row"><span class="lbl-do">做什麼</span><span>照附錄 A，從 DownGrab 拔下一台相機的網路線，插到交換機對應的 WGE 埠。<b>一台插好、燈亮了再換下一台</b>，不要一次全拔。</span></div>
   <div class="row"><span class="lbl-ok">通過</span><span>相機背面電源燈亮；交換機該埠 link 燈亮。Console <code>display interface brief</code> 該埠 UP、1G。</span></div>
-  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>交換機埠燈不亮 → 重插 SFP 與網路線 → 換一條線 → 換到另一個有 SFP 的埠。</li><li>埠 UP 但速率 <code>auto</code> → 見 1-2。</li><li>相機電源燈不亮 → 查 PoE / 電源供應（交換機不供電，原本靠 DownGrab 的 PoE 卡供電的要另接電源）。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>交換機埠燈不亮 → 重插 SFP 與網路線 → 換一條線 → 換到另一個有 SFP 的埠。</li><li>埠 UP 但速率 <code>auto</code> → 見 1-2。</li><li>相機電源燈不亮 → 查相機自己的電源供應（相機各自供電，不靠交換機）。</li></ul></span></div>
   <div class="note"><input data-k="n-w2" placeholder="備註（哪台、哪個埠）"></div></div>
 
-<div class="box warn"><b class="t">電源注意</b>DownGrab 的 1G 相機卡是 PoE（I350 4 埠）；HPE 5945 的 SFP 埠<b>不供電</b>。原本吃 PoE 的相機改插交換機前，先確認它有獨立電源。</div>
+<div class="box"><b class="t">電源</b>相機各自獨立供電（不走 PoE），改插交換機不影響供電，只換網路線。</div>
 
 <div class="step" data-id="w3"><input type="checkbox"><div class="what"><span class="no">2-3</span>確認上聯線</div>
   <div class="row"><span class="lbl-do">做什麼</span><span>確認 HGE1/0/27 ↔ DownGrab <code>enp1s0f1np1</code>、HGE1/0/25 ↔ UpGrab 的 100G 線都在。</span></div>
@@ -251,7 +251,7 @@ svg text{font-family:inherit}
 <div class="step" data-id="h2"><input type="checkbox"><div class="what"><span class="no">3-2</span>DownGrab 相機網口正確</div>
   <div class="row"><span class="lbl-do">做什麼</span><span>看「下排 Grab」卡的網口表，找 <code>enp1s0f1np1</code>。</span></div>
   <div class="row"><span class="lbl-ok">通過</span><span><ul><li>用途「相機（上排）」或「相機（下排）」，速度 100G、MTU 9000、檢查 ✓。</li><li>要接的相機是哪一排，這個網口就要有那一段的 IP：上排 <code>192.168.5.x</code>、下排 <code>192.168.4.x</code>（目前有 <code>192.168.4.3</code>）。</li><li>卡片沒有「同網段衝突」紅字。</li></ul></span></div>
-  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li><b>接的是上排 Basler（192.168.5.nn）但網口只有 192.168.4.3</b> → DownGrab 看不到這幾台。用 3-4 加 <code>192.168.5.201/24</code>（<b>不要用 .200，那是 UpGrab</b>）。</li><li>MTU 不是 9000 → 3-4 改 MTU。</li><li>「同網段衝突」（同一台主機兩個網口同網段）→ 一定要修，否則封包會走錯口；回報主控決定哪個口拿掉 IP。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>插上去就掃得到（廣播偵測不分網段），不必先加位址。上排相機會自動歸 UpGrab、下排歸 DownGrab。若 ① 掃描結果出現「⚠ <i>某 Grab</i> 沒有 192.168.x.x 位址」→ 照提示到 ⓪ 在相機網口加該排網段位址（3-4）。</li><li>MTU 不是 9000 → 3-4 改 MTU。</li><li>「同網段衝突」（同一台主機兩個網口同網段）→ 一定要修，否則封包會走錯口；回報主控決定哪個口拿掉 IP。</li></ul></span></div>
   <div class="note"><input data-k="n-h2" placeholder="備註"></div></div>
 
 <div class="step" data-id="h3"><input type="checkbox"><div class="what"><span class="no">3-3</span>UpGrab、兩台 Spark 網口正常</div>
@@ -261,7 +261,7 @@ svg text{font-family:inherit}
   <div class="note"><input data-k="n-h3" placeholder="備註"></div></div>
 
 <div class="step" data-id="h4"><input type="checkbox"><div class="what"><span class="no">3-4</span>（需要時）設定網口 IP<span class="tag opt">需要才做</span></div>
-  <div class="row"><span class="lbl-do">做什麼</span><span>該網口列按「設定」→ 填 IP（例 <code>192.168.5.201/24</code>）/ MTU 9000 →「先檢查」→「試套用」→ 按「全部連線測試」確認沒斷 →「確認保留」。</span></div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>該網口列按「設定」→ 填 IP（照 ① 掃描提示，例 <code>192.168.4.200/24</code>）/ MTU 9000 →「先檢查」→「試套用」→ 按「全部連線測試」確認沒斷 →「確認保留」。</span></div>
   <div class="row"><span class="lbl-ok">通過</span><span>「先檢查」顯示 ✓；試套用後 120 秒內確認保留；重新讀取後網口顯示新 IP。</span></div>
   <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「生產中，網路設定鎖住」→ 60 秒內有取像，先讓上位機停止送片。</li><li>權限不足 → 主機沒有 polkit 權限（決定 E）。改由工程師在 DownGrab 手動加（需 Addis 同意）。</li><li>出現「這是 Control 連這台的網口」→ 改錯會失聯；120 秒後會自動還原，不要慌。</li><li>試套用後連不上 → 等 120 秒自動還原，再按「重新讀取」。</li></ul></span></div>
   <div class="note"><input data-k="n-h4" placeholder="備註（改了哪個口、什麼 IP）"></div></div>
@@ -443,7 +443,7 @@ svg text{font-family:inherit}
 <tr><th>主機</th><th>控制網</th><th>相機網口</th><th>RDMA</th><th>服務埠</th></tr>
 <tr><td>上位PC（Control）</td><td>192.168.10.1</td><td>—</td><td>—</td><td>Control 8787（上位機 CF_ 命令）</td></tr>
 <tr><td class="up">UpGrab</td><td>192.168.10.21</td><td>enp1s0f1np1：192.168.5.200、192.168.4.2（↔ HGE1/0/25）</td><td>enp1s0f0np0 192.168.3.2 ↔ spark-02</td><td>Grab 8100、代理 8300</td></tr>
-<tr><td class="down">DownGrab</td><td>192.168.10.22（enp13s0）</td><td>enp1s0f1np1：192.168.4.3（↔ HGE1/0/27）；I350 PoE 卡 192.168.6.200 / 7.200…</td><td>enp1s0f0np0 192.168.17.2 ↔ spark-03</td><td>Grab 8100、代理 8300、狀態畫面 8310</td></tr>
+<tr><td class="down">DownGrab</td><td>192.168.10.22（enp13s0）</td><td>enp1s0f1np1：192.168.4.3（↔ HGE1/0/27）；I350 卡 192.168.6.200 / 7.200…</td><td>enp1s0f0np0 192.168.17.2 ↔ spark-03</td><td>Grab 8100、代理 8300、狀態畫面 8310</td></tr>
 <tr><td>spark-02</td><td>—</td><td>—</td><td>192.168.3.1，RDMA 18515</td><td>IP 8200、代理 8300</td></tr>
 <tr><td>spark-03</td><td>—</td><td>—</td><td>192.168.17.1，RDMA 18515</td><td>IP 8200、代理 8300</td></tr>
 </table></div>

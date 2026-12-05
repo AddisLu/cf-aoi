@@ -938,6 +938,8 @@ public static class SelfTest
 
         await vm.ScanCommand.ExecuteAsync(null);
         Check(vm.Devices.Count == 6, $"掃描兩台 Grab → {vm.Devices.Count} 台（同 MAC 合併）");
+        Check(vm.ScanNotes.Any(n => n.Contains("DownGrab 沒有 192.168.4.x")) && !vm.ScanNotes.Any(n => n.Contains("UpGrab 沒有")),
+              "Grab 缺自己那排網段位址 → 掃描提示去 ⓪ 加（假 DownGrab 只有 192.168.5.200）");
         var c40 = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:41");
         Check(c40.Grab == "DownGrab" && c40.AlsoSeenAt == "UpGrab" && vm.Model.Slot(41)!.Grab == "DownGrab",
               $"兩台都看得到的下排相機 → 歸 DownGrab（不是先回的 UpGrab；實得 {c40.Grab}）");
