@@ -1283,6 +1283,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
     }
     if (flood_zone >= 0 || pre_filter_total >= kDefectCap)
         record_defect_flood(panel_id, flood_zone, flood_zone_n, pre_filter_total);
+    agg.pre_filter_total = pre_filter_total;   // panel_report.cand_max（Control 只提醒，不改判定）
     if (g_prof_on) { std::printf("[PROF] %s zones=%d s1n=%ld cand=%ld total=%.2f pad=%.2f s1gpu=%.2f s1cpu=%.2f mos=%.2f vgpu=%.2f vcpu=%.2f unpad=%.2f bs=%.2f ppad=%.2f up=%.2f det=%.2f sel=%.2f shifts=%s\n", panel_id.c_str(), g_prof.zones, g_prof.s1n, g_prof.cand, prof_ms(_ptot), g_prof.pad, g_prof.s1gpu, g_prof.s1cpu, g_prof.mos, g_prof.vgpu, g_prof.vcpu, g_prof.unpad, g_prof.bs, g_prof.ppad, g_prof.up, g_prof.det, g_prof.sel, g_prof.shifts.c_str()); std::fflush(stdout); }
     return agg;
 }
@@ -2499,6 +2500,7 @@ int main(int argc, char** argv) {
         struct CamPanelReport {
             uint32_t panel = 0; int total_slice = 0; int received = 0; int last_slice = -1;
             int lost_frames = 0; bool flood_skipped = false;
+            long cand_max = 0;     // 本片各張「過濾前候選數」最大值（觀測用；候選異常多 → Control 提醒）
         };
         std::map<uint16_t, CamPanelReport> cam_panel_rep;
         std::mutex panel_rep_mtx;
@@ -2634,7 +2636,7 @@ int main(int argc, char** argv) {
                     pr[std::to_string(kv.first)] = {
                         {"panel", r.panel}, {"total_slice", r.total_slice}, {"received", r.received},
                         {"last_slice", r.last_slice}, {"lost_frames", r.lost_frames},
-                        {"flood_skipped", r.flood_skipped},
+                        {"flood_skipped", r.flood_skipped}, {"cand_max", r.cand_max},
                     };
                 }
                 s["panel_report"] = pr;
@@ -2969,6 +2971,7 @@ int main(int argc, char** argv) {
                 pr.last_slice = hdr.sliceIndex;
                 pr.lost_frames = res.frame_loss.lost_frames;
                 if (res.flood_skip.skipped) pr.flood_skipped = true;
+                if (res.pre_filter_total > pr.cand_max) pr.cand_max = res.pre_filter_total;
             }
             if (frame_keep && overlay_async && (args.overlay_always || res.total_defects() > 0)) {
                 // payload 已交給 save_writer，overlay 要另一塊（只有「有缺陷 + 有 IOI」的幀）

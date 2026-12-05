@@ -80,6 +80,7 @@ struct InspectionResult {
     double edge_drift_warn_pct = 0.2;  // transport_ok 判定閾值（來自 EdgeCheckConfig，進 JSON 供 Control 判讀）
     FrameLossInfo frame_loss;        // 收圖遺失（lost_frames==0 → JSON 不輸出，舊收端無感知）
     FloodSkipInfo flood_skip;        // 連續爆點停算（skipped=false → JSON 不輸出）
+    long pre_filter_total = 0;       // 各 zone GPU 候選數加總（Blob / Rule 過濾前）；只供觀測提醒，不影響判定
 
     int total_defects() const {
         int n = 0;

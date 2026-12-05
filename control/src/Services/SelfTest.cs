@@ -1039,7 +1039,7 @@ public static class SelfTest
                 new JsonObject { ["folder_name"] = "CCD02_000002_DEFAULT", ["defect_count"] = 0 }) : new JsonArray() },
             "GET_STATUS" => new JsonObject { ["status"] = "OK", ["data"] = JsonNode.Parse("""
                 {"started_at":1796462024,"recipe_loaded":true,"recipe":"DEFAULT","panel_id":"P1",
-                 "panel_report":{"1":{"panel":7,"total_slice":6,"received":6,"lost_frames":0},
+                 "panel_report":{"1":{"panel":7,"total_slice":6,"received":6,"lost_frames":0,"cand_max":4200},
                                  "2":{"panel":7,"total_slice":6,"received":4,"lost_frames":0},
                                  "3":{"panel":7,"total_slice":6,"received":6,"lost_frames":0},
                                  "4":{"panel":7,"total_slice":6,"received":6,"lost_frames":0}},
@@ -1093,6 +1093,9 @@ public static class SelfTest
         Check(svc.Issues.Has("P04:4"), "CCD04 這片沒做對位（上一片的結果）→ P04");
         Check(svc.Issues.Has("P03:5"), "CCD05 取像中斷線 → P03");
         Check(!svc.Issues.Has("P04:1") && !svc.Issues.Has("P05:1"), "CCD01 正常 → 沒有異常");
+        Check(svc.Issues.Has("P11") && svc.Issues.Active.First(i => i.Key == "P11").What.Contains("4200")
+              && !r.NotInspected.Contains("CCD01"),
+              "CCD01 過濾前候選 4200 ≥ 上限 1000 → P11 只提醒（不列待確認、結果不變）");
         var wire = $"OK|{r.FilePaths}|{r.DefectCounts}|{r.NotInspected}";
         Check(wire.Split('|').Length == 4, "回應欄位數不變（| 分隔）");
 

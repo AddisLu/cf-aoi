@@ -21,8 +21,13 @@ public sealed record UnreliableCam(int Cam, string Code, string What);
 /// </summary>
 public static class PanelHealth
 {
+    /// <summary>上次 EvaluateAsync 看到的「過濾前候選數」每台最大值（P11 只提醒用；不影響 Bad）。</summary>
+    public static Dictionary<int, long> LastCandMax { get; private set; } = new();
+
     public static async Task<(List<UnreliableCam> Bad, HashSet<int> Checked)> EvaluateAsync(AppServices svc, int waitMs = 3000)
     {
+        var candMax = new Dictionary<int, long>();
+        LastCandMax = candMax;
         var res = new Dictionary<int, UnreliableCam>();
         var seen = new HashSet<int>();
         var bypass = svc.Config.Grab.BypassCcds.ToHashSet();
@@ -61,6 +66,7 @@ public static class PanelHealth
                     if (!int.TryParse(k, out var cam) || v is null) continue;
                     seen.Add(cam);
                     int total = (int?)v["total_slice"] ?? 0, got = (int?)v["received"] ?? 0, lost = (int?)v["lost_frames"] ?? 0;
+                    if ((long?)v["cand_max"] is long cm && cm > 0) candMax[cam] = Math.Max(cm, candMax.GetValueOrDefault(cam));
                     if (total > 1 && got < total)
                         Add(cam, "P05", $"CCD{cam:00} 這片只收到 {got} / {total} 張（{name}）。");
                     else if (lost > 0)

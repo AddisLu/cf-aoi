@@ -241,6 +241,22 @@ public static class UpstreamWiring
                 return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: err);
             }
 
+            // P11 候選異常多（只提醒，不影響結果）：過濾前候選 ≥ 配方 MaxDefectCountPass 的台
+            try
+            {
+                int thr = svc.LastLoad is { } l2 ? svc.Recipes.LoadRecipeSetting(l2.Recipe).MaxDefectCountPass : -1;
+                if (thr <= 0) thr = 1000;
+                var noisy = PanelHealth.LastCandMax.Where(kv => kv.Value >= thr).OrderBy(kv => kv.Key).ToList();
+                if (noisy.Count > 0)
+                {
+                    var names = string.Join("、", noisy.Take(6).Select(kv => $"CCD{kv.Key:00}")) + (noisy.Count > 6 ? $" 等 {noisy.Count} 台" : "");
+                    svc.Issues.Raise(Issues.P11(names, noisy.Max(kv => kv.Value), thr));
+                    svc.Log.Warn($"CF_GET_RESULT：候選點異常多（只提醒）{names}，最多 {noisy.Max(kv => kv.Value)} 顆");
+                }
+                else svc.Issues.Resolve("P11");
+            }
+            catch (Exception ex) { svc.Log.Warn($"P11 檢查略過（{ex.Message}）"); }
+
             // P06 爆量：缺陷數達上限的張（10000 = kDefectCap / 爆點停算代表值）→ 主控台列出是哪幾台
             var flood = folders.Select(f => (Name: f?["folder_name"]?.GetValue<string>() ?? "", Cnt: (int?)f?["defect_count"] ?? 0))
                                .Where(f => f.Cnt >= 10000).ToList();
