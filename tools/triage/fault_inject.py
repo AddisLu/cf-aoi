@@ -500,7 +500,9 @@ def fi_spark_hang_observe(ctx, t):
 
 def fi_spark_hang_restore(ctx, t):
     if ctx.get('pid'):
-        t.r.sh(f'kill -CONT {ctx["pid"]}')
+        # 行程可能已被 systemd watchdog 換掉（hang 超過 WatchdogSec → SIGABRT → 重生）→ ESRCH 不算還原失敗；
+        # 恢復與否由框架之後的「再確認恢復」（健康檢查 / 服務 active）判定
+        t.r.sh(f'kill -CONT {ctx["pid"]} 2>/dev/null || true')
     if ctx.get('drive_thread') and ctx['drive_thread'].is_alive():
         ctx['drive_thread'].join(30)
 

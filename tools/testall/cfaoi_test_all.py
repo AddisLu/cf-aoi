@@ -98,6 +98,7 @@ IP_VERIFY = {   # 名稱 → (斷點, 現編用的來源檔, 是否需要 OpenCV
     'coord_verify': (['IP 演算法', '結果可信度'], ['coord_verify.cpp', 'config/zone_config_adapter.cpp'], False),
     'edge_verify': (['IP 演算法', '逾時'], ['edge_verify.cpp', 'edge_check.cpp'], True),
     'rules_verify': (['IP 演算法', '結果可信度'], ['rules_verify.cpp'], True),
+    'gate_verify': (['IP 演算法', '結果可信度'], ['gate_verify.cpp', 'config/zone_config_adapter.cpp'], False),   # 三域守門（不變式 9）
 }
 
 PY_BP = {

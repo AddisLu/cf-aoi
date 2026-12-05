@@ -322,7 +322,7 @@ def boom(ctx):
 sc['observe'] = boom
 res = F.run_one('spark_hang', sc, tmp, fake_triage, nosleep, run_triage=False)
 stop_i = next((i for i, c in enumerate(fr.calls) if c == 'kill -STOP 4242'), None)
-cont_i = next((i for i, c in enumerate(fr.calls) if c == 'kill -CONT 4242'), None)
+cont_i = next((i for i, c in enumerate(fr.calls) if c.startswith('kill -CONT 4242')), None)
 check('觀察出錯 → 還原（SIGCONT）照樣執行', stop_i is not None and cont_i is not None and cont_i > stop_i
       and res.get('restored') is True and 'error' in res, fr.calls)
 # (d) slow_consumer：沒給 --control/--grab → 拒絕驅動、測試服務不被停
