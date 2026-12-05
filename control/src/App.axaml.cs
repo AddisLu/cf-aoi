@@ -40,6 +40,37 @@ public partial class App : Application
                                                             Avalonia.Threading.DispatcherPriority.Background);
             }
             desktop.MainWindow = new MainWindow { DataContext = vm };
+            // --snapshot <資料夾>：裝機設定三畫面依序截圖成 PNG 後結束（操作手冊 / 遠端驗證版面用；
+            // 只用 Avalonia 內建 RenderTargetBitmap，Windows / Linux 相同，不需額外套件）
+            var sn = System.Array.IndexOf(args, "--snapshot");
+            if (sn >= 0 && sn + 1 < args.Length)
+            {
+                var dir = args[sn + 1];
+                var win = desktop.MainWindow;
+                win.Width = 1600; win.Height = 1000;
+                win.Opened += async (_, _) =>
+                {
+                    System.IO.Directory.CreateDirectory(dir);
+                    async System.Threading.Tasks.Task Shot(string name)
+                    {
+                        await System.Threading.Tasks.Task.Delay(900);
+                        var px = new PixelSize((int)win.Bounds.Width, (int)win.Bounds.Height);
+                        using var bmp = new Avalonia.Media.Imaging.RenderTargetBitmap(px);
+                        bmp.Render(win);
+                        bmp.Save(System.IO.Path.Combine(dir, name + ".png"));
+                    }
+                    vm.NavigateCommand.Execute("setup");
+                    vm.Setup.GoCommand.Execute("overview");
+                    await Shot("setup_0_overview");
+                    vm.Setup.GoCommand.Execute("cameras");
+                    await vm.Setup.ScanCommand.ExecuteAsync(null);
+                    if (vm.Setup.Devices.Count > 0) vm.Setup.SelectedDevice = vm.Setup.Devices[0];
+                    await Shot("setup_1_cameras");
+                    vm.Setup.GoCommand.Execute("compute");
+                    await Shot("setup_2_compute");
+                    desktop.Shutdown();
+                };
+            }
         }
 
         base.OnFrameworkInitializationCompleted();

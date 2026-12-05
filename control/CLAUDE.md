@@ -42,6 +42,7 @@ control/
     │   ├── Step1View.axaml(.cs)          ← 檢測複判（原離線分析；寬幅版面：影像全寬橫幅）
     │   ├── DefectSortView.axaml(.cs)     ← 缺陷遠端歸檔 + 小圖人工分類（frmSortDefect）
     │   ├── SystemSettingsView.axaml(.cs) ← 系統設定（分頁：**系統狀態**〔NodeAgentsView〕/ 連線設定）
+    │   ├── SetupView.axaml(.cs)          ← 裝機設定（2026-12-05；⓪ 總覽 / ① 相機 IP 與綁定 / ② 運算分配與預估負載；③ 導到自動調整；設計稿 Claude Design「CF-AOI 裝機三步驟」）
     │   ├── AutotuneView.axaml(.cs)       ← 自動調整（2026-12-04；總覽 / 單台檢查修正 / 套用與回報；設計稿 Claude Design「自動調整」）
     │   ├── NodeAgentsView.axaml(.cs)     ← 系統狀態：經節點代理（8300）管理 Grab/Spark（重啟/切模式/log/診斷包/重開機）＋機況助手卡片（開/關 Loop + 大模型）
     │   ├── SingleCcdSetupView.axaml(.cs) ← 單 CCD 檢測工作台（內嵌於工作台 Step 4；寬幅：上全寬影像+下三欄）
@@ -56,6 +57,7 @@ control/
     │   ├── ZoneParamEditorViewModel.cs   ← 34 列 ParamRow（反射代理選中 ROI）+ 對位 Mark
     │   ├── DefectSortViewModel.cs
     │   ├── SystemSettingsViewModel.cs    ← 連線設定 + **綁定/相機引擎**（topology join 四態、SET_CAM_MAP、曝光增益；UI 大多由工作台呈現）
+    │   ├── SetupViewModel.cs             ← 裝機設定：各 Grab 代理 CAMNET discover/provision（名稱 CCDnn + persistent IP）、ROUTES set（送圖路由）、ExtraIpNodes 寫回
     │   ├── AutotuneViewModel.cs          ← 自動調整：各 Spark 代理 AUTOTUNE start/status/detail/preview/recipe；套用寫 IPnn 每台配方＋Grab.BypassCcds，舊版備份可還原
     │   ├── SingleCcdSetupViewModel.cs    ← 組合 Step1ViewModel + ZoneParamEditorViewModel 兩實例
     │   └── RemoteImageBrowserViewModel.cs
@@ -80,6 +82,7 @@ control/
     │   ├── RecipeModel.cs             ← Recipe → AlignRoi + DetectRoiList + DetectIoiList
     │   ├── ZoneSettingModel.cs        ← 對齊 legacy DetectRoi（32 欄）+ 融合/LSC 新欄（ObservableObject）
     │   ├── DefectResultModel.cs       ← JudgeResult → RoiInfoList → DefectInfoList（JSON+XML 雙解析）
+    │   ├── MachineSetupModel.cs       ← 裝機設定：機台參數 / Grab / Spark / Camera 1–55 綁定（config/machine_setup.json，本機檔）
     │   ├── ArrayTopologyModel.cs      ← 機台層拓樸宣告（37 槽 / 運算單元；config/array_topology.json）
     │   ├── CameraInfoModel.cs         ← LIST_CAMERAS 列舉結果（bound/ccd_id = 綁定憑據）
     │   ├── MacUtil.cs                 ← MAC 正規化（行為對齊 grab CamManager::normalize_mac）
@@ -96,6 +99,7 @@ control/
         ├── RecipeService.cs           ← 配方讀寫 + XML 序列化 + ~ 展開 + CopyParamsToIps（工作台 Step5）
         ├── RecipeStore.cs             ← 配方單一資料來源（single source of truth）
         ├── OfflineReviewService.cs    ← Step1 送 IP（network-clean；含遠端 REVIEW_LOCAL_IMAGE）
+        ├── SetupPlanner.cs            ← 裝機設定純邏輯：負載估算、快速分配（上下排/平分/平衡）、rdma_dest_map 產生、ExtraIpNodes
         ├── PitchEstimator.cs          ← 純 managed FFT 估 Pitch
         ├── LogService.cs
         └── SelfTest.cs                ← --selftest 無頭驗證（18 個子命令，見 docs/control_程式完整說明.md §15）
@@ -213,7 +217,9 @@ IP 端未消費的參數（AlgorithmWay/Blob* 等）標「IP待接」。閾值�
     "IpSpark":   { "Host": "192.168.3.1",   "Port": 8200, "Mode": "rdma-process" },  // 產線 IP（經 Grab 轉送）
     "GrabA":     { "Host": "192.168.10.21", "Port": 8100 }                           // 控制網直連 Grab
   },
-  "ActiveIpNode": "IpSpark",                // 網路拓樸見 docs/CLAUDE.md §2「實機網路與 IP 配置」
+  "ActiveIpNode": "IpSpark",
+  "ExtraIpNodes": [],
+  "Autotune": { "PitchHintUmX": 0, "PitchHintUmY": 0, "UmPerPx": 0 },   // pitch 提示（L8B UmPerPx = 8）；0 = 純自動量測                       // 55 台平分到兩台 Spark 時列第二台（例 "IpSpark2"）：LOAD_RECIPE 全送、GET_RESULT 合併、CF_READY 全連上                // 網路拓樸見 docs/CLAUDE.md §2「實機網路與 IP 配置」
   "Grab": { "FramesPerPanel": 0 },          // CF_GRAB_START 帶給 Grab 的每片張數；0=連續（生產應設 N）
   "RecipeIps": [ "IP0" ],                   // 配方可編輯的 IP/CCD 分區清單（多分區加 "IP1"…；預設留空防 config 疊加重複）
   "Paths": {
@@ -287,3 +293,9 @@ dotnet publish -r linux-x64 --self-contained \
 14. **每台 CCD 各自配方（自動調整，2026-12-04）**：`<RecipeDir>/<配方>/IPnn/RecipeInfo.xml`（nn = camId，兩位數）與 `IP0`
     預設並存；CF_LOAD_RECIPE / 手動載入時 `RecipeService.LoadCamRecipeXmls` → LOAD_RECIPE `cam_recipes`（IP 端 ip/CLAUDE.md 不變式 25）。
     沒有 IPnn 資料夾 = 行為同舊版。略過清單 `Grab.BypassCcds` 由自動調整「套用」寫回 appsettings（`ConfigLoader.SaveBypassCcds`）。
+15. **裝機設定三步驟（2026-12-05）**：① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整。Camera n = 名稱 `CCDnn`（GigE DeviceUserID）
+    = Grab cam_id；IP 規則上排 `192.168.5.nn`、下排 `192.168.4.nn`（與 tools/cam_align/provision.py 一致）。相機掃描 / 設定一律經
+    **Grab 主機的節點代理**（`CAMNET`，GVCP 廣播，不靠 pylon/eBUS，Basler + iPORT 一次掃到）——Control（原生 Windows 11）不裝任何
+    相機 SDK 或額外套件。② 套用寫每台 Grab 的 `~/cfaoi_config/rdma_dest_map.json`（代理 `ROUTES`；Grab 需帶 `--rdma-dest-map`、重啟生效）
+    與 appsettings `ExtraIpNodes`。負載模型：每批處理 = Σ 該 Spark 各相機每張 ms；負載 = 每批 ÷ 每張週期（0.392 s @ 102 mm/s、40 mm/張）。
+    驗證：`--selftest setup`。

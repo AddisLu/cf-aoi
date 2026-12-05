@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
 using CfAoiControl.Services;
 
 namespace CfAoiControl.Controllers;
@@ -35,18 +36,12 @@ public static class UpstreamWiring
                 var xml = svc.Recipes.ToXmlString(svc.RecipeStore.Recipe);
                 // #16/#32 + 存圖設定：per-recipe RecipeSaving 經 recipe_saving 一併送 IP
                 var saving = svc.RecipeStore.RecipeSaving.BuildRecipeSavingJson();
-                var resp = await svc.Connection.Ip.LoadRecipeAsync(recipe, panelId, xml, recipeSaving: saving,
-                                                                   shareFlags: svc.Config.ShareSetting.BuildShareFlagsJson(),
-                                                                   bypassCams: svc.Config.Grab.BypassCcds,
-                                                                   camRecipes: svc.Recipes.LoadCamRecipeXmls(recipe),
-                                                                   camGoldens: svc.Recipes.LoadCamGoldens(recipe),
-                                                                   camDetect: svc.Recipes.LoadCamDetect(recipe));
+                var (ipOk0, ipErr) = await LoadRecipeAllAsync(svc, recipe, panelId, xml, saving);
                 if (svc.Config.Grab.BypassCcds.Count > 0)
                     svc.Log.Warn($"CF_LOAD_RECIPE：略過的 CCD（不檢，CF_GET_RESULT 第 3 參數回報上位機）：{NotInspected(svc)}");
-                var ipOk = resp?["status"]?.GetValue<string>() == "OK";
-                if (!ipOk)
+                if (!ipOk0)
                 {
-                    svc.Log.Warn($"CF_LOAD_RECIPE：IP 拒絕載入配方 '{recipe}' — {resp?["error"]?.GetValue<string>() ?? "無回應"}");
+                    svc.Log.Warn($"CF_LOAD_RECIPE：IP 拒絕載入配方 '{recipe}' — {ipErr}");
                     return false;
                 }
 
@@ -124,6 +119,11 @@ public static class UpstreamWiring
                 var ip = svc.Config.ActiveIp is { } n ? $"{n.Host}:{n.Port}" : "未設定";
                 missing.Add($"IP 未連線（{ip}）");
             }
+            foreach (var e in c.ExtraIps.Where(e => !e.Connected))
+            {
+                var ip = svc.Config.Nodes.TryGetValue(e.Name, out var n2) ? $"{n2.Host}:{n2.Port}" : "未設定";
+                missing.Add($"IP {e.Name} 未連線（{ip}）");
+            }
             // 機況助手（Loop + 大模型）開著 = 診斷模式：大模型佔 Spark 大部分記憶體，不可送料生產
             if (svc.DiagMode.Active) missing.Add(svc.DiagMode.Reason);
             return missing.Count == 0 ? (true, "") : (false, string.Join("；", missing));
@@ -133,9 +133,18 @@ public static class UpstreamWiring
         {
             try
             {
-                var resp = await svc.Connection.Ip.ListDefectFoldersAsync("");
-                var folders = resp?["folders"]?.AsArray();
-                if (folders is null || folders.Count == 0)
+                // 55 台平分到兩台 Spark：各台 IP 的結果夾合併（主 IP 在前；額外 IP 失敗 → 記警告、照回主 IP 的）
+                var folders = new JsonArray();
+                foreach (var (name, client) in svc.Connection.AllIps())
+                {
+                    try
+                    {
+                        var r = await client.ListDefectFoldersAsync("");
+                        foreach (var f in r?["folders"]?.AsArray() ?? new JsonArray()) folders.Add(f?.DeepClone());
+                    }
+                    catch (Exception ex) when (client != svc.Connection.Ip) { svc.Log.Warn($"CF_GET_RESULT：IP {name} 查詢失敗：{ex.Message}"); }
+                }
+                if (folders.Count == 0)
                     return new UpstreamServer.GetResultPayload("", "0", NotInspected(svc));
                 var paths  = string.Join(",", folders.Select(f => f?["folder_name"]?.GetValue<string>() ?? ""));
                 var counts = string.Join(",", folders.Select(f =>
@@ -149,6 +158,36 @@ public static class UpstreamWiring
 
         // OnCheckAlign / OnSetAlign：對位仍不綁 → UpstreamServer 回誠實失敗（決策 A，待 #1/Step4）。
         // OnGrabStart / OnStop 已於上方接真 GrabClient（2026-07-21 觸發鏈）；Grab 離線時自然 ERR。
+    }
+
+    /// <summary>
+    /// LOAD_RECIPE 同時送主 IP 與所有額外 IP（55 台平分到兩台 Spark）。每台拿到同一組參數：
+    /// 每台配方 / 樣板 / 偵測參數依 camId 套用，IP 收不到的台自然用不到。全部 OK 才算成功；錯誤訊息寫明哪台 IP。
+    /// MainWindowViewModel 手動載入配方也走這裡。
+    /// </summary>
+    public static async System.Threading.Tasks.Task<(bool Ok, string Error)> LoadRecipeAllAsync(
+        AppServices svc, string recipe, string panelId, string xml, System.Text.Json.Nodes.JsonObject? saving)
+    {
+        var share = svc.Config.ShareSetting.BuildShareFlagsJson();
+        var camRecipes = svc.Recipes.LoadCamRecipeXmls(recipe);
+        var camGoldens = svc.Recipes.LoadCamGoldens(recipe);
+        var camDetect = svc.Recipes.LoadCamDetect(recipe);
+        var tasks = svc.Connection.AllIps().Select(async ip =>
+        {
+            try
+            {
+                var resp = await ip.Client.LoadRecipeAsync(recipe, panelId, xml, recipeSaving: saving, shareFlags: share,
+                                                           bypassCams: svc.Config.Grab.BypassCcds, camRecipes: camRecipes,
+                                                           camGoldens: camGoldens, camDetect: camDetect);
+                return resp?["status"]?.GetValue<string>() == "OK"
+                    ? (true, "")
+                    : (false, $"{ip.Name}：{resp?["error"]?.GetValue<string>() ?? "無回應"}");
+            }
+            catch (Exception ex) { return (false, $"{ip.Name}：{ex.Message}"); }
+        }).ToList();
+        var results = await System.Threading.Tasks.Task.WhenAll(tasks);
+        var errs = results.Where(r => !r.Item1).Select(r => r.Item2).ToList();
+        return (errs.Count == 0, string.Join("；", errs));
     }
 
     // 未檢 CCD 清單（CF_GET_RESULT 第 3 參數）：例 "CCD05,CCD12"；沒有略過 = ""。

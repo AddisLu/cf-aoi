@@ -210,6 +210,8 @@ CAM_COUNT=6
 # Spark IP 端 RDMA（rdma-process 監聽）
 RDMA_DEST=192.168.3.1:18515
 # 其他 cfaoi_grab 參數（例：--cpus all）
+# 55 台分到兩台 Spark（Control「裝機設定 ② 運算分配」套用後由節點代理寫 ~/cfaoi_config/rdma_dest_map.json）：
+#   GRAB_EXTRA 加 --rdma-dest-map /home/<帳號>/cfaoi_config/rdma_dest_map.json（檔案要先存在，否則 Grab 起不來）
 # 下方陣列（L803K 經 Pleora iPORT）的 Grab：GRAB_EXTRA=--camera ebus（寬自動 8160；曝光/行速率走 CL 序列埠）
 GRAB_EXTRA=
 EOF

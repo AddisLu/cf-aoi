@@ -57,6 +57,8 @@ public static class SelfTest
                 case "agents":    return await AgentsTest(cfg);
                 case "autotune":  return await AutotuneTest();
                 case "autotune-live": return await AutotuneLiveTest(rest);
+                case "multiip":   return await MultiIpTest();
+                case "setup":     return await SetupTest();
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
@@ -666,7 +668,10 @@ public static class SelfTest
         vm.GlassDir = "~/Addis/test image/T550QVN10_TGT_G";
 
         Console.WriteLine("autotune：開始一輪");
+        svc.Config.Autotune.PitchHintUmX = 310.4; svc.Config.Autotune.PitchHintUmY = 221.6; svc.Config.Autotune.UmPerPx = 8;
         await vm.StartRoundAsync(null);
+        Check(seen.Any(p => (string?)p["action"] == "start" && p["pitch_hint_um"]?.ToJsonString() == "[310.4,221.6]"
+                            && p["um_per_px"]?.GetValue<double>() == 8), "start 帶 pitch 提示（310.4 × 221.6 µm、8 µm/px）");
         var starts = seen.Where(p => (string?)p["action"] == "start").ToList();
         Check(starts.Count == 2, "兩台節點都收到 start");
         Check(starts.Any(p => (string?)p["_node"] == "A" && string.Join(",", p["ccds"]!.AsArray().Select(x => (string?)x)) == "IP01,IP02")
@@ -758,6 +763,269 @@ public static class SelfTest
         la.Stop(); lb.Stop(); ipL.Stop();
         try { System.IO.Directory.Delete(tmp, true); } catch { }
         Console.WriteLine(fail == 0 ? "autotune ✓ 全部通過" : $"autotune ✗ {fail} 項失敗");
+        return fail == 0 ? 0 : 1;
+    }
+
+    // ── 55 台平分到兩台 Spark（2026-12-04）：假 IP ×2，LOAD_RECIPE 兩台都收到、CF_GET_RESULT 合併、一台拒絕 → 整筆失敗
+    // ── 裝機設定（① 相機 IP 與綁定 / ② 運算分配）：負載估算、快速分配、路由產生、存讀檔、假 Grab 代理走完整流程 ──
+    private static async Task<int> SetupTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+        bool Near(double a, double b, double tol) => Math.Abs(a - b) <= tol;
+
+        var cfg = new SystemConfigModel { ActiveIpNode = "IpSpark" };
+        cfg.Nodes["IpSpark"] = new NodeConfig { Host = "192.168.3.1", Port = 8200 };
+        cfg.Nodes["IpSpark2"] = new NodeConfig { Host = "192.168.177.12", Port = 8200 };
+        cfg.ExtraIpNodes.Add("IpSpark2");
+        cfg.Agents.Add(new AgentConfig { Name = "UpGrab", Role = "grab" });
+        cfg.Agents.Add(new AgentConfig { Name = "DownGrab", Role = "grab" });
+
+        Console.WriteLine("setup：機台參數與負載估算（L8B：102 mm/s、8 µm、5000 列）");
+        var m = MachineSetupModel.Default(cfg);
+        var mp = m.Machine;
+        Check(m.Total == 55 && m.Cameras.Count == 55, $"預設 55 槽（上 {m.UpperCount} / 下 {m.LowerCount}）");
+        Check(Near(mp.FrameMm, 40, 1e-9) && Near(mp.FramePeriodS, 0.392, 0.001) && mp.FramesPerPanel == 63,
+              $"每張 {mp.FrameMm} mm、{mp.FramePeriodS:0.0000} s、每片 {mp.FramesPerPanel} 張");
+        Check(m.Sparks.Count == 2 && m.Sparks[1].RdmaDest == "192.168.177.12:18515" && m.Grabs[0].Row == "up" && m.Grabs[1].Row == "down",
+              "Spark 依 ActiveIpNode + ExtraIpNodes、Grab 依 Agents（第一台上排）");
+        Check(m.RuleIp(5) == "192.168.5.5" && m.RuleIp(38) == "192.168.4.38", "IP 規則：上排 .5.nn、下排 .4.nn");
+
+        SetupPlanner.AssignHalf(m);
+        var ld = SetupPlanner.Estimate(m);
+        Check(ld[0].Cams == 27 && ld[1].Cams == 28, $"平分：{ld[0].Cams} / {ld[1].Cams}");
+        Check(Near(ld[0].BatchMs, 27 * 11.6, 0.01) && Near(ld[0].LoadPct, 79.9, 0.2) && ld[0].Level == "ok",
+              $"spark-01 每批 {ld[0].BatchMs:0.0} ms、負載 {ld[0].LoadPct:0.0}%");
+        Check(Near(ld[1].LoadPct, 82.8, 0.2) && Near(ld[1].LagS, 0.325, 0.002), $"spark-02 負載 {ld[1].LoadPct:0.0}%、掃描完 +{ld[1].LagS:0.000} s");
+        Check(Near(ld[0].BandwidthGbps, 22.57, 0.05) && ld[1].FramesPerPanel == 28 * 63, $"頻寬 {ld[0].BandwidthGbps:0.00} Gb/s、每片 {ld[1].FramesPerPanel} 張");
+
+        SetupPlanner.AssignByRow(m);
+        ld = SetupPlanner.Estimate(m);
+        Check(ld[0].Cams == 37 && ld[0].Level == "over" && Near(ld[0].LagS, 0.4292 + 62 * (0.4292 - 0.39216), 0.01),
+              $"上下排：上排 37 台 {ld[0].LoadPct:0}% 超載、掃描完 +{ld[0].LagS:0.00} s");
+
+        foreach (var (cam, ms) in new[] { (12, 16.1), (14, 13.7), (18, 17.6), (20, 13.9), (22, 14.3) }) m.Slot(cam)!.MsPerFrame = ms;
+        SetupPlanner.AssignHalf(m);
+        double halfMax = SetupPlanner.Estimate(m).Max(l => l.BatchMs);
+        SetupPlanner.AssignBalanced(m);
+        var bl = SetupPlanner.Estimate(m);
+        Check(bl.Max(l => l.BatchMs) <= halfMax && Math.Abs(bl[0].BatchMs - bl[1].BatchMs) <= 17.6 && bl.Sum(l => l.Cams) == 55,
+              $"依負載平衡：{bl[0].BatchMs:0} / {bl[1].BatchMs:0} ms（平分時最高 {halfMax:0}）、{bl[0].SlowCams + bl[1].SlowCams} 台較慢");
+        SetupPlanner.Cycle(m, 1);
+        var c1 = m.Slot(1)!.Spark;
+        SetupPlanner.Cycle(m, 1);
+        Check(c1 != m.Slot(1)!.Spark, "點格子切換 Spark");
+
+        Console.WriteLine("setup：路由 / ExtraIpNodes / 檢查");
+        SetupPlanner.AssignHalf(m);
+        var routes = SetupPlanner.BuildRoutes(m);
+        var up = routes["UpGrab"]["dests"]!.AsObject();
+        var down = routes["DownGrab"]["dests"]!.AsObject();
+        Check(up.Count == 2 && up["192.168.3.1:18515"]!.AsArray().Count == 27 && up["192.168.177.12:18515"]!.AsArray().Count == 10,
+              "UpGrab：Camera 1–27 → spark-01、28–37 → spark-02");
+        Check(down.Count == 1 && down["192.168.177.12:18515"]!.AsArray().Count == 18 && (int)down["192.168.177.12:18515"]![0]! == 38,
+              "DownGrab：Camera 38–55 → spark-02");
+        Check(SetupPlanner.ExtraIpNodes(m, "IpSpark").SequenceEqual(new[] { "IpSpark2" }), "ExtraIpNodes = IpSpark2");
+        Check(SetupPlanner.Validate(m).Count == 0, "完整設定通過檢查");
+        m.Sparks[1].RdmaDest = "192.168.177.12";
+        Check(SetupPlanner.Validate(m).Any(e => e.Contains("IP:PORT")), "送圖位址缺 port → 擋下");
+        m.Sparks[1].RdmaDest = "192.168.177.12:18515";
+        Check(SetupPlanner.Ranges(new[] { 1, 2, 3, 5, 7, 8 }) == "1–3, 5, 7–8", "編號區間文字");
+
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cfaoi_setup_" + Guid.NewGuid().ToString("N")[..8]);
+        System.IO.Directory.CreateDirectory(tmp);
+        var setupPath = System.IO.Path.Combine(tmp, "config", "machine_setup.json");
+        m.Slot(3)!.Mac = "aa:00:00:00:00:03";
+        m.Save(setupPath);
+        var back = MachineSetupModel.Load(cfg, setupPath);
+        Check(back.Slot(3)!.Mac == "aa:00:00:00:00:03" && back.Slot(12)!.MsPerFrame == 16.1 && back.Slot(40)!.Spark == m.Slot(40)!.Spark
+              && back.Sparks.Count == 2 && back.Grabs.Count == 2, "machine_setup.json 存讀一致");
+
+        Console.WriteLine("setup：假 Grab 代理（CAMNET 掃描 / 設定 IP、ROUTES 寫入）");
+        var got = new System.Collections.Concurrent.ConcurrentQueue<JsonNode>();
+        (System.Net.Sockets.TcpListener, int) FakeGrab(string name, JsonArray devices)
+        {
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.Sockets.TcpClient c;
+                    try { c = await l.AcceptTcpClientAsync(); } catch { return; }
+                    using var cli = c;
+                    using var ns = cli.GetStream();
+                    var line = await new System.IO.StreamReader(ns, System.Text.Encoding.UTF8).ReadLineAsync();
+                    if (line is null) continue;
+                    var req = JsonNode.Parse(line)!;
+                    var p = req["params"]!;
+                    var cmd = (string?)req["cmd"];
+                    got.Enqueue(new JsonObject { ["node"] = name, ["cmd"] = cmd, ["params"] = p.DeepClone() });
+                    var act = (string?)p["action"];
+                    JsonNode data = (cmd, act) switch
+                    {
+                        ("CAMNET", "discover") => new JsonObject
+                        {
+                            ["host"] = name, ["grab_active"] = false,
+                            ["ifaces"] = new JsonArray(new JsonObject { ["name"] = "enp1s0f1", ["addrs"] = new JsonArray("192.168.5.200/24") }),
+                            ["devices"] = devices.DeepClone(),
+                        },
+                        ("CAMNET", "provision") when (string?)p["mac"] == "aa:00:00:00:00:99" =>
+                            new JsonObject { ["ok"] = false, ["log"] = new JsonArray("✗ 取得控制權失敗") },
+                        ("CAMNET", "provision") => new JsonObject
+                            { ["ok"] = true, ["ccd"] = (string?)p["ccd"], ["ip"] = (string?)p["ip"], ["log"] = new JsonArray("ForceIP OK", "✓ 完成") },
+                        ("ROUTES", "set") => new JsonObject { ["file"] = "/home/x/cfaoi_config/rdma_dest_map.json", ["cams"] = 1, ["grab_uses_file"] = name == "UpGrab" },
+                        _ => new JsonObject(),
+                    };
+                    var resp = new JsonObject { ["seq"] = (int?)req["seq"] ?? 0, ["status"] = "OK", ["data"] = data };
+                    await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp.ToJsonString() + "\n"));
+                }
+            });
+            return (l, ((System.Net.IPEndPoint)l.LocalEndpoint).Port);
+        }
+        JsonObject Dev(string mac, string ip, string model, string kind, string uid, int ccd, bool busy = false) => new()
+        {
+            ["mac"] = mac, ["ip"] = ip, ["subnet"] = "255.255.255.0", ["model"] = model, ["manufacturer"] = kind == "iport" ? "Pleora" : "Basler",
+            ["serial"] = "S" + mac[^2..], ["user_id"] = uid, ["ccd"] = ccd, ["kind"] = kind, ["iface"] = "enp1s0f1", ["reachable"] = true, ["busy"] = busy,
+        };
+        var upDevs = new JsonArray(Dev("aa:00:00:00:00:01", "192.168.5.1", "raL8192-12gm", "basler", "CCD01", 1),
+                                   Dev("aa:00:00:00:00:02", "192.168.5.2", "raL8192-12gm", "basler", "CCD02", 2, busy: true),
+                                   Dev("aa:00:00:00:00:77", "169.254.3.7", "raL8192-12gm", "basler", "", 0));
+        var downDevs = new JsonArray(Dev("aa:00:00:00:00:38", "192.168.4.38", "iPORT CL-GigE", "iport", "CCD38", 38),
+                                     Dev("aa:00:00:00:00:01", "192.168.5.1", "raL8192-12gm", "basler", "CCD01", 1),   // 同交換機：兩台都看得到
+                                     Dev("aa:00:00:00:00:99", "192.168.30.9", "iPORT CL-GigE", "iport", "", 0));
+        var (lu, pu) = FakeGrab("UpGrab", upDevs);
+        var (ld2, pd) = FakeGrab("DownGrab", downDevs);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(tmp, "appsettings.json"), "{}");
+        var svc = AppServices.Build();
+        svc.Config.ActiveIpNode = "IpSpark";
+        svc.Config.Nodes["IpSpark"] = cfg.Nodes["IpSpark"];
+        svc.Config.Nodes["IpSpark2"] = cfg.Nodes["IpSpark2"];
+        svc.Config.ExtraIpNodes.Clear();
+        svc.Config.ExtraIpNodes.Add("IpSpark2");
+        var vmPath = System.IO.Path.Combine(tmp, "config", "vm_setup.json");
+        var vm = new ViewModels.SetupViewModel(svc, new[] { ("UpGrab", new Controllers.AgentClient("127.0.0.1", pu)),
+                                                             ("DownGrab", new Controllers.AgentClient("127.0.0.1", pd)) }, vmPath)
+        { ConfigBasePath = tmp };
+        Check(vm.Model.Grabs.Count == 2 && vm.SparkCards.Count == 2 && vm.SparkCards[0].Cams == 27, "新機：預設平分 27 / 28");
+
+        await vm.ScanCommand.ExecuteAsync(null);
+        Check(vm.Devices.Count == 5, $"掃描兩台 Grab → {vm.Devices.Count} 台（同 MAC 合併）");
+        var dup = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:01");
+        Check(dup.Grab == "UpGrab" && dup.AlsoSeenAt == "DownGrab", "兩台 Grab 都看得到的相機標示「也看得到」");
+        Check(vm.Model.Slot(1)!.Mac == "aa:00:00:00:00:01" && vm.Model.Slot(38)!.Grab == "DownGrab" && vm.BoundCount == 3,
+              $"已命名 CCDnn 自動綁定（{vm.BoundCount} 台）");
+        Check(vm.UpperSlots.First(s => s.Camera == 1).State == "ok" && vm.UpperSlots.First(s => s.Camera == 4).State == "empty", "槽位格子狀態");
+
+        vm.SelectedDevice = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:77");
+        Check(vm.BindCamera == 3 && vm.BindIp == "192.168.5.3" && vm.BindOk, $"新 Basler：建議 Camera {vm.BindCamera}、IP {vm.BindIp}");
+        vm.BindCamera = 2;
+        Check(!vm.BindOk && vm.BindCheck.Contains("CCD02"), "撞名 → 擋下");
+        vm.BindCamera = 40;
+        Check(vm.BindOk && vm.BindCheck.Contains("下排"), "Basler 綁到下排 → 警告但可套用");
+        vm.BindCamera = 4;
+        await vm.ApplyBindCommand.ExecuteAsync(null);
+        Check(vm.Model.Slot(4)!.Mac == "aa:00:00:00:00:77" && vm.Model.Slot(4)!.Ip == "192.168.5.4" && vm.Model.Slot(4)!.Grab == "UpGrab",
+              "套用 → Camera 4 綁定並存檔");
+        Check(got.Any(g => (string?)g["cmd"] == "CAMNET" && (string?)g["node"] == "UpGrab" && (string?)g["params"]!["ccd"] == "CCD04"
+                           && (string?)g["params"]!["ip"] == "192.168.5.4"), "provision 送到看到它的那台 Grab（CCD04 / 192.168.5.4）");
+        Check(MachineSetupModel.Load(cfg, vmPath).Slot(4)!.Mac == "aa:00:00:00:00:77", "綁定寫入 machine_setup.json");
+
+        vm.SelectedDevice = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:02");
+        Check(!vm.BindOk && vm.BindCheck.Contains("產線 Grab"), "取像中的相機 → 擋下");
+        vm.SelectedDevice = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:99");
+        Check(vm.BindCamera == 39 && vm.BindIp == "192.168.4.39", $"新 iPORT：建議 Camera {vm.BindCamera}（下排）");
+        await vm.ApplyBindCommand.ExecuteAsync(null);
+        Check(vm.Model.Slot(39)!.Mac == "" && vm.ProvisionLog.Any(l => l.Contains("控制權")), "代理回失敗 → 不綁定、顯示原因");
+
+        vm.GoCommand.Execute("compute");
+        await vm.ApplyComputeCommand.ExecuteAsync(null);
+        var rs = got.Where(g => (string?)g["cmd"] == "ROUTES").ToList();
+        var upMap = rs.First(g => (string?)g["node"] == "UpGrab")["params"]!["map"]!["dests"]!.AsObject();
+        Check(rs.Count == 2 && upMap["192.168.3.1:18515"]!.AsArray().Count == 27, "套用分配 → 兩台 Grab 各收到自己的路由");
+        Check(vm.ApplyLog.Any(l => l.Contains("DownGrab") && l.Contains("--rdma-dest-map")), "Grab 沒帶 --rdma-dest-map → 提醒");
+        var appj = JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(tmp, "appsettings.json")))!;
+        Check(appj["ExtraIpNodes"]!.AsArray().Count == 1 && (string?)appj["ExtraIpNodes"]![0] == "IpSpark2", "appsettings ExtraIpNodes 寫回");
+        Check(vm.Step2Done && !string.IsNullOrEmpty(MachineSetupModel.Load(cfg, vmPath).RoutesAppliedAt), "② 標記已套用");
+        string? nav = null;
+        vm.NavigateRequested += s => nav = s;
+        vm.GoCommand.Execute("autotune");
+        Check(nav == "autotune", "③ → 自動調整頁");
+
+        lu.Stop(); ld2.Stop();
+        try { System.IO.Directory.Delete(tmp, true); } catch { }
+        Console.WriteLine(fail == 0 ? "✓ setup 全部通過" : $"✗ setup {fail} 項失敗");
+        return fail == 0 ? 0 : 1;
+    }
+
+    private static async Task<int> MultiIpTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+        (System.Net.Sockets.TcpListener l, System.Collections.Concurrent.ConcurrentQueue<string> got) FakeIp(string tag, string[] folders, bool reject)
+        {
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            var got = new System.Collections.Concurrent.ConcurrentQueue<string>();
+            _ = Task.Run(async () =>
+            {
+                using var cli = await l.AcceptTcpClientAsync();
+                using var ns = cli.GetStream();
+                var rd = new System.IO.StreamReader(ns, System.Text.Encoding.UTF8);
+                while (await rd.ReadLineAsync() is { } line && line.Length > 0)
+                {
+                    var req = JsonNode.Parse(line)!;
+                    var cmd = (string?)req["cmd"] ?? "";
+                    got.Enqueue(cmd);
+                    var seq = (int?)req["seq"] ?? 0;
+                    JsonObject resp = cmd switch
+                    {
+                        "LOAD_RECIPE" when reject => new JsonObject { ["seq"] = seq, ["status"] = "ERR", ["error"] = $"{tag} 拒絕" },
+                        "LIST_DEFECT_FOLDERS" => new JsonObject
+                        {
+                            ["seq"] = seq, ["status"] = "OK",
+                            ["folders"] = new JsonArray(folders.Select(f => (JsonNode)new JsonObject { ["folder_name"] = f, ["defect_count"] = 2 }).ToArray()),
+                        },
+                        _ => new JsonObject { ["seq"] = seq, ["status"] = "OK" },
+                    };
+                    await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp.ToJsonString() + "\n"));
+                }
+            });
+            return (l, got);
+        }
+        async Task<(AppServices svc, System.Net.Sockets.TcpListener a, System.Net.Sockets.TcpListener b,
+                    System.Collections.Concurrent.ConcurrentQueue<string> ga, System.Collections.Concurrent.ConcurrentQueue<string> gb)> Setup(bool rejectB)
+        {
+            var (la, ga) = FakeIp("A", new[] { "CCD01_000000_DEFAULT", "CCD02_000001_DEFAULT" }, false);
+            var (lb, gb) = FakeIp("B", new[] { "CCD30_000000_DEFAULT" }, rejectB);
+            var svc = AppServices.Build();
+            await svc.Connection.Ip.ConnectAsync("127.0.0.1", ((System.Net.IPEndPoint)la.LocalEndpoint).Port);
+            var link = new Controllers.ConnectionManager.IpNodeLink { Name = "IpSpark2", Connected = true };
+            svc.Connection.ExtraIps.Add(link);
+            await link.Client.ConnectAsync("127.0.0.1", ((System.Net.IPEndPoint)lb.LocalEndpoint).Port);
+            svc.Config.Grab.BypassCcds = new List<int> { 5 };
+            return (svc, la, lb, ga, gb);
+        }
+
+        Console.WriteLine("multiip：兩台 IP 都收 LOAD_RECIPE、結果合併");
+        var (s1, a1, b1, ga1, gb1) = await Setup(false);
+        var (ok, err) = await Controllers.UpstreamWiring.LoadRecipeAllAsync(s1, "DEFAULT", "P1", "<Recipe/>", null);
+        Check(ok && ga1.Contains("LOAD_RECIPE") && gb1.Contains("LOAD_RECIPE"), $"LOAD_RECIPE 送到兩台（{err}）");
+        var up = new Controllers.UpstreamServer(0);
+        Controllers.UpstreamWiring.Bind(up, s1);
+        var res = await up.OnGetResult!();
+        Check(res.FilePaths == "CCD01_000000_DEFAULT,CCD02_000001_DEFAULT,CCD30_000000_DEFAULT" && res.DefectCounts == "2,2,2",
+              $"CF_GET_RESULT 合併兩台結果夾（{res.FilePaths} | {res.DefectCounts}）");
+        Check(res.NotInspected == "CCD05", "第 3 參數仍回略過清單");
+        a1.Stop(); b1.Stop();
+
+        Console.WriteLine("multiip：第二台拒絕 → 整筆失敗、寫明哪台");
+        var (s2, a2, b2, _, _) = await Setup(true);
+        var (ok2, err2) = await Controllers.UpstreamWiring.LoadRecipeAllAsync(s2, "DEFAULT", "P2", "<Recipe/>", null);
+        Check(!ok2 && err2.Contains("IpSpark2") && err2.Contains("B 拒絕"), $"一台拒絕 → 失敗（{err2}）");
+        a2.Stop(); b2.Stop();
+
+        Console.WriteLine(fail == 0 ? "multiip 全部通過" : $"multiip {fail} 項失敗");
         return fail == 0 ? 0 : 1;
     }
 

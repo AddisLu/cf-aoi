@@ -21,6 +21,11 @@ public sealed class AutotuneConfig
     public int BudgetSec { get; set; } = 240;        // 每輪上限（Addis：3–5 分鐘）
     public int Jobs { get; set; } = 6;
     public int T1Target { get; set; } = 8000;
+    // pitch 提示（選用，2026-12-05）：機種的晶片週期（µm）＋ 解析度（µm/px）→ 自動調參只在提示 ±15% 內找 pitch，
+    // 結果離提示 > 5% 記警告。L8B = 8 µm/px、L8A = 12。0 = 不給提示（純自動量測）。
+    public double PitchHintUmX { get; set; } = 0;
+    public double PitchHintUmY { get; set; } = 0;
+    public double UmPerPx { get; set; } = 0;
     // ⚠️ List 綁定是「附加」→ 不預填。空 = 用 Agents 裡 Role=ip 的全部節點，CCD 平分。
     public List<string> Nodes { get; set; } = new();
 }

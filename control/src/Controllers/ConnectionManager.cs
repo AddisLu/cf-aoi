@@ -17,6 +17,24 @@ namespace CfAoiControl.Controllers;
 public sealed partial class ConnectionManager : ObservableObject, IDisposable
 {
     public IpClient Ip { get; } = new();
+
+    /// <summary>額外 IP 節點（appsettings ExtraIpNodes；55 台平分到兩台 Spark）。名稱 → client / 連線狀態。</summary>
+    public sealed class IpNodeLink
+    {
+        public string Name { get; init; } = "";
+        public IpClient Client { get; } = new();
+        public bool Connected { get; set; }
+    }
+    public System.Collections.Generic.List<IpNodeLink> ExtraIps { get; } = new();
+
+    /// <summary>所有 IP（主 + 額外），送配方 / 取結果用。</summary>
+    public System.Collections.Generic.IEnumerable<(string Name, IpClient Client)> AllIps()
+    {
+        yield return (_cfg.ActiveIpNode, Ip);
+        foreach (var e in ExtraIps) yield return (e.Name, e.Client);
+    }
+    /// <summary>主 IP 與所有額外 IP 都連上。</summary>
+    public bool AllIpsConnected => IsIpConnected && ExtraIps.TrueForAll(e => e.Connected);
     public GrabClient Grab { get; } = new();
 
     [ObservableProperty] private bool isIpConnected;
@@ -37,6 +55,14 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
         var ct = _cts.Token;
         // IP（必接）
         _ = Task.Run(() => HeartbeatLoop("IP", Ip, () => _cfg.ActiveIp, v => IsIpConnected = v, ct));
+        foreach (var name in cfg.ExtraIpNodes)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name == cfg.ActiveIpNode || ExtraIps.Exists(e => e.Name == name)) continue;
+            var link = new IpNodeLink { Name = name };
+            ExtraIps.Add(link);
+            _ = Task.Run(() => HeartbeatLoop($"IP({name})", link.Client,
+                () => _cfg.Nodes.TryGetValue(name, out var n) ? n : null, v => link.Connected = v, ct));
+        }
         // Grab（Step 1 可能無 → 靜默重試；架構一致）
         _ = Task.Run(() => HeartbeatLoop("Grab", Grab,
             () => _cfg.Nodes.TryGetValue("GrabA", out var g) ? g : null, v => IsGrabConnected = v, ct));
@@ -130,6 +156,7 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     {
         _cts?.Cancel();
         Ip.Dispose();
+        foreach (var e in ExtraIps) e.Client.Dispose();
         Grab.Dispose();
     }
 }

@@ -86,10 +86,12 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
             ["recipe_xml"] = recipeXml ?? "",
             ["panel_id"] = panelId,
         };
+        // DeepClone：多台 IP（ExtraIpNodes）共用同一份 recipeSaving / shareFlags 物件，
+        // JsonNode 只能有一個 parent → 直接掛會在第二台丟「The node already has a parent」（selftest multiip 抓到）
         if (recipeSaving is not null)
-            prms["recipe_saving"] = recipeSaving;
+            prms["recipe_saving"] = recipeSaving.DeepClone();
         if (shareFlags is not null)
-            prms["share_flags"] = shareFlags;
+            prms["share_flags"] = shareFlags.DeepClone();
         if (goldenPngBase64 is not null)
             prms["golden_png_base64"] = goldenPngBase64;
         // 略過的 CCD（照收不檢）。IP 每次 LOAD_RECIPE 以此為準，沒帶 = 全部照常檢測。

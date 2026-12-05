@@ -49,6 +49,17 @@ public static class ConfigLoader
         WriteRoot(path, root);
     }
 
+    /// <summary>裝機設定 ② 套用：寫回 ExtraIpNodes（只改這個鍵）。</summary>
+    public static void SaveExtraIpNodes(IEnumerable<string> nodes, string? basePath = null)
+    {
+        var path = ResolvePath(basePath);
+        var root = ReadRoot(path);
+        var arr = new JsonArray();
+        foreach (var n in nodes.Distinct()) arr.Add(n);
+        root["ExtraIpNodes"] = arr;
+        WriteRoot(path, root);
+    }
+
     // 縮排寫回（不經 JsonSerializerOptions：.NET 8 若此 process 還沒用過反射序列化，
     // ToJsonString(new JsonSerializerOptions{...}) 會丟「must specify a TypeInfoResolver」——上位PC selftest 實測）
     private static void WriteRoot(string path, JsonObject root)

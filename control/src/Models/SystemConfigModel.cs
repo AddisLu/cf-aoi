@@ -71,6 +71,11 @@ public sealed class SystemConfigModel
     public List<AgentConfig> Agents { get; set; } = new();          // 節點代理（系統狀態頁）
     public AutotuneConfig Autotune { get; set; } = new();           // 自動調整頁（AutotuneModels.cs）
 
+    // 額外的 IP 節點（Nodes 的鍵名）：55 台 CCD 平分到兩台 Spark（27/28，2026-12-04）時列第二台。
+    // CF_LOAD_RECIPE 同時送 ActiveIp + 這些；CF_GET_RESULT 合併各台結果夾；CF_READY 要全部連上。
+    // ⚠️ List 綁定是「附加」→ 不預填。空 = 只有 ActiveIp（行為同舊版）。
+    public List<string> ExtraIpNodes { get; set; } = new();
+
     public NodeConfig? ActiveIp =>
         Nodes.TryGetValue(ActiveIpNode, out var n) ? n : null;
 }

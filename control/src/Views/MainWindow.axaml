@@ -118,6 +118,9 @@
             <!-- 導覽收斂為 4 頁（2026-07-31 操作員動線改版）：
                  配方編輯/演算法驗證/單 CCD 設定 已整併進「相機工作台」Step 4（嵌 SingleCcdSetup，
                  其內含 Step1 檢測鏈 + ZoneParamEditor 27 欄進階表），不再獨立成頁。 -->
+            <Button Classes="nav" Classes.active="{Binding IsSetup}"
+                    Command="{Binding NavigateCommand}" CommandParameter="setup"
+                    ToolTip.Tip="新機台 / 換相機：① 相機 IP 與綁定 → ② 運算分配（預估負載）→ ③ 自動調整" Content="裝機設定"/>
             <Button Classes="nav" Classes.active="{Binding IsWorkbench}"
                     Command="{Binding NavigateCommand}" CommandParameter="workbench"
                     ToolTip.Tip="架設動線：綁定→取像→對位→調參→套用" Content="相機工作台"/>
@@ -280,6 +283,11 @@
         </Panel>
 
         <!-- ============ 檢測複判（生產異常：Load 存圖 → Test → 看檢出/誤判原因） ============ -->
+        <!-- ============ 裝機設定（① 相機 IP 與綁定 / ② 運算分配；③ = 自動調整） ============ -->
+        <Panel IsVisible="{Binding IsSetup}">
+          <views:SetupView DataContext="{Binding Setup}"/>
+        </Panel>
+
         <Panel IsVisible="{Binding IsAutotune}">
           <views:AutotuneView DataContext="{Binding Autotune}"/>
         </Panel>

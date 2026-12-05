@@ -104,15 +104,23 @@ public sealed class AgentClient
 
     /// <summary>開始一輪。glassDir：Spark 上的玻璃資料夾（IPnn/IPnn_Origin*.tif）；ccds 空 = 全部。回 run_id。</summary>
     public Task<JsonNode?> AutotuneStartAsync(string glassDir, IEnumerable<string>? ccds, int budgetSec = 240,
-                                              int jobs = 6, int t1Target = 8000, CancellationToken ct = default)
+                                              int jobs = 6, int t1Target = 8000, CancellationToken ct = default,
+                                              double pitchHintUmX = 0, double pitchHintUmY = 0, double umPerPx = 0)
     {
         var arr = new JsonArray();
         foreach (var c in ccds ?? Enumerable.Empty<string>()) arr.Add(c);
-        return CallAsync("AUTOTUNE", new JsonObject
+        var p = new JsonObject
         {
             ["action"] = "start", ["glass_dir"] = glassDir, ["ccds"] = arr,
             ["budget_sec"] = budgetSec, ["jobs"] = jobs, ["t1_target"] = t1Target,
-        }, TimeSpan.FromSeconds(15), ct);
+        };
+        // pitch 提示（µm + µm/px；代理換成 px 交給 run_glass --pitch-hint-um）；沒設就不帶 → 純自動量測
+        if (pitchHintUmX > 0 && pitchHintUmY > 0 && umPerPx > 0)
+        {
+            p["pitch_hint_um"] = new JsonArray(pitchHintUmX, pitchHintUmY);
+            p["um_per_px"] = umPerPx;
+        }
+        return CallAsync("AUTOTUNE", p, TimeSpan.FromSeconds(15), ct);
     }
 
     /// <summary>進度：running、elapsed_s、done_ccds、summary（每台 status/why/th_median/candidates/artifacts）、log_tail。</summary>
@@ -142,6 +150,24 @@ public sealed class AgentClient
     /// <summary>存原圖 → 調參輸入：最新一片 .bin 轉成 &lt;OUTPUT_DIR&gt;/ingest/&lt;玻璃&gt;/IPnn/*.tif；回 glass_dir、glass、ccds。</summary>
     public Task<JsonNode?> AutotuneIngestAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "ingest" }, TimeSpan.FromSeconds(320), ct);
+
+    // ── 裝機設定（只在 Grab 主機；cfaoi_agent.py CAMNET / ROUTES）──────────────────────
+    /// <summary>掃描這台 Grab 每張網卡上的 GigE Vision 相機：ifaces[], devices[mac, ip, subnet, model, manufacturer, serial,
+    /// user_id, ccd, kind, iface, reachable, busy]、grab_active、host。約 3–6 秒。</summary>
+    public Task<JsonNode?> CamNetDiscoverAsync(CancellationToken ct = default)
+        => CallAsync("CAMNET", new JsonObject { ["action"] = "discover" }, TimeSpan.FromSeconds(40), ct);
+
+    /// <summary>名稱 CCDnn + persistent IP（ip 空 = 依型號規則）。回 ok、log[]、ccd、ip。</summary>
+    public Task<JsonNode?> CamNetProvisionAsync(string mac, string ccd, string ip, CancellationToken ct = default)
+        => CallAsync("CAMNET", new JsonObject { ["action"] = "provision", ["mac"] = mac, ["ccd"] = ccd, ["ip"] = ip },
+                     TimeSpan.FromSeconds(60), ct);
+
+    /// <summary>寫送圖路由（rdma_dest_map JSON）；回 file、cams、grab_uses_file（false = Grab 沒帶 --rdma-dest-map，不會生效）。</summary>
+    public Task<JsonNode?> RoutesSetAsync(JsonObject map, CancellationToken ct = default)
+        => CallAsync("ROUTES", new JsonObject { ["action"] = "set", ["map"] = map }, TimeSpan.FromSeconds(10), ct);
+
+    public Task<JsonNode?> RoutesGetAsync(CancellationToken ct = default)
+        => CallAsync("ROUTES", new JsonObject { ["action"] = "get" }, TimeSpan.FromSeconds(10), ct);
 
     public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);

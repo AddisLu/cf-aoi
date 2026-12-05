@@ -224,7 +224,8 @@ public sealed partial class AutotuneViewModel : ObservableObject
             if (mine.Count == 0) { node.RunId = ""; continue; }
             try
             {
-                var r = await node.Client.AutotuneStartAsync(GlassDir, mine.Select(c => c.Id), at.BudgetSec, at.Jobs, at.T1Target);
+                var r = await node.Client.AutotuneStartAsync(GlassDir, mine.Select(c => c.Id), at.BudgetSec, at.Jobs, at.T1Target,
+                                                              default, at.PitchHintUmX, at.PitchHintUmY, at.UmPerPx);
                 node.RunId = AtJson.S(r?["run_id"]);
                 node.Running = true;
                 foreach (var c in mine) { c.Reset(); c.RunId = node.RunId; c.Set(AtState.Running, "排隊中"); }

@@ -313,6 +313,128 @@ def cmd_triage(p):
         _TRIAGE_LOCK.release()
 
 
+# ── 裝機設定（Control「裝機設定」三步驟；2026-12-05）──────────────────────────
+# ① CAMNET：在這台 Grab 主機的每張網卡上掃 GigE Vision 相機（GVCP 廣播，不靠 pylon/eBUS）、
+#    設定名稱 CCDnn + persistent IP（tools/cam_align/camnet.py）。
+# ② ROUTES：每台相機送哪台 Spark（Grab --rdma-dest-map 的 JSON），寫到 ROUTE_FILE；
+#    Grab 重啟後生效（/etc/default/cfaoi-grab 的 GRAB_EXTRA 要帶 --rdma-dest-map <ROUTE_FILE>）。
+ROUTE_FILE = os.path.expanduser(os.environ.get("ROUTE_FILE", "~/cfaoi_config/rdma_dest_map.json"))
+_CAMNET_LOCK = threading.Lock()
+
+
+def _camnet():
+    import importlib
+    import sys as _sys
+    d = os.path.join(REPO, "tools", "cam_align")
+    if d not in _sys.path:
+        _sys.path.insert(0, d)
+    return importlib.import_module("camnet")
+
+
+def cmd_camnet(p):
+    if ROLE != "grab":
+        raise ValueError("相機掃描 / 設定 IP 在 Grab 主機上執行（相機網卡在 Grab）")
+    action = p.get("action", "discover")
+    if not _CAMNET_LOCK.acquire(timeout=20):
+        raise RuntimeError("另一個相機設定正在執行，請稍候")
+    try:
+        cn = _camnet()
+        if action == "discover":
+            out = cn.discover()
+            out["host"] = socket.gethostname()
+            out["grab_active"] = service_info("cfaoi-grab")["active"] == "active"
+            return out
+        if action == "provision":
+            return cn.provision_one(p.get("mac", ""), p.get("ccd", ""), p.get("ip", ""))
+        raise ValueError("action 須為 discover / provision")
+    finally:
+        _CAMNET_LOCK.release()
+
+
+def _dest_ok(s):
+    host, _, port = str(s).rpartition(":")
+    return bool(host) and port.isdigit() and 1 <= int(port) <= 65535
+
+
+def validate_routes(m):
+    """與 grab/src/rdma_dest_map.h 同規則（fail-fast）：回 {cam_id: dest}；格式錯丟 ValueError。"""
+    if not isinstance(m, dict):
+        raise ValueError("路由必須是 JSON 物件")
+    cams = {}
+
+    def add(cid, dest, where):
+        if not isinstance(cid, int) or not 0 <= cid <= 65535:
+            raise ValueError(f"{where}：cam_id {cid} 不合法")
+        if not _dest_ok(dest):
+            raise ValueError(f"{where}：目的地「{dest}」應為 IP:PORT")
+        if cams.get(cid, dest) != dest:
+            raise ValueError(f"{where}：cam_id {cid} 重複且目的地不同（{cams[cid]} vs {dest}）")
+        cams[cid] = dest
+
+    for k, v in m.items():
+        if k.startswith("_"):
+            continue
+        if k == "default":
+            if not _dest_ok(v):
+                raise ValueError('"default" 必須是 "IP:PORT"')
+        elif k == "cams":
+            for ks, dest in (v or {}).items():
+                if not str(ks).isdigit():
+                    raise ValueError(f'"cams" 的鍵「{ks}」不是 cam_id')
+                add(int(ks), dest, f'"cams"[{ks}]')
+        elif k == "dests":
+            for dest, ids in (v or {}).items():
+                if not isinstance(ids, list):
+                    raise ValueError(f'"dests"[{dest}] 必須是陣列')
+                for cid in ids:
+                    add(cid, dest, f'"dests"[{dest}]')
+        else:
+            raise ValueError(f"未知的頂層鍵「{k}」（可用 default / cams / dests）")
+    return cams
+
+
+def _grab_uses_route_file():
+    """產線 Grab 目前的命令列有沒有帶 --rdma-dest-map ROUTE_FILE（沒帶 → 寫了也不會生效）。"""
+    pid = service_info("cfaoi-grab")["pid"]
+    if not pid:
+        return None
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            args = f.read().split(b"\0")
+    except OSError:
+        return None
+    args = [a.decode("utf-8", "replace") for a in args]
+    for i, a in enumerate(args):
+        if a == "--rdma-dest-map" and i + 1 < len(args):
+            return os.path.realpath(os.path.expanduser(args[i + 1])) == os.path.realpath(ROUTE_FILE)
+    return False
+
+
+def cmd_routes(p):
+    if ROLE != "grab":
+        raise ValueError("送圖路由寫在 Grab 主機上")
+    action = p.get("action", "get")
+    if action == "get":
+        cur = None
+        if os.path.isfile(ROUTE_FILE):
+            with open(ROUTE_FILE, encoding="utf-8") as f:
+                cur = json.load(f)
+        return {"file": ROUTE_FILE, "map": cur, "grab_uses_file": _grab_uses_route_file()}
+    if action == "set":
+        m = p.get("map")
+        cams = validate_routes(m)
+        os.makedirs(os.path.dirname(ROUTE_FILE), exist_ok=True)
+        if os.path.isfile(ROUTE_FILE):                 # 留上一版（改錯可退回）
+            shutil.copy2(ROUTE_FILE, ROUTE_FILE + ".bak")
+        tmp = ROUTE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(m, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, ROUTE_FILE)
+        return {"file": ROUTE_FILE, "cams": len(cams), "grab_uses_file": _grab_uses_route_file(),
+                "note": "Grab 重啟（或下次開機）後生效"}
+    raise ValueError("action 須為 get / set")
+
+
 def cmd_loop(p):
     if not LOOP_ENABLED:
         raise ValueError("這台沒有設定機況助手（LOOP_ENABLED=0）；Loop 只在主 Spark 上")
@@ -667,6 +789,8 @@ COMMANDS = {
     "POWER": cmd_power,
     "LOOP": cmd_loop,
     "TRIAGE": cmd_triage,
+    "CAMNET": cmd_camnet,
+    "ROUTES": cmd_routes,
 }
 
 
