@@ -33,10 +33,17 @@ public static class UpstreamWiring
             {
                 // ⚠️ 已知限制（docs/code_review_20260802.md K5）：本回呼在 UpstreamServer 的 TCP 執行緒上執行，
                 // 而 Select() 會同步改動 UI 綁定的共用集合（RecipeStore/ZoneParamEditor.Rois）——未經 Dispatcher marshal。
-                svc.RecipeStore.Select(recipe);
-                var xml = svc.Recipes.ToXmlString(svc.RecipeStore.Recipe);
+                // 生產用的預設配方一律讀「預設分區」（IpNames[0] = IP0），不吃 RecipeStore.SelectedIp：
+                // 人員在相機工作台開過某台（例 IP5）後 SelectedIp 會停在那台 → 原本下一片會把 IP5 當預設送給全部相機。
+                // 每台各自的 IPnn 配方另由 LoadRecipeAllAsync 經 cam_recipes 送（不受影響）。
+                var defPart = svc.RecipeStore.IpNames.Count > 0 ? svc.RecipeStore.IpNames[0] : "IP0";
+                var ensure = svc.Recipes.EnsureRecipeExists(recipe, defPart);
+                var xml = svc.Recipes.ToXmlString(ensure.Recipe);
                 // #16/#32 + 存圖設定：per-recipe RecipeSaving 經 recipe_saving 一併送 IP
-                var saving = svc.RecipeStore.RecipeSaving.BuildRecipeSavingJson();
+                var saving = svc.Recipes.LoadRecipeSetting(recipe).BuildRecipeSavingJson();
+                // UI 顯示同步（不影響送出內容）：只有在工作台沒選別台時才跟著切
+                if (svc.RecipeStore.SelectedIp == defPart)
+                    Avalonia.Threading.Dispatcher.UIThread.Post(() => svc.RecipeStore.Select(recipe));
                 var (ipOk0, ipErr) = await LoadRecipeAllAsync(svc, recipe, panelId, xml, saving);
                 if (svc.Config.Grab.BypassCcds.Count > 0)
                     svc.Log.Warn($"CF_LOAD_RECIPE：略過的 CCD（不檢，CF_GET_RESULT 第 3 參數回報上位機）：{NotInspected(svc)}");
