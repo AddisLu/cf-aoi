@@ -43,7 +43,8 @@ public static class PanelHealth
             while (true)
             {
                 try { data = (await ip.GetStatusAsync())?["data"]; }
-                catch (Exception ex) { svc.Log.Warn($"結果檢查：{name} 狀態查詢失敗（{ex.Message}）"); data = null; break; }
+                // 查不到 = 不知道這台 Spark 負責的相機有沒有缺張 → 不能略過（略過 = 全部當可信 = 假 PASS）
+                catch (Exception ex) { throw new InvalidOperationException($"{name} 狀態查詢失敗：{ex.Message}", ex); }
                 var pr = data?["panel_report"] as JsonObject;
                 if (pr is null) break;
                 int sum = pr.Sum(kv => (int?)kv.Value?["received"] ?? 0);
@@ -109,8 +110,14 @@ public static class PanelHealth
                         Add(cam, "P05", $"CCD{cam:00} 這片只送出 {(int?)c["sent"]} / {fpp} 張。");
                 }
             }
-            catch (Exception ex) { svc.Log.Warn($"結果檢查：{gname} 狀態查詢失敗（{ex.Message}）"); }
+            // Grab 查不到時仍有 IP 端每台收圖數把關（缺張照判），加上下面「應出現卻沒出現」的檢查 → 只記錄不中止
+            catch (Exception ex) { svc.Log.Warn($"結果檢查：{gname} 狀態查詢失敗（{ex.Message}），改以 Spark 收圖數判斷"); }
         }
+
+        // 應該出現卻完全沒出現在任何報告裡的相機（整台零張、Grab 還沒 done 時原本會漏掉）→ 待確認
+        foreach (var cam in svc.GrabCams.Values.SelectMany(c => c).Distinct())
+            if (!seen.Contains(cam))
+                Add(cam, "P05", $"CCD{cam:00} 這片沒有任何收圖 / 送圖紀錄。");
 
         return (res.Values.OrderBy(u => u.Cam).ToList(), seen);
     }

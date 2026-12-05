@@ -190,9 +190,13 @@ public static class UpstreamWiring
                 try
                 {
                     // 只取這一片（上位機最近一次 CF_LOAD_RECIPE 的 panel_id）；原本掃全部日期 → 缺陷數混入歷史片
+                    // 逾時 15 s：IP 卡住時不能讓上位機永遠等（原本 ct=default 無上限）
+                    using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
                     var r = svc.LastLoad is { } ll
-                        ? await client.ListPanelFoldersAsync(IpClient.PanelHash(ll.PanelId))
-                        : await client.ListDefectFoldersAsync("");
+                        ? await client.ListPanelFoldersAsync(IpClient.PanelHash(ll.PanelId), cts.Token)
+                        : await client.ListDefectFoldersAsync("", cts.Token);
+                    // 讀到一半 IP 斷線 → 回應是 null（不會丟例外）→ 原本會變成「0 缺陷 OK」= 假 PASS
+                    if (r is null) throw new InvalidOperationException("連線中斷，沒有回應");
                     if (r?["status"]?.GetValue<string>() is { } st && st != "OK")
                         throw new InvalidOperationException(r?["error"]?.GetValue<string>() ?? st);
                     if (svc.LastLoad is not null && r?["panel_filtered"] is null && !_warnedOldIp.Contains(name))
@@ -221,7 +225,14 @@ public static class UpstreamWiring
                 if (bad.Count > 0)
                     svc.Log.Warn($"CF_GET_RESULT：待確認 {string.Join("、", bad.Select(b => $"CCD{b.Cam:00}（{b.Code}）"))}");
             }
-            catch (Exception ex) { svc.Log.Warn($"CF_GET_RESULT：結果可信度檢查失敗（{ex.Message}）"); }
+            catch (Exception ex)
+            {
+                // 檢查不了 = 不知道哪幾台缺張 / 斷線 → 不能當全部可信回 OK（假 PASS），回失敗讓上位機處理
+                var err = $"結果可信度檢查失敗（{ex.Message}）";
+                svc.Log.Warn($"CF_GET_RESULT：{err}");
+                svc.Issues.Raise(Issues.P08(err));
+                return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: err);
+            }
 
             // P06 爆量：缺陷數達上限的張（10000 = kDefectCap / 爆點停算代表值）→ 主控台列出是哪幾台
             var flood = folders.Select(f => (Name: f?["folder_name"]?.GetValue<string>() ?? "", Cnt: (int?)f?["defect_count"] ?? 0))
