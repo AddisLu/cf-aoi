@@ -253,13 +253,13 @@ public static class Issues
         },
     };
 
-    /// <summary>P11 候選異常多（只提醒，不影響結果）：過濾前候選數 ≥ 配方 MaxDefectCountPass，但過濾後不多 →
+    /// <summary>P11 候選異常多（只提醒，不影響結果）：過濾前候選數 ≥ 配方 CandWarnCount（預設 10000），但過濾後不多 →
     /// 上位機照常收到原結果；提醒人員看趨勢（多半是 Pitch / 對位 / 光源 / 鏡頭）。</summary>
     public static Issue P11(string cams, long maxCand, int threshold) => new()
     {
         Key = "P11", Code = "P11", Owner = IssueOwner.Operator,
         Title = $"候選點異常多（提醒）：{cams}",
-        What = $"{cams} 這片在過濾前的候選點最多 {maxCand} 顆（配方上限 {threshold}），過濾後缺陷不多。",
+        What = $"{cams} 這片在過濾前的候選點最多 {maxCand} 顆（提醒門檻 {threshold}，配方 CandWarnCount），過濾後缺陷不多。",
         Impact = "只是提醒：這片結果照常回報上位機，沒有改判。小雜訊本來就該濾掉，但數量多到這樣通常代表影像條件變了。",
         Steps = new()
         {

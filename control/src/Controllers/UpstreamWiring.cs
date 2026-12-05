@@ -241,12 +241,13 @@ public static class UpstreamWiring
                 return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: err);
             }
 
-            // P11 候選異常多（只提醒，不影響結果）：過濾前候選 ≥ 配方 MaxDefectCountPass 的台
+            // P11 候選異常多（只提醒，不影響結果）：過濾前候選 ≥ 配方 CandWarnCount（預設 10000）的台
             try
             {
-                int thr = svc.LastLoad is { } l2 ? svc.Recipes.LoadRecipeSetting(l2.Recipe).MaxDefectCountPass : -1;
-                if (thr <= 0) thr = 1000;
-                var noisy = PanelHealth.LastCandMax.Where(kv => kv.Value >= thr).OrderBy(kv => kv.Key).ToList();
+                // 門檻用配方自己的 CandWarnCount（過濾前候選），不用 MaxDefectCountPass（過濾後缺陷）；0 = 關
+                int thr = svc.LastLoad is { } l2 ? svc.Recipes.LoadRecipeSetting(l2.Recipe).CandWarnCount : 10000;
+                var noisy = thr <= 0 ? new List<KeyValuePair<int, long>>()
+                    : PanelHealth.LastCandMax.Where(kv => kv.Value >= thr).OrderBy(kv => kv.Key).ToList();
                 if (noisy.Count > 0)
                 {
                     var names = string.Join("、", noisy.Take(6).Select(kv => $"CCD{kv.Key:00}")) + (noisy.Count > 6 ? $" 等 {noisy.Count} 台" : "");

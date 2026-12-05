@@ -19,6 +19,10 @@ public sealed class RecipeSavingModel
     // 2026-10-05 由 10000（= GPU 上限，等於整張打滿才算）改 1000：GPU 時間在 ~1000 顆內幾乎不變，
     // 一張 8192×5000 超過 1000 顆已不是真缺陷而是爆量，早停才保得住 37 台的節拍。
     [XmlElement("MaxDefectCountPass")] public int MaxDefectCountPass { get; set; } = 1000;
+    // P11「候選點異常多」只提醒門檻（過濾前候選數，Control 端用、不送 IP、不影響判定）。
+    // 與 MaxDefectCountPass（過濾後缺陷數）脫鉤：兩者差好幾個數量級，共用會讓雜訊大的產品每片都響。
+    // 預設 10000 = GPU 單區上限（過濾前加總到這個量級才提醒）；0 = 關。依產品用正常片的 cand_max 分布（取 p95 以上）校準。
+    [XmlElement("CandWarnCount")]      public int CandWarnCount { get; set; } = 10000;
     [XmlElement("SaveDefectWidth")]    public int SaveDefectWidth { get; set; } = 64;
     [XmlElement("SaveDefectHeight")]   public int SaveDefectHeight { get; set; } = 64;
     [XmlElement("AiDefectWidth")]      public int AiDefectWidth { get; set; } = 64;
