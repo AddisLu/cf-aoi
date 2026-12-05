@@ -1113,6 +1113,12 @@ public static partial class SelfTest
               && !svc.Issues.Active.First(i => i.Key == "P11").Title.Contains("CCD06")
               && !r.NotInspected.Contains("CCD01"),
               "CCD01 過濾前 14200 ≥ CandWarnCount 10000 → P11 只提醒；CCD06 4200 不響；結果不變、不列待確認");
+        {
+            var ipsPath = LogFiles.PathFor(LogFiles.IpStatusPrefix, DateTime.Now);
+            var last = System.IO.File.Exists(ipsPath) ? System.IO.File.ReadAllLines(ipsPath).LastOrDefault() ?? "" : "";
+            Check(last.Contains("\"cand_max\":14200") && last.Contains("\"panel_id\":\"P1\""),
+                  "每片 IP 狀態快照落地 ip_status_<日>.jsonl（含 cand_max，給每日摘要校準 P11）");
+        }
         var wire = $"OK|{r.FilePaths}|{r.DefectCounts}|{r.NotInspected}";
         Check(wire.Split('|').Length == 4, "回應欄位數不變（| 分隔）");
 

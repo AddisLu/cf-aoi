@@ -63,6 +63,17 @@ public static class PanelHealth
                 await Task.Delay(400);
             }
             if (data is null) continue;
+            // 每片結果檢查時的 IP 狀態快照落地（cand_max / started_at / panel_report）→ 每日摘要校準 P11 門檻、算 IP 重啟
+            try
+            {
+                var snap = new System.Text.Json.Nodes.JsonObject
+                {
+                    ["time"] = Services.LogFiles.Stamp(DateTime.Now), ["node"] = name,
+                    ["panel_id"] = svc.LastLoad?.PanelId ?? "", ["data"] = data.DeepClone(),
+                };
+                Services.LogFiles.Append(Services.LogFiles.IpStatusPrefix, DateTime.Now, snap.ToJsonString());
+            }
+            catch { /* 落地失敗不影響結果判斷 */ }
             var rep = data["panel_report"] as JsonObject;
             if (rep is not null)
                 foreach (var (k, v) in rep)

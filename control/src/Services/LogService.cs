@@ -58,6 +58,8 @@ public static class LogFiles
     public const string ControlPrefix = "control_";
     public const string IssuesPrefix  = "issues_";
     public const string CfPrefix      = "cf_";
+    /// <summary>每片結果檢查時的 IP GET_STATUS 快照（含 panel_report.cand_max / started_at），每日摘要讀來校準 P11、算 IP 重啟。</summary>
+    public const string IpStatusPrefix = "ip_status_";
     public const int KeepDays = 30;
 
     /// <summary>落地目錄。selftest 可改到暫存目錄；設 null/空 = 回預設。</summary>
@@ -76,7 +78,7 @@ public static class LogFiles
     private static string _lastErr = "";
 
     public static string PathFor(string prefix, DateTime t)
-        => Path.Combine(Dir, prefix + t.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + (prefix == IssuesPrefix ? ".jsonl" : ".log"));
+        => Path.Combine(Dir, prefix + t.ToString("yyyyMMdd", CultureInfo.InvariantCulture) + (prefix == IssuesPrefix || prefix == IpStatusPrefix ? ".jsonl" : ".log"));
 
     /// <summary>`2026-12-05 14:03:22.123`（本機時間，毫秒）。三種檔共用。</summary>
     public static string Stamp(DateTime t) => t.ToString("yyyy-MM-dd HH:mm:ss.fff", CultureInfo.InvariantCulture);
@@ -121,7 +123,7 @@ public static class LogFiles
         {
             if (!Directory.Exists(Dir)) return 0;
             var cutoff = now.Date.AddDays(-KeepDays);
-            var rx = new Regex(@"^(control_|issues_|cf_)(\d{8})\.(log|jsonl)$");
+            var rx = new Regex(@"^(control_|issues_|cf_|ip_status_)(\d{8})\.(log|jsonl)$");
             foreach (var f in Directory.GetFiles(Dir))
             {
                 var m = rx.Match(Path.GetFileName(f));
