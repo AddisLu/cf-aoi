@@ -143,6 +143,11 @@ public sealed class MachineSetupModel
             m.Grabs.Add(new GrabHost { Agent = grabs[g].Name, Row = g == 0 ? "up" : "down", Node = g < grabNodes.Count ? grabNodes[g] : "" });
         var ipAgents = cfg.Agents.Where(a => a.Role == "ip").ToList();
         for (int k = 0; k < m.Sparks.Count && k < ipAgents.Count; k++) m.Sparks[k].Agent = ipAgents[k].Name;
+        // 有代理名（例 spark-02 / spark-03）就用它當顯示名，畫面與異常卡才對得上實機；
+        // 全部都有、且彼此不重複才換（否則保留流水號，避免兩台同名）
+        var names = m.Sparks.Select(x => x.Agent).ToList();
+        if (names.All(n => !string.IsNullOrWhiteSpace(n)) && names.Distinct().Count() == names.Count)
+            foreach (var sp in m.Sparks) sp.Id = sp.Agent;
         m.EnsureSlots();
         return m;
     }

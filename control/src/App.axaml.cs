@@ -88,6 +88,8 @@ public partial class App : Application
                     await Shot("setup_2_compute");
                     vm.Setup.GoCommand.Execute("hosts");
                     await vm.Setup.RefreshHostsCommand.ExecuteAsync(null);
+                    for (int w = 0; w < 60 && (vm.Setup.HostsBusy || vm.Setup.HostCards.Count == 0); w++)
+                        await System.Threading.Tasks.Task.Delay(500);   // 進頁面時已自動開始讀取 → 等它讀完再截
                     await Shot("setup_h_hosts");
                     var nicCard = System.Linq.Enumerable.FirstOrDefault(vm.Setup.HostCards, c => c.Nics.Count > 0);
                     if (nicCard is not null) { nicCard.Nics[0].EditCommand.Execute(null); await Shot("setup_h_nic_edit"); }
