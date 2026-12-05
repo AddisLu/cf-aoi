@@ -19,6 +19,27 @@
     <None Update="config\array_topology.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config\array_topology.json')" />
   </ItemGroup>
 
+  <!-- 最新代理版本：建置時算 tools/node_agent/cfaoi_agent.py 的 sha256 前 12 碼（= 代理 STATUS 回報的 agent_version 算法），
+       嵌成組件中繼資料 CfAoiAgentHash；系統狀態頁拿它判斷各台代理「最新 / 落後」。build 與 publish（package_control_windows.sh）都會跑。
+       檔案不在（只拿 control/ 出來建）→ 不嵌，畫面只做各台互比。 -->
+  <PropertyGroup>
+    <CfAoiAgentFile>$(MSBuildThisFileDirectory)..\..\tools\node_agent\cfaoi_agent.py</CfAoiAgentFile>
+  </PropertyGroup>
+  <Target Name="CfAoiEmbedAgentHash" BeforeTargets="GetAssemblyAttributes;CoreGenerateAssemblyInfo" Condition="Exists('$(CfAoiAgentFile)')">
+    <GetFileHash Files="$(CfAoiAgentFile)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_CfAoiAgentSha" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_CfAoiAgentHash>$(_CfAoiAgentSha.ToLowerInvariant().Substring(0, 12))</_CfAoiAgentHash>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>CfAoiAgentHash</_Parameter1>
+        <_Parameter2>$(_CfAoiAgentHash)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.2.3" />
     <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />

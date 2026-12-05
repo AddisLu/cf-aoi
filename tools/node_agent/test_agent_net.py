@@ -8,6 +8,7 @@
   - NETSET：驗證（網段重疊、遮罩、MTU、會切斷 Control）、apply / confirm / 自動回復 / 手動回復 / 代理重啟回復 /
     nmcli 不存在 / polkit 拒絕 —— 全部用「假 nmcli」（注入），**絕不動本機真的網卡**。
   - 版本：agent_version = 代理檔案雜湊、tools_rev（git repo / 非 git repo → None）、STATUS 保留舊欄位 version。
+  - LOGS / DIAG：服務 stdout 寫檔（StandardOutput=append:… 或 UNIT_LOGFILES 對照表）→ 回檔尾 N 行 + journal 事件（假 systemctl）。
   - 最後真的啟動代理行程（ROLE=grab、OUTPUT_DIR=暫存），經 TCP 跑 NETINFO / RESOURCE / NETTEST 錯誤 / NETSET dry run
     （只驗證；不帶 apply）。
 跑法：python3 tools/node_agent/test_agent_net.py    預期「全數通過」、exit 0
@@ -356,6 +357,116 @@ try:
           and "tools_rev" in st and st["tools_rev"] is None and "version" in st, st)
 finally:
     A.REPO = _repo0
+
+print("7c. LOGS / DIAG：服務 stdout 寫檔（spark-03 cfaoi-ip-manual，systemctl --user）")
+import base64 as _b64, io as _io, tarfile as _tar  # noqa: E401,E402
+_saved = {k: getattr(A, k) for k in ("run", "_user_systemctl", "unit_is_user", "UNITS", "status")}
+LOGDIR = os.path.join(TMP, "unitlogs")
+os.makedirs(LOGDIR)
+manual_log = os.path.join(LOGDIR, "ip_rdma_manual.log")
+with open(manual_log, "w", encoding="utf-8") as f:
+    f.write("".join(f"rdma line {i}\n" for i in range(1, 1001)))
+JOURNAL = "2026-12-05T10:00:00+0800 spark-03 systemd[1234]: Started cfaoi-ip-manual.service.\n"
+SHOW = {}                                      # unit → systemctl show 的 StandardOutput/StandardError 輸出
+CALLS = []
+
+
+def fake_run(args, timeout=30):
+    CALLS.append(list(args))
+    if args[:2] == ["systemctl", "show"]:
+        return 0, SHOW.get(args[2], "StandardOutput=journal\nStandardError=inherit\n"), ""
+    if args[0] == "journalctl":
+        return 0, JOURNAL, ""
+    return 0, "", ""
+
+
+def fake_user_systemctl(*args, timeout=60):
+    CALLS.append(["systemctl", "--user", *args])
+    if args[:1] == ("show",):
+        return 0, SHOW.get(args[1], "StandardOutput=journal\nStandardError=inherit\n"), ""
+    return 0, "", ""
+
+
+try:
+    A.run, A._user_systemctl = fake_run, fake_user_systemctl
+    A.UNITS = {"cfaoi-ip-production": "IP 生產", "cfaoi-ip-manual": "IP 手動"}
+    A.unit_is_user = lambda u: u == "cfaoi-ip-manual"
+    A.status = lambda: {"hostname": "fake"}
+    check("_stdio_path：append:/file:/truncate: → 路徑；journal → 空",
+          A._stdio_path("append:/a/b.log") == "/a/b.log" and A._stdio_path("file:/x") == "/x"
+          and A._stdio_path("truncate:/y") == "/y" and A._stdio_path("journal") == "" and A._stdio_path("") == "")
+
+    # (1) unit 的 StandardOutput=append:… → 讀這個檔（使用者層用 systemctl --user show）
+    SHOW["cfaoi-ip-manual"] = f"StandardOutput=append:{manual_log}\nStandardError=inherit\n"
+    CALLS.clear()
+    r = A.cmd_logs({"unit": "cfaoi-ip-manual", "lines": 5})
+    check("unit_log_file：使用者層 unit 用 systemctl --user show 讀 StandardOutput",
+          any(c[:3] == ["systemctl", "--user", "show"] for c in CALLS), CALLS)
+    check("LOGS：回 log_file 路徑", r.get("log_file") == manual_log, r)
+    t = r["text"]
+    check("LOGS：檔尾 N 行（996–1000）、不含更早的行",
+          "rdma line 996\n" in t and "rdma line 1000\n" in t and "rdma line 995\n" not in t, t[:300])
+    check("LOGS：附 journal 的 systemd 事件、在程式輸出之後",
+          "Started cfaoi-ip-manual" in t and t.index("systemd 事件") > t.index("rdma line 1000"), t[-300:])
+    check("LOGS：journal 用 --user-unit", any(c[:3] == ["journalctl", "--user-unit", "cfaoi-ip-manual"] for c in CALLS), CALLS)
+
+    # (2) StandardOutput 沒寫檔 → 用對照表 UNIT_LOGFILES
+    SHOW["cfaoi-ip-manual"] = "StandardOutput=journal\nStandardError=inherit\n"
+    _map0 = dict(A.UNIT_LOGFILES)
+    A.UNIT_LOGFILES["cfaoi-ip-manual"] = manual_log
+    r = A.cmd_logs({"unit": "cfaoi-ip-manual", "lines": 3})
+    check("LOGS：StandardOutput 不是檔 → 用 UNIT_LOGFILES 對照表", r.get("log_file") == manual_log
+          and "rdma line 998\n" in r["text"] and "rdma line 997\n" not in r["text"], r)
+    check("UNIT_LOGFILES 預設：cfaoi-ip-manual → OUTPUT_DIR/_diag/ip_rdma_manual.log",
+          _map0.get("cfaoi-ip-manual") == os.path.join(A.OUTPUT_DIR, "_diag", "ip_rdma_manual.log"), _map0)
+
+    # (3) 檔案不存在 → 退回只有 journal（舊行為：沒有 log_file 欄位）
+    A.UNIT_LOGFILES["cfaoi-ip-manual"] = os.path.join(LOGDIR, "不存在.log")
+    SHOW["cfaoi-ip-manual"] = f"StandardOutput=append:{os.path.join(LOGDIR, '也不存在.log')}\n"
+    r = A.cmd_logs({"unit": "cfaoi-ip-manual", "lines": 3})
+    check("LOGS：log 檔不存在 → 只回 journal（舊格式）", r == {"unit": "cfaoi-ip-manual", "text": JOURNAL}, r)
+
+    # (4) 系統層服務、journal 輸出 → 舊行為不變（-u、無 log_file）
+    CALLS.clear()
+    r = A.cmd_logs({"unit": "cfaoi-ip-production", "lines": 10})
+    check("LOGS：一般 journal 服務 → 舊格式、用 -u", r == {"unit": "cfaoi-ip-production", "text": JOURNAL}
+          and any(c[:3] == ["journalctl", "-u", "cfaoi-ip-production"] for c in CALLS), (r, CALLS))
+    check("LOGS：不允許的服務仍擋", raises(A.cmd_logs, {"unit": "sshd"}, contains="不允許"))
+
+    # (5) 檔尾讀取：大檔只讀最後一段、第一行切半丟掉
+    _cap0 = A.LOGFILE_TAIL_CAP
+    A.LOGFILE_TAIL_CAP = 100
+    tl = A.tail_file(manual_log, 1000)
+    check("tail_file：大檔只讀最後 CAP bytes、行完整", tl.endswith("rdma line 1000\n")
+          and all(x.startswith("rdma line ") for x in tl.splitlines()) and len(tl) <= 100, tl)
+    A.LOGFILE_TAIL_CAP = _cap0
+    empty = os.path.join(LOGDIR, "empty.log"); open(empty, "w").close()
+    check("tail_file：空檔 → 空字串", A.tail_file(empty, 10) == "")
+
+    # (6) DIAG：診斷包帶 logfile_<unit>.log
+    A.UNIT_LOGFILES["cfaoi-ip-manual"] = manual_log
+    d = A.cmd_diag({})
+    with _tar.open(fileobj=_io.BytesIO(_b64.b64decode(d["base64"])), mode="r:gz") as tf:
+        names = tf.getnames()
+        lf = [n for n in names if n.endswith("/logfile_cfaoi-ip-manual.log")]
+        body = tf.extractfile(lf[0]).read().decode("utf-8") if lf else ""
+    check("DIAG：含 logfile_cfaoi-ip-manual.log（檔頭路徑 + 內容）",
+          bool(lf) and body.startswith(f"# {manual_log}") and "rdma line 1000" in body, names)
+    check("DIAG：journal_cfaoi-ip-manual.log 仍在、沒寫檔的服務不多出 logfile_",
+          any(n.endswith("/journal_cfaoi-ip-manual.log") for n in names)
+          and not any(n.endswith("/logfile_cfaoi-ip-production.log") for n in names), names)
+    A.UNIT_LOGFILES.clear(); A.UNIT_LOGFILES.update(_map0)
+finally:
+    for k, v in _saved.items():
+        setattr(A, k, v)
+
+# ip 角色的服務清單：label 中性（在不是 --user 跑的主機上也不誤導）
+_r = subprocess.run([sys.executable, "-c", "import json,cfaoi_agent as A; print(json.dumps(A.UNITS, ensure_ascii=False))"],
+                    cwd=HERE, capture_output=True, text=True, env={**os.environ, "ROLE": "ip"}, timeout=30)
+_ip_units = json.loads(_r.stdout.strip().splitlines()[-1]) if _r.returncode == 0 and _r.stdout.strip() else {}
+check("ip 角色 UNITS：production / offline / manual，manual label =「IP 手動 / 實驗」（不寫使用者層）",
+      list(_ip_units) == ["cfaoi-ip-production", "cfaoi-ip-offline", "cfaoi-ip-manual"]
+      and _ip_units.get("cfaoi-ip-manual") == "IP 手動 / 實驗", (_ip_units, _r.stderr[-300:]))
 
 print("8. 真的啟動代理（TCP；只跑唯讀命令與 dry run）")
 s = socket.socket()

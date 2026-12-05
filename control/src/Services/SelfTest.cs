@@ -1212,6 +1212,72 @@ public static class SelfTest
         Check(AgentVersionInfo.MismatchWarning(new[] { ("A", nw), ("B", other) }) != "", "雜湊不同 → 警告");
         Check(AgentVersionInfo.MismatchWarning(new[] { ("A", old) }) == "", "只有一台 → 不比");
 
+        // 最新 / 落後：跟建置時嵌入的最新代理雜湊比（2026-12-05）
+        const string latest = "e1122a620320";
+        Check(nw.IsLatest(latest) == true && nw.LatestTag(latest) == "最新", "雜湊 = 最新 → 最新");
+        Check(other.IsLatest(latest) == false && other.LatestTag(latest) == "⚠ 落後", "雜湊不同 → 落後");
+        Check(old.IsLatest(latest) == false, "舊版代理（\"1\"）→ 落後");
+        Check(nw.IsLatest("") is null && nw.LatestTag("") == "", "不知道最新版 → 不標");
+        Check(AgentVersionInfo.From(J("{'agent_version':'E1122A620320'}")).IsLatest(latest) == true, "大小寫不同 → 仍算最新");
+        Check(AgentVersionInfo.BehindWarning(new[] { ("UpGrab", nw), ("DownGrab", nw) }, latest) == "", "全部最新 → 無警告");
+        var bw = AgentVersionInfo.BehindWarning(new[] { ("UpGrab", nw), ("DownGrab", other), ("spark-03", old) }, latest);
+        Check(bw.Contains("代理不是最新版") && bw.Contains("DownGrab 0123456789ab") && bw.Contains("spark-03 舊版代理") && !bw.Contains("UpGrab"),
+              $"落後的才點名（{bw}）");
+        Check(AgentVersionInfo.BehindWarning(new[] { ("A", other) }, latest) != "", "只有一台也比（跟最新版比，不是互比）");
+        Check(AgentVersionInfo.BehindWarning(new[] { ("A", nw), ("B", other) }, "") == AgentVersionInfo.MismatchWarning(new[] { ("A", nw), ("B", other) }),
+              "沒嵌入最新雜湊 → 退回各台互比");
+        // 嵌入的雜湊 = repo 裡 tools/node_agent/cfaoi_agent.py 的 sha256 前 12 碼（找得到 repo 才比）
+        var exp = AgentVersionInfo.ExpectedHash;
+        Check(exp.Length == 12 && exp.All(Uri.IsHexDigit), $"建置時已嵌入最新代理雜湊（{(exp == "" ? "空" : exp)}）");
+        string? agentPy = null;
+        for (var d = new DirectoryInfo(AppContext.BaseDirectory); d is not null && agentPy is null; d = d.Parent)
+        {
+            var f = Path.Combine(d.FullName, "tools", "node_agent", "cfaoi_agent.py");
+            if (File.Exists(f)) agentPy = f;
+        }
+        if (agentPy is null) Console.WriteLine("  SKIP 找不到 repo 的 cfaoi_agent.py（發佈包），不比對檔案雜湊");
+        else
+        {
+            var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(agentPy))).ToLowerInvariant()[..12];
+            Check(sha == exp, $"嵌入雜湊 = 目前 cfaoi_agent.py 的 sha256[:12]（{sha}）");
+        }
+
+        // 系統狀態頁服務列（2026-12-05 實機預演：spark-03 只有使用者層 cfaoi-ip-manual，production/offline 沒裝）
+        {
+            var vm = new CfAoiControl.ViewModels.NodeAgentsViewModel(AppServices.Build());
+            var sp3 = new CfAoiControl.ViewModels.AgentNodeItem(vm, new AgentConfig { Name = "spark-03", Role = "ip", Host = "127.0.0.1", Port = 1 });
+            double now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0;
+            JsonNode St(string services) => J("{'hostname':'spark-03','agent_version':'e1122a620320','time_epoch':" +
+                now.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",'services':" + services + "}");
+            const string notProd = "{'unit':'cfaoi-ip-production','scope':'system','label':'IP 生產（rdma-process）','installed':false,'active':'inactive','enabled':''}";
+            const string notOff  = "{'unit':'cfaoi-ip-offline','scope':'system','label':'IP 調參（offline-tcp）','installed':false,'active':'inactive','enabled':''}";
+            const string manual  = "{'unit':'cfaoi-ip-manual','scope':'user','label':'IP 手動 / 實驗','installed':true,'active':'active','enabled':'disabled','restarts':0}";
+            sp3.Apply(St($"[{notProd},{notOff},{manual}]"), now);
+            Check(sp3.Services.Count == 1 && sp3.Services[0].Unit == "cfaoi-ip-manual",
+                  $"installed=false 的服務不列，只剩 cfaoi-ip-manual（{string.Join(",", sp3.Services.Select(x => x.Unit))}）");
+            var m = sp3.Services.FirstOrDefault();
+            Check(m is not null && m.Label == "IP 手動 / 實驗" && m.IsActive && m.StateText.StartsWith("運作中"),
+                  $"cfaoi-ip-manual 正常列出、運作中（{m?.StateText}）");
+            Check(m is not null && !m.CanSwitch && m.RestartCommand.CanExecute(null) && m.ShowLogsCommand.CanExecute(null)
+                  && m.StartCommand.CanExecute(null) && m.StopCommand.CanExecute(null),
+                  "manual：有啟動 / 停止 / 重啟 / 看 log，沒有「切到此模式」");
+            Check(sp3.ServicesHealthy, "只有 manual 在跑 → IP 節點仍算健康（有一個服務在跑）");
+
+            // 舊代理沒有 installed 欄位 → 照舊列出；production / offline 有「切到此模式」
+            var sp2 = new CfAoiControl.ViewModels.AgentNodeItem(vm, new AgentConfig { Name = "spark-02", Role = "ip", Host = "127.0.0.1", Port = 1 });
+            sp2.Apply(St("[{'unit':'cfaoi-ip-production','label':'IP 生產','active':'active','enabled':'enabled'}," +
+                         "{'unit':'cfaoi-ip-offline','label':'IP 調參','active':'inactive','enabled':'disabled'}]"), now);
+            Check(sp2.Services.Count == 2 && sp2.Services.All(x => x.CanSwitch),
+                  "舊代理（無 installed 欄位）→ 照舊列出，生產 / 調參有「切到此模式」");
+
+            // 之後裝上 production → 出現；manual 被移除安裝 → 從列上拿掉
+            sp3.Apply(St($"[{notProd.Replace("'installed':false", "'installed':true")},{notOff},{manual.Replace("'installed':true", "'installed':false")}]"), now);
+            Check(sp3.Services.Count == 1 && sp3.Services[0].Unit == "cfaoi-ip-production" && sp3.Services[0].CanSwitch,
+                  $"安裝狀態改變 → 列表跟著變（{string.Join(",", sp3.Services.Select(x => x.Unit))}）");
+            Check(!CfAoiControl.ViewModels.AgentServiceItem.IsInstalled(J("{'installed':false}")) && CfAoiControl.ViewModels.AgentServiceItem.IsInstalled(J("{}"))
+                  && CfAoiControl.ViewModels.AgentServiceItem.IsInstalled(J("{'installed':'?'}")), "IsInstalled：false 才算沒裝；缺欄位 / 型別不對 → 當作已安裝");
+        }
+
         // 假代理 TCP round-trip：AgentClient.StatusAsync → AgentVersionInfo
         var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         l.Start();

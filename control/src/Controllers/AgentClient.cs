@@ -233,6 +233,38 @@ public sealed record AgentVersionInfo(string AgentVersion, string ToolsRev, stri
         bool mismatch = list.Any(n => n.V.IsLegacy) || list.Select(n => n.V.AgentVersion).Distinct().Count() > 1;
         return mismatch ? $"代理版本不一致：{string.Join("、", list.Select(n => $"{n.Name} {n.V.Display}"))}。" : "";
     }
+
+    /// <summary>
+    /// 這版 Control 建置時嵌入的最新代理雜湊（CfAoiControl.csproj 的 CfAoiEmbedAgentHash：
+    /// sha256(tools/node_agent/cfaoi_agent.py)[:12]，與代理 STATUS 的 agent_version 同算法）。建置時沒有代理檔 → ""。
+    /// </summary>
+    public static string ExpectedHash { get; } = ReadExpectedHash();
+
+    private static string ReadExpectedHash()
+    {
+        var v = System.Reflection.CustomAttributeExtensions.GetCustomAttributes<System.Reflection.AssemblyMetadataAttribute>(typeof(AgentVersionInfo).Assembly)
+                    .FirstOrDefault(a => a.Key == "CfAoiAgentHash")?.Value ?? "";
+        return v.Trim().ToLowerInvariant();
+    }
+
+    /// <summary>跟最新版比：true = 最新、false = 落後（含舊版代理）、null = 不知道最新是哪版（expected 空白）。</summary>
+    public bool? IsLatest(string expected)
+        => expected == "" ? null : !IsLegacy && string.Equals(AgentVersion, expected, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>節點列的版本狀態字樣：「最新」/「⚠ 落後」/ ""（不知道最新版）。</summary>
+    public string LatestTag(string expected) => IsLatest(expected) switch { true => "最新", false => "⚠ 落後", _ => "" };
+
+    /// <summary>
+    /// 跟這版 Control 帶的最新代理比，列出落後的在線節點；全部最新回 ""。expected 空白 → 退回 MismatchWarning（只做各台互比）。
+    /// </summary>
+    public static string BehindWarning(IEnumerable<(string Name, AgentVersionInfo V)> nodes, string expected)
+    {
+        var list = nodes.ToList();
+        if (expected == "") return MismatchWarning(list);
+        var behind = list.Where(n => n.V.IsLatest(expected) == false).ToList();
+        return behind.Count == 0 ? ""
+            : $"代理不是最新版（最新 {expected}）：{string.Join("、", behind.Select(n => $"{n.Name} {n.V.Display}"))}。請更新這幾台的代理（tools/node_agent）並重啟代理服務。";
+    }
 }
 
 public sealed class AgentException : Exception

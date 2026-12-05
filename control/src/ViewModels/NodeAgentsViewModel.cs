@@ -120,8 +120,10 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         var warn = new StringBuilder();
         if (mismatch)
             warn.Append($"版本不一致：Control {ControlVersion}、{string.Join("、", vers)}。請用同一版更新三台。");
-        // 代理本身的版本（agent_version 雜湊）：只更新 tools/ 的節點 repo HEAD 不準，這個才看得出哪台代理是舊的
-        var agentWarn = AgentVersionInfo.MismatchWarning(Nodes.Where(n => n.Online).Select(n => (n.Name, n.VersionInfo)));
+        // 代理本身的版本（agent_version 雜湊）：只更新 tools/ 的節點 repo HEAD 不準，這個才看得出哪台代理是舊的。
+        // 跟這版 Control 建置時嵌入的最新雜湊比（最新 / 落後）；沒嵌入 → 只做各台互比。
+        var agentWarn = AgentVersionInfo.BehindWarning(Nodes.Where(n => n.Online).Select(n => (n.Name, n.VersionInfo)),
+                                                      AgentVersionInfo.ExpectedHash);
         if (agentWarn != "")
             warn.Append((warn.Length > 0 ? "　" : "") + agentWarn);
         foreach (var n in Nodes.Where(n => n.Online && n.TimeWarn))
@@ -468,19 +470,27 @@ public sealed partial class AgentNodeItem : ObservableObject
                                        + $"（{ts["source"]?.GetValue<string>()}）";
         var disk = d["disk"];
         var up = TimeSpan.FromSeconds(d["uptime_s"]?.GetValue<double>() ?? 0);
-        InfoText = $"{Hostname} · 代理 {(AgentVersion == "" ? "?" : AgentVersion)}" +
+        var latest = VersionInfo.LatestTag(AgentVersionInfo.ExpectedHash);
+        InfoText = $"{Hostname} · 代理 {(AgentVersion == "" ? "?" : AgentVersion)}" + (latest != "" ? $" {latest}" : "") +
                    (ToolsRev != "" ? $"（tools {ToolsRev}）" : "") +
                    $" · repo {(Version == "" ? "?" : Version)} · 時間差 {TimeOffsetText} {tsText} · " +
                    $"磁碟 {disk?["used_pct"]?.GetValue<double>():0}%（{disk?["total_gb"]?.GetValue<double>():0}GB）· " +
                    $"開機 {(int)up.TotalDays}天{up.Hours}時";
 
-        // 服務列：首次建立，之後就地更新（避免整列重建造成畫面閃爍、按鈕失焦）
+        // 服務列：首次建立，之後就地更新（避免整列重建造成畫面閃爍、按鈕失焦）。
+        // 這台沒安裝的服務（installed=false，例 spark-03 只有使用者層 cfaoi-ip-manual）不列：
+        // 列出來只會顯示「已停止」再配一排按下去必定失敗的按鈕。舊代理沒有 installed 欄位 → 視為已安裝。
         if (d["services"] is JsonArray arr)
         {
             foreach (var s in arr)
             {
                 var unit = s?["unit"]?.GetValue<string>() ?? "";
                 var item = Services.FirstOrDefault(x => x.Unit == unit);
+                if (!AgentServiceItem.IsInstalled(s))
+                {
+                    if (item is not null) Services.Remove(item);   // 原本有、後來被移除安裝
+                    continue;
+                }
                 if (item is null)
                 {
                     item = new AgentServiceItem(this, unit, s?["label"]?.GetValue<string>() ?? unit);
@@ -529,8 +539,13 @@ public sealed partial class AgentServiceItem : ObservableObject
     private readonly AgentNodeItem _node;
     public string Unit { get; }
     public string Label { get; }
-    /// <summary>IP 角色才有「切到此模式」（生產/調參互斥）。</summary>
-    public bool CanSwitch => _node.IsIp;
+    /// <summary>「切到此模式」只在 IP 的生產 ↔ 調參之間（兩者互斥）；手動 / 實驗服務（cfaoi-ip-manual）不參與切換。</summary>
+    public bool CanSwitch => _node.IsIp && SwitchUnits.Contains(Unit);
+    public static readonly string[] SwitchUnits = { "cfaoi-ip-production", "cfaoi-ip-offline" };
+
+    /// <summary>STATUS 的服務是否已安裝在這台（installed=false → 不列）；舊代理沒這欄 → 當作已安裝。</summary>
+    public static bool IsInstalled(JsonNode? s)
+        => s?["installed"] is not JsonValue v || !v.TryGetValue<bool>(out var b) || b;
 
     [ObservableProperty][NotifyPropertyChangedFor(nameof(IsActive))] private string active = "";
     [ObservableProperty] private string enabled = "";

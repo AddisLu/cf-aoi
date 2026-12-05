@@ -13,11 +13,20 @@
     for (var i = ps.length - 1; i >= 0; i--) if (ps[i].offsetTop <= y) return i;
     return 0;
   }
+  var upd = function () {};   // init() 之後換成真的頁碼更新
   function go(i) {
     var ps = pages();
     i = Math.max(0, Math.min(ps.length - 1, i));
     window.scrollTo(0, ps[i].offsetTop);
+    upd();   // 不等 scroll 事件：背景分頁 / 部分瀏覽器 scroll 事件晚一格或不送，頁碼會慢一拍
   }
+  function pageOfHash() {   // 網址 #id → 所在頁序；找不到回 -1
+    var h = location.hash ? decodeURIComponent(location.hash.slice(1)) : '';
+    var el = h ? document.getElementById(h) : null;
+    var pg = el && el.closest ? el.closest('section.page') : null;
+    return pg ? pages().indexOf(pg) : -1;
+  }
+  function goHash() { var i = pageOfHash(); if (i >= 0) go(i); return i >= 0; }
   function isTyping(el) {
     if (!el) return false;
     var t = (el.tagName || '').toLowerCase();
@@ -32,10 +41,10 @@
       '<button type="button" id="pg-next" title="下一頁（→ / PageDown）" aria-label="下一頁">&#8250;</button>';
     document.body.appendChild(nav);
     var n = document.getElementById('pg-n');
-    function upd() { n.textContent = (cur() + 1) + ' / ' + pages().length; }
+    upd = function () { n.textContent = (cur() + 1) + ' / ' + pages().length; };
     document.getElementById('pg-prev').addEventListener('click', function () { go(cur() - 1); });
     document.getElementById('pg-next').addEventListener('click', function () { go(cur() + 1); });
-    window.addEventListener('scroll', upd, { passive: true });
+    window.addEventListener('scroll', function () { upd(); }, { passive: true });
     window.addEventListener('resize', function () { var c = cur(); fit(); go(c); upd(); });
     document.addEventListener('keydown', function (e) {
       if (e.altKey || e.ctrlKey || e.metaKey || isTyping(document.activeElement)) return;
@@ -54,7 +63,17 @@
       } catch (e) {}
     });
     document.addEventListener('fullscreenchange', function () { var c = cur(); setTimeout(function () { fit(); go(c); upd(); }, 120); });
+    // manual.js 的跳轉（目錄、搜尋、返回、回頂端）也是直接 scrollTo：點擊 / 按鍵後補一次頁碼
+    document.addEventListener('click', function () { setTimeout(upd, 0); }, true);
+    document.addEventListener('keydown', function () { setTimeout(upd, 0); }, true);
+    window.addEventListener('hashchange', function () { goHash(); });
     upd();
+    // 開檔就帶 #頁名：等版面（--k、字型、圖片）定了再跳，load 後再對一次，避免停在封面
+    if (location.hash) {
+      setTimeout(goHash, 0);
+      if (document.readyState === 'complete') setTimeout(goHash, 120);
+      else window.addEventListener('load', function () { setTimeout(goHash, 0); });
+    }
     var mo = /[?&]only=(\d+)/.exec(location.search);   // 只顯示第 N 頁（截圖 / 檢查用）
     if (mo) { var ps0 = pages(), oi = parseInt(mo[1], 10) - 1; ps0.forEach(function (p, i) { if (i !== oi) p.style.display = 'none'; }); upd = function () { n.textContent = (oi + 1) + ' / ' + ps0.length; }; upd(); }
     var mp = /[?&]p=(\d+)/.exec(location.search);

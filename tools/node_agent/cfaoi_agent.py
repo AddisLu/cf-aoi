@@ -71,7 +71,7 @@ UNITS = {
     "grab": {"cfaoi-grab": "Grab 取像"},
     "ip":   {"cfaoi-ip-production": "IP 生產（rdma-process）",
              "cfaoi-ip-offline":    "IP 調參（offline-tcp）",
-             "cfaoi-ip-manual":     "IP 手動 / 實驗（使用者層服務）"},
+             "cfaoi-ip-manual":     "IP 手動 / 實驗"},
 }.get(ROLE, {})
 SERVICE_ACTIONS = ("start", "stop", "restart")
 
@@ -574,16 +574,81 @@ def cmd_service(p):
     return service_info(unit)
 
 
+# 服務 stdout 寫到檔案、不進 journal 時的 log 檔（2026-12-05）。
+# 先讀 unit 的 StandardOutput / StandardError（append:/file:/truncate:路徑）；讀不到再查這張對照表。
+# 對照表可用環境變數 UNIT_LOGFILES 覆寫 / 增加：「unit=路徑;unit2=路徑」（~ 會展開）。
+# spark-03 的 cfaoi-ip-manual 是 systemctl --user 服務，輸出在 ~/cfaoi_output/_diag/ip_rdma_manual.log。
+UNIT_LOGFILES = {"cfaoi-ip-manual": os.path.join(OUTPUT_DIR, "_diag", "ip_rdma_manual.log")}
+for _kv in os.environ.get("UNIT_LOGFILES", "").split(";"):
+    if "=" in _kv:
+        _k, _v = _kv.split("=", 1)
+        if _k.strip() and _v.strip():
+            UNIT_LOGFILES[_k.strip()] = os.path.expanduser(_v.strip())
+LOGFILE_TAIL_CAP = 8 * 1024 * 1024       # 讀檔尾最多看這麼多 bytes（log 檔可能很大）
+
+
+def _stdio_path(value):
+    """systemd 的 StandardOutput 值 → 檔案路徑；不是寫檔（journal / inherit / null…）→ ""。"""
+    for pre in ("append:", "file:", "truncate:"):
+        if value.startswith(pre):
+            return value[len(pre):].strip()
+    return ""
+
+
+def unit_log_file(unit, user=None):
+    """服務對應的 log 檔（存在才回）：先看 unit 的 StandardOutput / StandardError，再看 UNIT_LOGFILES；沒有 → ""。"""
+    if user is None:
+        user = unit_is_user(unit)
+    args = ["show", unit, "-p", "StandardOutput,StandardError"]
+    rc, out, _ = _user_systemctl(*args, timeout=5) if user else run(["systemctl", *args], 5)
+    props = dict(line.split("=", 1) for line in (out or "").splitlines() if "=" in line) if rc == 0 else {}
+    for key in ("StandardOutput", "StandardError"):
+        path = _stdio_path(props.get(key, ""))
+        if path and os.path.isfile(path):
+            return path
+    path = UNIT_LOGFILES.get(unit, "")
+    return path if path and os.path.isfile(path) else ""
+
+
+def tail_file(path, lines):
+    """檔尾 lines 行（只讀最後 LOGFILE_TAIL_CAP bytes；非 UTF-8 字元以 � 取代）。"""
+    with open(path, "rb") as f:
+        f.seek(0, os.SEEK_END)
+        size = f.tell()
+        f.seek(max(0, size - LOGFILE_TAIL_CAP))
+        data = f.read()
+    rows = data.decode("utf-8", "replace").splitlines()
+    if size > LOGFILE_TAIL_CAP and rows:
+        rows = rows[1:]                   # 第一行可能被切半
+    return "\n".join(rows[-lines:]) + ("\n" if rows else "")
+
+
+def _journal(unit, user, lines, timeout):
+    sel = ["--user-unit", unit] if user else ["-u", unit]
+    return run(["journalctl", *sel, "-n", str(lines), "--no-pager", "-o", "short-iso"], timeout)
+
+
 def cmd_logs(p):
     unit = p.get("unit", "")
     if unit not in UNITS and unit not in ("cfaoi-agent", "cfaoi-cleanup"):
         raise ValueError(f"不允許的服務：{unit}")
     lines = max(1, min(int(p.get("lines", 300)), 5000))
-    sel = ["--user-unit", unit] if unit_is_user(unit) else ["-u", unit]
-    rc, out, err = run(["journalctl", *sel, "-n", str(lines), "--no-pager", "-o", "short-iso"], 20)
-    if rc != 0:
-        raise RuntimeError(err.strip() or "journalctl 失敗")
-    return {"unit": unit, "text": out}
+    user = unit_is_user(unit)
+    log_file = unit_log_file(unit, user)
+    rc, out, err = _journal(unit, user, min(lines, 200) if log_file else lines, 20)
+    if not log_file:
+        if rc != 0:
+            raise RuntimeError(err.strip() or "journalctl 失敗")
+        return {"unit": unit, "text": out}
+    # 程式輸出寫在檔案（不進 journal）：回檔尾 N 行，後面附 journal 的 systemd 事件（啟動 / 停止 / 當掉）
+    try:
+        body = tail_file(log_file, lines)
+    except OSError as e:
+        body = f"（讀不到 log 檔：{e}）\n"
+    events = out if rc == 0 else f"（journalctl 失敗：{(err or '').strip()}）\n"
+    text = (f"── 程式輸出：{log_file}（最後 {lines} 行）──\n{body}"
+            f"\n── systemd 事件（journal）──\n{events}")
+    return {"unit": unit, "text": text, "log_file": log_file}
 
 
 def cmd_diag(_p):
@@ -602,9 +667,15 @@ def cmd_diag(_p):
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         add_text(tar, "status.json", json.dumps(status(), ensure_ascii=False, indent=2))
         for unit in list(UNITS) + ["cfaoi-agent", "cfaoi-cleanup"]:
-            sel = ["--user-unit", unit] if unit_is_user(unit) else ["-u", unit]
-            _, out, _ = run(["journalctl", *sel, "-n", "5000", "--no-pager", "-o", "short-iso"], 30)
+            user = unit_is_user(unit)
+            _, out, _ = _journal(unit, user, 5000, 30)
             add_text(tar, f"journal_{unit}.log", out)
+            log_file = unit_log_file(unit, user)       # stdout 寫檔的服務（spark-03 cfaoi-ip-manual）
+            if log_file:
+                try:
+                    add_text(tar, f"logfile_{unit}.log", f"# {log_file}\n" + tail_file(log_file, 20000))
+                except OSError as e:
+                    add_text(tar, f"logfile_{unit}.log", f"# {log_file}\n讀不到：{e}\n")
         sysinfo = [
             ["ip", "-br", "addr"], ["ip", "route"], ["df", "-h"], ["free", "-m"], ["uptime"],
             ["timedatectl"], ["chronyc", "tracking"], ["chronyc", "sources"],
