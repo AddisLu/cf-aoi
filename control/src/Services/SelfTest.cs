@@ -915,10 +915,12 @@ public static class SelfTest
         };
         var upDevs = new JsonArray(Dev("aa:00:00:00:00:01", "192.168.5.1", "raL8192-12gm", "basler", "CCD01", 1),
                                    Dev("aa:00:00:00:00:02", "192.168.5.2", "raL8192-12gm", "basler", "CCD02", 2, busy: true),
-                                   Dev("aa:00:00:00:00:77", "169.254.3.7", "raL8192-12gm", "basler", "", 0));
+                                   Dev("aa:00:00:00:00:77", "169.254.3.7", "raL8192-12gm", "basler", "", 0),
+                                   Dev("aa:00:00:00:00:41", "192.168.4.41", "iPORT CL-GigE", "iport", "CCD41", 41));   // 下排相機但 UpGrab 先回
         var downDevs = new JsonArray(Dev("aa:00:00:00:00:38", "192.168.4.38", "iPORT CL-GigE", "iport", "CCD38", 38),
                                      Dev("aa:00:00:00:00:01", "192.168.5.1", "raL8192-12gm", "basler", "CCD01", 1),   // 同交換機：兩台都看得到
-                                     Dev("aa:00:00:00:00:99", "192.168.30.9", "iPORT CL-GigE", "iport", "", 0));
+                                     Dev("aa:00:00:00:00:99", "192.168.30.9", "iPORT CL-GigE", "iport", "", 0),
+                                     Dev("aa:00:00:00:00:41", "192.168.4.41", "iPORT CL-GigE", "iport", "CCD41", 41));
         var (lu, pu) = FakeGrab("UpGrab", upDevs);
         var (ld2, pd) = FakeGrab("DownGrab", downDevs);
         System.IO.File.WriteAllText(System.IO.Path.Combine(tmp, "appsettings.json"), "{}");
@@ -935,10 +937,13 @@ public static class SelfTest
         Check(vm.Model.Grabs.Count == 2 && vm.SparkCards.Count == 2 && vm.SparkCards[0].Cams == 27, "新機：預設平分 27 / 28");
 
         await vm.ScanCommand.ExecuteAsync(null);
-        Check(vm.Devices.Count == 5, $"掃描兩台 Grab → {vm.Devices.Count} 台（同 MAC 合併）");
+        Check(vm.Devices.Count == 6, $"掃描兩台 Grab → {vm.Devices.Count} 台（同 MAC 合併）");
+        var c40 = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:41");
+        Check(c40.Grab == "DownGrab" && c40.AlsoSeenAt == "UpGrab" && vm.Model.Slot(41)!.Grab == "DownGrab",
+              $"兩台都看得到的下排相機 → 歸 DownGrab（不是先回的 UpGrab；實得 {c40.Grab}）");
         var dup = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:01");
         Check(dup.Grab == "UpGrab" && dup.AlsoSeenAt == "DownGrab", "兩台 Grab 都看得到的相機標示「也看得到」");
-        Check(vm.Model.Slot(1)!.Mac == "aa:00:00:00:00:01" && vm.Model.Slot(38)!.Grab == "DownGrab" && vm.BoundCount == 3,
+        Check(vm.Model.Slot(1)!.Mac == "aa:00:00:00:00:01" && vm.Model.Slot(38)!.Grab == "DownGrab" && vm.BoundCount == 4,
               $"已命名 CCDnn 自動綁定（{vm.BoundCount} 台）");
         Check(vm.UpperSlots.First(s => s.Camera == 1).State == "ok" && vm.UpperSlots.First(s => s.Camera == 4).State == "empty", "槽位格子狀態");
 

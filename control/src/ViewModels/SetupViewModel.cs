@@ -235,7 +235,16 @@ public sealed partial class SetupViewModel : ObservableObject
                 foreach (var o in devs.OfType<JsonObject>())
                 {
                     var d = SetupDevice.From(o, name);
-                    if (seen.TryGetValue(d.Mac, out var first)) { first.AlsoSeenAt = name; continue; }   // 兩台 Grab 都看得到（同交換機）
+                    if (seen.TryGetValue(d.Mac, out var first))
+                    {
+                        // 兩台 Grab 都看得到（同交換機單一 VLAN）：歸給「排別相符」的那台，不是誰先回就給誰
+                        // （否則 ② 的白名單會叫 UpGrab 去開下排相機）
+                        var want = PreferredRow(d);
+                        if (want is not null && RowOfGrab(name) == want && RowOfGrab(first.Grab) != want)
+                        { d.AlsoSeenAt = first.Grab; seen[d.Mac] = d; }
+                        else first.AlsoSeenAt = name;
+                        continue;
+                    }
                     seen[d.Mac] = d;
                 }
             }
@@ -258,6 +267,16 @@ public sealed partial class SetupViewModel : ObservableObject
         }
         finally { Busy = false; }
     }
+
+    /// <summary>相機該歸哪一排：已命名 CCDnn → 依編號（上排 1–37）；未命名 → 依 IP 網段（.5 上排 / .4 下排）；判斷不了 = null。</summary>
+    internal string? PreferredRow(SetupDevice d)
+    {
+        if (d.Ccd >= 1 && d.Ccd <= Model.Total) return Model.IsUpper(d.Ccd) ? "up" : "down";
+        if (d.Ip.StartsWith("192.168.5.")) return "up";
+        if (d.Ip.StartsWith("192.168.4.")) return "down";
+        return null;
+    }
+    internal string? RowOfGrab(string agent) => Model.Grabs.FirstOrDefault(g => g.Agent == agent)?.Row;
 
     /// <summary>已命名 CCDnn 的相機 → 對應槽位記下 MAC/IP/在哪台 Grab。回更新了幾槽。</summary>
     private int SyncBindingsFromDevices()
