@@ -139,6 +139,18 @@ target_include_directories(coord_verify PRIVATE
 target_link_libraries(coord_verify PRIVATE)
 target_compile_options(coord_verify PRIVATE -std=c++17)
 
+# ── gate_verify（純 CPU，不需 CUDA/OpenCV；三域守門回歸 = 不變式 9）──────────────
+#   ./gate_verify [既有 RecipeInfo.xml ...]   全 PASS 結束碼 0，任一 FAIL 為 1
+add_executable(gate_verify
+    src/gate_verify.cpp
+    src/config/zone_config_adapter.cpp
+)
+target_include_directories(gate_verify PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/config
+)
+target_compile_options(gate_verify PRIVATE -std=c++17)
+
 # ── edge_verify（純 OpenCV，不需 CUDA；玻璃前緣/尾緣健檢 Stage 1 合成驗證）────────
 add_executable(edge_verify
     src/edge_verify.cpp

@@ -48,6 +48,9 @@ bool tag_double_as_float(const std::string& xml, const std::string& tag, float& 
 
 int clampi(int v, int lo, int hi) { return std::max(lo, std::min(hi, v)); }
 
+// 守門訊息用：浮點以最短可讀形式輸出（-16、0.6、1.4，不是 std::to_string 的 0.600000）。
+std::string fmtf(float v) { std::ostringstream o; o << v; return o.str(); }
+
 }  // namespace
 
 namespace ZoneConfigAdapter {
@@ -174,9 +177,14 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
             tag_int(blk, "ChooseAmount", z.choose_amount);
             if (z.pitch_times   < 1) z.pitch_times   = 1;
             if (z.choose_amount < 1) z.choose_amount = 1;
-            if (z.DTH >= 0.0f)
-                std::cerr << "[ZoneConfig] WARN zone " << idx
-                          << " SUB 但 DarkThreshold=" << z.DTH << " ≥0（SUB 暗閾值通常為負灰階差）\n";
+            // 守門（A4 / I-a，2026-12-05：舊版只印 WARN 照樣載入 → 改拒載）：SUB 灰階差域必須 DTH<0<BTH。
+            // DTH≥0 多半是 DIV 比值（0.6/1.4）掛到 SUB 標籤 → 暗缺陷全漏 = 靜默假 PASS。寫成 !(…) 讓 NaN 也被拒。
+            if (!(z.DTH < 0.0f && z.BTH > 0.0f))
+                throw RecipeError(
+                    "[Recipe] 拒絕載入 DetectRoi[" + std::to_string(idx) + "]：SUB（M_AlgorithmWayCompare=\"" +
+                    awc + "\"）門檻值域錯配：BrightThreshold=" + fmtf(z.BTH) + "、DarkThreshold=" + fmtf(z.DTH) +
+                    "；SUB 灰階差域預期 DarkThreshold < 0 < BrightThreshold（如 -16 / +17）。"
+                    "若這是 DIV 比值（如 0.6 / 1.4），請把 M_AlgorithmWayCompare 改成 Div 類或 Awc_None + AlgorithmCompare=DIV。");
             // 前處理（legacy 偵測前順序：Ip_Remap → 5×5×SmoothTimes → 3×3×SmoothTimes2）
             std::string preproc;
             if (extract_tag(blk, "M_ImagePreproc", preproc) && contains_ci(preproc, "remap"))
@@ -198,17 +206,21 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
                 z.preproc_remap = true;
             tag_int(blk, "SmoothTimes2", z.smooth_times2);
             if (z.smooth_times2 < 0) z.smooth_times2 = 0;
-            if (z.DTH >= 1.0f || z.BTH <= 1.0f)
-                std::cerr << "[ZoneConfig] WARN zone " << idx
-                          << " DIV-voting 但 BTH=" << z.BTH << " DTH=" << z.DTH
-                          << "（比值域應 BTH>1>DTH>0）\n";
+            // 守門（A4 / I-a，2026-12-05：舊版只印 WARN 照樣載入 → 改拒載）：融合比值域必須 BTH>1>DTH>0。
+            // 常見錯配：SUB 灰階差（-16/+17）掛 *_Div → DTH<0 永不觸發暗缺陷 = 靜默假 PASS。!(…) 讓 NaN 也被拒。
+            if (!(z.BTH > 1.0f && z.DTH < 1.0f && z.DTH > 0.0f))
+                throw RecipeError(
+                    "[Recipe] 拒絕載入 DetectRoi[" + std::to_string(idx) + "]：DIV-voting 融合（M_AlgorithmWayCompare=\"" +
+                    awc + "\"）門檻值域錯配：BrightThreshold=" + fmtf(z.BTH) + "、DarkThreshold=" + fmtf(z.DTH) +
+                    "；比值域預期 BrightThreshold > 1 > DarkThreshold > 0（如 1.4 / 0.6）。"
+                    "若這是 SUB 灰階差（如 +17 / -16），請把 M_AlgorithmWayCompare 改成含 'Sub'。");
         } else if (is_div) {
             // DIV（比例式）：BTH/DTH 為比例。防呆：DTH<0 是 SUB 域值誤標 DIV（舊靜默假 PASS 漏洞）。
             z.algo_mode = 0;
             if (z.DTH < 0.0f)
                 throw RecipeError(
                     "[Recipe] 拒絕載入 DetectRoi[" + std::to_string(idx) + "]：標示 DIV 但 "
-                    "DarkThreshold=" + std::to_string(z.DTH) + " <0 = SUB 灰階差域值。"
+                    "DarkThreshold=" + fmtf(z.DTH) + " <0 = SUB 灰階差域值（DIV 預期 DarkThreshold > 0）。"
                     "若實為 SUB，請設 <M_AlgorithmWayCompare> 含 'Sub'；若真 DIV，DarkThreshold 應為比例(>0)。");
         } else {
             throw RecipeError(

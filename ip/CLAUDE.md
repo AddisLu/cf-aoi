@@ -163,9 +163,9 @@ RDMA N-slot 接收 → seq 連續性檢查 + 二次 CRC 驗證統計（`CFAOI_RD
 
 - awc 含 `Sub` → **`algo_mode=1` SUB**（灰階差 8-Way-Star 投票；BTH/DTH 為灰階差如 +17/−16；
   另讀 `PitchTime`/`ChooseAmount`；前處理鏈 `M_ImagePreproc(Ip_Remap)` → 3×3×`SmoothTimes2`
-  ——5×5×`SmoothTimes` 尚未支援，僅解析存欄）
+  ——5×5×`SmoothTimes` 尚未支援，僅解析存欄；**須 `DarkThreshold<0<BrightThreshold`，否則拒載**）
 - awc 含 `div` 且帶投票結構標記（`star`/`way`，如 `Awc_8_Way_Star_Div`）→ **`algo_mode=2` DIV-voting 融合**
-  （比值域 BTH>1>DTH>0；`MeanLowThreshold`=暗區棄權 dark_eps；`EnableMultiscale` 多尺度、`Lsc*` 校正；
+  （比值域 BTH>1>DTH>0，**不符拒載**；`MeanLowThreshold`=暗區棄權 dark_eps；`EnableMultiscale` 多尺度、`Lsc*` 校正；
   多尺度僅 mode2 生效、remap 僅 mode1——remap 減 min 會破壞 DIV 比值照度不變性）
   ⚠️ **路由語意待裁示（2026-08-02 複查）**：legacy enum 值全為 `Awc_*_Way_*_Div`（**皆含 "Way"、
   legacy 並無 `Awc_8_Way_Star_Div`**）→ 任何帶 awc 的 legacy DIV recipe 都命中此分支進 mode2
@@ -241,8 +241,8 @@ ip/
     │   └── source_image_writer.h        ← 🆕 SaveSourceImage 非同步 ring writer（不變式 19）
     ├── diag/
     │   └── flight_recorder.h/.cpp       ← 🆕 行車紀錄（結構化診斷 JSONL/incident，見不變式 16）
-    └── align_verify.cpp / edge_verify.cpp / coord_verify.cpp / crc_verify.cpp / rules_verify.cpp
-                                         ← 🆕 獨立驗證器（各自編為執行檔，不進 cfaoi_ip）
+    └── align_verify.cpp / edge_verify.cpp / coord_verify.cpp / crc_verify.cpp / rules_verify.cpp /
+        gate_verify.cpp                  ← 🆕 獨立驗證器（各自編為執行檔，不進 cfaoi_ip；gate_verify = 三域守門回歸，不變式 9）
 
 （無 modes/、無 tests/ 目錄；舊版本文件所列 offline_processor / rdma_validator / image_capturer /
  gpu_memory_manager / ai_inference / tdd_runner 皆不存在。）
@@ -300,9 +300,10 @@ target_link_libraries(cfaoi_ip PRIVATE
 )
 set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
 
-# 另有 5 個獨立驗證器（各自 add_executable，不進 cfaoi_ip）：
+# 另有 6 個獨立驗證器（各自 add_executable，不進 cfaoi_ip）：
 #   crc_verify（ARM64 硬體 CRC ↔ 表格版 wire 相容守門）/ align_verify（Gap #1）/
-#   coord_verify（Gap #5 pixel→μm）/ edge_verify / rules_verify（#16/#32）
+#   coord_verify（Gap #5 pixel→μm）/ edge_verify / rules_verify（#16/#32）/
+#   gate_verify（三域守門回歸，不變式 9；純 CPU）
 ```
 
 > 以 `ip/CMakeLists.txt` 為準；舊版本文件曾列 `src/ai/ai_inference.cpp`、`src/modes/*.cpp`——皆不存在，勿照抄。
@@ -354,9 +355,29 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
 9. **三域守門（algo-domain-gate，2026-06-23 取代舊「DIV-only」）**：`from_recipe_xml(_content)` 以
    **`M_AlgorithmWayCompare`（enum）為權威**判定 `algo_mode`（0=DIV / 1=SUB / 2=DIV-voting，細節見 §5），
    `AlgorithmCompare` 字串僅 fallback——舊守門只比字串，曾被「掛 DIV 字串、實為 SUB」的 recipe 騙過 →
-   **靜默假 PASS（血淚教訓，此守門不可回退）**。**判不出域、或標 DIV 但 `DarkThreshold<0`
-   （SUB 灰階差域值誤標）→ 一律拒載報錯，不靜默預設**。`BTH/DTH` 同名欄位依域解讀
+   **靜默假 PASS（血淚教訓，此守門不可回退）**。`BTH/DTH` 同名欄位依域解讀
    （DIV/mode2=比值、SUB=灰階差），**不做任何跨域近似轉換**（灰階差轉比例需依賴背景灰階，無固定公式）。
+   **拒載規則（任一 zone 不符 → 丟 `RecipeError`，整份配方不載入，不靜默預設）**：
+   | 判定 | 必須滿足 | 擋的是 |
+   |---|---|---|
+   | 判不出域 | — 一律拒 | 缺 awc 又沒有 `AlgorithmCompare="DIV"`（含只寫 `AlgorithmCompare="SUB"`、`Awc_None` 無字串）|
+   | mode0 DIV | `DarkThreshold > 0`（`<0` 拒）| 掛 DIV 字串、實為 SUB 灰階差（-16/+17）|
+   | mode1 SUB | `DarkThreshold < 0 < BrightThreshold` | DIV 比值（0.6/1.4）掛 SUB 標籤 → 暗缺陷全漏 |
+   | mode2 融合 | `BrightThreshold > 1 > DarkThreshold > 0` | SUB 灰階差掛 `*_Div`、比值顛倒 / 越界 |
+   mode1/mode2 條件寫成 `!(…)`，NaN 也拒。拒載訊息必含 `DetectRoi[<zone>]`、awc、實際 BTH/DTH 與預期範圍。
+   （2026-12-05 起 mode1/mode2 由「只印 WARN 照載」收緊為拒載——問題清單 A4 / I-a。）
+   **守門只能更嚴、不能放寬**：要放寬任何一條須先有實機配方證據＋使用者裁示，並同步改 `gate_verify`。
+   **回歸測試 `gate_verify`**（純 CPU，只連 `zone_config_adapter.cpp`，不需 GPU/CUDA/OpenCV；改守門必跑）：
+   ```bash
+   # 無 CUDA 機器（如 DownGrab）直接 g++，在 repo 根目錄：
+   g++ -std=c++17 -O2 -Iip/src -Iip/src/config ip/src/gate_verify.cpp ip/src/config/zone_config_adapter.cpp -o /tmp/gate_verify
+   /tmp/gate_verify recipes/DEFAULT/IP0/RecipeInfo.xml   # 參數 = 既有配方檔，逐一確認「仍可載入」
+   # 有 CUDA 的 build：cmake --build ip/build --target gate_verify && ip/build/gate_verify [配方...]
+   ```
+   涵蓋：三域合法配方可載、自動調參 `div/sub/divvote` 格式可載、上表四種拒載（含邊界 0 / 1 與 NaN）、
+   「掛 DIV 字串實為 SUB 值」、多 zone 一壞整份拒且指名 zone。全 PASS 結束碼 0，任一 FAIL 為 1
+   （2026-12-05 DownGrab 實跑 31/31 PASS；同一測試對舊守門跑 12 FAIL = 測試確實抓得到缺口）。
+   GPU 端的對應回歸（觸頂判 NG + 可重現）見 `scripts/verify_ip_regress.py`（需 GPU，spark-03 跑）。
    ⚠️ 已知限制：legacy `Awc_*_Way_*_Div` 全含 "Way" → 現行一律路由 mode2、mode0 幾乎不可達，
    路由語意待裁示（見 §5）。
 10. **output 同 panel 重測前清空（避免 DefectSort 殘留疊加）**：`result_saver::save` 每次存圖**無條件**

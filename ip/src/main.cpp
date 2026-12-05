@@ -194,7 +194,7 @@ void usage(const char* prog) {
     "                        --autotune-bind 127.0.0.1 --autotune-port 8210 --autotune-cache-gb 60）\n"
     "  --input <path>        offline-file：影像檔或目錄\n"
     "  --output <dir>        結果輸出目錄（預設 output）\n"
-    "  --recipe <xml>        legacy RecipeInfo.xml（多 ROI；只接受 DIV 模式）\n"
+    "  --recipe <xml>        legacy RecipeInfo.xml（多 ROI；三域守門 DIV / SUB / 融合，值域錯配拒載）\n"
     "  --ini <path>          預設參數 INI（不給則錨定執行檔上一層 = ip/config/default_zone.ini，\n"
 "                        不隨 CWD 漂移；顯式給時為一般相對 CWD 語意）\n"
     "  --control-port <n>    offline-tcp 監聽 port（預設 8200）\n"

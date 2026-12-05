@@ -178,7 +178,8 @@ OpticalParams load_optical_params(const std::string& ini_path);
 // 解析 legacy RecipeInfo.xml（序列化的 Recipe），回傳 DetectRoiList 每個 DetectRoi 一個 ZoneConfig。
 // defaults 提供 recipe 未涵蓋之欄位（multiscale/LSC/block_dim 等），通常傳入 from_ini 的結果。
 // ⚠️ 任一 zone **判不出演算法域**（M_AlgorithmWayCompare 不含 Sub/Div 且無 AlgorithmCompare="DIV"）
-//    或域值錯配（標 DIV 但 DarkThreshold<0）→ 丟 RecipeError 拒載（三域守門，見檔頭）。
+//    或域值錯配 → 丟 RecipeError 拒載（三域守門，見檔頭與 ip/CLAUDE.md 不變式 9）：
+//    mode0 DIV 須 DarkThreshold>0；mode1 SUB 須 DTH<0<BTH；mode2 融合須 BTH>1>DTH>0（2026-12-05 起 mode1/2 也拒載）。
 //    「非 DIV 一律拒絕」是**舊行為**，SUB/DIV-voting 現為合法域，勿依此舊假設寫程式。
 std::vector<ZoneConfig> from_recipe_xml(const std::string& xml_path,
                                         const ZoneConfig& defaults = ZoneConfig{});
