@@ -401,3 +401,14 @@ grab/
    且 port_ 比 adapter 晚解構 → use-after-free，只在**真的開了序列埠**時發生（ebus_sim 用 `CFAOI_EBUS_NO_SERIAL` 從未踩到）。
    現 `L800Serial::close()` 一併 reset adapter、成員順序 adapter 在前；串流收尾改「GetQueuedBufferCount>0 就取回」
    （每次 ≤200ms、總 ≤3s）；各停止步驟記 `phase_`、>1s 印 `停止步驟「…」花了 X 秒`。**未實機驗證**。
+
+17. **每片取像報告落地（問題清單 C1，2026-12-05）**：每片結束 append 一行 JSON 到
+   `<--diag-dir>/_diag/grab_panels_<yyyyMMdd>.jsonl`（CLI `--diag-dir`，預設 `~/cfaoi_logs`；`~` 展開成 $HOME、目錄自動建）。
+   - 內容 = 不變式 14 的 panel_report（panel_id、frames_per_panel、done、complete、每台 sent / grabbed / stitch_dropped /
+     send_failed / faulted / error）＋ `panel_hash`（"0x%08x"，= FrameHeader `frame_panel_hash`）、`start`/`end`/`last_frame`
+     （本機 `yyyy-MM-dd HH:mm:ss.fff`）與對應 `*_ms`（epoch ms）、`end_reason`。
+   - 結束時機（每片只記一次）：`done`（狀態 thread 每秒看到全部停，end 誤差 ≤1s；確切收尾看 last_frame）、`grab_stop`
+     （freeze 在停相機前 → done=false）、`load_recipe`（換 panel 前還沒記）、`grab_start`、`rearm`、`shutdown`。
+   - **I/O 不可在 frame_cb、不可持 state_mtx**：持鎖時 `PanelReport::take_record` 只把字串排進 `panel_log_q`（自己的 mutex），
+     由狀態 thread 在放開 state_mtx 後 `flush_panel_log()` 寫檔；frame_cb 只多一次 relaxed atomic store（last_frame）。
+   - 寫失敗只印 stderr，不影響取像。測試：`grab/test/panel_log/`。

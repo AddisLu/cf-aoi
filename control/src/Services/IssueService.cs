@@ -56,11 +56,12 @@ public sealed class IssueService
     public bool Raise(Issue i, bool countAsNew = true)
     {
         bool isNew;
+        int count;
         lock (_lock)
         {
             var cur = _active.FirstOrDefault(x => x.Key == i.Key);
             isNew = cur is null;
-            if (cur is null) _active.Insert(0, i);
+            if (cur is null) { _active.Insert(0, i); count = i.Count; }
             else
             {
                 cur.Title = i.Title; cur.What = i.What; cur.Impact = i.Impact; cur.Steps = i.Steps;
@@ -68,8 +69,11 @@ public sealed class IssueService
                 if (countAsNew) cur.Count++;
                 foreach (var t in i.Timeline) cur.Timeline.Add(t);
                 while (cur.Timeline.Count > 30) cur.Timeline.RemoveAt(0);
+                count = cur.Count;
             }
         }
+        // 落地（鎖外做 I/O）：Update 也走這裡 → action 分 raise / update
+        Persist(countAsNew ? "raise" : "update", i.Key, i.Code, i.Title, i.What, count: count, isNew: isNew);
         if (isNew) _log?.Warn($"[異常 {i.Code}] {i.Title}：{i.What}");
         Changed?.Invoke();
         return isNew;
@@ -79,6 +83,7 @@ public sealed class IssueService
     public void Note(string key, string text)
     {
         bool hit;
+        string code = "", title = "", what = "";
         lock (_lock)
         {
             var cur = _active.FirstOrDefault(x => x.Key == key);
@@ -87,14 +92,17 @@ public sealed class IssueService
             {
                 cur.Timeline.Add($"{DateTime.Now:HH:mm:ss.f}  {text}");
                 while (cur.Timeline.Count > 30) cur.Timeline.RemoveAt(0);
+                code = cur.Code; title = cur.Title; what = cur.What;
             }
         }
-        if (hit) Changed?.Invoke();
+        if (hit) { Persist("note", key, code, title, what, note: text); Changed?.Invoke(); }
     }
 
     public void Resolve(string key, string by = "auto")
     {
         bool hit;
+        string code = "", title = "", what = "";
+        int count = 0;
         lock (_lock)
         {
             var cur = _active.FirstOrDefault(x => x.Key == key);
@@ -105,9 +113,44 @@ public sealed class IssueService
                 cur.ResolvedAt = DateTime.Now; cur.ResolvedBy = by;
                 _history.Insert(0, cur);
                 if (_history.Count > 300) _history.RemoveAt(_history.Count - 1);
+                code = cur.Code; title = cur.Title; what = cur.What; count = cur.Count;
             }
         }
-        if (hit) { _log?.Info($"[異常] {key} 已{(by == "auto" ? "自動解除" : "由人員關閉")}"); Changed?.Invoke(); }
+        if (hit)
+        {
+            Persist("resolve", key, code, title, what, count: count, resolvedBy: by);
+            _log?.Info($"[異常] {key} 已{(by == "auto" ? "自動解除" : "由人員關閉")}");
+            Changed?.Invoke();
+        }
+    }
+
+    // ── 落地（問題清單 C1，2026-12-05）：<程式目錄>/logs/issues_<yyyyMMdd>.jsonl，每個動作一行 JSON ──
+    // 欄位：time（yyyy-MM-dd HH:mm:ss.fff）、action（raise / update / note / resolve）、key、code、title、what；
+    //       raise/update/resolve 另有 count；raise 有 is_new；note 有 note（加的那行）；resolve 有 resolved_by（auto / operator）。
+    // 中文不轉 \uXXXX（人直接看得懂）。寫失敗由 LogFiles 吞掉，不影響異常中心。
+    private static readonly System.Text.Json.JsonSerializerOptions JsonOpts = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    private static void Persist(string action, string key, string code, string title, string what,
+                                int? count = null, bool? isNew = null, string? note = null, string? resolvedBy = null)
+    {
+        try
+        {
+            var now = DateTime.Now;
+            var o = new System.Text.Json.Nodes.JsonObject
+            {
+                ["time"] = LogFiles.Stamp(now), ["action"] = action,
+                ["key"] = key, ["code"] = code, ["title"] = title, ["what"] = what,
+            };
+            if (count is not null)      o["count"] = count.Value;
+            if (isNew is not null)      o["is_new"] = isNew.Value;
+            if (note is not null)       o["note"] = note;
+            if (resolvedBy is not null) o["resolved_by"] = resolvedBy;
+            LogFiles.Append(LogFiles.IssuesPrefix, now, o.ToJsonString(JsonOpts));
+        }
+        catch { /* 落地失敗不可影響異常中心 */ }
     }
 
     /// <summary>某前綴的全部解除（例 "P01:" 連線恢復）。</summary>

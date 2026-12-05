@@ -57,6 +57,9 @@
 //                            啟動第一步就設 → pylon 取像 thread / RDMA / 8100 全部繼承。
 //                            小核行頻 4.4GHz vs 大核 5.7GHz，CRC/拼接 memcpy 在小核慢 1.1–2.5 倍。
 //                            ⚠️ 只管本行程；網卡中斷（kernel 收包）照舊分散在所有核，不受影響。
+//   --diag-dir    PATH       每片取像報告落地目錄（預設 ~/cfaoi_logs）：每片結束 append 一行 JSON 到
+//                            PATH/_diag/grab_panels_<yyyyMMdd>.jsonl（grab/CLAUDE.md 不變式 17）。
+//                            寫失敗只印 stderr，不影響取像。
 // =============================================================================
 
 #include "cam_manager.h"
@@ -255,6 +258,7 @@ int main(int argc, char** argv) {
     std::string cpus        = "pcore";        // 預設只用大核（混合架構）；all = 不限制
     std::string camera      = "pylon";        // 相機後端：pylon（raL8192）| ebus（L803K 經 iPORT）
     bool        width_given = false;          // --width 有沒有指定（沒有 → 依後端給預設）
+    std::string diag_dir    = "~/cfaoi_logs"; // 每片報告落地：<diag_dir>/_diag/grab_panels_<yyyyMMdd>.jsonl
 
     for (int i = 1; i < argc; ++i) {
         std::string a = argv[i];
@@ -281,6 +285,7 @@ int main(int argc, char** argv) {
         else if (a == "--cam-map")     cam_map_path = next();
         else if (a == "--cpus")        cpus         = next();
         else if (a == "--camera")      camera       = next();
+        else if (a == "--diag-dir")    diag_dir     = next();
         else { fprintf(stderr, "未知參數：%s\n", a.c_str()); return 1; }
     }
 
@@ -482,6 +487,28 @@ int main(int argc, char** argv) {
     std::vector<uint32_t> slice_seq;           // 每台自己的 slice 計數（各 thread 只動自己那格）
     // 每片取像報告（8100 CHECK_HEALTH data.panel_report；GRAB_START 歸零）。見 grab_flow.h
     grab_flow::PanelReport panel_report;
+    // ---- 每片報告落地（問題清單 C1，2026-12-05）----
+    // 片結束（done / GRAB_STOP / 下一片 LOAD_RECIPE / 下一發 GRAB_START / 重 ARM / 結束）→ 持 state_mtx 時只把
+    // 一行 JSON 排進佇列（記憶體），**實際寫檔由狀態 thread 在 state_mtx 外做**（flush_panel_log）。
+    // frame_cb 熱路徑完全不碰；寫失敗只印 stderr。
+    std::mutex               panel_log_m;
+    std::vector<std::string> panel_log_q;
+    auto queue_panel_record = [&](const char* reason) {        // 呼叫端須持 state_mtx
+        std::string line;
+        if (!panel_report.take_record(mgr, reason, line)) return;   // 沒開始過 / 已記過
+        std::lock_guard<std::mutex> lk(panel_log_m);
+        panel_log_q.push_back(std::move(line));
+    };
+    auto flush_panel_log = [&] {                               // 不可持 state_mtx
+        std::vector<std::string> q;
+        { std::lock_guard<std::mutex> lk(panel_log_m); q.swap(panel_log_q); }
+        for (const auto& l : q) {
+            std::string err;
+            if (!grab_flow::append_panel_line(diag_dir, l, err))
+                fprintf(stderr, "[main] ⚠ 每片報告落地失敗（不影響取像）：%s\n", err.c_str());
+        }
+    };
+    printf("[main] 每片報告落地 → %s\n", grab_flow::panel_log_path(diag_dir, grab_flow::wall_ms()).c_str());
 
     // ---- GRAB_STOP 背景停止（見 set_grab_stop）----
     grab_flow::BgTask    stopper;
@@ -531,6 +558,7 @@ int main(int argc, char** argv) {
     // ---- Control 回呼 ----
     ctrl.set_load_recipe([&](const std::string& recipe, const std::string& pid) {
         std::lock_guard<std::timed_mutex> lk(state_mtx);
+        queue_panel_record("load_recipe");   // 換 panel 前：上一片還沒記（例：連續模式沒停）→ 先記下
         panel_id = pid.empty() ? recipe : pid;
         const uint32_t h = frame_panel_hash(panel_id);
         panel_hash.store(h, std::memory_order_relaxed);
@@ -596,6 +624,7 @@ int main(int argc, char** argv) {
 
     auto do_arm = [&](std::string& err, json& detail, const grab_flow::ArmRequest& req) -> bool {
         panel_report.freeze(mgr);   // 重 ARM 可能關掉/換掉相機物件 → 先抓下上一片的最終計數
+        queue_panel_record("rearm");
         if (!grab_flow::arm(mgr, req.given ? req.want : cam_count, serial, pkt_size, arm_hooks, armed, err, detail,
                             req.given ? req.opts : CamManager::OpenOpts{})) {
             fprintf(stderr, "[main] GRAB_ARM 失敗（已停相機、斷 RDMA、armed=false）：%s\n", err.c_str());
@@ -668,6 +697,7 @@ int main(int argc, char** argv) {
         }
         if (!armed) printf("[main] GRAB_START 未 ARM → 自動預熱（冷啟；產線請先 GRAB_ARM）\n");
         panel_report.freeze(mgr);
+        queue_panel_record("grab_start");    // 上一片若還沒記（done 後狀態 thread 未及 1 秒）→ 先記
         json detail;
         bool did_arm = false;
         if (!grab_flow::prepare_start(mgr, cam_count, serial, pkt_size, arm_hooks, armed,
@@ -689,7 +719,8 @@ int main(int argc, char** argv) {
         for (auto& e : mgr.entries()) max_id = std::max(max_id, e.cam_id);
         slice_seq.assign((size_t)max_id + 1, 0u);   // 以 cam_id 直接索引（含 --cam-id 自訂值）
         total_slice.store(n_frames > 0 ? (uint32_t)n_frames : 1u);
-        panel_report.reset(panel_id, n_frames > 0 ? (uint32_t)n_frames : 0u, mgr);   // thread 啟動前歸零
+        panel_report.reset(panel_id, n_frames > 0 ? (uint32_t)n_frames : 0u, mgr,
+                           panel_hash.load(std::memory_order_relaxed));   // thread 啟動前歸零
 
         mgr.start_all((uint64_t)(n_frames > 0 ? n_frames : 0), frame_cb);
         grabbing = true;
@@ -716,6 +747,7 @@ int main(int argc, char** argv) {
                 std::lock_guard<std::timed_mutex> lk(state_mtx);
                 if (!grabbing && !armed) { stop_trace.clear(); return; }
                 panel_report.freeze(mgr);    // 相機關掉前抓下本片最終計數（之後 panel_report 仍回這片）
+                queue_panel_record("grab_stop");   // 只排佇列；狀態 thread 在鎖外寫檔
                 grab_flow::stop_cams_traced(mgr, stop_trace);
                 stop_trace.at_step("斷開 RDMA（等送出中的幀完成 / 釋放 QP）");
                 disconnect_all();
@@ -1058,6 +1090,7 @@ int main(int argc, char** argv) {
                 j["disabled_cams"] = mgr.open_opts().disabled;   // 降級運轉停用的 cam_id（沒有 = []）
                 j["required_cams"] = mgr.required();
                 j["panel_report"] = panel_report.to_json(mgr);
+                if (j["panel_report"].value("done", false)) queue_panel_record("done");   // 收滿 / 全部停 → 本片結束
                 // 目前成立的異常（畫面的紅/黃條）：代碼見 shared/error_codes.json
                 json act = json::array();
                 for (const auto& f : faults)
@@ -1083,6 +1116,7 @@ int main(int argc, char** argv) {
                            : armed ? "ARMED" : "IDLE";
                 lk.unlock();
             }
+            flush_panel_log();                         // 每片報告落地（已放開 state_mtx）
             write_status(j);
             last = j;
             for (int i = 0; i < 10 && status_run; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -1110,11 +1144,15 @@ int main(int argc, char** argv) {
         std::lock_guard<std::timed_mutex> lk(state_mtx);
         if (grabbing) {
             panel_report.freeze(mgr);
+            queue_panel_record("shutdown");
             mgr.stop_all();
             disconnect_all();
             grabbing = false;
+        } else {
+            queue_panel_record("shutdown");      // 已停但狀態 thread 還沒記到的最後一片
         }
     }
+    flush_panel_log();                           // 狀態 thread 已停 → 這裡補寫（state_mtx 已放開）
     ctrl.stop();
     printf("[main] 結束\n");
     return 0;

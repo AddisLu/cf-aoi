@@ -11,6 +11,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml.Linq;
+using CfAoiControl.Services;
 
 namespace CfAoiControl.Controllers;
 
@@ -123,6 +124,9 @@ public sealed class UpstreamServer : IDisposable
     private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
         OnConnectedChanged?.Invoke(true);
+        // 來源（cf_*.log 每行都記；多條上位機連線時分得出是哪一條）
+        string src;
+        try { src = client.Client.RemoteEndPoint?.ToString() ?? "?"; } catch { src = "?"; }
         try
         {
         using (client)
@@ -132,6 +136,7 @@ public sealed class UpstreamServer : IDisposable
             var tmp = new byte[4096];
             bool? xmlMode = null;                          // null = 還沒看出來
             var utf8 = new UTF8Encoding(false);
+            var sw = new System.Diagnostics.Stopwatch();
             while (!ct.IsCancellationRequested)
             {
                 // 1) 把緩衝區裡已經完整的命令逐一處理（兩則黏在同一段 TCP 也要拆得開）
@@ -145,17 +150,22 @@ public sealed class UpstreamServer : IDisposable
                         if (xmlMode == true) _log?.Invoke("[Upstream] 對方走 XML 框格式（<Request>…</Request>，無結尾字元）");
                     }
                     string[]? p;
+                    string raw;
                     if (xmlMode == true)
                     {
                         int end = IndexOf(buf, XmlReqEnd);
                         if (end < 0) break;
                         var frame = utf8.GetString(buf.GetRange(0, end + XmlReqEnd.Length).ToArray());
                         buf.RemoveRange(0, end + XmlReqEnd.Length);
+                        raw = frame;
+                        sw.Restart();
                         p = ParseXmlRequest(frame);
                         if (p is null)
                         {
                             _log?.Invoke($"[Upstream] 看不懂的 XML 框：{Clip(frame)}");
-                            await SendAsync(stream, utf8, true, new Reply(false, ErrMsg: "bad xml request"), ct);
+                            var badText = ReplyText(true, new Reply(false, ErrMsg: "bad xml request"));
+                            LogCf(src, raw, badText, sw.ElapsedMilliseconds);
+                            await SendTextAsync(stream, utf8, badText, ct);
                             continue;
                         }
                     }
@@ -166,12 +176,17 @@ public sealed class UpstreamServer : IDisposable
                         var line = utf8.GetString(buf.GetRange(0, nl).ToArray()).TrimEnd('\r');
                         buf.RemoveRange(0, nl + 1);
                         if (line.Trim().Length == 0) continue;
+                        raw = line;
+                        sw.Restart();
                         p = line.Split('|');
                     }
                     Reply reply;
                     try { reply = await DispatchAsync(p); }
                     catch (Exception ex) { reply = new Reply(false, ErrMsg: ex.Message); }
-                    await SendAsync(stream, utf8, xmlMode == true, reply, ct);
+                    var text = ReplyText(xmlMode == true, reply);
+                    // 先落地再回：上位機收到回應時這一行一定已在 cf_*.log（耗時 = 收齊命令 → 回應備妥）
+                    LogCf(src, raw, text, sw.ElapsedMilliseconds);
+                    await SendTextAsync(stream, utf8, text, ct);
                 }
 
                 // 2) 再讀
@@ -265,12 +280,12 @@ public sealed class UpstreamServer : IDisposable
         }
     }
 
-    private static async Task SendAsync(NetworkStream stream, Encoding enc, bool xml, Reply r, CancellationToken ct)
+    // 文字行：照舊 9 參數 + \r\n。XML：同樣 9 個 Param，**不加結尾字元**（對方以 </Response> 為邊界）。
+    private static string ReplyText(bool xml, Reply r)
+        => xml ? XmlResp(r) : Resp(r.Ok, p1: r.P1, p2: r.P2, p3: r.P3, errMsg: r.ErrMsg) + "\r\n";
+
+    private static async Task SendTextAsync(NetworkStream stream, Encoding enc, string text, CancellationToken ct)
     {
-        // 文字行：照舊 9 參數 + \r\n。XML：同樣 9 個 Param，**不加結尾字元**（對方以 </Response> 為邊界）。
-        var text = xml
-            ? XmlResp(r)
-            : Resp(r.Ok, p1: r.P1, p2: r.P2, p3: r.P3, errMsg: r.ErrMsg) + "\r\n";
         var bytes = enc.GetBytes(text);
         await stream.WriteAsync(bytes.AsMemory(0, bytes.Length), ct);
         await stream.FlushAsync(ct);
@@ -321,6 +336,25 @@ public sealed class UpstreamServer : IDisposable
             if (j == needle.Length) return i;
         }
         return -1;
+    }
+
+    /// <summary>
+    /// CF 命令進出落地（問題清單 C1，2026-12-05）：&lt;程式目錄&gt;/logs/cf_&lt;yyyyMMdd&gt;.log，成功 / 失敗都記，一行一則：
+    ///   `yyyy-MM-dd HH:mm:ss.fff\tfrom=IP:port\tms=耗時\treq=原始命令\tresp=原始回應`
+    /// 以 tab 分欄（命令本身用 '|' 分隔、XML 框也不含 tab）；原始內容的換行 → `\n` 字面、tab → 空白、結尾 \r\n 去掉。
+    /// 寫失敗由 LogFiles 吞掉（只印 stderr），不影響回覆上位機。
+    /// </summary>
+    internal static string FormatCfLine(DateTime t, string src, string req, string resp, long ms)
+        => $"{LogFiles.Stamp(t)}\tfrom={src}\tms={ms}\treq={LogFiles.OneLine(req)}\tresp={LogFiles.OneLine(resp.TrimEnd('\r', '\n'))}";
+
+    private static void LogCf(string src, string req, string resp, long ms)
+    {
+        try
+        {
+            var now = DateTime.Now;
+            LogFiles.Append(LogFiles.CfPrefix, now, FormatCfLine(now, src, req, resp, ms));
+        }
+        catch { /* 落地失敗不可影響回覆 */ }
     }
 
     private static string Clip(string s) => s.Length <= 200 ? s : s.Substring(0, 200) + "…";

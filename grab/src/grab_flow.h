@@ -23,13 +23,21 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <cerrno>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <fstream>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+#include <sys/stat.h>
 
 namespace grab_flow {
 
@@ -207,14 +215,38 @@ inline bool prepare_start(CamManager& mgr, int want, const std::string& serial, 
 //   done           = 已 GRAB_START 且本片所有相機都已停（收滿 / 故障 / GRAB_STOP）
 //   complete       = done && frames_per_panel>0 && 每台 sent==frames_per_panel、未故障、
 //                    stitch_dropped==0、send_failed==0 —— **false 時這片不可信**
+//
+// 落地（問題清單 C1，2026-12-05）：每片結束時 take_record() 產生一行 JSON（上面形狀 + panel_hash /
+//   start / end / last_frame / end_reason），由 main 交給狀態 thread 在 state_mtx 外 append 到
+//   <diag-dir>/_diag/grab_panels_<yyyyMMdd>.jsonl（append_panel_line）。每片只記一次。
+inline int64_t wall_ms() {
+    return (int64_t)std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+}
+// 本機時間 "2026-12-05 14:03:22.123"（0 = 空字串）
+inline std::string local_stamp(int64_t ms) {
+    if (ms <= 0) return "";
+    const time_t sec = (time_t)(ms / 1000);
+    struct tm tmv{};
+    localtime_r(&sec, &tmv);
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d %02d:%02d:%02d.%03d", tmv.tm_year + 1900, tmv.tm_mon + 1,
+                  tmv.tm_mday, tmv.tm_hour, tmv.tm_min, tmv.tm_sec, (int)(ms % 1000));
+    return buf;
+}
+
 class PanelReport {
 public:
-    // GRAB_START：取像 thread 啟動**之前**呼叫（持 state_mtx）
-    void reset(const std::string& panel_id, uint32_t frames_per_panel, CamManager& mgr) {
+    // GRAB_START：取像 thread 啟動**之前**呼叫（持 state_mtx）。panel_hash = FrameHeader 的 frame_panel_hash(panel_id)
+    void reset(const std::string& panel_id, uint32_t frames_per_panel, CamManager& mgr, uint32_t panel_hash = 0) {
         panel_id_ = panel_id;
         fpp_      = frames_per_panel;
+        hash_     = panel_hash;
+        start_ms_ = wall_ms();
+        last_frame_ms_.store(0, std::memory_order_relaxed);
         started_  = true;
         frozen_   = false;
+        logged_   = false;
         slots_.clear();
         by_id_.clear();
         for (auto& e : mgr.entries()) {
@@ -232,7 +264,34 @@ public:
     void on_frame(uint16_t cam_id, bool sent) {
         if (cam_id >= by_id_.size() || !by_id_[cam_id]) return;
         (sent ? by_id_[cam_id]->sent : by_id_[cam_id]->send_failed).fetch_add(1, std::memory_order_relaxed);
+        last_frame_ms_.store(wall_ms(), std::memory_order_relaxed);   // 只一次 atomic store（熱路徑不做 I/O）
     }
+
+    // 本片結束 → 產生落地用的一行 JSON（持 state_mtx 呼叫；只做記憶體，**I/O 由呼叫端在鎖外做**）。
+    //   reason：done（收滿 / 全部停）、grab_stop、load_recipe（下一片換 panel）、grab_start（沒換 panel 直接下一片）、
+    //           rearm（重 ARM）、shutdown（行程結束）。
+    // 沒開始過 / 這片已記過 → false。之後同一片不會再記（reset 才重來）。
+    bool take_record(CamManager& mgr, const std::string& reason, std::string& line, int64_t end_ms = 0) {
+        if (!started_ || logged_) return false;
+        json j = to_json(mgr);
+        if (end_ms <= 0) end_ms = wall_ms();
+        char hx[16];
+        std::snprintf(hx, sizeof(hx), "0x%08x", hash_);
+        const int64_t lf = last_frame_ms_.load(std::memory_order_relaxed);
+        j["panel_hash"]    = hx;
+        j["start_ms"]      = start_ms_;
+        j["end_ms"]        = end_ms;
+        j["start"]         = local_stamp(start_ms_);
+        j["end"]           = local_stamp(end_ms);
+        j["last_frame_ms"] = lf;
+        j["last_frame"]    = local_stamp(lf);
+        j["end_reason"]    = reason;
+        // 相機 SDK 的故障字串不保證是合法 UTF-8 → replace，不可讓 dump 丟例外
+        line = j.dump(-1, ' ', false, json::error_handler_t::replace);
+        logged_ = true;
+        return true;
+    }
+    bool needs_record() const { return started_ && !logged_; }
 
     // 相機即將被關（GRAB_STOP / 重 ARM / 結束）前呼叫：抓下最後的計數，之後不再讀相機物件
     void freeze(CamManager& mgr) {
@@ -296,10 +355,50 @@ private:
 
     std::string panel_id_;
     uint32_t    fpp_ = 0;
-    bool        started_ = false, frozen_ = false;
+    uint32_t    hash_ = 0;
+    int64_t     start_ms_ = 0;
+    std::atomic<int64_t> last_frame_ms_{0};   // frame_cb 寫（relaxed），take_record 讀
+    bool        started_ = false, frozen_ = false, logged_ = false;
     std::vector<std::unique_ptr<Slot>> slots_;
     std::vector<Slot*>                 by_id_;   // cam_id → slot（reset 後唯讀，frame_cb 免鎖查）
 };
+
+// ---- 每片報告落地檔（問題清單 C1，2026-12-05）----
+// <dir>/_diag/grab_panels_<yyyyMMdd>.jsonl（日期 = 寫入當下本機日期）；dir 開頭的 "~" 展開成 $HOME。
+inline std::string expand_home(const std::string& p) {
+    if (p.empty() || p[0] != '~') return p;
+    const char* h = std::getenv("HOME");
+    return std::string(h ? h : "") + p.substr(1);
+}
+inline std::string panel_log_path(const std::string& dir, int64_t ms) {
+    const time_t sec = (time_t)(ms / 1000);
+    struct tm tmv{};
+    localtime_r(&sec, &tmv);
+    char d[48];
+    std::snprintf(d, sizeof(d), "%04d%02d%02d", tmv.tm_year + 1900, tmv.tm_mon + 1, tmv.tm_mday);
+    return expand_home(dir) + "/_diag/grab_panels_" + d + ".jsonl";
+}
+// append 一行（必要時建 <dir> 與 <dir>/_diag）。失敗回 false + err（呼叫端只印 stderr，不影響取像）。
+// **不可**在 frame_cb 或持 state_mtx 時呼叫（磁碟慢會拖住取像 / 8100）。
+inline bool append_panel_line(const std::string& dir, const std::string& line, std::string& err, int64_t ms = 0) {
+    if (dir.empty()) { err = "未設定 diag 目錄"; return false; }
+    const std::string diag = expand_home(dir) + "/_diag";
+    for (size_t i = 1; i <= diag.size(); ++i) {          // mkdir -p
+        if (i < diag.size() && diag[i] != '/') continue;
+        const std::string d = diag.substr(0, i);
+        if (::mkdir(d.c_str(), 0755) != 0 && errno != EEXIST) {
+            err = "建立 " + d + " 失敗：" + std::strerror(errno);
+            return false;
+        }
+    }
+    const std::string path = panel_log_path(dir, ms > 0 ? ms : wall_ms());
+    std::ofstream f(path, std::ios::app | std::ios::binary);
+    if (!f) { err = "開不了 " + path + "：" + std::strerror(errno); return false; }
+    f << line << '\n';
+    f.flush();
+    if (!f) { err = "寫入 " + path + " 失敗"; return false; }
+    return true;
+}
 
 // ---- GRAB_STOP 有限等待（2026-12-05：eBUS 實機 GRAB_STOP 後 8100 永久卡死）----
 // 8100 是單連線、單 thread：handler 卡住 = 全部命令（含 CHECK_HEALTH）都卡、listen 佇列滿。
