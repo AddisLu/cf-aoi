@@ -1246,7 +1246,10 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         // 置於 verify 之後、BypassEdge/Rule 之前（blob 連通元件過濾為最先的後處理層）。
         // 第一段爆量的 zone 不做 Blob / Rule：候選多是 1–數像素雜訊，BlobMinSize 會把 1 萬顆洗成 0 → 爆量影像反被判乾淨
         // （2026-12-04 IP21 實測 30 張爆量中 14 張變 0）。維持 cap 筆數 → 判 NG、連續爆點停算可接手。
-        if (!s1_flood) {
+        // 2026-12-05：一般路徑 GPU 觸頂（>= kDefectCap，非第一段爆量）同理——觸頂代表候選已被截斷、
+        // 多半是對錯位 / Pitch 錯的雜訊，Blob 洗掉後反而判 PASS（靜默假 PASS）→ 一律不過濾、維持 NG。
+        const bool gpu_capped = dr.num_defects >= kDefectCap;
+        if (!s1_flood && !gpu_capped) {
             defect_rules::apply_blob(dr.defects, z.blob_min_size, z.blob_max_size, z.blob_merge_distance);
 
             // #32 邊界略過 + #16 Rule 改判（CPU 後處理；預設全關 → 不改結果）。
