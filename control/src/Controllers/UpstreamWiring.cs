@@ -192,6 +192,7 @@ public static class UpstreamWiring
         up.OnGetResult = async () =>
         {
             var folders = new JsonArray();
+            bool anyFiltered = false, anyKnown = false;   // IP 回 panel_filtered / panel_known（只取這一片）
             foreach (var (name, client) in svc.Connection.AllIps())
             {
                 try
@@ -200,7 +201,8 @@ public static class UpstreamWiring
                     // 逾時 15 s：IP 卡住時不能讓上位機永遠等（原本 ct=default 無上限）
                     using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
                     var r = svc.LastLoad is { } ll
-                        ? await client.ListPanelFoldersAsync(IpClient.PanelHash(ll.PanelId), cts.Token)
+                        // 片號空 → Grab 用配方名算 hash（grab main.cpp set_load_recipe），兩邊要一致才查得到
+                        ? await client.ListPanelFoldersAsync(IpClient.PanelHash(string.IsNullOrEmpty(ll.PanelId) ? ll.Recipe : ll.PanelId), cts.Token)
                         : await client.ListDefectFoldersAsync("", cts.Token);
                     // 讀到一半 IP 斷線 → 回應是 null（不會丟例外）→ 原本會變成「0 缺陷 OK」= 假 PASS
                     if (r is null) throw new InvalidOperationException("連線中斷，沒有回應");
@@ -211,6 +213,8 @@ public static class UpstreamWiring
                         _warnedOldIp.Add(name);
                         svc.Log.Warn($"CF_GET_RESULT：{name} 是舊版 IP（不支援只取這一片），回傳的是全部歷史結果夾 → 請更新 IP");
                     }
+                    if (r?["panel_filtered"] is not null) anyFiltered = true;
+                    if ((bool?)r?["panel_known"] == true) anyKnown = true;
                     foreach (var f in r?["folders"]?.AsArray() ?? new JsonArray()) folders.Add(f?.DeepClone());
                 }
                 catch (Exception ex)
@@ -270,7 +274,18 @@ public static class UpstreamWiring
 
             var notInspected = NotInspected(svc, unreliable.Select(u => u.Cam));
             if (folders.Count == 0)
+            {
+                // 沒有任何一台 Spark 認得這片（例：IP 重啟過 → 記憶體裡的結果夾索引清空；或片號對不上）
+                // → 不知道結果，不能回「0 缺陷 OK」（假 PASS）。舊版 IP 沒有 panel_known 才維持舊行為。
+                if (svc.LastLoad is not null && anyFiltered && !anyKnown)
+                {
+                    var err = "這片在 Spark 找不到任何結果（Spark 可能重啟過，或片號對不上）";
+                    svc.Log.Warn($"CF_GET_RESULT：{err}");
+                    svc.Issues.Raise(Issues.P08(err));
+                    return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: err);
+                }
                 return new UpstreamServer.GetResultPayload("", "0", notInspected);
+            }
             var paths  = string.Join(",", folders.Select(f => f?["folder_name"]?.GetValue<string>() ?? ""));
             var counts = string.Join(",", folders.Select(f =>
             {

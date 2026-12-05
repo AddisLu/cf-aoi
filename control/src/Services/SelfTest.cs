@@ -1123,6 +1123,15 @@ public static class SelfTest
         var r3 = await up.OnGetResult!();
         Check(r3.Ok && !svc.Issues.Has("P08"), "恢復 → P08 自動解除");
 
+        Console.WriteLine("issues：Spark 不認得這片（重啟過索引清空）不可回 0 缺陷");
+        bool lr2 = await up.OnLoadRecipe!("DEFAULT", "P2", "");
+        var r4 = await up.OnGetResult!();
+        Check(lr2 && !r4.Ok && r4.Error.Contains("找不到任何結果") && svc.Issues.Has("P08"),
+              $"panel_known=false 且沒有結果夾 → ERR + P08（{r4.Error}）");
+        lr2 = await up.OnLoadRecipe!("DEFAULT", "P1", "");
+        var r5 = await up.OnGetResult!();
+        Check(r5.Ok && !svc.Issues.Has("P08"), "換回認得的片 → OK、P08 解除");
+
         Console.WriteLine("issues：CF_READY 未就緒原因上主控台（P09）");
         var (rok, rerr) = up.OnReady!();
         Check(!rok && svc.Issues.Has("P09"), $"未就緒 → P09（{rerr}）");
