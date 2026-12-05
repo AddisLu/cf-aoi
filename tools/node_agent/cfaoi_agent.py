@@ -1599,8 +1599,508 @@ def cmd_netset(p):
         raise ValueError("action 須為 set / confirm / rollback / status")
 
 
+# ── VERIFY（驗收「使用者回 OK 是否真的完成」；只讀，不改任何東西；2026-12-05）─────────────────
+#   {"cmd":"VERIFY","params":{"action":"service|cameras|ip_status|testall|golden_replay", ...}}
+#   每個 action 回 {"pass": bool, "checks": [{"name", "pass", "detail"}], "evidence": {...}}。
+#   參數不足 / 被拒（例：golden_replay 指到正式服務）→ 丟 ValueError → 代理回 ERR（訊息寫明缺什麼 / 為什麼拒絕）。
+#   service       unit（預設本機角色的主服務）、port（預設 grab 8100 / ip 8200）、host（預設 127.0.0.1）
+#   cameras       expected（必填：[1,2,"CCD05","38-43", {"ccd":7,"mac":"..","ip":".."}]）、row（upper=192.168.5 / lower=192.168.4；
+#                 沒給依型號：raL8192 → .5、iPORT → .4）、whitelist（[{mac,cam_id}] 或 {mac: cam_id}；沒給讀 Grab 的 cam_map.json）
+#   ip_status     host / port（預設 127.0.0.1:8200）、recipe（預期配方名，選填）、started_at（上次看到的值，選填 → 檢查沒重啟）、
+#                 cams（預期在 panel_report 出現的 camId，選填）
+#   testall       timeout（預設 900 s）；tools/testall/cfaoi_test_all.py 不存在 → pass=false、「尚未安裝」
+#   golden_replay glass、ccds（IP01,IP02）或 cams（1=IP01,…）、dest（測試 instance RDMA host:port）、ip（測試 instance 控制埠
+#                 host:port）、instance（測試服務名，例 cfaoi-ip-manual）、baseline（{camId: 缺陷數} 或 json 檔路徑）、tolerance（預設 0）、
+#                 slices、wait_s（預設 120）。正式服務（cfaoi-ip-production / VERIFY_PROD_HOSTS / 本機正式服務的埠）一律拒絕。
+VERIFY_PROD_HOSTS = [h.strip() for h in os.environ.get("VERIFY_PROD_HOSTS", "192.168.3.1").split(",") if h.strip()]
+VERIFY_TEST_TARGETS = [h.strip() for h in os.environ.get("VERIFY_TEST_TARGETS", "").split(",") if h.strip()]
+VERIFY_DEFAULT_PORT = {"cfaoi-grab": 8100, "cfaoi-ip-production": 8200, "cfaoi-ip-offline": 8200, "cfaoi-ip-manual": 8200}
+VERIFY_PROD_UNIT = "cfaoi-ip-production"
+TESTALL_PATH = os.path.join(REPO, "tools", "testall", "cfaoi_test_all.py")
+_VERIFY_LOCK = threading.Lock()
+
+
+def _vchk(name, ok, detail=""):
+    return {"name": name, "pass": bool(ok), "detail": str(detail)}
+
+
+def _vres(checks, evidence):
+    return {"pass": bool(checks) and all(c["pass"] for c in checks), "checks": checks, "evidence": evidence}
+
+
+def _tcp_json(host, port, cmd, params=None, timeout=5.0):
+    """Grab 8100 / IP 8200 / 代理 8300 同一協定：一行 JSON → 一行 JSON。連不上 / 回應壞 → 丟 OSError / ValueError。"""
+    with socket.create_connection((host, int(port)), timeout=timeout) as s:
+        s.settimeout(timeout)
+        s.sendall((json.dumps({"cmd": cmd, "seq": 1, "params": params or {}}) + "\n").encode())
+        buf = b""
+        while not buf.endswith(b"\n"):
+            b = s.recv(65536)
+            if not b:
+                break
+            buf += b
+    if not buf.strip():
+        raise ValueError(f"{cmd} 沒有回應內容")
+    return json.loads(buf)
+
+
+def _port_open(host, port, timeout=2.0):
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _hostport(s, what):
+    host, _, port = str(s or "").strip().rpartition(":")
+    if not host or not port.isdigit() or not 1 <= int(port) <= 65535:
+        raise ValueError(f"{what} 須為 host:port（收到「{s}」）")
+    return host, int(port)
+
+
+def verify_service(p):
+    default_unit = {"grab": "cfaoi-grab", "ip": VERIFY_PROD_UNIT}.get(ROLE, "")
+    unit = p.get("unit") or default_unit
+    if unit not in UNITS:
+        raise ValueError(f"不認得的服務：{unit}（本機：{', '.join(UNITS) or '無'}）")
+    host = p.get("host", "127.0.0.1")
+    port = int(p.get("port") or VERIFY_DEFAULT_PORT.get(unit, 0) or 0)
+    if not port:
+        raise ValueError(f"{unit} 沒有預設埠，請帶 port")
+    info = service_info(unit)
+    checks = [_vchk("服務 active", info["active"] == "active",
+                    f'{unit}：{info["active"]}/{info["sub"]}（重啟 {info["restarts"]} 次，since {info["since"]}）')]
+    listening = _port_open(host, port)
+    checks.append(_vchk(f"埠 {port} 在聽", listening, f"{host}:{port} {'可連線' if listening else '連不上'}"))
+    health = None
+    if listening:
+        try:
+            health = _tcp_json(host, port, "CHECK_HEALTH", timeout=float(p.get("timeout", 5)))
+            ok = health.get("status") == "OK"
+            checks.append(_vchk("CHECK_HEALTH 正常", ok, json.dumps(health, ensure_ascii=False)[:200]))
+        except (OSError, ValueError) as e:
+            checks.append(_vchk("CHECK_HEALTH 正常", False, f"{e.__class__.__name__}: {e}"))
+    else:
+        checks.append(_vchk("CHECK_HEALTH 正常", False, "埠沒在聽，略過"))
+    return _vres(checks, {"unit": unit, "service": info, "host": host, "port": port, "health": health})
+
+
+def _parse_expected(v):
+    """[1, "CCD05", "38-43", {"ccd": 7, "mac": "..", "ip": ".."}] → {n: {"mac":..,"ip":..}}。"""
+    if v in (None, "", []):
+        raise ValueError("cameras 需要 expected（預期相機清單，例 [1,2,3] 或 \"1-37\"）")
+    items = v if isinstance(v, list) else str(v).split(",")
+    out = {}
+    for it in items:
+        if isinstance(it, dict):
+            n = it.get("ccd", it.get("cam_id"))
+            n = int(str(n).upper().replace("CCD", "")) if n is not None else None
+            if not n:
+                raise ValueError(f"expected 條目缺 ccd：{it}")
+            out[n] = {"mac": it.get("mac", ""), "ip": it.get("ip", "")}
+            continue
+        s = str(it).strip().upper().replace("CCD", "")
+        m = re.fullmatch(r"(\d{1,2})\s*-\s*(\d{1,2})", s)
+        if m:
+            for n in range(int(m.group(1)), int(m.group(2)) + 1):
+                out[n] = {}
+        elif s.isdigit() and int(s) > 0:
+            out[int(s)] = {}
+        else:
+            raise ValueError(f"expected 看不懂：{it}")
+    return out
+
+
+def _norm_mac(m):
+    return re.sub(r"[^0-9a-f]", "", str(m or "").lower())
+
+
+def _grab_cam_map_path():
+    """產線 Grab 的 --cam-map（沒帶 → <repo>/grab/cam_map.json，與 grab/src/main.cpp 預設相同）。"""
+    pid = service_info("cfaoi-grab")["pid"] if "cfaoi-grab" in UNITS else 0
+    if pid:
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0")]
+            for i, a in enumerate(args):
+                if a == "--cam-map" and i + 1 < len(args):
+                    return os.path.expanduser(args[i + 1])
+        except OSError:
+            pass
+    return os.path.join(REPO, "grab", "cam_map.json")
+
+
+def _load_whitelist(p):
+    """回 ({mac: cam_id}, 來源說明)；找不到 → (None, 說明)。"""
+    wl = p.get("whitelist")
+    if isinstance(wl, dict):
+        return {_norm_mac(k): int(v) for k, v in wl.items()}, "參數 whitelist"
+    if isinstance(wl, list):
+        return {_norm_mac(e.get("mac")): int(e.get("cam_id")) for e in wl}, "參數 whitelist"
+    path = p.get("cam_map") or _grab_cam_map_path()
+    if not os.path.isfile(path):
+        return None, f"找不到 {path}"
+    with open(path, encoding="utf-8") as f:
+        j = json.load(f)
+    return {_norm_mac(e.get("mac")): int(e.get("cam_id")) for e in j.get("cameras", [])}, path
+
+
+def verify_cameras(p):
+    if ROLE != "grab":
+        raise ValueError("cameras 在 Grab 主機上驗（相機網卡在 Grab）")
+    expected = _parse_expected(p.get("expected"))
+    row = p.get("row")
+    if row not in (None, "", "upper", "lower"):
+        raise ValueError("row 須為 upper / lower")
+    if not _CAMNET_LOCK.acquire(timeout=20):
+        raise RuntimeError("另一個相機設定正在執行，請稍候")
+    try:
+        cn = _camnet()
+        disc = cn.discover()
+    finally:
+        _CAMNET_LOCK.release()
+    prov = _provision()
+    devs = disc.get("devices", [])
+    grab_active = service_info("cfaoi-grab")["active"] == "active" if "cfaoi-grab" in UNITS else False
+    by_ccd = {}
+    for d in devs:
+        by_ccd.setdefault(d.get("ccd") or 0, []).append(d)
+    checks = []
+    missing = sorted(n for n in expected if n not in by_ccd)
+    checks.append(_vchk(f"預期 {len(expected)} 台都掃到", not missing,
+                        "缺 " + "、".join(f"CCD{n:02d}" for n in missing) if missing else f"掃到 {len(devs)} 台"))
+    dup = sorted(n for n, ds in by_ccd.items() if n and len(ds) > 1)
+    checks.append(_vchk("名稱 CCDnn 不重複", not dup, "重複：" + "、".join(
+        f"CCD{n:02d}（{', '.join(x['mac'] for x in by_ccd[n])}）" for n in dup) if dup else "OK"))
+    unnamed = [d for d in devs if not d.get("ccd")]
+    bad_ip, unreach, busy, mac_mis = [], [], [], []
+    for n in sorted(expected):
+        for d in by_ccd.get(n, [])[:1]:
+            want = expected[n].get("ip") or ""
+            if not want:
+                if row:
+                    want = f"192.168.{5 if row == 'upper' else 4}.{n}"
+                else:
+                    try:
+                        want = prov.default_ip(d.get("kind", ""), n)
+                    except ValueError:
+                        want = "?"
+            if d.get("ip") != want:
+                bad_ip.append(f"CCD{n:02d} {d.get('ip')}（應 {want}）")
+            if d.get("reachable") is False:
+                unreach.append(f"CCD{n:02d} {d.get('ip')}（網卡 {d.get('iface')} 沒有同網段位址）")
+            if d.get("busy") and not grab_active:
+                busy.append(f"CCD{n:02d}")
+            if expected[n].get("mac") and _norm_mac(expected[n]["mac"]) != _norm_mac(d.get("mac")):
+                mac_mis.append(f"CCD{n:02d} 是 {d.get('mac')}（應 {expected[n]['mac']}）")
+    checks.append(_vchk("IP 符合規則", not bad_ip, "；".join(bad_ip) or "OK"))
+    checks.append(_vchk("IP 可達（Grab 網卡有同網段）", not unreach, "；".join(unreach) or "OK"))
+    checks.append(_vchk("沒被其他程式占用", not busy,
+                        ("被占用：" + "、".join(busy)) if busy else
+                        ("Grab 取像程式在跑（相機被它開著屬正常，不判）" if grab_active else "OK")))
+    if mac_mis:
+        checks.append(_vchk("MAC 與預期相同", False, "；".join(mac_mis)))
+    wl, wl_src = _load_whitelist(p)
+    if wl is None:
+        checks.append(_vchk("白名單（cam_map）", False, f"{wl_src}（裝機設定 ② 套用後 Grab 才只開自己那排）"))
+    else:
+        wl_bad = []
+        for n in sorted(expected):
+            d = (by_ccd.get(n) or [None])[0]
+            if d is None:
+                continue
+            got = wl.get(_norm_mac(d.get("mac")))
+            if got != n:
+                wl_bad.append(f"CCD{n:02d}（{d.get('mac')}）白名單 {'沒有' if got is None else f'對到 {got}'}")
+        extra = sorted(v for v in wl.values() if v not in expected)
+        if extra:
+            wl_bad.append("白名單多了預期外的 cam_id：" + "、".join(map(str, extra)))
+        checks.append(_vchk("白名單（cam_map）與預期一致", not wl_bad, "；".join(wl_bad) or f"OK（{wl_src}）"))
+    others = sorted(n for n in by_ccd if n and n not in expected)
+    return _vres(checks, {"host": disc.get("host", socket.gethostname()), "grab_active": grab_active,
+                          "found": len(devs), "expected": sorted(expected), "missing": missing,
+                          "unnamed": [{"mac": d.get("mac"), "ip": d.get("ip"), "model": d.get("model")} for d in unnamed],
+                          "other_ccds_seen": others, "whitelist_source": wl_src,
+                          "devices": [{k: d.get(k) for k in ("ccd", "mac", "ip", "model", "kind", "iface", "busy", "reachable")}
+                                      for d in devs]})
+
+
+def _provision():
+    """tools/cam_align/provision.py（IP 規則 default_ip，與 camnet / Control 裝機設定同一份）。"""
+    import importlib
+    import sys as _sys
+    d = os.path.join(REPO, "tools", "cam_align")
+    if d not in _sys.path:
+        _sys.path.insert(0, d)
+    return importlib.import_module("provision")
+
+
+def verify_ip_status(p):
+    host = p.get("host", "127.0.0.1")
+    port = int(p.get("port", 8200))
+    try:
+        r = _tcp_json(host, port, "GET_STATUS", timeout=float(p.get("timeout", 5)))
+    except (OSError, ValueError) as e:
+        return _vres([_vchk("GET_STATUS 回應", False, f"{host}:{port} {e.__class__.__name__}: {e}")],
+                     {"host": host, "port": port})
+    data = r.get("data") if isinstance(r.get("data"), dict) else {}
+    checks = [_vchk("GET_STATUS 回應", r.get("status") == "OK", r.get("error", "OK"))]
+    checks.append(_vchk("配方已載入（recipe_loaded）", data.get("recipe_loaded") is True,
+                        f"recipe_loaded={data.get('recipe_loaded')} recipe={data.get('recipe', '')}"))
+    if p.get("recipe"):
+        checks.append(_vchk("配方名稱正確", data.get("recipe") == p["recipe"],
+                            f"現在 {data.get('recipe')!r}，預期 {p['recipe']!r}"))
+    sa = data.get("started_at")
+    now = time.time()
+    sa_ok = isinstance(sa, (int, float)) and 0 < sa <= now + 60
+    checks.append(_vchk("started_at 合理", sa_ok,
+                        f"started_at={sa}（{time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(sa)) if sa_ok else '缺 / 不合理'}）"))
+    if p.get("started_at") is not None and sa_ok:
+        checks.append(_vchk("期間沒有重啟", int(sa) == int(p["started_at"]),
+                            f"現在 {sa}，上次 {p['started_at']}" + ("" if int(sa) == int(p["started_at"]) else " → 重啟過（配方回預設，Control 會重送）")))
+    pr = data.get("panel_report")
+    bad = []
+    if pr is None:
+        checks.append(_vchk("panel_report 合理", False, "沒有 panel_report 欄（IP 版本太舊或不是 rdma-process）"))
+    else:
+        for cam, rep in pr.items():
+            try:
+                tot, rec = int(rep.get("total_slice", 0)), int(rep.get("received", 0))
+                last, lost = int(rep.get("last_slice", -1)), int(rep.get("lost_frames", 0))
+                fs = int(rep.get("flood_skipped", 0))
+            except (TypeError, ValueError, AttributeError):
+                bad.append(f"cam{cam} 欄位型別錯")
+                continue
+            if tot < 0 or rec < 0 or lost < 0 or fs < 0:
+                bad.append(f"cam{cam} 有負值")
+            if tot and rec > tot:
+                bad.append(f"cam{cam} received {rec} > total_slice {tot}")
+            if tot and last >= tot:
+                bad.append(f"cam{cam} last_slice {last} ≥ total_slice {tot}")
+            if fs > rec:
+                bad.append(f"cam{cam} flood_skipped {fs} > received {rec}")
+        want = [str(c) for c in (p.get("cams") or [])]
+        miss = [c for c in want if c not in pr]
+        if miss:
+            bad.append("panel_report 沒有 cam " + "、".join(miss))
+        incomplete = [f"cam{c}（{v.get('received')}/{v.get('total_slice')}，遺失 {v.get('lost_frames')}）"
+                      for c, v in pr.items() if isinstance(v, dict) and
+                      (int(v.get("lost_frames", 0) or 0) > 0 or int(v.get("received", 0) or 0) < int(v.get("total_slice", 0) or 0))]
+        checks.append(_vchk("panel_report 合理", not bad, "；".join(bad) or f"{len(pr)} 台" +
+                            (f"（本片未收齊：{'、'.join(incomplete)}）" if incomplete else "")))
+    ev = {"host": host, "port": port, "mode": data.get("mode"), "recipe": data.get("recipe"),
+          "recipe_loaded": data.get("recipe_loaded"), "started_at": sa, "processed": data.get("processed"),
+          "panel_report": pr, "cam_align": data.get("cam_align")}
+    return _vres(checks, ev)
+
+
+def verify_testall(p):
+    path = p.get("_path") or TESTALL_PATH
+    if not os.path.isfile(path):
+        return _vres([_vchk("cfaoi_test_all.py 已安裝", False, f"尚未安裝（{path} 不存在）")],
+                     {"installed": False, "path": path})
+    os.makedirs(os.path.join(OUTPUT_DIR, "verify"), exist_ok=True)
+    rep = os.path.join(OUTPUT_DIR, "verify", f"testall_{time.strftime('%Y%m%d_%H%M%S')}_{secrets.token_hex(3)}.md")
+    rc, out, err = run(["python3", path, "--quick", "--out", rep], int(p.get("timeout", 900)))
+    summary, failed = None, []
+    j = None
+    try:
+        with open(rep[:-3] + ".json", encoding="utf-8") as f:
+            j = json.load(f)
+    except (OSError, ValueError):
+        for line in reversed((out or "").strip().splitlines()):     # 沒有報告檔 → 試最後一行 JSON
+            try:
+                j = json.loads(line)
+                break
+            except ValueError:
+                continue
+    if isinstance(j, dict):
+        summary = j.get("totals", j)
+        failed = [r.get("name") or r.get("id") for r in (j.get("results") or [])
+                  if isinstance(r, dict) and str(r.get("status", r.get("result", ""))).upper() == "FAIL"][:20]
+    detail = f"rc={rc}" + (f"；結果 {json.dumps(summary, ensure_ascii=False)}" if isinstance(summary, dict) else "")
+    if failed:
+        detail += "；失敗：" + "、".join(map(str, failed))
+    elif rc:
+        detail += f"：{(err or out).strip()[-300:]}"
+    checks = [_vchk("cfaoi_test_all.py 已安裝", True, path), _vchk("--quick 全部通過", rc == 0, detail)]
+    return _vres(checks, {"installed": True, "path": path, "rc": rc, "summary": summary, "failed": failed,
+                          "report": rep if os.path.exists(rep) else None,
+                          "tail": (out or "").strip().splitlines()[-20:], "stderr_tail": (err or "").strip()[-500:]})
+
+
+def _production_ports():
+    """本機正式服務在用的 (控制埠, RDMA 埠)；沒在跑 → 預設值（仍視為正式埠）。"""
+    ctrl, rdma = 8200, 18515
+    if VERIFY_PROD_UNIT in UNITS:
+        pid = service_info(VERIFY_PROD_UNIT)["pid"]
+        if pid:
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as f:
+                    args = [a.decode("utf-8", "replace") for a in f.read().split(b"\0")]
+                for i, a in enumerate(args[:-1]):
+                    if a == "--control-port":
+                        ctrl = int(args[i + 1])
+                    elif a == "--rdma-port":
+                        rdma = int(args[i + 1])
+            except (OSError, ValueError):
+                pass
+            return ctrl, rdma, True
+    return ctrl, rdma, False
+
+
+def _local_host(h):
+    if h in ("127.0.0.1", "localhost", "::1", socket.gethostname()):
+        return True
+    try:
+        return any(h == a for _n, a, _p in _ipv4_addrs())
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _refuse_production(inst, dest, ip):
+    """測試 instance 守門：任何一條像正式服務就丟 ValueError（不送任何圖）。"""
+    if "production" in inst or inst == VERIFY_PROD_UNIT:
+        raise ValueError(f"拒絕：{inst} 是正式服務，golden_replay 只能對測試 instance（例 cfaoi-ip-manual）")
+    for (h, _p), what in ((dest, "dest"), (ip, "ip")):
+        if h in VERIFY_PROD_HOSTS:
+            raise ValueError(f"拒絕：{what} {h} 是正式 Spark（VERIFY_PROD_HOSTS）")
+        if VERIFY_TEST_TARGETS and h not in VERIFY_TEST_TARGETS:
+            raise ValueError(f"拒絕：{what} {h} 不在測試目標清單 VERIFY_TEST_TARGETS（{', '.join(VERIFY_TEST_TARGETS)}）")
+    ctrl, rdma, running = _production_ports()
+    if running:
+        if _local_host(ip[0]) and ip[1] == ctrl:
+            raise ValueError(f"拒絕：{ip[0]}:{ip[1]} 是本機正式服務 {VERIFY_PROD_UNIT} 的控制埠")
+        if _local_host(dest[0]) and dest[1] == rdma:
+            raise ValueError(f"拒絕：{dest[0]}:{dest[1]} 是本機正式服務 {VERIFY_PROD_UNIT} 的 RDMA 埠")
+
+
+def _load_baseline(b):
+    if isinstance(b, str):
+        path = os.path.expanduser(b)
+        if not os.path.isfile(path):
+            raise ValueError(f"baseline 檔不存在：{path}")
+        with open(path, encoding="utf-8") as f:
+            b = json.load(f)
+        b = b.get("per_cam", b) if isinstance(b, dict) else b
+    if not isinstance(b, dict) or not b:
+        raise ValueError("golden_replay 需要 baseline（{camId: 缺陷數} 或 json 檔路徑）")
+    out = {}
+    for k, v in b.items():
+        m = re.search(r"(\d+)", str(k))
+        if not m:
+            raise ValueError(f"baseline 鍵看不出 camId：{k}")
+        out[int(m.group(1))] = int(v)
+    return out
+
+
+def _folder_cam(name):
+    m = re.search(r"(?:CCD|IP)0*(\d{1,3})(?!\d)", str(name), re.I)
+    return int(m.group(1)) if m else None
+
+
+def _replay_run(args, timeout):
+    """跑重播腳本（測試時替換）。回 (rc, stdout, stderr)。"""
+    return run(args, timeout)
+
+
+def verify_golden_replay(p):
+    need = [k for k in ("glass", "dest", "ip", "instance", "baseline") if not p.get(k)]
+    if not (p.get("ccds") or p.get("cams")):
+        need.append("ccds 或 cams")
+    if need:
+        raise ValueError("golden_replay 參數不足：缺 " + "、".join(need) +
+                         "（範例 {glass, ccds:'IP01,IP02', dest:'192.168.17.1:18515', ip:'192.168.17.1:8200', "
+                         "instance:'cfaoi-ip-manual', baseline:{1:12,2:7}}）")
+    inst = str(p["instance"]).strip()
+    dest = _hostport(p["dest"], "dest")
+    ip = _hostport(p["ip"], "ip")
+    _refuse_production(inst, dest, ip)
+    glass = os.path.realpath(os.path.expanduser(p["glass"]))
+    if not os.path.isdir(glass):
+        raise ValueError(f"glass 資料夾不存在：{glass}")
+    base = _load_baseline(p["baseline"])
+    tol = int(p.get("tolerance", 0))
+    tool = os.path.join(AT_REPO, "tools", "autotune", "replay_glass.py")
+    if not os.path.isfile(tool):
+        raise ValueError(f"找不到 {tool}")
+    if not _VERIFY_LOCK.acquire(blocking=False):
+        raise RuntimeError("另一個 golden_replay 正在執行")
+    try:
+        checks = []
+        try:
+            st = _tcp_json(ip[0], ip[1], "GET_STATUS", timeout=5)
+            sd = st.get("data") or {}
+            ok = st.get("status") == "OK" and sd.get("mode", "rdma-process") == "rdma-process"
+            checks.append(_vchk("測試 instance 在線（rdma-process）", ok, f"mode={sd.get('mode')} recipe={sd.get('recipe')}"))
+        except (OSError, ValueError) as e:
+            return _vres([_vchk("測試 instance 在線（rdma-process）", False, f"{ip[0]}:{ip[1]} {e}")],
+                         {"instance": inst, "ip": f"{ip[0]}:{ip[1]}"})
+        if not checks[-1]["pass"]:
+            return _vres(checks, {"instance": inst, "status": sd})
+        before = {f.get("folder_name") for f in (_tcp_json(ip[0], ip[1], "LIST_DEFECT_FOLDERS", timeout=15).get("folders") or [])}
+        panel = int(p.get("panel") or secrets.randbits(32) or 1)
+        args = [AT_PY, tool, "--glass", glass, "--dest", f"{dest[0]}:{dest[1]}", "--panel", f"0x{panel:08X}"]
+        args += ["--cams", str(p["cams"])] if p.get("cams") else ["--ccds", str(p["ccds"])]
+        if p.get("slices"):
+            args += ["--slices", str(int(p["slices"]))]
+        t0 = time.time()
+        rc, out, err = _replay_run(args, int(p.get("timeout", 600)))
+        checks.append(_vchk("重播送完", rc == 0, f"rc={rc} " + ((err or out).strip()[-200:] if rc else (out or "").strip()[-120:])))
+        got, folders, stable = {}, [], 0
+        deadline = time.time() + float(p.get("wait_s", 120))
+        last_n = -1
+        while time.time() < deadline:
+            r = _tcp_json(ip[0], ip[1], "LIST_DEFECT_FOLDERS", {"panel_hash": panel}, timeout=15)
+            folders = [f for f in (r.get("folders") or []) if r.get("panel_filtered") or f.get("folder_name") not in before]
+            if not r.get("panel_filtered"):
+                r2 = _tcp_json(ip[0], ip[1], "LIST_DEFECT_FOLDERS", timeout=15)
+                folders = [f for f in (r2.get("folders") or []) if f.get("folder_name") not in before]
+            stable = stable + 1 if len(folders) == last_n and folders else 0
+            last_n = len(folders)
+            if stable >= int(p.get("stable_polls", 2)):
+                break
+            time.sleep(float(p.get("poll_s", 2)))
+        for f in folders:
+            c = _folder_cam(f.get("folder_name"))
+            if c is not None:
+                got[c] = got.get(c, 0) + max(0, int(f.get("defect_count", 0) or 0))
+        checks.append(_vchk("收到結果", bool(folders), f"{len(folders)} 個結果夾（panel 0x{panel:08X}）"))
+        diffs = []
+        for cam in sorted(base):
+            g = got.get(cam)
+            ok = g is not None and abs(g - base[cam]) <= tol
+            checks.append(_vchk(f"CCD{cam:02d} 缺陷數與基準相同", ok,
+                                f"{'沒有結果' if g is None else g} vs 基準 {base[cam]}（容許 ±{tol}）"))
+            if not ok:
+                diffs.append(cam)
+        return _vres(checks, {"instance": inst, "dest": f"{dest[0]}:{dest[1]}", "ip": f"{ip[0]}:{ip[1]}",
+                              "panel": f"0x{panel:08X}", "per_cam": {str(k): v for k, v in sorted(got.items())},
+                              "baseline": {str(k): v for k, v in sorted(base.items())}, "diff_cams": diffs,
+                              "folders": len(folders), "sec": round(time.time() - t0, 1), "replay_rc": rc})
+    finally:
+        _VERIFY_LOCK.release()
+
+
+VERIFY_ACTIONS = {"service": verify_service, "cameras": verify_cameras, "ip_status": verify_ip_status,
+                  "testall": verify_testall, "golden_replay": verify_golden_replay}
+
+
+def cmd_verify(p):
+    action = p.get("action", "")
+    if action not in VERIFY_ACTIONS:
+        raise ValueError(f"action 須為 {' / '.join(VERIFY_ACTIONS)}")
+    r = VERIFY_ACTIONS[action](p)
+    r["action"] = action
+    r["host"] = socket.gethostname()
+    r["at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+    return r
+
+
 COMMANDS = {
     "CHECK_HEALTH": lambda p: {"role": ROLE},
+    "VERIFY": cmd_verify,
     "NETINFO": cmd_netinfo,
     "NETTEST": cmd_nettest,
     "RESOURCE": cmd_resource,
