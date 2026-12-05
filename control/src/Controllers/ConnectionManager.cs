@@ -9,7 +9,8 @@ namespace CfAoiControl.Controllers;
 
 /// <summary>
 /// 連線狀態 + 主動心跳偵測 + 自動重連（不變式 3：連線失敗不阻塞啟動）。
-/// 每 ~2.5s 對 IP/Grab 送 CHECK_HEALTH（5s timeout）：成功 → 綠燈。
+/// 每 ~2.5s 對 IP/Grab 送 CHECK_HEALTH（5s timeout）：成功 → 綠燈。命令進行中跳過心跳視為存活，
+/// 但命令佔用超過「它自己的逾時 + 5 s」（無上限的 30 s）→ 算失敗（K2：對端卡住不可假綠燈）。
 /// **連續 2 次失敗**才判定斷線（單次抖動不翻燈、不記 log、不關 socket）→ 紅燈 + log「連線中斷」
 /// 並關閉 socket 讓下一回合重連；連回來 → 綠燈 + log「已重新連線」。
 /// 心跳/重連全在背景 Task，不阻塞 UI。上位機為 inbound（Control 為 server），狀態由 UpstreamServer 設定。
@@ -140,13 +141,23 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     private TimeSpan _connectTimeout     = TimeSpan.FromSeconds(4);
     private int      _maxConsecutiveFails = 2;
     private int      _beatIntervalMs      = 2500;
+    // K2：命令佔用上限 = 該命令逾時 + BusyGrace；呼叫端指定無上限（Timeout.InfiniteTimeSpan，例如連線中）→ BusyCap。
+    private TimeSpan _busyGrace           = TimeSpan.FromSeconds(5);
+    private TimeSpan _busyCap             = TimeSpan.FromSeconds(30);
+
+    /// <summary>命令佔用多久之後心跳算失敗（K2）。</summary>
+    internal TimeSpan BusyLimit(TimeSpan cmdTimeout) =>
+        cmdTimeout == Timeout.InfiniteTimeSpan || cmdTimeout <= TimeSpan.Zero ? _busyCap : cmdTimeout + _busyGrace;
 
     /// <summary>selftest 專用：把時間常數縮到毫秒級，讓門檻邏輯可在秒級自動化驗證。須在 Start() 前呼叫；生產路徑不用。</summary>
     internal void ConfigureForTest(TimeSpan heartbeatTimeout, TimeSpan connectTimeout,
-                                   int maxConsecutiveFails, int beatIntervalMs)
+                                   int maxConsecutiveFails, int beatIntervalMs,
+                                   TimeSpan? busyGrace = null, TimeSpan? busyCap = null)
     {
         _heartbeatTimeout = heartbeatTimeout; _connectTimeout = connectTimeout;
         _maxConsecutiveFails = maxConsecutiveFails; _beatIntervalMs = beatIntervalMs;
+        if (busyGrace is { } g) _busyGrace = g;
+        if (busyCap is { } c) _busyCap = c;
     }
 
     private async Task HeartbeatLoop(string name, IHeartbeatClient client,
@@ -155,19 +166,45 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     {
         bool prev = false, everUp = false;
         int consecutiveFails = 0;
+        // 逾時訊息用節點名（「IpSpark LIST_DEFECT_FOLDERS 逾時 15 秒」）
+        if (client is ICommandBusyInfo named && !string.IsNullOrEmpty(nodeKey)) named.Node = nodeKey;
         while (!ct.IsCancellationRequested)
         {
             bool ok = false;
             var node = nodeOf();
             if (node is not null)
             {
-                if (client.IsBusy)
+                // K2（2026-12-05）：命令進行中（送大圖 / 等 GPU / ARM）本來就不該再插一支 CHECK_HEALTH 排隊，故視為存活——
+                // 但**佔用太久 = 對端卡住**：超過「該命令自己的逾時 + BusyGrace」（無上限的命令用 BusyCap）→ 本回合算失敗，
+                // 照「連續 2 次才斷線」走；斷線時 Disconnect() 會關掉 socket，卡住的命令立刻丟例外、釋放命令鎖。
+                bool stuck = false;
+                string stuckWhat = "";
+                if (client.IsBusy && client is ICommandBusyInfo bi)
                 {
-                    // 命令進行中（送大圖/等 GPU）本來就不該再插一支 CHECK_HEALTH 排隊，故視為存活。
-                    // ⚠️ 已知限制（docs/code_review_20260802.md K2）：若對端 wedge（收了命令永不回覆），
-                    // 命令鎖不會釋放 → IsBusy 恆真 → 心跳永遠判存活、綠燈長亮且不重連。
+                    var limit = BusyLimit(bi.BusyTimeout);
+                    var busyFor = bi.BusyFor;
+                    if (busyFor > limit)
+                    {
+                        stuck = true;
+                        stuckWhat = $"{bi.BusyCommand} 已佔用 {busyFor.TotalSeconds:0.#} 秒（上限 {limit.TotalSeconds:0.#} 秒）";
+                    }
+                }
+                if (client.IsBusy && !stuck)
+                {
                     ok = true;
                     consecutiveFails = 0;
+                }
+                else if (stuck)
+                {
+                    ++consecutiveFails;
+                    if (prev) try { HeartbeatMissed?.Invoke(nodeKey, consecutiveFails); } catch { }
+                    if (consecutiveFails == 1) _log?.Warn($"{name} 命令卡住：{stuckWhat}");
+                    if (consecutiveFails >= _maxConsecutiveFails)
+                    {
+                        client.Disconnect();            // 關 socket → 卡住的命令丟例外、釋放鎖 → 下回合重連
+                        ok = false;
+                    }
+                    else ok = prev;
                 }
                 else
                 {

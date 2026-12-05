@@ -108,6 +108,8 @@ public static class UpstreamWiring
                         $"{GrabLabel(svc, r.Name)} {(r.Err != "" ? "連不上" : ArmReason(r.Resp))}"));
                     return false;
                 }
+                // A9 整片節拍逾時：timeout_ms（沒給 40 s）到時 Grab 還沒 done → 開 P05 卡、CF_GET_RESULT 列待確認
+                _ = PanelHealth.WatchPanel(svc, timeout);
                 return true;
             }
             catch (Exception ex)
@@ -198,12 +200,11 @@ public static class UpstreamWiring
                 try
                 {
                     // 只取這一片（上位機最近一次 CF_LOAD_RECIPE 的 panel_id）；原本掃全部日期 → 缺陷數混入歷史片
-                    // 逾時 15 s：IP 卡住時不能讓上位機永遠等（原本 ct=default 無上限）
-                    using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                    // 逾時 15 s（IpClient 預設；A10）：IP 卡住 → 丟「<節點> LIST_DEFECT_FOLDERS 逾時 15 秒」→ 回 ERR
                     var r = svc.LastLoad is { } ll
                         // 片號空 → Grab 用配方名算 hash（grab main.cpp set_load_recipe），兩邊要一致才查得到
-                        ? await client.ListPanelFoldersAsync(IpClient.PanelHash(string.IsNullOrEmpty(ll.PanelId) ? ll.Recipe : ll.PanelId), cts.Token)
-                        : await client.ListDefectFoldersAsync("", cts.Token);
+                        ? await client.ListPanelFoldersAsync(IpClient.PanelHash(string.IsNullOrEmpty(ll.PanelId) ? ll.Recipe : ll.PanelId))
+                        : await client.ListDefectFoldersAsync("");
                     // 讀到一半 IP 斷線 → 回應是 null（不會丟例外）→ 原本會變成「0 缺陷 OK」= 假 PASS
                     if (r is null) throw new InvalidOperationException("連線中斷，沒有回應");
                     if (r?["status"]?.GetValue<string>() is { } st && st != "OK")

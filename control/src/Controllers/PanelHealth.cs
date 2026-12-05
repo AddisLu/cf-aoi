@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Threading.Tasks;
 using CfAoiControl.Services;
 
@@ -18,6 +19,8 @@ public sealed record UnreliableCam(int Cam, string Code, string What);
 ///   Grab CHECK_HEALTH data.panel_report：faulted（取像中斷線）→ P03；sent &lt; 每片張數、拼接作廢 → P05
 /// 欄位不存在（舊版 IP / Grab）→ 該項略過（不誤判），只記一次 log。
 /// IP 可能還在處理最後幾張（掃描完約 0.3 s 才出完）：缺張時最多等 waitMs，張數不再增加才判。
+/// 逾時（A9/A10）：IP GET_STATUS / Grab CHECK_HEALTH 各帶 5 s 逾時（IP 逾時 → 丟例外 → CF_GET_RESULT 回 ERR；Grab 逾時只記錄）；
+/// CF_GRAB_START 後超過 timeout_ms（沒給 40 s）Grab 還沒 done → <see cref="WatchPanel"/> 開 P05 卡，沒收完的台列待確認。
 /// </summary>
 public static class PanelHealth
 {
@@ -47,7 +50,8 @@ public static class PanelHealth
             int lastSum = -1;
             while (true)
             {
-                try { data = (await ip.GetStatusAsync())?["data"]; }
+                // 帶逾時（A10）：IP 卡住 → 丟 CommandTimeoutException →（照現行規則）CF_GET_RESULT 回 ERR
+                try { data = (await ip.GetStatusAsync(IpStatusTimeout))?["data"]; }
                 // 查不到 = 不知道這台 Spark 負責的相機有沒有缺張 → 不能略過（略過 = 全部當可信 = 假 PASS）
                 catch (Exception ex) { throw new InvalidOperationException($"{name} 狀態查詢失敗：{ex.Message}", ex); }
                 var pr = data?["panel_report"] as JsonObject;
@@ -97,9 +101,12 @@ public static class PanelHealth
         {
             try
             {
-                var g = (await grab.CheckHealthAsync())?["data"];
+                // 帶逾時（A10）：Grab 卡住只記錄（下方 catch），仍以 Spark 收圖數判斷
+                var g = (await grab.CheckHealthAsync(GrabHealthTimeout))?["data"];
                 if (g?["panel_report"] is not JsonObject gp) continue;
                 int fpp = (int?)gp["frames_per_panel"] ?? 0;
+                // A9 整片節拍逾時：GRAB_START 後超過上位機給的 timeout_ms（沒給 40 s）Grab 還沒 done → 沒收完的台列待確認
+                bool overdue = GrabOverdue(out var waited) && (bool?)gp["done"] != true;
                 foreach (var c in gp["cams"] as JsonArray ?? new JsonArray())
                 {
                     if (c is null) continue;
@@ -114,6 +121,8 @@ public static class PanelHealth
                         Add(cam, "P05", $"CCD{cam:00} 取像時有 {(int?)c["stitch_dropped"]} 張拼接作廢（網路掉封包），後面的影像位置可能錯開。");
                     else if (fpp > 0 && ((int?)c["sent"] ?? fpp) < fpp && (bool?)gp["done"] == true)
                         Add(cam, "P05", $"CCD{cam:00} 這片只送出 {(int?)c["sent"]} / {fpp} 張。");
+                    else if (overdue && fpp > 0 && ((int?)c["sent"] ?? 0) < fpp)
+                        Add(cam, "P05", OverdueText(cam, (int?)c["sent"] ?? 0, fpp, waited));
                 }
             }
             // Grab 查不到時仍有 IP 端每台收圖數把關（缺張照判），加上下面「應出現卻沒出現」的檢查 → 只記錄不中止
@@ -126,6 +135,96 @@ public static class PanelHealth
                 Add(cam, "P05", $"CCD{cam:00} 這片沒有任何收圖 / 送圖紀錄。");
 
         return (res.Values.OrderBy(u => u.Cam).ToList(), seen);
+    }
+
+    // ── 逾時（A9 / A10，2026-12-05）────────────────────────
+    /// <summary>結果檢查時 IP GET_STATUS 的逾時。</summary>
+    public static TimeSpan IpStatusTimeout { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>結果檢查 / 節拍逾時檢查時 Grab CHECK_HEALTH 的逾時。</summary>
+    public static TimeSpan GrabHealthTimeout { get; set; } = TimeSpan.FromSeconds(5);
+    /// <summary>上位機沒給 timeout_ms 時的整片節拍上限。</summary>
+    public const int DefaultPanelTimeoutMs = 40000;
+
+    private static readonly object _watchLock = new();
+    private static long _watchGen;
+    private static System.Diagnostics.Stopwatch? _grabStartedAt;   // 最近一次 CF_GRAB_START 成功
+    private static int _panelTimeoutMs = DefaultPanelTimeoutMs;
+    /// <summary>目前這片的節拍上限（ms；最近一次 CF_GRAB_START 的 timeout_ms，沒給 = 40000）。</summary>
+    public static int PanelTimeoutMs { get { lock (_watchLock) return _panelTimeoutMs; } }
+
+    /// <summary>最近一次 CF_GRAB_START 已超過整片節拍上限（waited = 已經過多久）。沒有取像過 → false。</summary>
+    public static bool GrabOverdue(out TimeSpan waited)
+    {
+        lock (_watchLock)
+        {
+            waited = _grabStartedAt?.Elapsed ?? TimeSpan.Zero;
+            return _grabStartedAt is not null && waited.TotalMilliseconds > _panelTimeoutMs;
+        }
+    }
+
+    private static string OverdueText(int cam, int sent, int fpp, TimeSpan waited) =>
+        $"CCD{cam:00} 取像逾時：CF_GRAB_START 後 {waited.TotalSeconds:0} 秒（上限 {_panelTimeoutMs / 1000.0:0.#} 秒）Grab 還沒收完這片，只送出 {sent} / {fpp} 張。";
+
+    /// <summary>
+    /// CF_GRAB_START 成功後呼叫（A9）：timeoutMs（上位機 timeout_ms；≤0 → 40 s）到時，任一 Grab 的 panel_report 還沒 done
+    /// → 沒收完的台開 P05 卡（說明寫「取像逾時」），之後 CF_GET_RESULT 由 <see cref="EvaluateAsync"/> 列為待確認。
+    /// 下一次 CF_GRAB_START 會取代上一個監看。連續模式（每片張數 0）永遠不會 done → 不監看。
+    /// 回傳監看 Task（selftest 可 await；生產不等）。
+    /// </summary>
+    public static Task WatchPanel(AppServices svc, int timeoutMs)
+    {
+        if (timeoutMs <= 0) timeoutMs = DefaultPanelTimeoutMs;
+        long gen;
+        lock (_watchLock)
+        {
+            gen = ++_watchGen;
+            _grabStartedAt = System.Diagnostics.Stopwatch.StartNew();
+            _panelTimeoutMs = timeoutMs;
+        }
+        if (svc.Config.Grab.FramesPerPanel <= 0) return Task.CompletedTask;
+        return Task.Run(async () =>
+        {
+            await Task.Delay(timeoutMs);
+            if (Interlocked.Read(ref _watchGen) != gen) return;          // 已經開始下一片
+            foreach (var (gname, grab) in svc.Connection.AllGrabs())
+            {
+                try
+                {
+                    var gp = (await grab.CheckHealthAsync(GrabHealthTimeout))?["data"]?["panel_report"] as JsonObject;
+                    if (gp is null || (bool?)gp["done"] == true) continue;
+                    if (Interlocked.Read(ref _watchGen) != gen) return;
+                    int fpp = (int?)gp["frames_per_panel"] ?? svc.Config.Grab.FramesPerPanel;
+                    GrabOverdue(out var waited);
+                    var late = new List<int>();
+                    var reported = new HashSet<int>();
+                    foreach (var c in gp["cams"] as JsonArray ?? new JsonArray())
+                    {
+                        int cam = (int?)c?["cam_id"] ?? -1;
+                        if (cam < 0) continue;
+                        reported.Add(cam);
+                        int sent = (int?)c!["sent"] ?? 0;
+                        if (fpp > 0 && sent >= fpp) continue;
+                        late.Add(cam);
+                        svc.Issues.Raise(Issues.P05(cam, OverdueText(cam, sent, fpp, waited)));
+                    }
+                    // Grab 報告裡完全沒出現、但裝機設定綁在這台 Grab 的相機（一張都沒有）
+                    if (svc.GrabCams.TryGetValue(gname, out var mine))
+                        foreach (var cam in mine.Where(c => !reported.Contains(c) && !svc.Config.Grab.BypassCcds.Contains(c)))
+                        {
+                            late.Add(cam);
+                            svc.Issues.Raise(Issues.P05(cam, OverdueText(cam, 0, fpp, waited)));
+                        }
+                    var label = UpstreamWiring.GrabLabel(svc, gname);
+                    if (late.Count == 0)
+                        // 每台都說送滿了但 done 沒變 true（不該發生）→ 沒有單台可指，開 P08 說明
+                        svc.Issues.Raise(Issues.P08($"{label} 取像逾時：CF_GRAB_START 後 {waited.TotalSeconds:0} 秒這片還沒結束（panel_report.done=false）。"));
+                    svc.Log.Warn($"整片節拍逾時：{label} CF_GRAB_START 後 {waited.TotalSeconds:0} 秒還沒收完這片" +
+                                 (late.Count > 0 ? $"（{string.Join("、", late.Select(c => $"CCD{c:00}"))}）" : "") + "，CF_GET_RESULT 會列為待確認");
+                }
+                // 查不到 Grab：只記錄（Spark 端收圖數在 CF_GET_RESULT 時仍會把關）
+                catch (Exception ex) { svc.Log.Warn($"整片節拍逾時檢查：{gname} 狀態查詢失敗（{ex.Message}）"); }
+            }
+        });
     }
 
     private static int Rank(string code) => code switch { "P03" => 3, "P05" => 2, "P04" => 1, _ => 0 };

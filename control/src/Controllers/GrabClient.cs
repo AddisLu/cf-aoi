@@ -11,40 +11,36 @@ using CfAoiControl.Models;
 namespace CfAoiControl.Controllers;
 
 /// <summary>
-/// TCP → Grab（預設 port 8100），newline-delimited JSON。本階段（Step 1 offline）不取像，
-/// 先提供連線/健康檢查骨架，Step 2+ 再擴充取像命令。
+/// TCP → Grab（預設 port 8100），newline-delimited JSON。每個命令都有逾時（<see cref="CommandTimeouts"/>），
+/// 逾時丟 <see cref="CommandTimeoutException"/> 並關掉連線（不會讓命令鎖一直被占住；不變式 18）。
 /// </summary>
-public sealed class GrabClient : IDisposable, IHeartbeatClient
+public sealed class GrabClient : IDisposable, IHeartbeatClient, ICommandBusyInfo
 {
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private TcpClient? _tcp;
-    private NetworkStream? _stream;
-    private StreamReaderLite? _reader;
-    private int _seq;
+    private readonly CommandLink _link = new("Grab", 8100);
 
-    public string Host { get; private set; } = "127.0.0.1";
-    public int Port { get; private set; } = 8100;
-    public bool IsConnected => _tcp?.Connected == true;
-    public bool IsBusy => _lock.CurrentCount == 0;
-    public void Disconnect() => Close();
+    /// <summary>各命令逾時（預設見 <see cref="CommandTimeouts.ForGrab"/>：心跳 5 s、一般 15 s、GRAB_ARM / GRAB_START 60 s、GRAB_STOP 40 s…）。</summary>
+    public CommandTimeouts Timeouts { get; } = CommandTimeouts.ForGrab();
 
-    public async Task ConnectAsync(string host, int port, CancellationToken ct = default)
-    {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            Close();
-            Host = host; Port = port;
-            _tcp = new TcpClient { NoDelay = true };
-            await _tcp.ConnectAsync(host, port, ct);
-            _stream = _tcp.GetStream();
-            _reader = new StreamReaderLite(_stream);
-        }
-        finally { _lock.Release(); }
-    }
+    public string Host => _link.Host;
+    public int Port => _link.Port;
+    /// <summary>節點名（例 GrabA），逾時訊息用；ConnectionManager 啟動時設定。</summary>
+    public string Node { get => _link.Node; set => _link.Node = value; }
+    public bool IsConnected => _link.IsConnected;
+    public bool IsBusy => _link.IsBusy;
+    public TimeSpan BusyFor => _link.BusyFor;
+    public TimeSpan BusyTimeout => _link.BusyTimeout;
+    public string BusyCommand => _link.BusyCommand;
+    public void Disconnect() => _link.Close();
+
+    public Task ConnectAsync(string host, int port, CancellationToken ct = default)
+        => _link.ConnectAsync(host, port, ct);
 
     public Task<JsonNode?> CheckHealthAsync(CancellationToken ct = default)
         => SendCommandAsync("CHECK_HEALTH", null, ct);
+
+    /// <summary>CHECK_HEALTH 指定逾時（PanelHealth / 節拍逾時檢查用）。</summary>
+    public Task<JsonNode?> CheckHealthAsync(TimeSpan timeout, CancellationToken ct = default)
+        => SendCommandAsync("CHECK_HEALTH", null, ct, timeout);
 
     // ---- 取像觸發鏈（37 CCD 軟體觸發設計：CF_LOAD_RECIPE→ARM 預熱、CF_GRAB_START→觸發本體）----
 
@@ -234,28 +230,10 @@ public sealed class GrabClient : IDisposable, IHeartbeatClient
         return await SendCommandAsync("SET_CAM_MAP", new JsonObject { ["entries"] = arr }, ct);
     }
 
-    public async Task<JsonNode?> SendCommandAsync(string cmd, JsonObject? prms, CancellationToken ct = default)
-    {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            if (_stream is null || _reader is null) throw new InvalidOperationException("GrabClient 未連線");
-            var seq = Interlocked.Increment(ref _seq);
-            var obj = new JsonObject { ["cmd"] = cmd, ["seq"] = seq, ["params"] = prms ?? new JsonObject() };
-            await _stream.WriteAsync(Encoding.UTF8.GetBytes(obj.ToJsonString() + "\n"), ct);
-            await _stream.FlushAsync(ct);
-            var resp = await _reader.ReadLineAsync(ct);
-            return resp is null ? null : JsonNode.Parse(resp);
-        }
-        finally { _lock.Release(); }
-    }
+    /// <summary>送一個命令並等回應。逾時 = timeout（未給 → <see cref="Timeouts"/> 該命令預設）與 ct 先到者；
+    /// 逾時丟 <see cref="CommandTimeoutException"/>（「&lt;節點&gt; &lt;命令&gt; 逾時 N 秒」）並關掉連線（下次心跳重連）。</summary>
+    public Task<JsonNode?> SendCommandAsync(string cmd, JsonObject? prms, CancellationToken ct = default, TimeSpan? timeout = null)
+        => _link.RunAsync(cmd, prms, null, timeout ?? Timeouts.For(cmd), ct);
 
-    private void Close()
-    {
-        try { _stream?.Dispose(); } catch { }
-        try { _tcp?.Dispose(); } catch { }
-        _stream = null; _reader = null; _tcp = null;
-    }
-
-    public void Dispose() { Close(); _lock.Dispose(); }
+    public void Dispose() => _link.Dispose();
 }

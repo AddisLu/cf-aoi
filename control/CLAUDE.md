@@ -315,3 +315,22 @@ dotnet publish -r linux-x64 --self-contained \
     - 裝機設定 ⓪ 主機與網路：各主機代理 NETINFO / RESOURCE / NETTEST / NETSET（試套用 120 秒內沒確認自動還原；生產中鎖住）。
     - 驗證：`--selftest hosts`；`--snapshot <資料夾>` 含 ⓪ 主機與降級畫面截圖。
 
+18. **紀錄落地（問題清單 C1，2026-12-05）**：三種日檔都在 `<程式目錄>/logs/`（`LogFiles.Dir`，`Services/LogService.cs`），
+    UTF-8、一行一筆、保留 30 天（以**檔名日期**判斷；行程第一次建 LogService 時清，只刪這三種前綴 + 8 碼日期的檔）：
+    - `control_<yyyyMMdd>.log`：LogService 每筆，`yyyy-MM-dd HH:mm:ss.fff [INFO|WARN|ERROR] 訊息`（訊息內換行寫成 `\n` 字面）；記憶體仍只留 1000 筆。
+    - `issues_<yyyyMMdd>.jsonl`：IssueService 每個動作一行 JSON
+      `{time,action:raise|update|note|resolve,key,code,title,what,count?,is_new?(raise/update),note?(note),resolved_by?(resolve)}`，中文不跳脫。
+    - `cf_<yyyyMMdd>.log`：UpstreamServer 每則命令（成功 / 失敗 / 看不懂的 XML 都記），tab 分欄
+      `時間\tfrom=IP:port\tms=耗時\treq=原始命令\tresp=原始回應`（**先落地再回覆**；ms = 收齊命令 → 回應備妥）。
+    - 寫檔失敗**不影響程式**、**不可經 LogService 記錄失敗**（會遞迴）→ 只印 stderr（同訊息 60 秒一次）。驗證：`--selftest logging`。
+19. **每個送 IP / Grab 的命令都有逾時（問題清單 A9/A10、K2，2026-12-05）**：`IpClient` / `GrabClient` 共用 `CommandLink`（IpClient.cs），
+    逾時表 `CommandTimeouts`：心跳 CHECK_HEALTH 5 s、一般 15 s；IP LOAD_RECIPE / 送圖 / REVIEW_LOCAL_IMAGE / SORT_DEFECTS 60 s、小圖 / 預覽 30 s；
+    Grab GRAB_ARM / GRAB_START 60 s、GRAB_STOP 40 s（Grab 自己 30 s）、LIST_CAMERAS / SET_CAM_MAP / TUNE_MEAN 30 s、LOAD_RECIPE 15 s。
+    - 逾時 = 表值（可 `Timeouts.Set` 或 `SendCommandAsync(timeout:)` 覆寫）與呼叫端 ct 先到者；**等命令鎖的時間也算**。
+      逾時丟 `CommandTimeoutException`，訊息固定「`<節點> <命令> 逾時 N 秒`」（節點 = Nodes 鍵，ConnectionManager 設定）。
+    - 逾時 / 取消 / 讀寫錯 → **關掉這條連線**（晚到的回應不可被下一個命令讀到）、釋放鎖，由心跳重連。**不可**再寫無逾時的送命令路徑。
+    - 心跳（K2）：命令佔用超過「該命令逾時 + 5 s」（無上限的命令 30 s）→ 該回合算失敗，照連續 2 次才斷線；斷線關 socket 放掉卡住的命令。
+    - CF_GET_RESULT：IP 結果夾 15 s、`PanelHealth` 的 IP GET_STATUS 5 s 逾時 → 回 ERR；Grab CHECK_HEALTH 5 s 逾時只記錄。
+    - 整片節拍（A9）：CF_GRAB_START 成功後 `PanelHealth.WatchPanel`，超過上位機 timeout_ms（沒給 40 s）Grab `panel_report.done` 仍 false →
+      沒送滿的台開 P05（說明「取像逾時」），之後 CF_GET_RESULT 列待確認；連續模式（每片張數 0）不監看。不自動送 GRAB_STOP。
+    - 驗證：`--selftest timeouts`（約 40 s）。

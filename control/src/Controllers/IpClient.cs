@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net.Sockets;
 using System.Text;
@@ -16,40 +17,36 @@ namespace CfAoiControl.Controllers;
 ///   SEND_IMAGE_FOR_REVIEW：命令行(\n) 後緊接 payload_bytes 個 raw bytes（Mono8）。
 /// 注意：IP 收圖後僅回 OK，偵測結果寫到 IP 的 --output（由 OfflineReviewService 讀回 JSON）。
 /// </summary>
-public sealed class IpClient : IDisposable, IHeartbeatClient
+public sealed class IpClient : IDisposable, IHeartbeatClient, ICommandBusyInfo
 {
-    private readonly SemaphoreSlim _lock = new(1, 1);
-    private TcpClient? _tcp;
-    private NetworkStream? _stream;
-    private StreamReaderLite? _reader;
-    private int _seq;
+    private readonly CommandLink _link = new("IP", 8200);
 
-    public string Host { get; private set; } = "127.0.0.1";
-    public int Port { get; private set; } = 8200;
-    public bool IsConnected => _tcp?.Connected == true;
-    public bool IsBusy => _lock.CurrentCount == 0;        // 有命令持有鎖 → 進行中
-    public void Disconnect() => CloseInternal();
+    /// <summary>各命令逾時（預設見 <see cref="CommandTimeouts.ForIp"/>；可逐命令改）。</summary>
+    public CommandTimeouts Timeouts { get; } = CommandTimeouts.ForIp();
 
-    public async Task ConnectAsync(string host, int port, CancellationToken ct = default)
-    {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            CloseInternal();
-            Host = host; Port = port;
-            _tcp = new TcpClient { NoDelay = true };
-            await _tcp.ConnectAsync(host, port, ct);
-            _stream = _tcp.GetStream();
-            _reader = new StreamReaderLite(_stream);
-        }
-        finally { _lock.Release(); }
-    }
+    public string Host => _link.Host;
+    public int Port => _link.Port;
+    /// <summary>節點名（例 IpSpark），逾時訊息用；ConnectionManager 啟動時設定。</summary>
+    public string Node { get => _link.Node; set => _link.Node = value; }
+    public bool IsConnected => _link.IsConnected;
+    public bool IsBusy => _link.IsBusy;        // 有命令持有鎖 → 進行中
+    public TimeSpan BusyFor => _link.BusyFor;
+    public TimeSpan BusyTimeout => _link.BusyTimeout;
+    public string BusyCommand => _link.BusyCommand;
+    public void Disconnect() => _link.Close();
+
+    public Task ConnectAsync(string host, int port, CancellationToken ct = default)
+        => _link.ConnectAsync(host, port, ct);
 
     public Task<JsonNode?> CheckHealthAsync(CancellationToken ct = default)
         => SendCommandAsync("CHECK_HEALTH", null, ct);
 
     public Task<JsonNode?> GetStatusAsync(CancellationToken ct = default)
         => SendCommandAsync("GET_STATUS", null, ct);
+
+    /// <summary>GET_STATUS 指定逾時（PanelHealth 結果檢查用，不吃預設 15 s）。</summary>
+    public Task<JsonNode?> GetStatusAsync(TimeSpan timeout, CancellationToken ct = default)
+        => SendCommandAsync("GET_STATUS", null, ct, timeout);
 
     // ── 遠端載入影像（影像在 IP 機磁碟、太大不搬到 Control；只取縮小預覽 + 在 IP 端對全解析度檢測）──
     /// <summary>列 IP 機某目錄的「子目錄 + 影像檔」（遠端檔案瀏覽器用）。</summary>
@@ -196,32 +193,15 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
         if (payload.Length != (long)width * height)
             throw new ArgumentException("payload 長度必須等於 width*height (Mono8)");
 
-        await _lock.WaitAsync(ct);
-        try
+        var prms = new JsonObject
         {
-            EnsureOpen();
-            var seq = Interlocked.Increment(ref _seq);
-            var cmd = new JsonObject
-            {
-                ["cmd"] = "SEND_IMAGE_FOR_REVIEW",
-                ["seq"] = seq,
-                ["params"] = new JsonObject
-                {
-                    ["panel_id"] = panelId, ["cam_id"] = camId,
-                    ["width"] = width, ["height"] = height,
-                    ["frame_seq"] = frameSeq, ["payload_bytes"] = payload.Length,
-                    ["last"] = last,
-                    ["debug"] = debug,   // true → IP 存全部缺陷小圖（供 DefectSort）；預設只存結果+overlay
-                },
-            };
-            var line = cmd.ToJsonString() + "\n";
-            await _stream!.WriteAsync(Encoding.UTF8.GetBytes(line), ct);
-            await _stream.WriteAsync(payload, ct);          // 緊接 binary payload
-            await _stream.FlushAsync(ct);
-            var resp = await _reader!.ReadLineAsync(ct);
-            return resp is null ? null : JsonNode.Parse(resp);
-        }
-        finally { _lock.Release(); }
+            ["panel_id"] = panelId, ["cam_id"] = camId,
+            ["width"] = width, ["height"] = height,
+            ["frame_seq"] = frameSeq, ["payload_bytes"] = payload.Length,
+            ["last"] = last,
+            ["debug"] = debug,   // true → IP 存全部缺陷小圖（供 DefectSort）；預設只存結果+overlay
+        };
+        return await SendCommandAsync("SEND_IMAGE_FOR_REVIEW", prms, ct, payload: payload);
     }
 
     /// <summary>送搜尋 ROI（Control 端預裁，~250KB），請 IP 跑對位，回 ShiftX/Y。
@@ -234,31 +214,14 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
         if (roiPayload.Length != (long)roiWidth * roiHeight)
             throw new ArgumentException("roiPayload 長度必須等於 roiWidth*roiHeight (Mono8)");
 
-        await _lock.WaitAsync(ct);
-        try
+        var prms = new JsonObject
         {
-            EnsureOpen();
-            var seq = Interlocked.Increment(ref _seq);
-            var cmd = new JsonObject
-            {
-                ["cmd"] = "CHECK_ALIGN",
-                ["seq"] = seq,
-                ["params"] = new JsonObject
-                {
-                    ["panel_id"] = panelId,
-                    ["width"]    = roiWidth,
-                    ["height"]   = roiHeight,
-                    ["payload_bytes"] = roiPayload.Length,
-                },
-            };
-            var line = cmd.ToJsonString() + "\n";
-            await _stream!.WriteAsync(Encoding.UTF8.GetBytes(line), ct);
-            await _stream.WriteAsync(roiPayload, ct);
-            await _stream.FlushAsync(ct);
-            var resp = await _reader!.ReadLineAsync(ct);
-            return resp is null ? null : JsonNode.Parse(resp);
-        }
-        finally { _lock.Release(); }
+            ["panel_id"] = panelId,
+            ["width"]    = roiWidth,
+            ["height"]   = roiHeight,
+            ["payload_bytes"] = roiPayload.Length,
+        };
+        return await SendCommandAsync("CHECK_ALIGN", prms, ct, payload: roiPayload);
     }
 
     /// <summary>通知 IP 對所有 zones 套回 ShiftX/Y（每片一次；LOAD_RECIPE 後再次對位時覆蓋）。</summary>
@@ -266,37 +229,13 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
         => SendCommandAsync("SET_ALIGN",
             new JsonObject { ["shift_x"] = shiftX, ["shift_y"] = shiftY }, ct);
 
-    private async Task<JsonNode?> SendCommandAsync(string cmd, JsonObject? prms, CancellationToken ct)
-    {
-        await _lock.WaitAsync(ct);
-        try
-        {
-            EnsureOpen();
-            var seq = Interlocked.Increment(ref _seq);
-            var obj = new JsonObject { ["cmd"] = cmd, ["seq"] = seq, ["params"] = prms ?? new JsonObject() };
-            var line = obj.ToJsonString() + "\n";
-            await _stream!.WriteAsync(Encoding.UTF8.GetBytes(line), ct);
-            await _stream.FlushAsync(ct);
-            var resp = await _reader!.ReadLineAsync(ct);
-            return resp is null ? null : JsonNode.Parse(resp);
-        }
-        finally { _lock.Release(); }
-    }
+    /// <summary>送一個命令並等回應。逾時 = timeout（未給 → <see cref="Timeouts"/> 該命令預設）與 ct 先到者；
+    /// 逾時丟 <see cref="CommandTimeoutException"/>（「&lt;節點&gt; &lt;命令&gt; 逾時 N 秒」）並關掉連線（下次心跳重連）。</summary>
+    public Task<JsonNode?> SendCommandAsync(string cmd, JsonObject? prms, CancellationToken ct = default,
+                                            TimeSpan? timeout = null, byte[]? payload = null)
+        => _link.RunAsync(cmd, prms, payload, timeout ?? Timeouts.For(cmd), ct);
 
-    private void EnsureOpen()
-    {
-        if (_stream is null || _reader is null || _tcp?.Connected != true)
-            throw new InvalidOperationException("IpClient 未連線");
-    }
-
-    private void CloseInternal()
-    {
-        try { _stream?.Dispose(); } catch { }
-        try { _tcp?.Dispose(); } catch { }
-        _stream = null; _reader = null; _tcp = null;
-    }
-
-    public void Dispose() { CloseInternal(); _lock.Dispose(); }
+    public void Dispose() => _link.Dispose();
 }
 
 /// <summary>逐 byte 安全讀「一行（\n 結尾）」，不吃掉後續 binary（本連線伺服器只回 JSON 行）。
@@ -325,4 +264,167 @@ internal sealed class StreamReaderLite
 
     private static string Decode(System.Collections.Generic.List<byte> buf)
         => Encoding.UTF8.GetString(buf.ToArray());   // 整行 UTF-8 解碼（支援中文多位元組）
+}
+
+/// <summary>命令逾時（訊息固定「&lt;節點&gt; &lt;命令&gt; 逾時 N 秒」；上位機 ERR / 異常卡 / log 直接用）。</summary>
+public sealed class CommandTimeoutException : TimeoutException
+{
+    public string Node { get; }
+    public string Command { get; }
+    public TimeSpan Timeout { get; }
+    public CommandTimeoutException(string node, string cmd, TimeSpan timeout, string extra = "")
+        : base($"{node} {cmd} 逾時 {CommandTimeouts.Fmt(timeout)} 秒{extra}")
+    { Node = node; Command = cmd; Timeout = timeout; }
+}
+
+/// <summary>命令佔用資訊（ConnectionManager 心跳判斷「命令卡住」用，K2）。</summary>
+public interface ICommandBusyInfo
+{
+    string Node { get; set; }
+    /// <summary>目前命令已佔用連線多久（沒有命令 = 0）。</summary>
+    TimeSpan BusyFor { get; }
+    /// <summary>目前命令自己的逾時（Infinite = 呼叫端指定無上限）。</summary>
+    TimeSpan BusyTimeout { get; }
+    string BusyCommand { get; }
+}
+
+/// <summary>
+/// 每個命令的逾時表（2026-12-05，問題清單 A10 / K2）。預設值依命令實際耗時決定：
+///   心跳 CHECK_HEALTH 5 s（＝ConnectionManager 心跳逾時）；一般查詢 / 設定 15 s；
+///   IP LOAD_RECIPE 60 s（55 台 cam_recipes + 對位樣板解碼）、送圖 / 檢測 / 歸檔 60 s、小圖 / 預覽 30 s；
+///   Grab GRAB_ARM 60 s（37 台冷啟外推約 23 s）、GRAB_START 60 s（未 ARM 時隱含冷啟 ARM）、
+///   GRAB_STOP 40 s（Grab 自己最多等 30 s 再回 ERR）、LIST_CAMERAS / SET_CAM_MAP / TUNE_MEAN 30 s（GigE 列舉 / 開相機抓一幀）、
+///   Grab LOAD_RECIPE 15 s（只換 panel_id）。
+/// 呼叫端可逐命令改（Set）或單次指定（SendCommandAsync 的 timeout）；ct 先到則以 ct 為準。
+/// </summary>
+public sealed class CommandTimeouts
+{
+    public static readonly TimeSpan Heartbeat = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan General = TimeSpan.FromSeconds(15);
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TimeSpan> _map = new();
+    public TimeSpan Default { get; set; } = General;
+
+    public TimeSpan For(string cmd) => _map.TryGetValue(cmd, out var t) ? t : Default;
+    public CommandTimeouts Set(string cmd, TimeSpan t) { _map[cmd] = t; return this; }
+    public IReadOnlyDictionary<string, TimeSpan> Overrides => _map;
+
+    public static CommandTimeouts ForIp() => new CommandTimeouts()
+        .Set("CHECK_HEALTH", Heartbeat)
+        .Set("LOAD_RECIPE", TimeSpan.FromSeconds(60))
+        .Set("SEND_IMAGE_FOR_REVIEW", TimeSpan.FromSeconds(60))
+        .Set("REVIEW_LOCAL_IMAGE", TimeSpan.FromSeconds(60))
+        .Set("SORT_DEFECTS", TimeSpan.FromSeconds(60))
+        .Set("GET_DEFECT_PATCHES_BATCH", TimeSpan.FromSeconds(30))
+        .Set("SAVE_DEFECT_CLASSIFICATION", TimeSpan.FromSeconds(30))
+        .Set("GET_IMAGE_PREVIEW", TimeSpan.FromSeconds(30));
+
+    public static CommandTimeouts ForGrab() => new CommandTimeouts()
+        .Set("CHECK_HEALTH", Heartbeat)
+        .Set("GRAB_ARM", TimeSpan.FromSeconds(60))
+        .Set("GRAB_START", TimeSpan.FromSeconds(60))
+        .Set("GRAB_STOP", TimeSpan.FromSeconds(40))
+        .Set("LIST_CAMERAS", TimeSpan.FromSeconds(30))
+        .Set("SET_CAM_MAP", TimeSpan.FromSeconds(30))
+        .Set("TUNE_MEAN", TimeSpan.FromSeconds(30));
+
+    internal static string Fmt(TimeSpan t) => t.TotalSeconds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}
+
+/// <summary>
+/// IP / Grab 共用的「一條持久 TCP 連線 + 命令鎖」：每個命令都有逾時，逾時（或讀寫中出錯）→ 關掉這條連線
+/// （晚到的回應不會被下一個命令誤讀）、釋放鎖，下回合心跳重連。等鎖的時間也算在該命令的逾時內。
+/// </summary>
+internal sealed class CommandLink : IDisposable
+{
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private TcpClient? _tcp;
+    private NetworkStream? _stream;
+    private StreamReaderLite? _reader;
+    private int _seq;
+    private long _busyStart;                 // Stopwatch timestamp；0 = 沒有命令
+    private TimeSpan _busyTimeout;
+    private string _busyCmd = "";
+
+    public CommandLink(string node, int port) { Node = node; Port = port; }
+    public string Node { get; set; }
+    public string Host { get; private set; } = "127.0.0.1";
+    public int Port { get; private set; }
+    public bool IsConnected => _tcp?.Connected == true;
+    public bool IsBusy => _lock.CurrentCount == 0;
+    public TimeSpan BusyFor => Interlocked.Read(ref _busyStart) is var t && t != 0 ? Stopwatch.GetElapsedTime(t) : TimeSpan.Zero;
+    public TimeSpan BusyTimeout => _busyTimeout;
+    public string BusyCommand => _busyCmd;
+
+    public async Task ConnectAsync(string host, int port, CancellationToken ct)
+    {
+        await _lock.WaitAsync(ct);
+        MarkBusy("CONNECT", Timeout.InfiniteTimeSpan);
+        try
+        {
+            Close();
+            Host = host; Port = port;
+            _tcp = new TcpClient { NoDelay = true };
+            await _tcp.ConnectAsync(host, port, ct);
+            _stream = _tcp.GetStream();
+            _reader = new StreamReaderLite(_stream);
+        }
+        catch { Close(); throw; }
+        finally { Interlocked.Exchange(ref _busyStart, 0); _lock.Release(); }
+    }
+
+    public async Task<JsonNode?> RunAsync(string cmd, JsonObject? prms, byte[]? payload, TimeSpan timeout, CancellationToken ct)
+    {
+        using var deadline = timeout == Timeout.InfiniteTimeSpan ? new CancellationTokenSource() : new CancellationTokenSource(timeout);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, deadline.Token);
+        bool held = false;
+        try
+        {
+            await _lock.WaitAsync(linked.Token);
+            held = true;
+            MarkBusy(cmd, timeout);
+            var s = _stream; var r = _reader;
+            if (s is null || r is null || _tcp?.Connected != true)
+                throw new InvalidOperationException($"{Node} 未連線");
+            var seq = Interlocked.Increment(ref _seq);
+            var obj = new JsonObject { ["cmd"] = cmd, ["seq"] = seq, ["params"] = prms ?? new JsonObject() };
+            await s.WriteAsync(Encoding.UTF8.GetBytes(obj.ToJsonString() + "\n"), linked.Token);
+            if (payload is not null) await s.WriteAsync(payload, linked.Token);     // 緊接 binary payload
+            await s.FlushAsync(linked.Token);
+            var line = await r.ReadLineAsync(linked.Token);
+            if (line is null) { Close(); return null; }      // 對端關閉
+            return JsonNode.Parse(line);
+        }
+        catch (Exception) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            // 讀取被取消時 StreamReaderLite 會 Dispose stream → 可能是 OCE / IOException / ObjectDisposed，一律視為逾時
+            var extra = held ? "" : $"（前一個命令 {(_busyCmd == "" ? "?" : _busyCmd)} 還沒結束）";
+            if (held) Close();
+            throw new CommandTimeoutException(Node, cmd, timeout, extra);
+        }
+        catch (Exception) when (held)
+        {
+            Close();               // 呼叫端取消 / 讀寫錯 / 回應壞掉：連線狀態不明 → 關掉，下次重連
+            throw;
+        }
+        finally
+        {
+            if (held) { Interlocked.Exchange(ref _busyStart, 0); _lock.Release(); }
+        }
+    }
+
+    private void MarkBusy(string cmd, TimeSpan timeout)
+    {
+        _busyCmd = cmd; _busyTimeout = timeout;
+        Interlocked.Exchange(ref _busyStart, Stopwatch.GetTimestamp());
+    }
+
+    public void Close()
+    {
+        try { _stream?.Dispose(); } catch { }
+        try { _tcp?.Dispose(); } catch { }
+        _stream = null; _reader = null; _tcp = null;
+    }
+
+    public void Dispose() { Close(); _lock.Dispose(); }
 }
