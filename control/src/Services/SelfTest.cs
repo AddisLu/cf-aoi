@@ -587,6 +587,19 @@ public static class SelfTest
                            "      <StartY>20</StartY>\n      <EndX>300</EndX>\n      <EndY>400</EndY>\n      <DarkThreshold>0.9</DarkThreshold>\n" +
                            "      <BrightThreshold>1.1</BrightThreshold>\n    </DetectRoi>\n  </DetectRoiList>\n  <DetectIoiList />\n</Recipe>\n";
 
+        // 重新套用沒重選 Mark：舊配方對位開著 → 沿用舊 M_AlignRoi；新 Mark / 舊的本來就關 → 用新的
+        {
+            const string oldX = "<Recipe><M_AlignRoi><AlignEnable>true</AlignEnable><ReferX>100</ReferX></M_AlignRoi><DetectRoiList/></Recipe>";
+            const string newX = "<Recipe><M_AlignRoi><AlignEnable>false</AlignEnable><ReferX>-1</ReferX></M_AlignRoi><DetectRoiList><DetectRoi/></DetectRoiList></Recipe>";
+            var (k1, kept1) = RecipeService.KeepAlignIfDisabled(oldX, newX);
+            Check(kept1 && k1.Contains("<AlignEnable>true</AlignEnable>") && k1.Contains("<ReferX>100</ReferX>") && k1.Contains("<DetectRoi/>"),
+                  "重新套用沒重選 Mark → 沿用舊對位（晶片設定用新的）");
+            var (k2, kept2) = RecipeService.KeepAlignIfDisabled(null, newX);
+            Check(!kept2 && k2 == newX, "沒有舊配方 → 用新的");
+            var (k3, kept3) = RecipeService.KeepAlignIfDisabled(newX, newX.Replace("false", "true"));
+            Check(!kept3 && k3.Contains("<AlignEnable>true</AlignEnable>"), "這輪選了新 Mark（新的開）→ 用新的");
+        }
+
         // 假代理：記錄收到的命令；status 第一次 running、之後完成（附 summary）
         var seen = new System.Collections.Concurrent.ConcurrentQueue<JsonNode>();
         (System.Net.Sockets.TcpListener l, int port) FakeAgent(string name, string[] mine, Dictionary<string, string> st)

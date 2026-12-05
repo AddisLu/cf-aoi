@@ -593,7 +593,12 @@ public sealed partial class AutotuneViewModel : ObservableObject
                 {
                     var n = c.Edits.Chips?.Count ?? Math.Max(c.NChips, c.Edits.Th.Keys.DefaultIfEmpty(-1).Max() + 1);
                     var r = await c.Node!.Client.AutotuneRecipeAsync(c.RunId, c.Id, c.Edits.ToJson(n, c.CamId));
-                    _svc.Recipes.SaveCamRecipeXml(recipe, c.CamId, AtJson.S(r?["xml"]));
+                    // 這輪沒重選 Mark → 新配方對位是關的；舊配方有開就沿用舊對位（不默默關掉這台對位）
+                    var (xmlOut, keptAlign) = RecipeService.KeepAlignIfDisabled(
+                        c.Edits.Mark is { GoldenPng.Length: > 0 } ? null : _svc.Recipes.ReadCamRecipeXml(recipe, c.CamId),
+                        AtJson.S(r?["xml"]));
+                    if (keptAlign) _svc.Log.Info($"{c.Id}：這輪沒重選 Mark → 沿用原本的對位設定與樣板");
+                    _svc.Recipes.SaveCamRecipeXml(recipe, c.CamId, xmlOut);
                     // 這台調參時的偵測參數（兩段式門檻 / 補邊）→ DetectOptions.json → LOAD_RECIPE cam_detect
                     if (r?["detect"] is JsonObject det)
                         _svc.Recipes.SaveCamFile(recipe, c.CamId, RecipeService.DetectFile, System.Text.Encoding.UTF8.GetBytes(det.ToJsonString()));

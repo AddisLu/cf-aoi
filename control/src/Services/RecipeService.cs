@@ -134,6 +134,30 @@ public sealed class RecipeService
         File.Move(path + ".tmp", path, overwrite: true);
     }
 
+    /// <summary>
+    /// 重新套用自動調整時保留舊對位：新配方的 M_AlignRoi 是關的（這輪沒重選 Mark → recipe_writer 寫 AlignEnable=false），
+    /// 而舊配方是開的 → 把舊的 M_AlignRoi 整段搬到新配方，否則整份覆寫會默默關掉這台的對位。
+    /// 新配方有開（人員這輪選了新 Mark）→ 用新的。回 (xml, 是否沿用舊的)。
+    /// </summary>
+    public static (string Xml, bool Kept) KeepAlignIfDisabled(string? oldXml, string newXml)
+    {
+        static System.Text.RegularExpressions.Match Blk(string x) =>
+            System.Text.RegularExpressions.Regex.Match(x, @"<M_AlignRoi>.*?</M_AlignRoi>", System.Text.RegularExpressions.RegexOptions.Singleline);
+        static bool On(string blk) =>
+            System.Text.RegularExpressions.Regex.IsMatch(blk, @"<AlignEnable>\s*true\s*</AlignEnable>", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (string.IsNullOrEmpty(oldXml)) return (newXml, false);
+        var nb = Blk(newXml); var ob = Blk(oldXml);
+        if (!nb.Success || !ob.Success || On(nb.Value) || !On(ob.Value)) return (newXml, false);
+        return (newXml.Substring(0, nb.Index) + ob.Value + newXml.Substring(nb.Index + nb.Length), true);
+    }
+
+    /// <summary>讀一台 CCD 目前的配方 XML 原文（沒有 → null）。</summary>
+    public string? ReadCamRecipeXml(string recipeName, int camId)
+    {
+        var path = RecipeXmlPath(recipeName, $"IP{camId:00}");
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
     /// <summary>該台配方資料夾內的附檔（對位樣板 mark_IPnn.png 等）。</summary>
     public void SaveCamFile(string recipeName, int camId, string fileName, byte[] bytes)
     {
