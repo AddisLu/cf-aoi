@@ -176,6 +176,7 @@ bool CamPylon::open(const std::string& serial, int64_t pkt_size, Roi roi,
         open_err = e.what();       // 例：ROI 設定未生效
     }
     fprintf(stderr, "[cam_pylon] open 失敗：%s\n", open_err.c_str());
+    last_open_err_ = open_err;
     if (c) {
         try { c->Close(); } catch (...) {}
         delete c;

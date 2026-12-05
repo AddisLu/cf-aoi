@@ -550,3 +550,15 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
     其他台照常。語意同同步版（先對位、本 slice 起用平移後 ROI；失敗不平移 + incident）。遺失標記用收圖當下快照。
     等待幀總數上限 `--align-hold-max`（預設 32 ≈ 1.3 GB），滿了主迴圈等對位（= 退回同步）。GET_STATUS `align_held` / `align_held_peak`。
     實測 75 camId × 6 slice：結果與同步版逐筆相同（含 [cam-align] shift），FrameQueue 峰值 7/8 → 1/8，前 75 張主迴圈 4052 → 268 ms。
+30. **本片收圖報告與重啟偵測（GET_STATUS，rdma-process，2026-12-05）**：`panel_report = {"<camId>": {panel, total_slice,
+    received, last_slice, lost_frames, flood_skipped}}`（每處理完一張更新；panelId 換或 slice0 → 該台重算）、
+    `started_at`（行程啟動 epoch 秒）、`recipe_loaded` / `recipe` / `panel_id`（最近一次成功 LOAD_RECIPE）。
+    **為什麼**：缺張、收圖遺失、對位失敗原本只在 ResultInfo.json / incident，CF_GET_RESULT 只回 DefectCnt →
+    上位機看到乾淨 PASS。Control 在 CF_GET_RESULT 讀 `panel_report` + `cam_align`（+ Grab `panel_report`）判「待確認」的台；
+    `started_at` 變了 = IP 重啟過（重啟後回 CLI 預設配方）→ Control 自動重送目前配方。純觀測、不影響檢測結果。
+31. **CF_GET_RESULT 只回這一片（LIST_DEFECT_FOLDERS `panel_hash`，2026-12-05）**：rdma-process 每存完一張呼叫
+    `ControlServer::note_panel_folder(hdr.panelId, panel_dir)`（保留最近 16 片）；LIST_DEFECT_FOLDERS 帶 `panel_hash`（uint32 =
+    FrameHeader.panelId = Grab 以 panel_id 字串 FNV-1a 算，`shared/FrameHeader.h`）→ 只回該片登記的結果夾，回應加
+    `panel_filtered: true`、`panel_known`（false = 這片一張都沒存過）。沒帶 = 舊行為（掃整個輸出夾，DefectSort 用）。
+    **為什麼**：原本 CF_GET_RESULT 走 date="" 掃全部日期 → 上位機拿到的缺陷數混入歷史片（2026-12-05 實機第 5 片回 15 張）。
+

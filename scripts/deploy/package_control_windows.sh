@@ -17,6 +17,7 @@ mkdir -p "$PKG/cf-aoi/control" "$PKG/cf-aoi/recipes" "$PKG/cf-aoi/output"
 pub="$ROOT/control/publish/win-x64"
 cp "$pub/CfAoiControl.exe" "$pub/appsettings.json" "$PKG/cf-aoi/control/"
 cp -r "$pub/config" "$PKG/cf-aoi/control/"
+[ -d "$pub/docs" ] && cp -r "$pub/docs" "$PKG/cf-aoi/control/"   # 操作手冊（離線 HTML）
 cp -r recipes/DEFAULT "$PKG/cf-aoi/recipes/"
 touch "$PKG/cf-aoi/output/.keep"
 cp scripts/deploy/windows/*.cmd "$PKG/cf-aoi/"

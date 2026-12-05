@@ -299,3 +299,19 @@ dotnet publish -r linux-x64 --self-contained \
     相機 SDK 或額外套件。② 套用寫每台 Grab 的 `~/cfaoi_config/rdma_dest_map.json`（代理 `ROUTES`；Grab 需帶 `--rdma-dest-map`、重啟生效）
     與 appsettings `ExtraIpNodes`。負載模型：每批處理 = Σ 該 Spark 各相機每張 ms；負載 = 每批 ÷ 每張週期（0.392 s @ 102 mm/s、40 mm/張）。
     驗證：`--selftest setup`。
+16. **異常中心與不可假 PASS（2026-12-05；設計稿 Claude Design「CF-AOI 操作流程與異常排除」）**：`Services/IssueService.cs`
+    （S/T/P 代碼、每張卡 = 發生什麼 / 這片會怎樣 / 你要做的 1-2-3（可帶按鈕）/ 即時紀錄）、主控台橫幅 + 清單 + 卡片。
+    - CF_GET_RESULT：主 / 額外 IP 查不到 → **回 ERR `result unavailable: …`**（不可回 OK|空|0）；`PanelHealth` 讀 IP `panel_report` + `cam_align`、
+      Grab `panel_report` → 缺張 / 遺失 / 對位失敗 / 取像中斷線的台**併入第 3 參數（未檢 = 待確認）**並開 P03/P04/P05 卡；缺陷達上限 → P06。
+    - CF_LOAD_RECIPE / GRAB_START / STOP 失敗：ERR 訊息附人話原因（`UpstreamServer.LastError`，不含 `|`）；Grab ARM 失敗 = 回失敗（不再照回 OK）。
+    - 驗證：`--selftest issues`（假節點）、`--selftest issues-live <grab> <ip> <recipes> [張數]`（實機）。
+17. **多 Grab / 離線即時處理 / 降級運轉（2026-12-05；設計稿「主機與網路設定」「主機離線」「降級運轉」）**：
+    - `ExtraGrabNodes`（Nodes 鍵，例 GrabB）：CF 取像命令送全部 Grab；`ConnectionManager.LinkChanged / HeartbeatMissed` 事件 →
+      `ProductionMonitor`：第 1 次沒回應只記錄、連續 2 次判離線（P01 卡 + `OfflineDiagnoser` 三項檢查：ping / 節點代理 / 程式埠 → 依原因給步驟）；
+      恢復 → 先重送配方（IP）/ 重新預熱（Grab），完成前 `PendingReload` 讓 CF_READY 回未就緒。
+    - 降級（`Services/DegradeService.cs`）：A 停用相機（BypassCcds + GRAB_ARM `disabled`）、C 單 Spark（活著那台的 `AltRdmaDest` 第二接收埠 +
+      改路由 + 重啟受影響 Grab + `Connection.Suspended`）、B 單 Grab（活著主機的 `AltUnit`/`AltNode` 接替程式，先確認看得到另一排相機）。
+      先檢查（`PreCheck`）全過才能按；只在兩片之間切；恢復要人按。
+    - 裝機設定 ⓪ 主機與網路：各主機代理 NETINFO / RESOURCE / NETTEST / NETSET（試套用 120 秒內沒確認自動還原；生產中鎖住）。
+    - 驗證：`--selftest hosts`；`--snapshot <資料夾>` 含 ⓪ 主機與降級畫面截圖。
+

@@ -76,6 +76,10 @@ public sealed class SystemConfigModel
     // ⚠️ List 綁定是「附加」→ 不預填。空 = 只有 ActiveIp（行為同舊版）。
     public List<string> ExtraIpNodes { get; set; } = new();
 
+    // 額外的 Grab 節點（Nodes 的鍵名，例 "GrabB" = 下排 Grab，2026-12-05）。主 Grab 固定是 Nodes["GrabA"]。
+    // CF_LOAD_RECIPE / GRAB_START / STOP 同時送全部 Grab；CF_READY 要全部連上。⚠️ List 綁定是「附加」→ 不預填。
+    public List<string> ExtraGrabNodes { get; set; } = new();
+
     public NodeConfig? ActiveIp =>
         Nodes.TryGetValue(ActiveIpNode, out var n) ? n : null;
 }

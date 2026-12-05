@@ -29,6 +29,13 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
 Control「機況助手」→ LOOP start：啟動 Loop + 載入大模型（兩台 Spark 叢集）；結束 → LOOP stop 釋放記憶體。
 大模型佔 Spark 約 80% 統一記憶體，與 IP 生產並存時只剩約 5GB → 生產時不得載入。
 
+主機與網路設定（Control「主機與網路設定」頁 + 主機離線診斷；2026-12-05）：
+  NETINFO（唯讀，網卡 / IP / 速率 / MTU / RDMA + 同網段衝突）、NETTEST（從本機 ping + TCP 連線測試）、
+  RESOURCE（唯讀，CPU / 記憶體 / GPU）、NETSET（改網卡 IP / MTU）。
+  NETSET 預設只驗證（dry run）；apply=true 才經 NetworkManager（固定參數 nmcli，不用 sudo）套用，
+  套用後倒數自動回復（預設 120 s），Control 用新位址送 confirm 才保留；代理重啟時有未確認的變更 → 直接回復。
+  改到 Control 連進來那張網卡要額外帶 allow_control_iface=true。每次 NETSET 都記錄（journal + OUTPUT_DIR/netset_audit.log）。
+
 只用 Python 標準函式庫（產線機無網路，不裝 pip 套件）。
 """
 import base64
@@ -36,6 +43,8 @@ import io
 import ipaddress
 import json
 import os
+import re
+import secrets
 import shutil
 import socket
 import socketserver
@@ -607,7 +616,10 @@ def _at_summary(run_dir):
     rows = []
     for r in json.load(open(p, encoding="utf-8")):
         th = r.get("th") or []
+        # why = 給人員看的白話（原因 → 該怎麼做）；why_detail = 技術原文（工程師看）；pitch_warning = 白話告警（離 pitch 提示 > 5%）
         rows.append({"ccd": r.get("ccd"), "status": r.get("status"), "why": r.get("status_why", ""),
+                     "why_detail": r.get("status_why_detail", ""), "pitch_warning": r.get("pitch_warning"),
+                     "max_tries": r.get("max_tries"),
                      "brightness": r.get("glass_brightness"), "n_chips": len(r.get("chips") or []),
                      "th_median": [round(sorted(t["dark"] for t in th)[len(th) // 2], 3),
                                    round(sorted(t["bright"] for t in th)[len(th) // 2], 3)] if th else None,
@@ -630,6 +642,94 @@ def _at_detect(result_json):
     except (OSError, ValueError):
         pass
     return det
+
+
+_AT_INGEST_NOTE = {
+    "incomplete_excluded": "中間缺 {n} 張 → 這台這一片不調（位置會錯開），換一片再調",
+    "incomplete_kept": "中間缺 {n} 張 → 這台結果位置可能錯開，建議換一片",
+    "trailing_missing": "最後缺 {n} 張 → 前面照常調，缺的那段調不到",
+    "filled": "缺 {n} 張，已補黑圖 → 照常調，但補黑的位置不準",
+}
+
+
+def _at_panel_arg(p):
+    """選用參數 panel：片號（8 位 hex，可帶前綴 P = 玻璃資料夾名）或格式 B 的前綴。不合格丟 ValueError。"""
+    v = str(p.get("panel") or "").strip()
+    if not v:
+        return ""
+    if len(v) == 9 and v[0] in "Pp" and all(ch in "0123456789abcdefABCDEF" for ch in v[1:]):
+        v = v[1:]                                       # P1A2B3C4D（panels 回的 glass）→ 1A2B3C4D
+    if len(v) > 64 or v.startswith("-") or not all(ch.isalnum() or ch in "_.-" for ch in v):
+        raise ValueError(f"片號格式不對：{v}")
+    return v
+
+
+def _at_incomplete(glass):
+    """manifest.json → 缺張的台（白話 note）＋略過檔數。"""
+    try:
+        man = json.load(open(os.path.join(glass, "manifest.json"), encoding="utf-8"))
+    except (OSError, ValueError):
+        return [], 0
+    inc = []
+    for c in man.get("ccds") or []:
+        miss = c.get("missing") or []
+        if not miss and c.get("status") == "ok":
+            continue
+        tmpl = _AT_INGEST_NOTE.get(c.get("status"), "缺 {n} 張")
+        inc.append({"ccd": c.get("ccd"), "missing": miss, "status": c.get("status"),
+                    "present": c.get("present"), "expected": c.get("expected_slices"),
+                    "used": c.get("status") != "incomplete_excluded", "note": tmpl.format(n=len(miss))})
+    return inc, len(man.get("skipped") or [])
+
+
+def _at_ingest(p):
+    """ingest_source.py：結束碼 0 = 全齊、2 = 有缺張 / 略過檔（輸出仍完成 → 當成功，回 incomplete）、其他 = 失敗。
+    panel（選用）= 指定哪一片；不給 = 最新一片（與舊行為相同）。"""
+    panel = _at_panel_arg(p)
+    out = os.path.join(OUTPUT_DIR, "ingest")
+    args = [AT_PY, os.path.join(AT_REPO, "tools/autotune/ingest_source.py"), OUTPUT_DIR, "--out", out, "--force"]
+    args += ["--panel", panel] if panel else ["--latest", "1"]
+    rc = subprocess.run(args, capture_output=True, text=True, timeout=300)
+    log = (rc.stdout + rc.stderr).strip()
+    if rc.returncode not in (0, 2):
+        if panel and "找不到片號" in log:
+            raise ValueError(f"找不到這一片（{panel}）→ 重新整理片清單再選")
+        raise RuntimeError(f"轉檔失敗：{log[-300:]}")
+    names = [ln.split("]", 1)[0][1:] for ln in rc.stdout.splitlines() if ln.startswith("[") and "]" in ln]
+    if not names:
+        raise RuntimeError(f"沒有可用的原圖（先開存原圖、取一片）：{log[-200:]}")
+    glass = os.path.join(out, names[-1])
+    ccds = sorted(d for d in os.listdir(glass) if d.startswith("IP") and os.path.isdir(os.path.join(glass, d)))
+    inc, n_skip = _at_incomplete(glass)
+    res = {"glass_dir": glass, "glass": names[-1], "ccds": ccds, "log": log[-1500:],
+           "complete": rc.returncode == 0, "incomplete": inc, "skipped_files": n_skip}
+    if not ccds:
+        res["note"] = "這一片每台都缺張，不能調 → 換一片（確認存原圖有開、整片有取完）"
+    elif inc or n_skip:
+        res["note"] = "、".join(f"{c['ccd']} {c['note']}" for c in inc) + \
+                      (f"{'；' if inc else ''}有 {n_skip} 個原圖檔名認不得，已略過" if n_skip else "")
+    return res
+
+
+def _at_panels(p):
+    """最近存下的 N 片（新 → 舊）：{panels: [{panel, glass, time, epoch, n_ccd, ccds, files, fmt}], source_dir, skipped_files}。
+    panel 可直接當 ingest 的 panel 參數。"""
+    n = max(1, min(int(p.get("limit", 10)), 50))
+    rc = subprocess.run([AT_PY, os.path.join(AT_REPO, "tools/autotune/ingest_source.py"), OUTPUT_DIR, "--list", "--json"],
+                        capture_output=True, text=True, timeout=60)
+    try:
+        j = json.loads(rc.stdout.strip().splitlines()[-1]) if rc.stdout.strip() else None
+    except ValueError:
+        j = None
+    if rc.returncode != 0 or not isinstance(j, dict):
+        log = (rc.stderr or rc.stdout).strip()
+        if "找不到來源目錄" in log:
+            return {"panels": [], "source_dir": "", "skipped_files": 0, "note": "還沒有存下的原圖（先開存原圖、取一片）"}
+        raise RuntimeError(f"讀片清單失敗：{log[-300:]}")
+    j["panels"] = (j.get("panels") or [])[:n]
+    if not j["panels"]:
+        j["note"] = "還沒有存下的原圖（先開存原圖、取一片）"
+    return j
 
 
 def cmd_autotune(p):
@@ -661,13 +761,18 @@ def cmd_autotune(p):
                 hint = [float(v) / upp for v in (h.split(",") if isinstance(h, str) else h)]
             if hint is not None and (len(hint) != 2 or not all(4.0 <= v <= 400.0 for v in hint)):
                 raise ValueError(f"pitch_hint 要兩個 4–400 px 的數字：{hint}")
+            # 連續不 OK 計數的範圍（選用）：型號 / 配方名；沒給 = 只依 CCD 編號。不能用玻璃資料夾（線上每片一個新資料夾）
+            scope = str(p.get("scope") or "").strip()
+            if len(scope) > 64 or any(ord(ch) < 32 for ch in scope):
+                raise ValueError("scope（型號 / 配方名）最多 64 字、不可含控制字元")
             run_id = time.strftime("%Y%m%d_%H%M%S")
             run_dir = os.path.join(AT_ROOT, run_id)
             os.makedirs(run_dir, exist_ok=True)
             args = [AT_PY, "-u", os.path.join(AT_REPO, "tools/autotune/run_glass.py"), "--glass", glass,
                     "--ip", os.path.join(AT_REPO, "ip/build/cfaoi_ip"), "--server", AT_SERVER,
                     "--jobs", str(jobs), "--budget-sec", str(budget), "--t1-target", str(t1_target),
-                    "--out", os.path.join(run_dir, "out"), "--ip-args", AT_IP_ARGS]
+                    "--out", os.path.join(run_dir, "out"), "--ip-args", AT_IP_ARGS,
+                    "--state", os.path.join(AT_ROOT, "state.json"), f"--scope={scope}"]
             if ccds:
                 args += ["--ccds", ",".join(ccds)]
             if hint:
@@ -677,7 +782,7 @@ def cmd_autotune(p):
                                              start_new_session=True),
                        run_id=run_id, started=time.time(), dir=run_dir)
             json.dump({"glass_dir": glass, "ccds": ccds, "budget_sec": budget, "jobs": jobs, "t1_target": t1_target,
-                       "pitch_hint": hint, "started": _AT["started"]}, open(os.path.join(run_dir, "params.json"), "w"), ensure_ascii=False)
+                       "pitch_hint": hint, "scope": scope, "started": _AT["started"]}, open(os.path.join(run_dir, "params.json"), "w"), ensure_ascii=False)
             return {"run_id": run_id, "running": True}
         if action == "stop":
             if not running:
@@ -714,21 +819,12 @@ def cmd_autotune(p):
         r = json.load(open(f, encoding="utf-8"))
         keep = ("ccd", "pitch", "chips", "ioi", "th", "plateau", "curve_dark", "curve_bright", "candidates", "artifacts",
                 "artifact_counts", "edge_fix", "cascade_t1", "glass_brightness", "inspected_of_glass", "warning", "note_loose",
-                "slice_h", "width", "height", "n_slices")
-        return {k: r.get(k) for k in keep}
-    if action == "ingest":                             # 存原圖 → 調參輸入：最新一片 .bin 轉成 <OUTPUT_DIR>/ingest/<玻璃>/IPnn/*.tif
-        out = os.path.join(OUTPUT_DIR, "ingest")
-        rc = subprocess.run([AT_PY, os.path.join(AT_REPO, "tools/autotune/ingest_source.py"), OUTPUT_DIR, "--out", out,
-                             "--latest", "1", "--force"], capture_output=True, text=True, timeout=300)
-        log = (rc.stdout + rc.stderr).strip()
-        if rc.returncode != 0:
-            raise RuntimeError(f"轉檔失敗：{log[-300:]}")
-        names = [ln.split("]", 1)[0][1:] for ln in rc.stdout.splitlines() if ln.startswith("[") and "]" in ln]
-        if not names:
-            raise RuntimeError(f"沒有可用的原圖（先開存原圖、取一片）：{log[-200:]}")
-        glass = os.path.join(out, names[-1])
-        ccds = sorted(d for d in os.listdir(glass) if d.startswith("IP") and os.path.isdir(os.path.join(glass, d)))
-        return {"glass_dir": glass, "glass": names[-1], "ccds": ccds, "log": log[-1500:]}
+                "slice_h", "width", "height", "n_slices", "status", "fails", "max_tries", "pitch_warning")
+        return {k: r.get(k) for k in keep} | {"why": r.get("status_why", ""), "why_detail": r.get("status_why_detail", "")}
+    if action == "ingest":                             # 存原圖 → 調參輸入：一片 .bin 轉成 <OUTPUT_DIR>/ingest/<玻璃>/IPnn/*.tif
+        return _at_ingest(p)
+    if action == "panels":                             # 最近存下的幾片（給人員挑哪一片來調）
+        return _at_panels(p)
     if action in ("preview", "recipe", "marks"):       # 檢查修正頁：整條縮圖 / 依人工修正重產配方 / 對位 Mark 候選
         run_id, ccd = p.get("run_id", ""), p.get("ccd", "")
         if not (run_id.replace("_", "").isdigit() and len(ccd) == 4 and ccd.startswith("IP") and ccd[2:].isdigit()):
@@ -776,11 +872,611 @@ def cmd_autotune(p):
     if action == "list":
         runs = sorted(os.listdir(AT_ROOT))[-20:] if os.path.isdir(AT_ROOT) else []
         return {"runs": runs, "current": _AT["run_id"]}
-    raise ValueError("action 須為 start / status / stop / detail / preview / recipe / marks / ingest / list")
+    raise ValueError("action 須為 start / status / stop / detail / preview / recipe / marks / ingest / panels / list")
+
+
+# ── 主機與網路設定（Control「主機與網路設定」頁 + 主機離線診斷；2026-12-05）──────────────────
+# 4 台 Linux（上/下排 Grab、上/下排 Spark）都跑本代理；與 ROLE 無關。拓撲見 docs/CLAUDE.md「實機網路與 IP 配置」。
+# 測試可替換：NET_SYS / PROC_ROUTE（假 /sys 樹）、_ipv4_addrs / _route_iface / _nmcli（假執行器）。
+NET_SYS = "/sys/class/net"
+PROC_ROUTE = "/proc/net/route"
+NET_SKIP_PREFIX = ("docker", "veth", "tailscale", "br-", "virbr")
+NETSET_STATE_FILE = os.path.join(OUTPUT_DIR, "netset_pending.json")   # 未確認的變更（代理重啟時據此回復）
+NETSET_LOG = os.path.join(OUTPUT_DIR, "netset_audit.log")
+NETSET_ROLLBACK_S = 120
+NETSET_ROLLBACK_MIN, NETSET_ROLLBACK_MAX = 30, 600
+MTU_MIN, MTU_MAX = 1280, 9216
+NETTEST_MAX, NETTEST_BUDGET_S = 16, 6.0
+_IFNAME_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,14}$")
+_IPV4_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
+_CIDR_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}/\d{1,2}$")
+_NS = {"pending": None, "timer": None, "last": None}
+_NS_LOCK = threading.RLock()
+
+
+def _run_c(args, timeout):
+    """同 run()，但 LC_ALL=C（nmcli / ping 的訊息才是英文、好解析；本機預設中文）。"""
+    env = dict(os.environ, LC_ALL="C", LANG="C", LANGUAGE="C")
+    try:
+        p = subprocess.run(args, capture_output=True, text=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired:
+        return 124, "", f"timeout {timeout}s"
+    except FileNotFoundError:
+        return 127, "", f"not found: {args[0]}"
+
+
+def _rd(path, default=None):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def _net_skip(name):
+    return name == "lo" or name.startswith(NET_SKIP_PREFIX)
+
+
+def _ipv4_addrs():
+    """{網卡: ["a.b.c.d/nn", ...]}（ip -o -4 addr show；含 lo / docker，呼叫端自己濾）。"""
+    rc, out, _ = _run_c(["ip", "-o", "-4", "addr", "show"], 5)
+    res = {}
+    for line in out.splitlines() if rc == 0 else []:
+        t = line.split()
+        if len(t) >= 4 and "inet" in t:
+            name = t[1].rstrip(":").split("@")[0]
+            res.setdefault(name, []).append(t[t.index("inet") + 1])
+    return res
+
+
+def _route_iface(ip):
+    """本機送往 ip 走哪張網卡（ip -o route get）；查不到回 ""。"""
+    try:
+        ipaddress.ip_address(ip)
+    except ValueError:
+        return ""
+    rc, out, _ = _run_c(["ip", "-o", "route", "get", str(ip)], 3)
+    t = out.split()
+    return t[t.index("dev") + 1] if rc == 0 and "dev" in t[:-1] else ""
+
+
+def _default_route_iface():
+    best = None
+    try:
+        with open(PROC_ROUTE) as f:
+            next(f, None)
+            for line in f:
+                c = line.split()
+                if len(c) >= 8 and c[1] == "00000000" and c[7] == "00000000":
+                    if best is None or int(c[6]) < best[0]:
+                        best = (int(c[6]), c[0])
+    except (OSError, ValueError):
+        pass
+    return best[1] if best else ""
+
+
+def _iface_list():
+    try:
+        names = os.listdir(NET_SYS)
+    except OSError:
+        return []
+    return sorted(n for n in names if not _net_skip(n) and os.path.isdir(os.path.join(NET_SYS, n)))
+
+
+def _iface_info(name, addrs):
+    base = os.path.join(NET_SYS, name)
+
+    def num(fn, default):
+        try:
+            return int(_rd(os.path.join(base, fn), ""))
+        except ValueError:                             # 沒接線 / 沒起來時 speed、carrier 讀出 EINVAL
+            return default
+
+    speed = num("speed", -1)
+    drv = os.path.join(base, "device", "driver")
+    ib = os.path.join(base, "device", "infiniband")
+    rdma = sorted(os.listdir(ib)) if os.path.isdir(ib) else []
+    return {"name": name, "mac": _rd(os.path.join(base, "address"), ""),
+            "operstate": _rd(os.path.join(base, "operstate"), "unknown"),
+            "carrier": num("carrier", None), "speed_mbps": speed if 0 < speed < 10 ** 7 else -1,
+            "mtu": num("mtu", 0), "ipv4": list(addrs),
+            "driver": os.path.basename(os.readlink(drv)) if os.path.islink(drv) else "",
+            "is_rdma": bool(rdma), "rdma_dev": rdma[0] if rdma else ""}
+
+
+def subnet_conflicts(iface_addrs):
+    """不同網卡的 IPv4 網段重疊（同一台主機兩張網卡同網段 → 路由亂走；2026-12-03 下排 RDMA 192.168.6.x 撞模組相機）。
+    iface_addrs = {網卡: ["a.b.c.d/nn"]}；回 [{ifaces, ipv4, subnet, link_local, message}]。"""
+    nets = []
+    for name, lst in sorted(iface_addrs.items()):
+        if _net_skip(name):
+            continue
+        for c in lst:
+            try:
+                nets.append((name, c, ipaddress.ip_interface(c).network))
+            except ValueError:
+                pass
+    out = []
+    for i, (a, ca, na) in enumerate(nets):
+        for b, cb, nb in nets[i + 1:]:
+            if a == b or not na.overlaps(nb):
+                continue
+            big = na if na.prefixlen <= nb.prefixlen else nb
+            ll = na.is_link_local and nb.is_link_local
+            out.append({"ifaces": [a, b], "ipv4": [ca, cb], "subnet": str(big), "link_local": ll,
+                        "message": f"{a}（{ca}）與 {b}（{cb}）在同一網段 {big} → 封包可能從錯的網卡出去"
+                                   + ("（169.254 自動位址，通常無害）" if ll else "；改其中一張的網段")})
+    return out
+
+
+def cmd_netinfo(_p):
+    addrs = _ipv4_addrs()
+    names = _iface_list()
+    return {"hostname": socket.gethostname(), "role": ROLE, "default_route_iface": _default_route_iface(),
+            "interfaces": [_iface_info(n, addrs.get(n, [])) for n in names],
+            "conflicts": subnet_conflicts({n: addrs.get(n, []) for n in names})}
+
+
+def _ipv4_literal(s):
+    """只接受點分十進位 IPv4（不收主機名 / 空白 / 任何 shell 字元）。"""
+    if not isinstance(s, str) or not _IPV4_RE.match(s):
+        raise ValueError(f"host 必須是 IPv4 位址（a.b.c.d）：{s!r}")
+    ip = ipaddress.IPv4Address(s)                      # >255、前導 0 → ValueError
+    if ip.is_multicast or ip.is_unspecified or s == "255.255.255.255":
+        raise ValueError(f"不能測這個位址：{s}")
+    return s
+
+
+def _src_iface_for(ip, addrs):
+    """本機哪張網卡跟 ip 同網段（最長前綴）→ (網卡, 本機位址)；沒有 → ("", "")。"""
+    best = (-1, "", "")
+    a = ipaddress.IPv4Address(ip)
+    for name, lst in addrs.items():
+        if name == "lo":
+            continue
+        for c in lst:
+            try:
+                itf = ipaddress.ip_interface(c)
+            except ValueError:
+                continue
+            if a in itf.network and itf.network.prefixlen > best[0]:
+                best = (itf.network.prefixlen, name, str(itf.ip))
+    return best[1], best[2]
+
+
+def _ping(host, iface):
+    args = ["ping", "-n", "-q", "-c", "2", "-i", "0.2", "-W", "1"] + (["-I", iface] if iface else []) + [host]
+    rc, out, err = _run_c(args, 4)
+    m = re.search(r"= [\d.]+/([\d.]+)/", out)
+    loss = re.search(r"(\d+(?:\.\d+)?)% packet loss", out)
+    tail = (err.strip() or out.strip()).splitlines()
+    return {"ok": rc == 0, "avg_ms": round(float(m.group(1)), 3) if m else None,
+            "loss_pct": float(loss.group(1)) if loss else None,
+            "ping_error": "" if rc == 0 else (tail[-1][:200] if tail else f"rc={rc}")}
+
+
+def _tcp_probe(host, port):
+    t0 = time.monotonic()
+    try:
+        socket.create_connection((host, port), timeout=1.0).close()
+        return {"port_ok": True, "port_ms": round((time.monotonic() - t0) * 1000, 2), "port_error": ""}
+    except ConnectionRefusedError:
+        return {"port_ok": False, "port_ms": None, "port_error": "refused"}
+    except socket.timeout:
+        return {"port_ok": False, "port_ms": None, "port_error": "timeout"}
+    except OSError as e:
+        return {"port_ok": False, "port_ms": None, "port_error": str(e)[:200]}
+
+
+def _nettest_hint(r):
+    if r.get("error"):
+        return "測試逾時"
+    lead = "" if r["local_subnet"] else \
+        f"本機沒有網卡在這個網段（{'經路由走 ' + r['via'] if r['via'] else '也沒有路由'}）"
+    if r["ok"]:
+        if r["port"] is None or r["port_ok"]:
+            return lead or "正常"
+        return (lead + "；" if lead else "") + (
+            f"主機在，但 {r['port']} 埠沒有服務在聽（服務沒起來？）" if r["port_error"] == "refused"
+            else f"主機在，但 {r['port']} 埠連不上（{r['port_error']}；防火牆？）")
+    if r["port_ok"]:
+        return (lead + "；" if lead else "") + "ping 不通但埠連得上（對方擋 ICMP）→ 視為正常"
+    return (lead + "；" if lead else "") + "不通 → 檢查網路線 / 對方是否開機 / 對方 IP 是否正確 / 兩端是否同網段"
+
+
+def cmd_nettest(p):
+    tg = p.get("targets")
+    if not isinstance(tg, list) or not 1 <= len(tg) <= NETTEST_MAX:
+        raise ValueError(f"targets 必須是 1–{NETTEST_MAX} 個 {{host, port?}}")
+    items = []
+    for t in tg:                                       # 先全部驗證，有一個不合格就整批拒絕（不跑任何東西）
+        if not isinstance(t, dict):
+            raise ValueError("targets 的每一項必須是 {host, port?}")
+        host = _ipv4_literal(t.get("host"))
+        port = t.get("port")
+        if port is not None and (isinstance(port, bool) or not isinstance(port, int) or not 1 <= port <= 65535):
+            raise ValueError(f"port 必須是 1–65535 的整數：{port!r}")
+        items.append((host, port))
+    addrs = _ipv4_addrs()
+    results = [None] * len(items)
+
+    def work(i, host, port):
+        iface, src = _src_iface_for(host, addrs)
+        r = {"host": host, "port": port, "via": iface or _route_iface(host), "src": src, "local_subnet": bool(iface)}
+        r.update(_ping(host, iface))
+        r.update(_tcp_probe(host, port) if port is not None else {"port_ok": None, "port_ms": None, "port_error": ""})
+        r["hint"] = _nettest_hint(r)
+        results[i] = r
+
+    t0 = time.monotonic()
+    ths = [threading.Thread(target=work, args=(i, h, pt), daemon=True) for i, (h, pt) in enumerate(items)]
+    for th in ths:
+        th.start()
+    for th in ths:
+        th.join(max(0.0, NETTEST_BUDGET_S - (time.monotonic() - t0)))
+    for i, (h, pt) in enumerate(items):
+        if results[i] is None:
+            results[i] = {"host": h, "port": pt, "via": "", "src": "", "local_subnet": False, "ok": False,
+                          "avg_ms": None, "loss_pct": None, "ping_error": "", "port_ok": None, "port_ms": None,
+                          "port_error": "", "error": "timeout", "hint": "測試逾時"}
+    return {"from": socket.gethostname(), "role": ROLE, "elapsed_s": round(time.monotonic() - t0, 2),
+            "results": results}
+
+
+def _cpu_sample():
+    with open("/proc/stat") as f:
+        v = [int(x) for x in f.readline().split()[1:9]]
+    return v[3] + v[4], sum(v)                         # idle + iowait, total（guest 已含在 user 內）
+
+
+def cmd_resource(_p):
+    i0, t0 = _cpu_sample()
+    time.sleep(0.3)
+    i1, t1 = _cpu_sample()
+    cpu = round(100.0 * (1 - (i1 - i0) / (t1 - t0)), 1) if t1 > t0 else 0.0
+    mem = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, v = line.split(":", 1)
+            mem[k] = int(v.split()[0])
+    total, avail = mem.get("MemTotal", 0), mem.get("MemAvailable", 0)
+    with open("/proc/uptime") as f:
+        uptime = float(f.read().split()[0])
+    res = {"hostname": socket.gethostname(), "role": ROLE, "cpu_pct": max(0.0, min(100.0, cpu)),
+           "cpu_count": os.cpu_count(), "mem_total_mb": total // 1024, "mem_avail_mb": avail // 1024,
+           "mem_used_pct": round(100.0 * (total - avail) / total, 1) if total else 0.0,
+           "load1": round(os.getloadavg()[0], 2), "uptime_s": round(uptime, 1), "gpu": []}
+    if shutil.which("nvidia-smi"):
+        rc, out, _ = _run_c(["nvidia-smi", "--query-gpu=index,name,memory.used,memory.total,utilization.gpu",
+                             "--format=csv,noheader,nounits"], 3)
+        if rc == 0:
+            def n(s):
+                try:
+                    return float(s)
+                except ValueError:                     # Spark（GB10 統一記憶體）memory 欄是 [N/A]
+                    return None
+            for line in out.strip().splitlines():
+                c = [x.strip() for x in line.split(",")]
+                if len(c) >= 5:
+                    res["gpu"].append({"index": int(n(c[0]) or 0), "name": c[1], "mem_used_mb": n(c[2]),
+                                       "mem_total_mb": n(c[3]), "util_pct": n(c[4])})
+    return res
+
+
+# ── NETSET：改網卡 IP / MTU（危險 → 預設只驗證；套用後自動回復，要 confirm 才保留）────────────
+def _nmcli(*args, timeout=30):
+    return _run_c(["nmcli", *args], timeout)
+
+
+def _nm_error(rc, msg):
+    low = (msg or "").lower()
+    if rc == 127:
+        return "這台沒有 NetworkManager（找不到 nmcli）→ 需由工程師手動設定 IP"
+    if any(k in low for k in ("not authorized", "insufficient privileges", "permission denied", "not allowed",
+                              "access denied")):
+        return ("代理沒有 NetworkManager 權限 → 請工程師安裝 polkit 規則，允許 cfaoi-agent 的帳號修改網路設定"
+                "（org.freedesktop.NetworkManager.settings.modify.system、network-control）；代理不會使用 sudo")
+    return f"nmcli 失敗（rc={rc}）：{(msg or '').strip()[-300:]}"
+
+
+def _nm_terse(line):
+    return [x.replace("\\:", ":").replace("\\\\", "\\") for x in re.split(r"(?<!\\):", line)]
+
+
+def _nm_conn_for(iface):
+    """iface 上作用中的 NM 連線 → ({name, uuid, type}, "") 或 (None, 錯誤說明)。"""
+    rc, out, err = _nmcli("-t", "-f", "NAME,UUID,TYPE,DEVICE", "con", "show", "--active", timeout=10)
+    if rc != 0:
+        return None, _nm_error(rc, err or out)
+    for line in out.splitlines():
+        f = _nm_terse(line)
+        if len(f) >= 4 and f[3] == iface:
+            return {"name": f[0], "uuid": f[1], "type": f[2]}, ""
+    return None, f"{iface} 沒有作用中的 NetworkManager 連線設定 → 需由工程師先建立（nmcli con add）"
+
+
+def _nm_mtu_prop(ctype):
+    return {"802-3-ethernet": "802-3-ethernet.mtu", "infiniband": "infiniband.mtu"}.get(ctype, "")
+
+
+def _nm_snapshot(conn):
+    props = ["ipv4.method", "ipv4.addresses"] + ([_nm_mtu_prop(conn["type"])] if _nm_mtu_prop(conn["type"]) else [])
+    rc, out, err = _nmcli("-g", ",".join(props), "con", "show", "uuid", conn["uuid"], timeout=10)
+    if rc != 0:
+        raise RuntimeError(_nm_error(rc, err or out))
+    vals = out.split("\n")
+    vals += [""] * (len(props) - len(vals))
+    snap = {"method": vals[0].strip(), "addresses": ",".join(a.strip() for a in vals[1].split(",") if a.strip())}
+    if len(props) > 2:
+        snap["mtu"] = vals[2].strip()
+    return snap
+
+
+def _parse_new_ipv4(v, problems):
+    lst = [v] if isinstance(v, str) else v
+    if not isinstance(lst, list) or not 1 <= len(lst) <= 4:
+        problems.append("ipv4 須為 \"a.b.c.d/nn\" 或 1–4 個這樣的字串")
+        return []
+    out = []
+    for c in lst:
+        if not isinstance(c, str) or not _CIDR_RE.match(c):
+            problems.append(f"ipv4 格式不對（要 a.b.c.d/nn）：{c!r}")
+            continue
+        try:
+            itf = ipaddress.IPv4Interface(c)
+        except ValueError:
+            problems.append(f"ipv4 不合法：{c}")
+            continue
+        n = itf.network
+        if not 8 <= n.prefixlen <= 30:
+            problems.append(f"{c}：遮罩須在 /8–/30")
+        elif itf.ip in (n.network_address, n.broadcast_address):
+            problems.append(f"{c}：不能用網段位址或廣播位址")
+        elif itf.ip.is_loopback or itf.ip.is_multicast or itf.ip.is_unspecified or itf.ip.is_reserved:
+            problems.append(f"{c}：不能用這個位址")
+        else:
+            out.append(str(itf))
+    return out
+
+
+def netset_validate(p, peer):
+    """NETSET 的驗證（dry run 直接回傳；apply 前也跑同一份）。"""
+    problems, warnings = [], []
+    iface = p.get("iface")
+    if not isinstance(iface, str) or not _IFNAME_RE.match(iface) or _net_skip(iface) \
+            or not os.path.isdir(os.path.join(NET_SYS, iface)):
+        raise ValueError(f"沒有這張網卡（或不允許改）：{iface!r}")
+    if p.get("ipv4") in (None, "", []) and p.get("mtu") in (None, ""):
+        raise ValueError("至少要給 ipv4 或 mtu")
+    addrs = _ipv4_addrs()
+    cur = addrs.get(iface, [])
+    info = _iface_info(iface, cur)
+    new = (_parse_new_ipv4(p["ipv4"], problems) or None) if p.get("ipv4") not in (None, "", []) else None
+    mtu = p.get("mtu")
+    if mtu not in (None, ""):
+        if isinstance(mtu, bool) or not isinstance(mtu, int) or not MTU_MIN <= mtu <= MTU_MAX:
+            problems.append(f"mtu 須為 {MTU_MIN}–{MTU_MAX} 的整數：{mtu!r}")
+            mtu = None
+    else:
+        mtu = None
+    for c in new or []:
+        n = ipaddress.ip_interface(c).network
+        for other, lst in sorted(addrs.items()):
+            if other in (iface, "lo"):
+                continue
+            for oc in lst:
+                try:
+                    on = ipaddress.ip_interface(oc).network
+                except ValueError:
+                    continue
+                if n.overlaps(on):
+                    problems.append(f"{c} 與 {other}（{oc}）同網段 → 同一台主機兩張網卡不能同網段（會路由亂走）")
+    peer_if = _route_iface(peer) if peer else ""
+    cut = bool(peer_if) and peer_if == iface
+    if cut and p.get("allow_control_iface") is not True:
+        problems.append(f"Control（{peer}）就是經 {iface} 連到這台 → 改錯會斷線；確定要改請帶 allow_control_iface=true"
+                        "（套用後仍有自動回復保護）")
+    removes = [c for c in cur if new is not None and c not in new]
+    if removes:
+        warnings.append(f"會移除 {iface} 現有位址：{', '.join(removes)}（ipv4 是整組取代，要保留請一併列出）")
+    if mtu is not None and info["is_rdma"] and mtu != info["mtu"]:
+        warnings.append("RDMA 直連兩端 MTU 必須一致 → 對端主機也要改成同一值")
+    if iface == _default_route_iface():
+        warnings.append(f"{iface} 是本機預設路由的網卡")
+    conn, err = _nm_conn_for(iface)
+    if conn is None:
+        problems.append(err)
+    elif mtu is not None and not _nm_mtu_prop(conn["type"]):
+        problems.append(f"連線類型 {conn['type']} 不支援經代理改 MTU")
+    return {"iface": iface, "connection": conn["name"] if conn else None,
+            "current": {"ipv4": cur, "mtu": info["mtu"]},
+            "new": {"ipv4": new if new is not None else cur, "mtu": mtu if mtu is not None else info["mtu"]},
+            "removes": removes, "peer": peer, "peer_route_iface": peer_if, "would_cut_control": cut,
+            "problems": problems, "warnings": warnings, "ok": not problems, "_conn": conn,
+            "_set_ipv4": new, "_set_mtu": mtu}
+
+
+def _netset_log(msg):
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} {msg}"
+    print(f"[agent] NETSET {msg}", flush=True)
+    try:
+        os.makedirs(os.path.dirname(NETSET_LOG), exist_ok=True)
+        with open(NETSET_LOG, "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+
+
+def _netset_save(st):
+    try:
+        os.makedirs(os.path.dirname(NETSET_STATE_FILE), exist_ok=True)
+        tmp = NETSET_STATE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False)
+        os.replace(tmp, NETSET_STATE_FILE)
+    except OSError as e:
+        _netset_log(f"警告：寫不進未確認狀態檔 {NETSET_STATE_FILE}（{e}）→ 代理重啟時無法自動回復")
+
+
+def _netset_clear_file():
+    try:
+        os.remove(NETSET_STATE_FILE)
+    except OSError:
+        pass
+
+
+def _netset_restore(st):
+    """把連線改回 st["previous"] 並重新啟用；回 (成功, 錯誤說明)。"""
+    prev, conn = st["previous"], st["conn"]
+    args = ["con", "modify", "uuid", conn["uuid"], "ipv4.method", prev["method"] or "auto",
+            "ipv4.addresses", prev["addresses"]]
+    if "mtu" in prev and _nm_mtu_prop(conn["type"]):
+        args += [_nm_mtu_prop(conn["type"]), "0" if prev["mtu"] in ("", "auto") else prev["mtu"]]
+    rc, out, err = _nmcli(*args)
+    if rc != 0:
+        return False, _nm_error(rc, err or out)
+    rc, out, err = _nmcli("-w", "20", "con", "up", "uuid", conn["uuid"], timeout=30)
+    if rc != 0:
+        return False, _nm_error(rc, err or out)
+    return True, ""
+
+
+def _netset_finish(event, ok=True, error=""):
+    """（持鎖呼叫）結束目前的待確認變更，記錄最後事件。"""
+    st = _NS["pending"]
+    if _NS["timer"]:
+        _NS["timer"].cancel()
+    _NS.update(pending=None, timer=None,
+               last={"event": event, "iface": st["iface"], "connection": st["conn"]["name"], "ok": ok,
+                     "error": error, "time": time.time(), "new": st["new"], "previous": st["previous"]})
+    _netset_clear_file()
+    _netset_log(f"{event} {st['iface']} ok={ok}{(' ' + error) if error else ''}")
+
+
+def _netset_auto_rollback(token):
+    with _NS_LOCK:
+        st = _NS["pending"]
+        if not st or st["token"] != token:
+            return
+        ok, err = _netset_restore(st)
+        _netset_finish("auto_rollback", ok, err)
+
+
+def netset_recover_on_start():
+    """代理（重新）啟動：上次有未確認的變更 → 直接回復（倒數計時器隨舊行程消失了）。"""
+    try:
+        with open(NETSET_STATE_FILE, encoding="utf-8") as f:
+            st = json.load(f)
+    except (OSError, ValueError):
+        return None
+    with _NS_LOCK:
+        _NS["pending"] = st
+        ok, err = _netset_restore(st)
+        _netset_finish("restart_rollback", ok, err)
+    return ok
+
+
+def _netset_pending_view():
+    st = _NS["pending"]
+    if not st:
+        return None
+    return {"iface": st["iface"], "connection": st["conn"]["name"], "new": st["new"], "previous": st["previous"],
+            "peer": st["peer"], "remaining_s": round(max(0.0, st["deadline"] - time.time()), 1)}
+
+
+def _netset_apply(p, peer):
+    if _NS["pending"]:
+        v = _netset_pending_view()
+        raise RuntimeError(f"上一個網路變更（{v['iface']}）還沒確認，{v['remaining_s']:.0f} 秒後自動回復 → 先確認或回復")
+    v = netset_validate(p, peer)
+    if v["problems"]:
+        raise ValueError("；".join(v["problems"]))
+    conn = v["_conn"]
+    prev = _nm_snapshot(conn)
+    try:
+        rb = int(p.get("rollback_s", NETSET_ROLLBACK_S))
+    except (TypeError, ValueError):
+        rb = NETSET_ROLLBACK_S
+    rb = max(NETSET_ROLLBACK_MIN, min(rb, NETSET_ROLLBACK_MAX))
+    token = secrets.token_hex(8)
+    st = {"token": token, "iface": v["iface"], "conn": conn, "previous": prev, "peer": peer,
+          "new": {"ipv4": v["new"]["ipv4"], "mtu": v["new"]["mtu"]}, "deadline": time.time() + rb,
+          "rollback_s": rb}
+    args = ["con", "modify", "uuid", conn["uuid"]]
+    if v["_set_ipv4"] is not None:
+        args += ["ipv4.method", "manual", "ipv4.addresses", ",".join(v["_set_ipv4"])]
+    if v["_set_mtu"] is not None:
+        args += [_nm_mtu_prop(conn["type"]), str(v["_set_mtu"])]
+    _netset_save(st)                                   # 先存（改到一半代理死掉 → 重啟時回復）
+    _NS["pending"] = st
+    rc, out, err = _nmcli(*args)
+    if rc != 0:
+        _NS.update(pending=None)
+        _netset_clear_file()
+        e = _nm_error(rc, err or out)
+        _netset_log(f"apply {v['iface']} 失敗（未變更）：{e}")
+        raise RuntimeError(e)
+    rc, out, err = _nmcli("-w", "20", "con", "up", "uuid", conn["uuid"], timeout=30)
+    if rc != 0:
+        e = _nm_error(rc, err or out)
+        ok, err2 = _netset_restore(st)
+        _netset_finish("apply_failed_rollback", ok, err2)
+        raise RuntimeError(f"套用失敗（{e}）→ " + ("已回復原設定" if ok else f"回復也失敗，請工程師處理：{err2}"))
+    st["deadline"] = time.time() + rb                  # 從真正生效起算
+    _netset_save(st)
+    t = threading.Timer(rb, _netset_auto_rollback, args=(token,))
+    t.daemon = True
+    _NS["timer"] = t
+    t.start()
+    _netset_log(f"apply {v['iface']} {st['new']}（原 {prev}）token={token[:4]}… {rb}s 內未確認就回復")
+    return {"applied": True, "token": token, "rollback_in_s": rb, "iface": v["iface"],
+            "connection": conn["name"], "new": st["new"], "previous": prev,
+            "would_cut_control": v["would_cut_control"], "warnings": v["warnings"],
+            "note": f"請在 {rb} 秒內（用新位址連線）送 NETSET {{action:\"confirm\", token}}，否則自動回復原設定"}
+
+
+def cmd_netset(p):
+    peer = str(p.pop("_peer", "") or "")               # 由 Handler 填入真正的來源位址（不採用客戶端給的值）
+    action = p.get("action", "set")
+    _netset_log(f"request from {peer or '?'} {json.dumps({k: v for k, v in p.items() if k != 'token'}, ensure_ascii=False)}")
+    with _NS_LOCK:
+        if action == "status":
+            return {"pending": _netset_pending_view(), "last": _NS["last"]}
+        if action == "set":
+            if p.get("apply") is True:
+                return _netset_apply(p, peer)
+            v = netset_validate(p, peer)
+            return {"dry_run": True} | {k: x for k, x in v.items() if not k.startswith("_")}
+        if action in ("confirm", "rollback"):
+            st = _NS["pending"]
+            tok = p.get("token")
+            if not st:
+                last = _NS["last"]
+                raise ValueError("沒有待確認的網路變更" + (f"（最後一次：{last['event']} {last['iface']}）" if last else ""))
+            if action == "confirm" and tok != st["token"]:
+                raise ValueError("token 不符（不是這次變更的 token）")
+            if action == "rollback" and tok not in (None, "") and tok != st["token"]:
+                raise ValueError("token 不符（不是這次變更的 token）")
+            if action == "confirm":
+                view = _netset_pending_view()
+                _netset_finish("confirmed")
+                return {"confirmed": True, "iface": view["iface"], "connection": view["connection"], "new": view["new"]}
+            ok, err = _netset_restore(st)
+            view = _netset_pending_view()
+            _netset_finish("rollback", ok, err)
+            if not ok:
+                raise RuntimeError(f"回復失敗，請工程師處理：{err}")
+            return {"rolled_back": True, "iface": view["iface"], "restored": view["previous"]}
+        raise ValueError("action 須為 set / confirm / rollback / status")
 
 
 COMMANDS = {
     "CHECK_HEALTH": lambda p: {"role": ROLE},
+    "NETINFO": cmd_netinfo,
+    "NETTEST": cmd_nettest,
+    "RESOURCE": cmd_resource,
+    "NETSET": cmd_netset,
     "AUTOTUNE": cmd_autotune,
     "STATUS": lambda p: status(),
     "SERVICE": cmd_service,
@@ -814,7 +1510,10 @@ class Handler(socketserver.StreamRequestHandler):
                 cmd = req.get("cmd", "")
                 if cmd not in COMMANDS:
                     raise ValueError(f"不支援的命令：{cmd}")
-                data = COMMANDS[cmd](req.get("params") or {})
+                params = req.get("params") or {}
+                if cmd == "NETSET" and isinstance(params, dict):
+                    params["_peer"] = str(peer)        # 判斷「會不會切斷 Control」用；一律以真正來源覆蓋
+                data = COMMANDS[cmd](params)
                 if cmd not in ("CHECK_HEALTH", "STATUS"):
                     print(f"[agent] {peer} {cmd} {json.dumps(req.get('params') or {}, ensure_ascii=False)} → OK", flush=True)
                 self._send({"seq": seq, "status": "OK", "data": data})
@@ -835,6 +1534,7 @@ class Server(socketserver.ThreadingTCPServer):
 def main():
     if LOOP_ENABLED and LOOP_PROXY_LISTEN:
         threading.Thread(target=loop_proxy, daemon=True).start()
+    threading.Thread(target=netset_recover_on_start, daemon=True).start()   # 上次未確認的網路變更 → 回復
     with Server(("0.0.0.0", PORT), Handler) as srv:
         print(f"[agent] CF-AOI 節點代理 v{VERSION}  role={ROLE}  port={PORT}  "
               f"units={','.join(UNITS)}  allow={','.join(map(str, ALLOW))}"

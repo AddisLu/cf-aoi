@@ -43,7 +43,12 @@ public sealed class UpstreamServer : IDisposable
     public const string CF_STOP         = "CF_STOP";
 
     // NotInspected：略過（不檢）的 CCD，逗號分隔（例 "CCD05,CCD12"）→ 回應第 3 參數；上位機據此決定放行 / 停線。
-    public sealed record GetResultPayload(string FilePaths, string DefectCounts, string NotInspected = "");
+    // Ok=false：結果取不到（例 Spark 離線）→ 回 ERR + Error，**不可**回 OK|空|0（上位機會當成 0 缺陷 PASS；2026-12-05 修）。
+    public sealed record GetResultPayload(string FilePaths, string DefectCounts, string NotInspected = "",
+                                          bool Ok = true, string Error = "");
+
+    /// <summary>回呼失敗時的原因（人話，附在 ERR 訊息後；每次命令前清空）。上位機命令依序處理，無並行。</summary>
+    public string LastError { get; set; } = "";
 
     // CHECK_ALIGN 回應：ok=false 代表對位失敗（score 過低），由上位機決策（釘點 3）
     public sealed record CheckAlignPayload(bool Ok, double ShiftX, double ShiftY, string Error = "");
@@ -63,6 +68,9 @@ public sealed class UpstreamServer : IDisposable
     public Func<(bool Ok, string Error)>? OnReady { get; set; }
     // 上位機 client 連上(true)/斷線(false) → 連線燈（真狀態）
     public Action<bool>? OnConnectedChanged { get; set; }
+
+    // 原因不可含 '|'（回應以 '|' 分隔欄位）
+    private string WithReason(string head) => string.IsNullOrEmpty(LastError) ? head : $"{head}: {LastError.Replace('|', '/')}";
 
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
@@ -197,16 +205,18 @@ public sealed class UpstreamServer : IDisposable
             case CF_LOAD_RECIPE:
             {
                 // p1=recipe, p2=panelId, p3=datetime, p9=detectMode
+                LastError = "";
                 var ok = OnLoadRecipe is null || await OnLoadRecipe(P(1), P(2), P(9));
-                return new Reply(ok, ErrMsg: ok ? "" : "load recipe failed");
+                return new Reply(ok, ErrMsg: ok ? "" : WithReason("load recipe failed"));
             }
             case CF_GRAB_START:
             {
                 // ★A 誠實失敗：offline 無取像對象，不假 OK（待 Step4+/相機）
                 if (OnGrabStart is null)
                     return new Reply(false, ErrMsg: "GRAB_START 未支援：offline 無取像對象（待 Step4+/相機）");
+                LastError = "";
                 var ok = await OnGrabStart(P(1));
-                return new Reply(ok, ErrMsg: ok ? "" : "grab failed");
+                return new Reply(ok, ErrMsg: ok ? "" : WithReason("grab failed"));
             }
             case CF_CHECK_ALIGN:
             {
@@ -233,15 +243,17 @@ public sealed class UpstreamServer : IDisposable
             case CF_GET_RESULT:
             {
                 var r = OnGetResult is null ? new GetResultPayload("", "0") : await OnGetResult();
-                return new Reply(true, r.FilePaths, r.DefectCounts, r.NotInspected);
+                return r.Ok ? new Reply(true, r.FilePaths, r.DefectCounts, r.NotInspected)
+                            : new Reply(false, ErrMsg: "result unavailable: " + r.Error.Replace('|', '/'));
             }
             case CF_STOP:
             {
                 // #25：中斷取像/檢測。★A 誠實失敗：offline 無取像對象可停 → ERR（待 Step4+/相機）
                 if (OnStop is null)
                     return new Reply(false, ErrMsg: "STOP 未支援：offline 無取像對象可停（待 Step4+/相機）");
+                LastError = "";
                 var ok = await OnStop();
-                return new Reply(ok, ErrMsg: ok ? "" : "stop failed");
+                return new Reply(ok, ErrMsg: ok ? "" : WithReason("stop failed"));
             }
             case CF_READY:
             {

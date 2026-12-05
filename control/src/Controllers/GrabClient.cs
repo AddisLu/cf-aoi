@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System;
 using System.Net.Sockets;
 using System.Text;
@@ -55,10 +57,30 @@ public sealed class GrabClient : IDisposable, IHeartbeatClient
     public Task<JsonNode?> GrabArmAsync(CancellationToken ct = default)
         => SendCommandAsync("GRAB_ARM", null, ct);
 
+    /// <summary>GRAB_ARM 帶停用的相機（降級運轉：缺的相機先停用，其他照常；2026-12-05）。空 = 同舊版。</summary>
+    public Task<JsonNode?> GrabArmAsync(IReadOnlyCollection<int> disabled, CancellationToken ct = default)
+        => GrabArmAsync(disabled, 0, ct);
+
+    /// <summary>camCount &gt; 0：本次 ARM 要求的台數（停用後剩下的；沒 cam_map 的純 UserID 陣列必須給，Grab 才知道少一台是預期的）。</summary>
+    public Task<JsonNode?> GrabArmAsync(IReadOnlyCollection<int> disabled, int camCount, CancellationToken ct = default)
+    {
+        if (disabled.Count == 0 && camCount <= 0) return GrabArmAsync(ct);
+        var p = new JsonObject();
+        if (disabled.Count > 0) p["disabled"] = new JsonArray(disabled.Select(d => (JsonNode)d).ToArray());
+        if (camCount > 0) p["cam_count"] = camCount;
+        return SendCommandAsync("GRAB_ARM", p, ct);
+    }
+
     // GRAB_START：觸發本體（已 ARM 時僅 ms 級 start_all）。framesPerPanel=0 → 連續（legacy）。
     public Task<JsonNode?> GrabStartAsync(int timeoutMs, int framesPerPanel, CancellationToken ct = default)
-        => SendCommandAsync("GRAB_START",
-               new JsonObject { ["timeout_ms"] = timeoutMs, ["frames_per_panel"] = framesPerPanel }, ct);
+        => GrabStartAsync(timeoutMs, framesPerPanel, Array.Empty<int>(), ct);
+
+    public Task<JsonNode?> GrabStartAsync(int timeoutMs, int framesPerPanel, IReadOnlyCollection<int> disabled, CancellationToken ct = default)
+    {
+        var p = new JsonObject { ["timeout_ms"] = timeoutMs, ["frames_per_panel"] = framesPerPanel };
+        if (disabled.Count > 0) p["disabled"] = new JsonArray(disabled.Select(d => (JsonNode)d).ToArray());
+        return SendCommandAsync("GRAB_START", p, ct);
+    }
 
     // GRAB_STOP：停止取像＋斷 RDMA（完全 teardown，解除 ARM）。
     public Task<JsonNode?> GrabStopAsync(CancellationToken ct = default)

@@ -105,7 +105,8 @@ public sealed class AgentClient
     /// <summary>開始一輪。glassDir：Spark 上的玻璃資料夾（IPnn/IPnn_Origin*.tif）；ccds 空 = 全部。回 run_id。</summary>
     public Task<JsonNode?> AutotuneStartAsync(string glassDir, IEnumerable<string>? ccds, int budgetSec = 240,
                                               int jobs = 6, int t1Target = 8000, CancellationToken ct = default,
-                                              double pitchHintUmX = 0, double pitchHintUmY = 0, double umPerPx = 0)
+                                              double pitchHintUmX = 0, double pitchHintUmY = 0, double umPerPx = 0,
+                                              string? scope = null)
     {
         var arr = new JsonArray();
         foreach (var c in ccds ?? Enumerable.Empty<string>()) arr.Add(c);
@@ -114,6 +115,8 @@ public sealed class AgentClient
             ["action"] = "start", ["glass_dir"] = glassDir, ["ccds"] = arr,
             ["budget_sec"] = budgetSec, ["jobs"] = jobs, ["t1_target"] = t1Target,
         };
+        // scope：「連續 3 次不 OK → 人員確認」的計次範圍（型號 / 配方名）；沒給 = 只依 CCD 計
+        if (!string.IsNullOrWhiteSpace(scope)) p["scope"] = scope.Length > 64 ? scope[..64] : scope;
         // pitch 提示（µm + µm/px；代理換成 px 交給 run_glass --pitch-hint-um）；沒設就不帶 → 純自動量測
         if (pitchHintUmX > 0 && pitchHintUmY > 0 && umPerPx > 0)
         {
@@ -168,6 +171,32 @@ public sealed class AgentClient
 
     public Task<JsonNode?> RoutesGetAsync(CancellationToken ct = default)
         => CallAsync("ROUTES", new JsonObject { ["action"] = "get" }, TimeSpan.FromSeconds(10), ct);
+
+    // ── 主機與網路（每台節點；cfaoi_agent.py NETINFO / NETTEST / RESOURCE / NETSET，2026-12-05）──────────
+    /// <summary>網口清單：hostname、interfaces[name, mac, operstate, speed_mbps, mtu, ipv4[], is_rdma…]、conflicts（同網段的網口）。</summary>
+    public Task<JsonNode?> NetInfoAsync(CancellationToken ct = default)
+        => CallAsync("NETINFO", null, TimeSpan.FromSeconds(8), ct);
+
+    /// <summary>從這台主機測連線：targets[{host, port?}] → results[{host, ok, avg_ms, port_ok?}]。</summary>
+    public Task<JsonNode?> NetTestAsync(IEnumerable<(string Host, int Port)> targets, CancellationToken ct = default)
+    {
+        var arr = new JsonArray();
+        foreach (var (h, p) in targets)
+        {
+            var o = new JsonObject { ["host"] = h };
+            if (p > 0) o["port"] = p;
+            arr.Add(o);
+        }
+        return CallAsync("NETTEST", new JsonObject { ["targets"] = arr }, TimeSpan.FromSeconds(15), ct);
+    }
+
+    /// <summary>資源：cpu_pct、mem_used_pct、load1、uptime_s、gpu（有的話）。</summary>
+    public Task<JsonNode?> ResourceAsync(CancellationToken ct = default)
+        => CallAsync("RESOURCE", null, TimeSpan.FromSeconds(8), ct);
+
+    /// <summary>設定網口 IP：apply=false 只檢查；apply=true 套用後 rollback 秒內沒 confirm 自動還原。action：confirm / rollback / status。</summary>
+    public Task<JsonNode?> NetSetAsync(JsonObject prms, CancellationToken ct = default)
+        => CallAsync("NETSET", prms, TimeSpan.FromSeconds(40), ct);
 
     public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);

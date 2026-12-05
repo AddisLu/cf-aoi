@@ -105,6 +105,10 @@ public:
     void set_status_provider(StatusFn fn) { status_ = std::move(fn); }
     void set_ai_enabled(bool v) { ai_enabled_ = v; }
     void set_output_dir(const std::string& d) { output_dir_ = d; }   // 供 LIST/SORT_DEFECTS 掃描
+    // 每片結果夾登記（rdma-process 每存完一張呼叫；2026-12-05）：LIST_DEFECT_FOLDERS 帶 panel_hash（= FrameHeader.panelId，
+    // Grab 以 panel_id 字串 FNV-1a 算）→ 只回這一片的結果夾。原本 CF_GET_RESULT 回整個輸出夾所有日期的歷史結果 →
+    // 上位機拿到的缺陷數混入舊片（實機第 5 片回了 15 張）。保留最近 16 片。
+    void note_panel_folder(uint32_t panel_hash, const std::string& panel_dir);
     // rdma 模式：影像來源是 RDMA，TCP 影像注入（SEND_IMAGE_*/REVIEW_LOCAL_IMAGE）必須擋掉——
     // 注入的幀會混進 RDMA 消費迴圈，弄壞 seq/遺失對帳。其餘命令（心跳/查詢/LOAD_RECIPE/對位）照常。
     void set_image_ingest_enabled(bool v) { image_ingest_ = v; }
@@ -218,6 +222,8 @@ private:
     bool ai_enabled_ = false;
     uint16_t frame_seq_ = 0;
     std::string output_dir_ = "output";
+    std::mutex panel_folders_mtx_;
+    std::vector<std::pair<uint32_t, std::vector<std::string>>> panel_folders_;   // 最近 16 片：panelId → 結果夾完整路徑
     std::atomic<bool> review_save_patches_{false};   // SEND_IMAGE_FOR_REVIEW debug 旗標
     std::atomic<bool> image_ingest_{true};           // false = rdma 模式，拒絕 TCP 影像注入
 

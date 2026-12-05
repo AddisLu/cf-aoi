@@ -595,21 +595,72 @@ def compute_front(paths):
     return r, base
 
 
-def front_info(ccd_dir):
-    """第一階段：只跑前段（結果進快取，第二階段直接拿），回這台的亮度 / 底線 / 晶片數，供全片比較。"""
+def _ccd_paths(ccd_dir):
     paths = sorted(glob.glob(os.path.join(ccd_dir, '*_Origin*.tif')))
-    r, base, _ = front_cached(paths, lambda: compute_front(paths))
+    if not paths:
+        raise NoImage(f'{ccd_dir} 沒有 *_Origin*.tif')
+    return paths
+
+
+class NoImage(Exception):
+    """CCD 資料夾裡沒有影像。"""
+
+
+def crash_info(ccd_dir, e):
+    """一台 CCD 處理時丟例外 → 結果列（狀態 ERROR，見 decide()）。crash_kind 決定給人員看的白話原因。"""
+    import traceback
+    from concurrent.futures.process import BrokenProcessPool
+    if isinstance(e, NoImage):
+        kind = 'no_image'
+    elif isinstance(e, BrokenProcessPool):
+        kind = 'worker'                                  # 平行程序被系統砍掉（多半記憶體不足）
+    elif isinstance(e, (ConnectionError, TimeoutError)):
+        kind = 'service'                                 # 常駐 autotune-server 連不上 / 斷線
+    elif isinstance(e, OSError):
+        kind = 'image'
+    else:
+        kind = 'program'
+    tb = ''.join(traceback.format_exception(type(e), e, e.__traceback__)[-3:]) if e.__traceback__ else ''
+    return {'ccd': os.path.basename(ccd_dir.rstrip('/')), 'dir': ccd_dir, 'glass_dir': os.path.dirname(ccd_dir.rstrip('/')),
+            'crash': f'{type(e).__name__}: {e}', 'crash_kind': kind, 'crash_trace': tb[-2000:]}
+
+
+def front_info(ccd_dir):
+    """第一階段：只跑前段（結果進快取，第二階段直接拿），回這台的亮度 / 底線 / 晶片數，供全片比較。
+    一台出錯（讀不到影像等）只回錯誤列，不中斷整輪。pitch 量不出來的台不回底線（用錯 pitch 算的底線不可比）。"""
+    try:
+        paths = _ccd_paths(ccd_dir)
+        r, base, _ = front_cached(paths, lambda: compute_front(paths))
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — 一台的錯誤不能拖垮整片
+        return crash_info(ccd_dir, e)
     return {'ccd': os.path.basename(ccd_dir.rstrip('/')), 'dir': ccd_dir, 'glass_brightness': r.get('glass_brightness'),
-            'floor': base, 'n_chips': len(r['chips'])}
+            'floor': None if r.get('error') else base, 'pitch_fail': bool(r.get('error')), 'n_chips': len(r['chips'])}
 
 
 def one_ccd(args):
+    """第二階段一台：任何例外 → 錯誤列（狀態 ERROR），不讓 ex.map 中斷整輪、glass_summary 照寫。"""
+    try:
+        return _one_ccd(args)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        return crash_info(args[0], e)
+
+
+def plain_pitch_warning(r):
+    """analyze_strip 的 pitch_warning（離提示 > 5%）→ 給人員看的白話。"""
+    p, h = r.get('pitch'), r.get('pitch_hint')
+    if p and h:
+        return (f'量到的晶片週期 {p[0]:.1f}×{p[1]:.1f} 跟設定的 pitch 提示 {h[0]:.1f}×{h[1]:.1f} 差超過 5% '
+                f'→ 確認自動調整設定裡的 pitch 提示（或光學解析度）是否填對、鏡頭是否對焦')
+    return '量到的晶片週期跟設定的 pitch 提示差超過 5% → 確認自動調整設定裡的 pitch 提示是否填對、鏡頭是否對焦'
+
+
+def _one_ccd(args):
     ccd_dir, ip, out_root, extra, p_dark, p_bright, safety, search = args
     name = os.path.basename(ccd_dir.rstrip('/'))
     out = os.path.join(out_root, name)
     os.makedirs(out, exist_ok=True)
     t0 = time.time()
-    paths = sorted(glob.glob(os.path.join(ccd_dir, '*_Origin*.tif')))
+    paths = _ccd_paths(ccd_dir)
     r, base, cached = front_cached(paths, lambda: compute_front(paths))
     px, py = r['pitch']
     pi = (int(round(px)), int(round(py)))
@@ -620,12 +671,21 @@ def one_ccd(args):
     res['glass_brightness'] = r.get('glass_brightness')
     if r.get('pitch_first'):
         res['pitch_first'] = r['pitch_first']
-    for k in ('pitch_est', 'pitch_hint', 'pitch_warning'):
+    for k in ('pitch_est', 'pitch_hint'):
         if r.get(k):
             res[k] = r[k]
+    if r.get('pitch_warning'):                         # 技術原文留 pitch_warning_detail；pitch_warning = 給人員看的白話
+        res['pitch_warning_detail'] = r['pitch_warning']
+        res['pitch_warning'] = plain_pitch_warning(res)
     if (r.get('glass_brightness') or 0) < DARK_ABS:   # 絕對偏暗才不調參；相對偏暗（比其他 CCD 暗一半）照調、告警
         # 偏暗（光源/相機/曝光異常）：不調參——門檻會被放到很鬆把問題蓋掉（實測 T550 IP06 → 0.47/1.59）
+        res['dark'] = True
         res['warning'] = f'影像偏暗（玻璃亮度中位數 {r.get("glass_brightness")} < {DARK_ABS}）→ 先查光源/相機/曝光，不自動調參'
+        return res
+    if r.get('error'):
+        # pitch 量不出來：analyze_strip 退回 26×18 並回 error。用錯的 pitch 掃門檻 / 畫晶片框都不可信 → 這台重調（RETRY），不調參
+        res.update({'pitch_fail': True, 'pitch_error': r['error'], 'sec': round(time.time() - t0),
+                    'warning': f'{r["error"]}（退回預設 26×18，不調參）'})
         return res
     if not r['chips'] or base is None:
         res['error'] = '找不到晶片（沒有 pattern？）'
@@ -690,7 +750,8 @@ def one_ccd(args):
     loose = [f'晶片 {i}（{r["chips"][i].get("band", "")}）{td}/{tb}' for i, (td, tb) in enumerate(plats)
              if td < md - 0.08 or tb > mb + 0.12]
     if loose:
-        res['note_loose'] = f'門檻比其他晶片鬆（中位數 {md:.2f}/{mb:.2f}）：' + '、'.join(loose)
+        res['loose_chips'] = [i for i, (td, tb) in enumerate(plats) if td < md - 0.08 or tb > mb + 0.12]
+        res['note_loose'] =f'門檻比其他晶片鬆（中位數 {md:.2f}/{mb:.2f}）：' + '、'.join(loose)
     th = ths
     defs, log = count(ip, r, pi, search, th, ccd_dir, work, extra)
     # 依位置 / 類別分流：AA 區內、有對比 → 候選（送標註）；其餘 → 假點（不送標註），並依位置修正設定
@@ -752,6 +813,7 @@ def main():
     ap.add_argument('--no-front-cache', action='store_true', help='前段（自動 ROI + 雜訊底線）不用快取，一律重算')
     ap.add_argument('--state', default='~/.cache/cfaoi_autotune/state.json', help='連續調參不 OK 次數的狀態檔（跨次保存）')
     ap.add_argument('--max-tries', type=int, default=3, help='同一台 CCD 連續幾次調參不 OK 就轉人員確認')
+    ap.add_argument('--scope', default='', help='連續不 OK 計數的範圍（型號 / 配方名）；空 = 只依 CCD 編號（不依玻璃資料夾）')
     ap.add_argument('--fixed-t1', action='store_true', help='兩段式第一段門檻固定用 --ip-args 的值（不依雜訊底線調整）')
     ap.add_argument('--t1-from-floor', action='store_true', help='第一段門檻用雜訊底線換算（舊），不做實測校準')
     ap.add_argument('--t1-target', type=int, default=T1_TARGET,
@@ -794,29 +856,64 @@ def main():
     t_round = time.time()
     nthr = max(1, (os.cpu_count() or 8) // max(1, a.jobs))
     with ProcessPoolExecutor(a.jobs, initializer=_worker_init, initargs=(nthr,)) as ex:
-        fronts = list(ex.map(front_info, dirs))
-    skip = {}
-    fl = [f['floor'] for f in fronts if f['floor']]
+        fronts = run_isolated(ex, front_info, dirs, lambda d, e: crash_info(d, e))
+    skip = {f['ccd']: f for f in fronts if f.get('crash')}            # 前段就出錯（讀不到影像等）→ 不進第二階段
+    fl = [f['floor'] for f in fronts if f.get('floor')]
     if len(fl) >= 3:
         md, mb = float(np.median([f['floor_dark'] for f in fl])), float(np.median([f['floor_bright'] for f in fl]))
         for f in fronts:
-            b = f['floor']
+            b = f.get('floor')
             if b and (b['floor_dark'] < md - FLOOR_DEV_DARK or b['floor_bright'] > mb + FLOOR_DEV_BRIGHT):
                 skip[f['ccd']] = {'ccd': f['ccd'], 'glass_brightness': f['glass_brightness'], 'floor': b, 'anomaly': True,
+                                  'anomaly_kind': ['floor'],
                                   'warning': f'影像異常（雜訊底線 {b["floor_dark"]:.3f}/{b["floor_bright"]:.3f} 偏離全片中位數 '
                                              f'{md:.3f}/{mb:.3f}）→ 先查光源/曝光/鏡頭髒污，不掃門檻、不套用'}
-    print(f'前段完成 {len(fronts)} 台（{time.time() - t_round:.0f} s）；影像異常直接略過：{sorted(skip) or "無"}', flush=True)
+    print(f'前段完成 {len(fronts)} 台（{time.time() - t_round:.0f} s）；略過：{sorted(skip) or "無"}', flush=True)
     todo = [d for d in dirs if os.path.basename(d.rstrip('/')) not in skip]
     jobs = [(d, a.ip, a.out, a.ip_args.split(), a.plateau_dark, a.plateau_bright, a.safety, (1, 1)) for d in todo]
     with ProcessPoolExecutor(a.jobs, initializer=_worker_init, initargs=(nthr,)) as ex:
-        done = {r['ccd']: r for r in ex.map(one_ccd, jobs)}
+        done = {r['ccd']: r for r in run_isolated(ex, one_ccd, jobs, lambda j, e: crash_info(j[0], e))}
     results = [skip.get(os.path.basename(d.rstrip('/'))) or done[os.path.basename(d.rstrip('/'))] for d in dirs]
     print(f'本輪 {time.time() - t_round:.0f} s（上限 {a.budget_sec} s）', flush=True)
+    post_checks(results)
+    apply_decisions(results, a)
+    os.makedirs(a.out, exist_ok=True)
+    json.dump(results, open(os.path.join(a.out, 'glass_summary.json'), 'w'), ensure_ascii=False, indent=1)
+    print_table(results)
+    if a.truth:
+        print_truth(results, json.load(open(a.truth))['defects'])
+        json.dump(results, open(os.path.join(a.out, 'glass_summary.json'), 'w'), ensure_ascii=False, indent=1)
+
+
+def run_isolated(ex, fn, items, on_fail):
+    """ex.map 的替代：每台各自取結果；worker 被砍（BrokenProcessPool）等例外只影響那幾台 → on_fail(item, e) 的錯誤列。"""
+    futs = []
+    for it in items:
+        try:
+            futs.append(ex.submit(fn, it))
+        except Exception as e:  # noqa: BLE001 — 池已壞，後面送不進去
+            futs.append(e)
+    out = []
+    for it, f in zip(items, futs):
+        if isinstance(f, Exception):
+            out.append(on_fail(it, f))
+            continue
+        try:
+            out.append(f.result())
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            out.append(on_fail(it, e))
+    return out
+
+
+def post_checks(results):
+    """全片比較（第二階段後）：相對偏暗告警、雜訊底線偏離 / 候選過多 → 影像異常。"""
     bs = [r['glass_brightness'] for r in results if r.get('glass_brightness')]
     med = float(np.median(bs)) if bs else 0
     for r in results:
-        if r.get('glass_brightness') and r['glass_brightness'] < DARK_REL * med and 'warning' not in r:
-            r['warning'] = f'比其他 CCD 暗（{r["glass_brightness"]} < 全片中位數 {med:.0f} × {DARK_REL}）→ 查光源/相機'
+        if r.get('glass_brightness') and r['glass_brightness'] < DARK_REL * med:
+            r['dark_rel'] = [r['glass_brightness'], round(med)]
+            if 'warning' not in r:
+                r['warning'] = f'比其他 CCD 暗（{r["glass_brightness"]} < 全片中位數 {med:.0f} × {DARK_REL}）→ 查光源/相機'
     # 影像異常（過曝 / 髒污 / 局部亮帶）：雜訊底線明顯偏離其他 CCD，或候選數異常多 → 平台法壓不住，
     # 門檻與候選都不可信。實測 2026-12-04 T550QVN10_TGT_G IP21：亮度 110（全片最亮）、底線 0.207/1.622
     # （其他台 ≈ 0.72/1.22）、候選 531 顆集中在 #6 y≈4000–4800。
@@ -832,106 +929,181 @@ def main():
                 why.append(f'雜訊底線 {f["floor_dark"]:.3f}/{f["floor_bright"]:.3f} 偏離全片中位數 {md:.3f}/{mb:.3f}')
             if len(r.get('candidates') or []) > CAND_MAX:
                 why.append(f'候選 {len(r["candidates"])} 顆 > {CAND_MAX}')
-            if why:
+            kinds = (['floor'] if why and why[0].startswith('雜訊底線') else []) + (['cands'] if len(r.get('candidates') or []) > CAND_MAX else [])
+            if why and not r.get('anomaly'):
                 r['anomaly'] = True
+                r['anomaly_kind'] = kinds
                 r['warning'] = '影像異常（' + '；'.join(why) + '）→ 先查光源/曝光/鏡頭髒污，門檻與候選不採用、不送標註' + \
                                (f'；另：{r["warning"]}' if r.get('warning') else '')
-    apply_decisions(results, a)
+
+
+def print_table(results):
     print(f'{"CCD":5s} {"pitch":>13s} {"晶片":>4s} {"IOI":>3s} {"底線 暗/亮":>13s} {"門檻 暗/亮":>13s} {"候選":>4s} {"實檢":>7s}')
     for r in results:
         if r['status'] != 'OK' or r.get('status_why'):
-            print(f'{r["ccd"]:5s} [{STATUS_TEXT[r["status"]]}] {r["status_why"]}')
-        if 'error' in r or ('warning' in r and 'th' not in r):
-            print(f'{r["ccd"]:5s} 亮度 {r.get("glass_brightness")}  {r.get("error") or r.get("warning")}')
+            print(f'{r["ccd"]:5s} [{STATUS_TEXT.get(r["status"], r["status"])}] {r["status_why"]}')
+            if r.get('status_why_detail'):
+                print(f'{"":5s}   細節：{r["status_why_detail"]}')
+        if 'th' not in r or 'candidates' not in r:
             continue
         print(f'{r["ccd"]:5s} {r["pitch"][0]:6.2f}×{r["pitch"][1]:5.2f} {len(r["chips"]):4d} {len(r["ioi"]):3d} '
               f'{r["floor"]["floor_dark"]:.3f}/{r["floor"]["floor_bright"]:.3f} '
               f'{fmt_th(r["th"])} '
-              f'{len(r["candidates"]):4d} {r["inspected_of_glass"]:7.2%}  亮度 {r.get("glass_brightness")}  ({r["sec"]}s)'
+              f'{len(r["candidates"]):4d} {r["inspected_of_glass"] or 0:7.2%}  亮度 {r.get("glass_brightness")}  ({r["sec"]}s)'
               + (f'  ⚠ {r["warning"]}' if r.get('warning') else ''))
-    if a.truth:
-        truth = json.load(open(a.truth))['defects']
-        tot = {'tp': 0, 'n_true': 0, 'fp': 0, 'new': 0}
-        print('真值對照（±4 px）：')
-        for r in results:
-            if 'candidates' not in r:
-                continue
-            sc = score_truth(r, truth)
-            r['truth'] = sc
-            tot['tp'] += sc['tp']; tot['n_true'] += sc['n_true']; tot['fp'] += len(sc['known_fp']); tot['new'] += len(sc['new'])
-            print(f'  {r["ccd"]}: 真缺陷 {sc["tp"]}/{sc["n_true"]}  已知誤判又報 {len(sc["known_fp"])}  新候選 {len(sc["new"])}'
-                  + (f'  漏 {[(t["slice"], t["x"], t["y"]) for t in sc["miss"]]}' if sc['miss'] else '')
-                  + (f'  新 {[(d["slice"], d["x"], d["y"], d["type"][5:], d["size"]) for d in sc["new"]][:6]}' if sc['new'] else ''))
-        print(f'  合計：真缺陷 {tot["tp"]}/{tot["n_true"]}、已知誤判又報 {tot["fp"]}、新候選 {tot["new"]}')
-    json.dump(results, open(os.path.join(a.out, 'glass_summary.json'), 'w'), ensure_ascii=False, indent=1)
 
 
-STATUS_TEXT = {'OK': '可用', 'BYPASS': '略過：硬體/光源', 'RETRY': '重調', 'REVIEW': '人員確認'}
+def print_truth(results, truth):
+    tot = {'tp': 0, 'n_true': 0, 'fp': 0, 'new': 0}
+    print('真值對照（±4 px）：')
+    for r in results:
+        if 'candidates' not in r:
+            continue
+        sc = score_truth(r, truth)
+        r['truth'] = sc
+        tot['tp'] += sc['tp']; tot['n_true'] += sc['n_true']; tot['fp'] += len(sc['known_fp']); tot['new'] += len(sc['new'])
+        print(f'  {r["ccd"]}: 真缺陷 {sc["tp"]}/{sc["n_true"]}  已知誤判又報 {len(sc["known_fp"])}  新候選 {len(sc["new"])}'
+              + (f'  漏 {[(t["slice"], t["x"], t["y"]) for t in sc["miss"]]}' if sc['miss'] else '')
+              + (f'  新 {[(d["slice"], d["x"], d["y"], d["type"][5:], d["size"]) for d in sc["new"]][:6]}' if sc['new'] else ''))
+    print(f'  合計：真缺陷 {tot["tp"]}/{tot["n_true"]}、已知誤判又報 {tot["fp"]}、新候選 {tot["new"]}')
+
+
+STATUS_TEXT = {'OK': '可用', 'BYPASS': '略過：硬體/光源', 'RETRY': '重調', 'REVIEW': '人員確認', 'ERROR': '程式出錯'}
+
+# 一台 CCD 處理時丟例外（crash_info 的 crash_kind）→ 給人員看的 (原因, 該怎麼做)
+CRASH_PLAIN = {
+    'no_image': ('這台沒有影像', '確認這片有取到這台的圖（存原圖要開），再轉檔重調'),
+    'image': ('這台的影像讀不到或檔案壞掉', '重新取一片、轉檔後再調'),
+    'service': ('調參服務連不上', '到系統狀態重啟 IP 調參服務後再調'),
+    'worker': ('這台處理到一半被系統中止（多半是記憶體不足）', '減少同時調的台數後再調'),
+    'program': ('這台處理時程式出錯', '下一片再調；一直出現請把診斷包交給工程師'),
+}
+
+
+def _chips_txt(ids):
+    return '、'.join(str(i) for i in ids)
+
+
+def _decide(r):
+    """→ (狀態, 原因, 該怎麼做, 技術細節)。原因 / 該怎麼做 = 給線上人員看的白話（不放內部名詞、檔案路徑）。"""
+    if r.get('crash'):
+        reason, act = CRASH_PLAIN.get(r.get('crash_kind'), CRASH_PLAIN['program'])
+        return 'ERROR', reason, act, r['crash']
+    if r.get('timeout'):
+        return 'RETRY', '這一輪時間到，這台還沒調完', '下一片自動再調', r.get('warning', '本輪時間到')
+    if r.get('stage1_flood'):
+        return ('RETRY', '這台雜點太多，粗篩就壓不住（鏡頭髒、光源閃爍或玻璃表面）', '擦鏡頭、查光源後下一片自動重調',
+                r.get('warning', '第一段粗篩爆量'))
+    if r.get('dark'):
+        return ('BYPASS', f'影像太暗（亮度 {r.get("glass_brightness")}）', '查光源有沒有亮、曝光時間、相機；這台先略過，修好後再調',
+                r.get('warning', ''))
+    if r.get('pitch_fail'):
+        return 'RETRY', '量不到晶片週期', '確認對焦，或在自動調整設定填入 pitch 提示', r.get('pitch_error') or r.get('warning', '')
+    if 'error' in r:
+        return 'BYPASS', '找不到晶片', '確認相機有對到玻璃、對焦清楚、光源有開；這台先略過', r['error']
+    if r.get('anomaly'):
+        kinds = r.get('anomaly_kind') or ['floor']
+        parts = []
+        if 'floor' in kinds:
+            parts.append('這台雜點比其他台多很多（鏡頭髒、光源閃爍或玻璃表面）')
+        if 'cands' in kinds:
+            parts.append(f'這台抓到的疑似缺陷太多（{len(r.get("candidates") or [])} 顆，正常 0–10 顆），門檻不可信')
+        return 'BYPASS', '；'.join(parts), '擦鏡頭、查光源後下一片再重調', r.get('warning', '')
+    if 'warning' in r and 'th' not in r:
+        return 'BYPASS', '這台影像不能用', '查光源、相機、鏡頭後再調', r['warning']
+    chips = r.get('chips') or []
+    bad = [f'晶片 {i}：{"、".join(c.get("flags") or [])}' for i, c in enumerate(chips) if c.get('flags')]
+    if bad:
+        noise = [i for i, c in enumerate(chips) if '雜訊壓不住' in (c.get('flags') or [])]
+        cap = [i for i, c in enumerate(chips) if '點位過多，未收斂' in (c.get('flags') or [])]
+        parts = ([f'晶片 {_chips_txt(noise)} 雜點壓不住'] if noise else []) + \
+                ([f'晶片 {_chips_txt(cap)} 雜點太多，這輪沒調完'] if cap else [])
+        return ('RETRY', '；'.join(parts) or '有晶片沒調好', '到檢查修正手動填這幾顆晶片的亮暗門檻，或等下一片自動重調',
+                '；'.join(bad))
+    plain, detail = [], []
+    if r.get('dark_rel'):
+        plain.append(f'這台比其他台暗（亮度 {r["dark_rel"][0]}，全片中位數 {r["dark_rel"][1]}）→ 可以用，建議查光源 / 相機')
+    if r.get('warning'):
+        detail.append(r['warning'])
+    if r.get('note_loose'):
+        ids = r.get('loose_chips')
+        plain.append(f'晶片 {_chips_txt(ids)} 的門檻比其他晶片鬆（可能少抓缺陷）→ 可以用；要更嚴可到檢查修正手動調' if ids else
+                     '部分晶片的門檻比其他晶片鬆（可能少抓缺陷）→ 可以用；要更嚴可到檢查修正手動調')
+        detail.append(r['note_loose'])
+    ncl = (r.get('artifact_counts') or {}).get('cluster', 0)
+    if ncl >= CLUSTER_WARN:
+        # 成串 / 直線不影響門檻、不進點缺陷標註，但可能是真的線狀缺陷（刮傷）或鏡頭 / 玻璃髒污 → 交人員看假點
+        plain.append(f'有 {ncl} 顆成串或成直線的假點（疑似刮傷或髒污）→ 到檢查修正看假點')
+        detail.append(f'成串/直線假點 {ncl} 顆（artifact_counts.cluster ≥ {CLUSTER_WARN}）')
+    return 'OK', '；'.join(plain), '', '；'.join(detail)
 
 
 def decide(r):
-    """一台 CCD 的調參結果 → (狀態, 原因)。
+    """一台 CCD 的調參結果 → (狀態, why = 給人員看的白話＋該怎麼做, why_detail = 技術原文)。
+    ERROR ：這台處理時程式丟例外（讀不到影像、服務斷線、worker 被砍）→ 其他台照常；算「不 OK」次數（連續達上限 → REVIEW）。
+            Control 未認得的狀態一律當「沒結果」（可重調），所以不需改 Control 也能顯示。
     BYPASS：相機 / 光源 / 鏡頭問題（影像本身不可用）→ 這台不自動調參、不套用，立即通知人員查硬體；其他 CCD 照常。
-    RETRY ：影像可用但調參不理想（雜訊壓不住、某顆晶片門檻明顯偏離）→ 換下一片再調；連續失敗達上限 → REVIEW。
-    OK    ：可套用（「比其他 CCD 暗」只告警，照常可用）。"""
-    if r.get('timeout') or r.get('stage1_flood'):
-        return 'RETRY', r.get('warning', '本輪時間到')
-    if 'error' in r:
-        return 'BYPASS', f'{r["error"]} → 查鏡頭對焦、相機視野、光源'
-    if 'warning' in r and 'th' not in r:
-        return 'BYPASS', r['warning']
-    if r.get('anomaly'):
-        return 'BYPASS', r['warning']
-    bad = [f'晶片 {i}：{"、".join(c.get("flags") or [])}' for i, c in enumerate(r.get('chips') or []) if c.get('flags')]
-    if bad:
-        return 'RETRY', '；'.join(bad)
-    note = '；'.join(x for x in (r.get('warning', ''), r.get('note_loose', '')) if x)
-    ncl = (r.get('artifact_counts') or {}).get('cluster', 0)
-    if ncl >= CLUSTER_WARN:
-        # 成串 / 直線不影響門檻、不進點缺陷標註，但可能是真的線狀缺陷（刮傷）或鏡頭 / 玻璃髒污 → 交人員看假點圖
-        note = (note + '；' if note else '') + f'成串/直線假點 {ncl} 顆 → 疑似線狀缺陷或髒污，請看 artifacts/sheet.png'
-    return 'OK', note
+    RETRY ：影像可用但調參不理想（雜訊壓不住、量不到 pitch、時間到）→ 換下一片再調；連續失敗達上限 → REVIEW。
+    OK    ：可套用（「比其他 CCD 暗」等只告警，照常可用）。"""
+    st, reason, act, detail = _decide(r)
+    return st, (f'{reason} → {act}' if act else reason), detail
+
+
+def state_key(scope, ccd):
+    """連續不 OK 計數的鍵：同一型號 / 配方（scope）內的同一台 CCD。
+    不能用玻璃資料夾名：線上轉檔每片一個新資料夾（P<片號>），計數永遠到不了上限。"""
+    return f'{scope}/{ccd}' if scope else ccd
 
 
 def apply_decisions(results, a):
-    """每台 CCD 給狀態，並累計「連續調參不 OK」次數（狀態檔跨次保存）；達 --max-tries 次 → 轉人員確認。
-    BYPASS / REVIEW 的配方改名 RecipeInfo.rejected.xml（不會被當成可套用的配方），並寫 STATUS.txt。"""
+    """每台 CCD 給狀態，並累計「連續調參不 OK」次數（狀態檔跨次保存，鍵見 state_key）；達 --max-tries 次 → 轉人員確認。
+    OK 歸零；RETRY / ERROR 加一；BYPASS 不動（硬體問題，與調參無關）。
+    BYPASS / REVIEW 的配方改名 RecipeInfo.rejected.xml（不會被當成可套用的配方），並寫 STATUS.txt；
+    每台都寫 result.json（含 status / status_why / status_why_detail），略過 / 出錯的台在檢查修正頁也看得到原因。"""
     import time as _t
     path = os.path.expanduser(a.state)
     try:
         state = json.load(open(path))
     except Exception:
         state = {}
-    product = os.path.basename(os.path.normpath(a.glass))
+    scope = getattr(a, 'scope', '') or ''
     for r in results:
-        st, why = decide(r)
-        key = f'{product}/{r["ccd"]}'
-        s = state.setdefault(key, {'fails': 0, 'history': []})
+        st, reason, act, detail = _decide(r)
+        why = f'{reason} → {act}' if act else reason
+        s = state.setdefault(state_key(scope, r['ccd']), {'fails': 0, 'history': []})
         if st == 'OK':
             s['fails'] = 0
-        elif st == 'RETRY':
+        elif st in ('RETRY', 'ERROR'):
             s['fails'] += 1
             if s['fails'] >= a.max_tries:
-                st, why = 'REVIEW', f'連續 {s["fails"]} 次調參不 OK（上限 {a.max_tries}）：{why}'
+                detail = f'{st}：{reason}（{detail}）' if detail else f'{st}：{reason}'
+                st, why = 'REVIEW', f'連續 {s["fails"]} 片都調不好（最近一次：{reason}）→ 請人員到檢查修正確認，手動調整後再套用'
             else:
-                why = f'第 {s["fails"]}/{a.max_tries} 次不 OK，下一片重調：{why}'
+                why = f'{why}（第 {s["fails"]}/{a.max_tries} 次）'
         s['last'] = st
-        s['history'] = (s['history'] + [{'time': _t.strftime('%Y-%m-%d %H:%M:%S'), 'status': st, 'why': why}])[-20:]
-        r['status'], r['status_why'], r['fails'] = st, why, s['fails']
+        s['history'] = (s['history'] + [{'time': _t.strftime('%Y-%m-%d %H:%M:%S'), 'status': st, 'why': why,
+                                         'glass': os.path.basename(os.path.normpath(a.glass))}])[-20:]
+        r['status'], r['status_why'], r['status_why_detail'], r['fails'] = st, why, detail, s['fails']
+        r['max_tries'] = a.max_tries
         d = os.path.join(a.out, r['ccd'])
         os.makedirs(d, exist_ok=True)
         rp = os.path.join(d, 'RecipeInfo.xml')
         if st in ('BYPASS', 'REVIEW') and os.path.exists(rp):
             os.replace(rp, os.path.join(d, 'RecipeInfo.rejected.xml'))
-        open(os.path.join(d, 'STATUS.txt'), 'w').write(f'{st}\n{why}\n')
+        open(os.path.join(d, 'STATUS.txt'), 'w').write(f'{st}\n{why}\n{detail}\n')
+        try:
+            json.dump(r, open(os.path.join(d, 'result.json.tmp'), 'w'), ensure_ascii=False, indent=1)
+            os.replace(os.path.join(d, 'result.json.tmp'), os.path.join(d, 'result.json'))
+        except (OSError, TypeError, ValueError) as e:
+            print(f'⚠ {r["ccd"]} result.json 寫不進去：{e}')
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
         json.dump(state, open(path + '.tmp', 'w'), ensure_ascii=False, indent=1)
         os.replace(path + '.tmp', path)
     except OSError:
         print(f'⚠ 狀態檔寫不進去：{path}（連續失敗次數不會累計）')
     n = {k: sum(r['status'] == k for r in results) for k in STATUS_TEXT}
-    print('判定：' + '、'.join(f'{STATUS_TEXT[k]} {v} 台' for k, v in n.items()), flush=True)
+    print('判定：' + '、'.join(f'{STATUS_TEXT[k]} {v} 台' for k, v in n.items() if v or k != 'ERROR'), flush=True)
 
 
 def resheet(out_root, glass_dir=None):

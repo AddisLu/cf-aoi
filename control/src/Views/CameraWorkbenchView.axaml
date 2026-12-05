@@ -161,9 +161,10 @@
               <TextBlock Foreground="#dc2626" FontWeight="SemiBold" Text="✗ MAC 不符"/>
               <TextBlock Text="{Binding MismatchText}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button Classes="ghost" Content="去檢查接線" Command="{Binding CancelUnbindCommand}"/>
+                <Button Classes="ghost" Content="去檢查接線" Command="{Binding CheckWiringCommand}"/>
                 <Button Classes="pri" Content="確認換機：改綁這台" Command="{Binding RebindActualCommand}"/>
               </StackPanel>
+              <TextBlock TextWrapping="Wrap" Text="{Binding WiringHelp}" IsVisible="{Binding WiringHelp, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
             <TextBlock Classes="muted" Text="{Binding BindStatus}"/>
           </StackPanel>

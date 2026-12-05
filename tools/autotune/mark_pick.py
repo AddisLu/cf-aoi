@@ -433,6 +433,36 @@ def rank_slices(slices, alts, W, margin, n, threads=THREADS):
     return scores[:n], scores
 
 
+# 沒有可用 Mark 時給人員的三個選項（Control 檢查修正頁；文字固定，Control 可直接顯示成按鈕 / 說明）
+NO_MARK_OPTIONS = ['先調亮度（光源 / 曝光）再挑', '換一段找（例如玻璃前緣或後緣那幾張）', '這台不對位（不設 Mark）']
+ADVICE_REASON = {
+    'dark': '整台偏暗，圖案對比不夠',
+    'periodic': '畫面大多是重複的圖案，到處長得差不多，找不到不會認錯位置的地方',
+    'unstable': '找到的圖案模糊或偏一邊，下一片可能對不準',
+    'none': '畫面裡沒有明顯可用的圖案',
+}
+
+
+def advise(dark, passed, out):
+    """→ (warnings[] 白話, advice[] 代碼)。advice：dark / periodic / unstable / none（機器用，欄位穩定）。"""
+    warn, advice = [], []
+    if dark:
+        advice.append('dark')
+        warn.append('整台偏暗，Mark 看不清楚 → 先調亮度（光源 / 曝光）再挑 Mark')
+    if not passed:
+        if out:
+            n_rep = sum(c.get('uniq', 0) < UNIQ_OK for c in out)
+            code = 'periodic' if n_rep * 2 >= len(out) else 'unstable'
+        else:
+            code = 'none'
+        if code not in advice:
+            advice.append(code)
+        reason = '；'.join(ADVICE_REASON[c] for c in advice)
+        warn.append(f'找不到夠可靠的對位 Mark（{reason}）。可以：① {NO_MARK_OPTIONS[0]}；② {NO_MARK_OPTIONS[1]}；'
+                    f'③ {NO_MARK_OPTIONS[2]}')
+    return warn, advice
+
+
 def pick_marks(srcs, k=5, pitch=None, slices=None, n_slices=2, R=SEARCH, sizes=SIZES, progress=print):
     t0 = time.time()
     allsl = list_slices(srcs)
@@ -598,12 +628,9 @@ def pick_marks(srcs, k=5, pitch=None, slices=None, n_slices=2, R=SEARCH, sizes=S
     for i, c in enumerate(out):
         c['rank'] = i + 1
         c['passed'] = c in passed
-    warn = []
-    if imgs and max(levels(imgs[i][0][::8, ::8])[1] for i in imgs) < 0.3:
-        warn.append('整台偏暗（玻璃 90 分位 < 38 灰階）：Mark 對比不足，建議先調光源/曝光再挑 Mark')
-    if not passed:
-        warn.append('沒有候選同時通過唯一性與次像素自測：請人工確認，或換 slice（--slices）/放大搜尋外的結構')
-    return {'warnings': warn, 'pitch': [round(px, 3), round(py, 3)], 'search': R, 'slices_used': used,
+    warn, advice = advise(imgs and max(levels(imgs[i][0][::8, ::8])[1] for i in imgs) < 0.3, passed, out)
+    return {'warnings': warn, 'advice': advice, 'options': NO_MARK_OPTIONS if not passed else [],
+            'pitch': [round(px, 3), round(py, 3)], 'search': R, 'slices_used': used,
             'slice_ranking': [[c[1], round(c[0], 4)] for c in ranking], 'candidates': out,
             'n_verified': len(cands), 'n_subpix_tested': tested, 'elapsed_s': round(time.time() - t0, 2)}, imgs
 

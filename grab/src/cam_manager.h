@@ -21,6 +21,15 @@
 #include <string>
 #include <vector>
 
+// 降級運轉選項（CamManager::OpenOpts；語意見 CamManager::open_all 上方註解）
+struct CamOpenOpts {
+    std::vector<int> disabled;     // 排序、去重後
+    bool count_explicit = false;   // cam_count 由命令明給（覆蓋 CLI）
+    bool degraded() const { return !disabled.empty() || count_explicit; }
+    bool operator==(const CamOpenOpts& o) const { return disabled == o.disabled && count_explicit == o.count_explicit; }
+    bool operator!=(const CamOpenOpts& o) const { return !(*this == o); }
+};
+
 class CamManager {
 public:
     struct Entry {
@@ -75,7 +84,37 @@ public:
     //   resolve 不過（未綁定/重複）→ 直接報錯（不默默佔槽）。cli_serial 若非 "auto" 仍可指定單台。
     // 非嚴格：want==1 沿用舊單台語意（依 cli_serial 開）；
     //   want>1 依列舉順序取前 want 台並印 WARN（cam_id 不穩定）。
-    bool open_all(int want, const std::string& cli_serial, int64_t pkt_size, std::string& err);
+    // ---- 降級運轉（2026-12-05）：GRAB_ARM / GRAB_START 的 params.disabled / params.cam_count ----
+    // 缺一台相機時操作員把它「停用」繼續生產。語意（不變式 15）：
+    //   - disabled 內的 cam_id **不開、不要求**；在線也不開（保持關閉）。只在有 CCD 身分（UserID/cam_map）時可用。
+    //   - 要求台數：cam_count 明給 → 就是它；否則 = CLI --cam-count − |disabled ∩ 已知 cam_id|
+    //     （已知 = 本次列舉到且有身分者 ∪ cam_map 有綁定者）。打錯的 cam_id 不會默默扣台數。
+    //   - 兩者皆缺（degraded()==false）→ 與舊版逐字相同。
+    using OpenOpts = CamOpenOpts;      // 定義在類別外（巢狀 struct 的預設成員初值不能當同類別的預設引數）
+    bool open_all(int want, const std::string& cli_serial, int64_t pkt_size, std::string& err,
+                  const OpenOpts& opts = OpenOpts{});
+    // 目前已開陣列所用的降級設定 / 實際要求台數（0 = ALL）/ 呼叫時的 want。stop_all 後歸零。
+    const OpenOpts& open_opts() const { return opts_; }
+    int required() const { return required_; }
+    int open_want() const { return want_; }
+
+    // ---- open_all 失敗的結構化明細（2026-12-05；8100 GRAB_ARM ERR 的 detail 來源）----
+    // err 字串維持舊文字（相容）；這裡是給 Control 機器判讀的同一份資訊。open_all 每次呼叫先清空，
+    // 成功（含冪等重用）時 kind 為空。
+    struct OpenFailure {
+        struct Failed {
+            int         cam_id = -1;   // -1 = 未知（例：未綁定身分的相機）
+            std::string ccd_id, serial, error;
+        };
+        std::string kind;              // "" / "cam_count"（台數不足/列舉不到）/ "cam_open"（開機失敗）
+                                       // / "cam_identity"（嚴格模式身分不合：未綁定、cam_id 重複）
+        int requested = 0;             // want（0 = ALL）
+        int available = -1;            // 列舉到的台數（-1 = 尚未列舉）
+        std::vector<std::string> missing;   // cam_map 有綁定卻列舉不到的槽位（"CCDnn" 或 "camN"），
+                                            // 或指定序號找不到（"SN=..."）；只列得出「確知應在」者
+        std::vector<Failed> failed;
+    };
+    const OpenFailure& last_open_failure() const { return open_fail_; }
 
     // 平行啟動全部（每台自帶 grab thread）；max_frames_per_cam=0 → 連續（legacy）。
     // cb 會被 N 個相機 thread 併發呼叫 → 呼叫端負責 thread-safe（RDMA 單 QP 需序列化）。
@@ -125,9 +164,13 @@ public:
 private:
     std::vector<Entry> cams_;
     std::map<std::string, MacBinding> mac_map_;   // key = normalize_mac(mac)
+    OpenFailure open_fail_;
     // true = 目前 cams_ 是 idle 調參路徑（get_or_open_primary）開的單台，非完整陣列。
     // open_all 看到此旗標一律重開，避免把單台當成整個陣列（靜默少台）。
     bool primary_only_ = false;
+    OpenOpts opts_;          // 目前 cams_ 的降級設定（見 open_all）
+    int      required_ = 0;  // 目前 cams_ 的要求台數（0 = ALL）
+    int      want_     = 0;  // 目前 cams_ 開啟時的 want
     Roi  roi_;
     CamBackend backend_ = CamBackend::Pylon;
     double line_rate_hz_ = -1;   // 預設不設限（與出廠相機一致）

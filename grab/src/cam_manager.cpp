@@ -9,6 +9,12 @@
 #include <set>
 
 #include <nlohmann/json.hpp>
+
+// pylon / GenICam「被別的程式佔用」的原文 → detail.kind=busy（調機工具、pylon Viewer、一鍵取像等）
+static bool is_busy_error(const std::string& w) {
+    return w.find("controlled by another application") != std::string::npos ||
+           w.find("Access denied") != std::string::npos || w.find("ACCESS_DENIED") != std::string::npos;
+}
 using json = nlohmann::json;
 
 // ---------------------------------------------------------------------------
@@ -222,7 +228,25 @@ void CamManager::annotate(std::vector<CamInfo>& infos) const {
 }
 
 bool CamManager::open_all(int want, const std::string& cli_serial,
-                          int64_t pkt_size, std::string& err) {
+                          int64_t pkt_size, std::string& err, const OpenOpts& opts_in) {
+    open_fail_ = OpenFailure{};
+    open_fail_.requested = want > 0 ? want : 0;
+    OpenOpts opts = opts_in;                                   // 正規化：排序去重
+    std::sort(opts.disabled.begin(), opts.disabled.end());
+    opts.disabled.erase(std::unique(opts.disabled.begin(), opts.disabled.end()), opts.disabled.end());
+    const bool degraded = opts.degraded();
+    const int  want_in  = want;     // 呼叫端給的 want（下方停用扣台數會改 want）
+    // 成功時記下本陣列的設定（CHECK_HEALTH disabled_cams / GRAB_START 守門台數用）
+    auto commit = [&](int required) { opts_ = opts; required_ = required; want_ = want_in; return true; };
+    // 失敗時記結構化明細（err 字串不變）
+    auto fail = [&](const char* kind, const std::string& msg) {
+        open_fail_.kind = kind;
+        err = msg;
+        return false;
+    };
+    auto add_failed = [&](int cid, const std::string& ccd, const std::string& sn, const std::string& e) {
+        open_fail_.failed.push_back(OpenFailure::Failed{cid, ccd, sn, e});
+    };
     if (!cams_.empty()) {
         // ⚠️ 2026-07-30 實機抓到的靜默失效：
         //   idle 調參路徑（GET_CAM_NODES / TUNE_MEAN）會經 get_or_open_primary 開「一台」進 cams_。
@@ -234,33 +258,118 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
         } else {
             // ARM 冪等：台數符合需求（或 ALL）直接重用已開陣列（每片重 ARM 零冷啟成本）；
             // 台數需求改變才關掉重開。重插拔相機請先 GRAB_STOP 再 ARM。
-            if (want <= 0 || cams_.size() == (size_t)want) return true;
-            stop_all();
+            // 降級設定（停用清單/台數覆蓋）與目前陣列不同 → 一律重開（舊陣列可能開著現在要停用的台）。
+            if (opts != opts_) {
+                stop_all();
+            } else if (degraded) {
+                if (want == want_) return true;
+                stop_all();
+            } else {
+                if (want <= 0 || cams_.size() == (size_t)want) return true;
+                stop_all();
+            }
         }
     }
     primary_only_ = false;   // 以下為正式開陣列路徑
 
     auto infos = enumerate();
-    if (infos.empty()) { err = "enumerate 找不到任何相機"; return false; }
+    open_fail_.available = (int)infos.size();
+    if (infos.empty()) {
+        for (const auto& kv : mac_map_)    // 有映射 = 確知應在的槽位全數列為 missing
+            open_fail_.missing.push_back(kv.second.ccd_id.empty() ? "cam" + std::to_string(kv.second.cam_id)
+                                                                  : kv.second.ccd_id);
+        return fail("cam_count", "enumerate 找不到任何相機");
+    }
 
     std::string rerr;
-    if (!resolve(infos, rerr)) { err = rerr; return false; }
+    if (!resolve(infos, rerr)) {
+        // 身分不合：未綁定的台 + cam_id 重複的台逐一列出
+        std::map<int, int> cnt;
+        for (const auto& ci : infos) if (ci.bound) ++cnt[ci.cam_id];
+        for (const auto& ci : infos) {
+            if (!ci.bound)
+                add_failed(-1, "", ci.serial, "無 CCD 身分" + (ci.user_id.empty() ? std::string()
+                                                       : "（UserID=\"" + ci.user_id + "\" 非 CCDnn）"));
+            else if (cnt[ci.cam_id] > 1)
+                add_failed(ci.cam_id, ci.ccd_id, ci.serial, "cam_id " + std::to_string(ci.cam_id) + " 重複");
+        }
+        return fail("cam_identity", rerr);
+    }
+    const std::set<int> dis(opts.disabled.begin(), opts.disabled.end());
+    // cam_map 有綁定但這次沒列舉到的槽位（只列得出「有映射」者；純 UserID 陣列無法得知誰該在）
+    // 已停用的槽位不算 missing（操作員明示「這台不要」）。
+    {
+        std::set<int> seen;
+        for (const auto& ci : infos) if (ci.bound) seen.insert(ci.cam_id);
+        for (const auto& kv : mac_map_)
+            if (!seen.count(kv.second.cam_id) && !dis.count(kv.second.cam_id))
+                open_fail_.missing.push_back(kv.second.ccd_id.empty() ? "cam" + std::to_string(kv.second.cam_id)
+                                                                      : kv.second.ccd_id);
+    }
     bool strict = false;
     for (const auto& ci : infos) strict = strict || ci.bound;
 
+    // ---- 降級運轉：停用清單 → 實際要求台數 ----
+    std::vector<int> dis_unknown;     // 停用了但列舉/cam_map 都找不到的 cam_id（不扣台數，見 OpenOpts 註解）
+    std::string dis_note;             // 附在台數不足訊息後
+    if (!dis.empty()) {
+        if (!strict)
+            return fail("cam_identity", "相機皆無 CCD 身分（DeviceUserID CCDnn / cam_map.json）→ cam_id 只是列舉順序，"
+                                        "無法依 cam_id 停用相機；請先設定相機名稱或 cam_map");
+        std::set<int> known;
+        for (const auto& ci : infos) if (ci.bound) known.insert(ci.cam_id);
+        for (const auto& kv : mac_map_) known.insert(kv.second.cam_id);
+        int sub = 0;
+        for (int d : dis) { if (known.count(d)) ++sub; else dis_unknown.push_back(d); }
+        std::string ids;
+        for (int d : dis) ids += (ids.empty() ? "" : ",") + std::to_string(d);
+        dis_note = "（已停用 cam_id [" + ids + "]";
+        if (!dis_unknown.empty()) {
+            std::string u;
+            for (int d : dis_unknown) u += (u.empty() ? "" : ",") + std::to_string(d);
+            dis_note += "；其中 [" + u + "] 不在列舉結果也不在 cam_map，未從要求台數扣除——"
+                        "若該台確實缺席，請同時給 cam_count，或把它補進 cam_map.json";
+            fprintf(stderr, "[cam_manager] ⚠ 停用的 cam_id [%s] 不在列舉結果也不在 cam_map → 不扣要求台數\n", u.c_str());
+        }
+        dis_note += "）";
+        if (!opts.count_explicit && want > 0) {
+            want = want - sub;
+            if (want <= 0)
+                return fail("cam_count", "停用 " + std::to_string(sub) + " 台後要求台數為 0，拒絕 ARM（至少要留一台）" + dis_note);
+        }
+        open_fail_.requested = want > 0 ? want : 0;
+        // 停用的台不開（在線也不開）：從列舉結果拿掉
+        for (const auto& ci : infos)
+            if (ci.bound && dis.count(ci.cam_id))
+                printf("[cam_manager] 降級運轉：cam%d%s%s 在線但已停用 → 不開啟\n", ci.cam_id,
+                       ci.ccd_id.empty() ? "" : " = ", ci.ccd_id.c_str());
+        infos.erase(std::remove_if(infos.begin(), infos.end(),
+                                   [&](const CamInfo& ci) { return ci.bound && dis.count(ci.cam_id); }),
+                    infos.end());
+        if (infos.empty())
+            return fail("cam_count", "停用後沒有任何可開的相機" + dis_note);
+    }
     // 非嚴格 + 單台：沿用舊語意（auto/指定序號）。
     if (!strict && want == 1) {
         Entry e;
         e.cam = make_camera();
-        if (!e.cam) { err = "eBUS 外掛不可用（見上方訊息）"; return false; }
+        if (!e.cam) {
+            add_failed(0, "", cli_serial, "eBUS 外掛不可用");
+            return fail("cam_open", "eBUS 外掛不可用（見上方訊息）");
+        }
         e.cam_id = 0;
         e.serial = cli_serial;
         if (!e.cam->open(cli_serial, pkt_size, roi_, line_rate_hz_)) {
-            err = std::string(backend_name()) + " open failed (serial=" + cli_serial + ")";
-            return false;
+            const std::string why = e.cam->open_error();
+            if (is_busy_error(why)) {
+                add_failed(0, "", cli_serial, "相機被其他程式使用中（" + why + "）");
+                return fail("busy", std::string(backend_name()) + " open failed (serial=" + cli_serial + ")：相機被其他程式使用中");
+            }
+            add_failed(0, "", cli_serial, why.empty() ? "open 失敗" : why);
+            return fail("cam_open", std::string(backend_name()) + " open failed (serial=" + cli_serial + ")");
         }
         cams_.push_back(std::move(e));
-        return true;
+        return commit(want);
     }
 
     // 決定「開哪些、各自的 cam_id 是多少」
@@ -274,11 +383,14 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
         std::sort(picks.begin(), picks.end(),
                   [](const Pick& a, const Pick& b) { return a.cam_id < b.cam_id; });
         // 單台且指定序號 → 只留該台（--serial 語意不變）
-        if (want == 1 && !cli_serial.empty() && cli_serial != "auto") {
+        if (!degraded && want == 1 && !cli_serial.empty() && cli_serial != "auto") {
             picks.erase(std::remove_if(picks.begin(), picks.end(),
                                        [&](const Pick& p) { return p.serial != cli_serial; }),
                         picks.end());
-            if (picks.empty()) { err = "列舉中找不到序號 " + cli_serial; return false; }
+            if (picks.empty()) {
+                open_fail_.missing.push_back("SN=" + cli_serial);
+                return fail("cam_count", "列舉中找不到序號 " + cli_serial);
+            }
         }
     } else {
         // ── 無任何身分來源：舊行為（列舉順序暫派）+ 明確警告 ──────────────────
@@ -291,23 +403,32 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
     //   即使 cam_map 有 6 筆、只列舉到 5 台也照開照回 OK（fail-fast 只保護 want>0 的路徑）。
     size_t n = (want <= 0) ? picks.size() : std::min<size_t>((size_t)want, picks.size());
     if (want > 0 && picks.size() < (size_t)want) {
-        err = "可用相機 " + std::to_string(picks.size()) + " 台 < 要求 " + std::to_string(want) + " 台";
-        return false;
+        open_fail_.available = (int)picks.size();
+        return fail("cam_count", "可用相機 " + std::to_string(picks.size()) + " 台 < 要求 " +
+                                 std::to_string(want) + " 台" + dis_note);
     }
 
     for (size_t i = 0; i < n; ++i) {
         Entry e;
         e.cam = make_camera();
-        if (!e.cam) { err = "eBUS 外掛不可用（見上方訊息）"; stop_all(); return false; }
+        if (!e.cam) {
+            add_failed(picks[i].cam_id, picks[i].ccd_id, picks[i].serial, "eBUS 外掛不可用");
+            stop_all();
+            return fail("cam_open", "eBUS 外掛不可用（見上方訊息）");
+        }
         e.cam_id = picks[i].cam_id;
         e.serial = picks[i].serial;
         e.mac    = picks[i].mac;
         e.ccd_id = picks[i].ccd_id;
         e.bind_source = picks[i].source;
         if (!e.cam->open(e.serial, pkt_size, roi_, line_rate_hz_)) {
-            err = "cam" + std::to_string(e.cam_id) + " (SN=" + e.serial + ") open 失敗";
+            const std::string why = e.cam->open_error();
+            const bool busy = is_busy_error(why);
+            add_failed(e.cam_id, e.ccd_id, e.serial,
+                       busy ? "相機被其他程式使用中（" + why + "）" : (why.empty() ? "open 失敗" : why));
             stop_all();                     // fail-fast：不留半開陣列
-            return false;
+            return fail(busy ? "busy" : "cam_open", "cam" + std::to_string(e.cam_id) + " (SN=" + e.serial + ") open 失敗" +
+                        (busy ? "：相機被其他程式使用中" : ""));
         }
         cams_.push_back(std::move(e));
     }
@@ -317,7 +438,10 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
                e.cam_id, e.ccd_id.empty() ? "" : " = ", e.ccd_id.c_str(),
                e.serial.c_str(), e.mac.empty() ? "-" : e.mac.c_str(),
                e.bind_source.empty() ? "列舉順序(暫派)" : e.bind_source.c_str());
-    return true;
+    if (degraded)
+        printf("[cam_manager] 降級運轉：要求 %d 台%s%s\n", want, opts.count_explicit ? "（cam_count 覆蓋 CLI）" : "",
+               dis_note.c_str());
+    return commit(want);
 }
 
 void CamManager::start_all(uint64_t max_frames_per_cam, FrameCb cb) {
@@ -335,6 +459,8 @@ void CamManager::stop_all() {
     for (auto& e : cams_) if (e.cam) e.cam->stop();
     cams_.clear();
     primary_only_ = false;
+    opts_ = OpenOpts{};
+    required_ = want_ = 0;
 }
 
 ICamera* CamManager::get(int cam_id) {

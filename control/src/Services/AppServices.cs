@@ -14,6 +14,20 @@ public sealed class AppServices
     public OfflineReviewService Review { get; }
     public UpstreamServer Upstream { get; }            // 上位機 CF_/8787 server（接線見 UpstreamWiring）
     public DiagModeState DiagMode { get; } = new();    // 機況助手（Loop + 大模型）在跑 → CF_READY 未就緒
+    public IssueService Issues { get; }                // 異常中心（主控台異常卡；S/T/P 代碼）
+    /// <summary>上位機最近一次成功的 CF_LOAD_RECIPE（Spark 重啟後自動重送用）。</summary>
+    public (string Recipe, string PanelId)? LastLoad { get; set; }
+    /// <summary>剛恢復連線、還沒重送配方的節點（節點名 → 恢復時間）；非空 = CF_READY 未就緒。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, System.DateTime> PendingReload { get; } = new();
+    /// <summary>節點名 → 人話（GrabA → 上排 Grab、IpSpark2 → 下排 IP…；裝機設定載入時填）。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> NodeLabels { get; } = new();
+    /// <summary>節點名 → 該主機的節點代理名（appsettings Agents 的 Name；離線診斷 / 重啟服務用）。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> NodeAgents { get; } = new();
+    /// <summary>Grab 節點名 → 裝機設定綁在它的相機（停用相機時算 cam_count：純 UserID 陣列光給 disabled 不夠）。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, int[]> GrabCams { get; } = new();
+    /// <summary>上位機最近一次 CF_GRAB_START（60 秒內 = 生產中：主機網路設定、降級切換要人確認）。</summary>
+    public System.DateTime LastGrabStartAt { get; set; } = System.DateTime.MinValue;
+    public bool InProduction => (System.DateTime.Now - LastGrabStartAt).TotalSeconds < 60;
 
     public AppServices(SystemConfigModel cfg, LogService log, ConnectionManager conn,
                        RecipeService recipes, RecipeStore store, OfflineReviewService review,
@@ -21,6 +35,7 @@ public sealed class AppServices
     {
         Config = cfg; Log = log; Connection = conn; Recipes = recipes; RecipeStore = store; Review = review;
         Upstream = upstream;
+        Issues = new IssueService(log);
     }
 
     /// <summary>正式組裝（讀 appsettings.json）。</summary>

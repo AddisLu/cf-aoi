@@ -840,6 +840,31 @@ void ControlServer::handle_client(int fd) {
             json folders = json::array();
             std::error_code ec;
             fs::path out(output_dir_);
+            if (params.contains("panel_hash") && params["panel_hash"].is_number_unsigned()) {
+                // 只回這一片（CF_GET_RESULT）：依 rdma-process 登記的結果夾，不掃整個輸出夾
+                const uint32_t ph = params["panel_hash"].get<uint32_t>();
+                std::vector<std::string> dirs;
+                bool known = false;
+                {
+                    std::lock_guard<std::mutex> lk(panel_folders_mtx_);
+                    for (const auto& pf : panel_folders_)
+                        if (pf.first == ph) { dirs = pf.second; known = true; }
+                }
+                for (const auto& d : dirs) {
+                    fs::path pd(d);
+                    folders.push_back({{"folder_name", pd.filename().string()},
+                                       {"panel_id", pd.filename().string()},
+                                       {"date", pd.parent_path().filename().string()},
+                                       {"defect_count", read_defect_cnt(pd)}});
+                }
+                resp["status"] = "OK";
+                resp["folders"] = folders;
+                resp["panel_filtered"] = true;   // Control 據此確認是「只有這一片」（舊版 IP 沒這欄）
+                resp["panel_known"] = known;     // false = 這片沒有任何一張存過（沒收到圖 / 全部略過）
+                std::cout << "[ControlServer] LIST_DEFECT_FOLDERS panel_hash=" << ph << " → " << folders.size() << " 筆\n";
+                reply(fd, resp);
+                continue;
+            }
 
             std::vector<fs::path> date_dirs;
             if (!date.empty()) {
@@ -1234,4 +1259,16 @@ void ControlServer::handle_client(int fd) {
             reply(fd, resp);
         }
     }
+}
+
+void ControlServer::note_panel_folder(uint32_t panel_hash, const std::string& panel_dir) {
+    if (panel_dir.empty()) return;
+    std::lock_guard<std::mutex> lk(panel_folders_mtx_);
+    for (auto& pf : panel_folders_)
+        if (pf.first == panel_hash) {
+            if (std::find(pf.second.begin(), pf.second.end(), panel_dir) == pf.second.end()) pf.second.push_back(panel_dir);
+            return;
+        }
+    panel_folders_.push_back({panel_hash, {panel_dir}});
+    if (panel_folders_.size() > 16) panel_folders_.erase(panel_folders_.begin());
 }

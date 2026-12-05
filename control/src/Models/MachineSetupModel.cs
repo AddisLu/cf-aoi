@@ -39,6 +39,11 @@ public sealed class SparkUnit
     public string Id { get; set; } = "";          // "spark-02"
     public string Node { get; set; } = "";        // "IpSpark2"
     public string RdmaDest { get; set; } = "";    // "192.168.177.12:18515"
+    public string Agent { get; set; } = "";       // 這台的節點代理名（appsettings Agents；離線診斷 / 重啟 / 降級用）
+    // 降級「改由一台 Spark 算」：另一台 Grab 送進來要用的第二個接收埠（一個 RDMA 接收端只能接一台 Grab）
+    public string AltRdmaDest { get; set; } = ""; // "192.168.3.1:18516"；空 = 這台不能當備援
+    public string AltUnit { get; set; } = "";     // 第二個接收服務（例 cfaoi-ip-production-b）；空 = 不用另起
+    public string DegradeKey => "spark:" + Node;  // 降級頁「檢查：這台離線時」按鈕參數
 }
 
 /// <summary>Grab 主機（節點代理名 = appsettings Agents 的 Name）與它負責的排。</summary>
@@ -46,6 +51,10 @@ public sealed class GrabHost
 {
     public string Agent { get; set; } = "";       // "UpGrab"
     public string Row { get; set; } = "up";       // up | down
+    public string Node { get; set; } = "";        // appsettings Nodes 鍵（GrabA / GrabB）= Control 連 8100 用
+    // 降級「改用一台 Grab」：在這台主機上另開、接替另一排的取像程式（另一個 8100 埠 = Nodes 鍵）
+    public string AltNode { get; set; } = "";     // 例 GrabB_alt（192.168.10.21:8101）；空 = 這台不能接替
+    public string AltUnit { get; set; } = "";     // 例 cfaoi-grab-alt（--camera ebus --ctrl-port 8101）
 }
 
 /// <summary>一個相機槽（Camera n）。Mac 空 = 尚未綁定。</summary>
@@ -83,6 +92,29 @@ public sealed class MachineSetupModel
     /// <summary>IP 規則（與 tools/cam_align/provision.py default_ip 一致）：上排 192.168.5.nn、下排 192.168.4.nn。</summary>
     public string RuleIp(int cam) => IsUpper(cam) ? $"192.168.5.{cam}" : $"192.168.4.{cam}";
 
+    /// <summary>節點名 → 人話標籤（GrabA → 上排 Grab；IpSpark → 上排 IP（spark-01））、節點名 → 代理名。</summary>
+    public void FillNodeMaps(IDictionary<string, string> labels, IDictionary<string, string> agents,
+                             IDictionary<string, int[]>? grabCams = null)
+    {
+        if (grabCams is not null)
+            foreach (var g in Grabs.Where(g => g.Node.Length > 0))
+                grabCams[g.Node] = Cameras.Where(c => c.Bound && c.Camera <= Total &&
+                                                      (c.Grab == g.Agent || (c.Grab.Length == 0 && (IsUpper(c.Camera) ? "up" : "down") == g.Row)))
+                                          .Select(c => c.Camera).ToArray();
+        foreach (var g in Grabs.Where(g => g.Node.Length > 0))
+        {
+            labels[g.Node] = g.Row == "down" ? "下排 Grab" : "上排 Grab";
+            if (g.Agent.Length > 0) agents[g.Node] = g.Agent;
+        }
+        for (int i = 0; i < Sparks.Count; i++)
+        {
+            var sp = Sparks[i];
+            if (sp.Node.Length == 0) continue;
+            labels[sp.Node] = $"{(i == 0 ? "上排" : i == 1 ? "下排" : $"第 {i + 1} 台")} IP（{sp.Id}）";
+            if (sp.Agent.Length > 0) agents[sp.Node] = sp.Agent;
+        }
+    }
+
     /// <summary>補齊 Camera 1..Total 槽位（多的不刪：降台數時保留綁定紀錄，但不顯示）。</summary>
     public void EnsureSlots()
     {
@@ -105,8 +137,12 @@ public sealed class MachineSetupModel
             m.Sparks.Add(new SparkUnit { Id = $"spark-{++i:00}", Node = n, RdmaDest = string.IsNullOrEmpty(host) ? "" : $"{host}:18515" });
         }
         var grabs = cfg.Agents.Where(a => a.Role == "grab").ToList();
+        var grabNodes = new List<string> { "GrabA" };
+        grabNodes.AddRange(cfg.ExtraGrabNodes);
         for (int g = 0; g < grabs.Count; g++)
-            m.Grabs.Add(new GrabHost { Agent = grabs[g].Name, Row = g == 0 ? "up" : "down" });
+            m.Grabs.Add(new GrabHost { Agent = grabs[g].Name, Row = g == 0 ? "up" : "down", Node = g < grabNodes.Count ? grabNodes[g] : "" });
+        var ipAgents = cfg.Agents.Where(a => a.Role == "ip").ToList();
+        for (int k = 0; k < m.Sparks.Count && k < ipAgents.Count; k++) m.Sparks[k].Agent = ipAgents[k].Name;
         m.EnsureSlots();
         return m;
     }
@@ -155,9 +191,11 @@ public sealed class MachineSetupModel
             ["upper_count"] = UpperCount, ["lower_count"] = LowerCount,
             ["default_ms_per_frame"] = DefaultMsPerFrame, ["align_ms_per_cam"] = AlignMsPerCam,
             ["routes_applied_at"] = RoutesAppliedAt,
-            ["grabs"] = new JsonArray(Grabs.Select(g => (JsonNode)new JsonObject { ["agent"] = g.Agent, ["row"] = g.Row }).ToArray()),
+            ["grabs"] = new JsonArray(Grabs.Select(g => (JsonNode)new JsonObject
+                { ["agent"] = g.Agent, ["row"] = g.Row, ["node"] = g.Node, ["alt_node"] = g.AltNode, ["alt_unit"] = g.AltUnit }).ToArray()),
             ["sparks"] = new JsonArray(Sparks.Select(s => (JsonNode)new JsonObject
-                { ["id"] = s.Id, ["node"] = s.Node, ["rdma_dest"] = s.RdmaDest }).ToArray()),
+                { ["id"] = s.Id, ["node"] = s.Node, ["rdma_dest"] = s.RdmaDest, ["agent"] = s.Agent,
+                  ["alt_rdma_dest"] = s.AltRdmaDest, ["alt_unit"] = s.AltUnit }).ToArray()),
             ["cameras"] = new JsonArray(Cameras.Where(c => c.Camera <= Total).Select(c => (JsonNode)new JsonObject
             {
                 ["camera"] = c.Camera, ["mac"] = c.Mac, ["serial"] = c.Serial, ["model"] = c.Model, ["ip"] = c.Ip,
@@ -187,9 +225,11 @@ public sealed class MachineSetupModel
         m.AlignMsPerCam = D(o["align_ms_per_cam"], m.AlignMsPerCam);
         m.RoutesAppliedAt = S(o["routes_applied_at"]);
         foreach (var g in (o["grabs"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
-            m.Grabs.Add(new GrabHost { Agent = S(g["agent"]), Row = S(g["row"]) is "down" ? "down" : "up" });
+            m.Grabs.Add(new GrabHost { Agent = S(g["agent"]), Row = S(g["row"]) is "down" ? "down" : "up",
+                                       Node = S(g["node"]), AltNode = S(g["alt_node"]), AltUnit = S(g["alt_unit"]) });
         foreach (var s in (o["sparks"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
-            m.Sparks.Add(new SparkUnit { Id = S(s["id"]), Node = S(s["node"]), RdmaDest = S(s["rdma_dest"]) });
+            m.Sparks.Add(new SparkUnit { Id = S(s["id"]), Node = S(s["node"]), RdmaDest = S(s["rdma_dest"]), Agent = S(s["agent"]),
+                                         AltRdmaDest = S(s["alt_rdma_dest"]), AltUnit = S(s["alt_unit"]) });
         foreach (var c in (o["cameras"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
         {
             int n = I(c["camera"], 0);

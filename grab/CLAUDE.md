@@ -357,3 +357,47 @@ grab/
      （狀態檔一律有；8100 狀態只在有 map 時附加，沒 map 時回應與舊版逐字相同）。
    - 一個 IP 端 RDMA server（IP:PORT）只能接一個 grab 行程：上排 pylon grab 與下排 ebus grab 若要送同一台 Spark，須用不同 port。
    - 測試：`grab/test/rdma_dest_map/`。
+
+14. **ARM 失敗不留殘狀態 + ERR detail + panel_report（2026-12-05；邏輯在 `src/grab_flow.h`）**：
+   - **任何 ARM 失敗（開相機／身分／RDMA）→ 停相機 + 斷 RDMA + `armed=false`**（舊碼殘留上次的 true →
+     下一發 GRAB_START 對 0 台 start_all 回 OK）。GRAB_START 觸發前再守門：已開 0 台或 < `--cam-count`
+     → ERR（`沒有任何已開啟的相機（0 台）…` / `已開啟相機 N 台 < 要求 M 台…`），**絕不回 OK**。
+   - GRAB_ARM / GRAB_START 的 ERR 除舊 `error` 字串（文字不變）外附
+     `detail:{kind,requested,available,missing[],failed[{cam,cam_id,ccd_id,serial,error}],dest}`；
+     kind = `cam_count`|`cam_open`|`cam_identity`|`rdma`|`busy`；requested 0=ALL；available -1=未列舉；
+     missing 只列得出 cam_map 有綁定者（純 UserID 陣列無從得知誰該在）；dest 僅 rdma 有值。
+     來源 `CamManager::last_open_failure()`；相機層的詳細例外字串（如被佔用）仍只在 stderr。
+   - CHECK_HEALTH `data.panel_report`（附在最後，舊欄位逐字不變；狀態檔亦有）=「目前/最後一片」：
+     `{panel_id,started,frames_per_panel,done,complete,cams:[{cam_id,ccd_id,sent,grabbed,stitch_dropped,send_failed,faulted,error}]}`。
+     GRAB_START 歸零；GRAB_STOP／重 ARM 前 `freeze()`，相機關掉後仍回最後一片。`sent` = RDMA 真的送出
+     （send 前後 sent_frames 有增加）；`stitch_dropped` = 本片作廢的**相機幀**（= 該台 `dropped()`，start 時歸零）；
+     **`complete=false` 即這片不可信**（未收滿／故障／拼接掉幀／RDMA 漏送；連續模式永遠 false）。
+   - GRAB_START 的 `timeout_ms` 仍忽略（B8）：Control 以 `panel_report.done` 逾時自行判定再 GRAB_STOP。
+   - 測試：`grab/test/grab_flow/`（pylon stub 已加 `devices`/`fail_open` 腳本，舊測試不受影響）。
+   - **GRAB_STOP 有限等待（2026-12-05 eBUS 實機事故：GRAB_STOP 後 8100 thread 永久卡 futex、listen 佇列滿）**：
+     停止本體（freeze → 逐台 stop → 解構 → 斷 RDMA，持 state_mtx）改在 `grab_flow::BgTask` 背景跑，8100 最多等
+     `CFAOI_GRAB_STOP_TIMEOUT_MS`（預設 30000）。完成 → OK（同舊版）；逾時 → ERR「卡在『camN（CCDnn） stop()：<步驟>』」，
+     本體繼續在背景跑：期間其他命令回 ERR `detail.kind=busy`、CHECK_HEALTH 不等 state_mtx（`try_lock_for` 300ms）→
+     回上一份快照 + `busy:{cmd,ms,where,stale:true}`；狀態檔附 `stopping:{ms,where}`；背景卡 >120s → systemd watchdog
+     照樣重啟；SIGTERM 時仍卡 → `_Exit(3)`（不碰相機/RDMA）。步驟名來自 `ICamera::stop_phase()`（eBUS 已實作）。
+     **卡住的停止不可中途放棄**（相機物件正被 SDK 用）——只保證 8100 不陪葬。測試：`grab/test/stop_busy/`。
+
+15. **降級運轉：停用缺席相機繼續生產（2026-12-05）**：GRAB_ARM（及 GRAB_START 的隱含 ARM）選填
+   `params.disabled:[cam_id,…]`、`params.cam_count:N|"ALL"`（覆蓋 CLI `--cam-count`）。解析在 `grab_flow::parse_arm_request`，
+   開陣列在 `CamManager::open_all(..., OpenOpts)`。
+   - disabled 的台**不開、不要求**；在線也保持關閉。要求台數 = cam_count（明給時）否則 CLI − |disabled ∩ 已知 cam_id|，
+     已知 = 本次列舉到且有身分者 ∪ cam_map。**列舉/cam_map 都找不到的 id 不扣台數**（防打錯 id 默默少開一台）→
+     純 UserID 陣列缺席的台要停用時須同時給 cam_count（ERR 訊息會提示）。無任何 CCD 身分 → 不可停用（kind=cam_identity）。
+     停到 0 台 → ERR。格式錯 → ERR `detail.kind=params`（中文訊息）。
+   - 有帶參數：GRAB_ARM/GRAB_START OK 附 `disabled_cams`/`required_cams`/`opened_cams`；CHECK_HEALTH（目前陣列是降級時）
+     附 `disabled_cams`/`required_cams`；狀態檔一律有這兩欄。**沒帶參數 → 回應與舊版逐字相同**；
+     降級設定活到 GRAB_STOP / 下一次不帶參數的 ARM（= 回舊行為）。GRAB_START 不帶參數 → 沿用已 ARM 的降級設定；
+     帶了且與目前不同 → 重 ARM。降級時不做 B7 的 `--cam-id` 覆寫。ERR detail 的 `missing[]` 不列已停用者。
+   - 測試：`grab/test/grab_flow/` §4（stub 加 `PylonStub::opened` 驗「停用的台沒被 Open()」）。
+
+16. **eBUS 序列埠物件的生命週期（2026-12-05；GRAB_STOP 卡死的頭號嫌疑）**：順序必須是
+   `PvDeviceSerialPort::Close` → 刪 `PvDeviceAdapter` → `PvDevice::Disconnect/Free`（Pleora DeviceSerialPort 範例同）。
+   `~PvDeviceAdapter` 會呼叫 `PvDevice::UnregisterEventSink`（objdump 確認）；舊碼 adapter 活到 ~Impl（PvDevice 已 Free）
+   且 port_ 比 adapter 晚解構 → use-after-free，只在**真的開了序列埠**時發生（ebus_sim 用 `CFAOI_EBUS_NO_SERIAL` 從未踩到）。
+   現 `L800Serial::close()` 一併 reset adapter、成員順序 adapter 在前；串流收尾改「GetQueuedBufferCount>0 就取回」
+   （每次 ≤200ms、總 ≤3s）；各停止步驟記 `phase_`、>1s 印 `停止步驟「…」花了 X 秒`。**未實機驗證**。

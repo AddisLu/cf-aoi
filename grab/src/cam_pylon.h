@@ -76,7 +76,10 @@ public:
     // 讀回 GigE 機器層參數（PixelFormat/Auto/Trigger/ROI/封包），供 UI 顯示。需相機已 open。
     bool read_machine_params(MachineParams& mp, std::string& err);
 
+    std::string open_error() const override { return last_open_err_; }
+
 private:
+    std::string last_open_err_;   // 最近一次 open 失敗原文（open_error()）
     void grab_loop();       // thread 進入點：try/catch 薄殼（B1；例外絕不逸出）
     void grab_loop_body();  // 取像迴圈本體（允許擲例外，由 grab_loop 攔）
     // B1：記錄故障訊息 + 豎 faulted_。收 const char*（呼叫端在 catch handler 內，

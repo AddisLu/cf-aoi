@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CF-AOI Control 操作手冊</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2128;--ink2:#4a525d;--ink3:#6b7380;--line:#dde1e6;--acc:#0e7f8c;--accsoft:#e3f4f6;--ok:#1d7f4a;--warn:#9a6200;--warnbg:#fff6e5;--bad:#b3261e;--badbg:#fdecea;--code:#eef1f4}
+@media (prefers-color-scheme: dark){:root{--bg:#14161a;--card:#1e2126;--ink:#e9eaec;--ink2:#b9bdc3;--ink3:#8b9098;--line:#353a41;--acc:#3cc7d6;--accsoft:#1e3a41;--ok:#6fd49a;--warn:#f2c88a;--warnbg:#2a2118;--bad:#f7b2a6;--badbg:#3a1f1c;--code:#282c32}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","微軟正黑體","Noto Sans TC","PingFang TC",system-ui,sans-serif;font-size:16px;line-height:1.75}
+a{color:var(--acc)}
+.wrap{display:flex;flex-wrap:wrap;max-width:1500px;margin:0 auto}
+nav{flex:1 1 250px;max-width:290px;padding:24px 18px;position:sticky;top:0;align-self:flex-start;max-height:100vh;overflow:auto}
+nav b{display:block;margin:6px 0 10px;font-size:18px}
+nav a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--ink2);font-size:14.5px}
+nav a:hover{background:var(--accsoft);color:var(--ink)}
+main{flex:999 1 640px;min-width:0;padding:24px 28px 80px}
+h1{font-size:30px;margin:0 0 6px}
+h2{font-size:24px;margin:44px 0 12px;padding-top:8px;border-top:2px solid var(--line)}
+h3{font-size:19px;margin:26px 0 8px}
+.sub{color:var(--ink3);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:12px 0}
+.note{background:var(--warnbg);border:1px solid var(--warn);border-radius:12px;padding:12px 16px;margin:12px 0}
+.bad{background:var(--badbg);border:1px solid var(--bad);border-radius:12px;padding:12px 16px;margin:12px 0}
+.tip{background:var(--accsoft);border-radius:12px;padding:12px 16px;margin:12px 0}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:10px 0}
+ol.steps>li{counter-increment:s;position:relative;padding:10px 14px 10px 54px;margin:8px 0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+ol.steps>li::before{content:counter(s);position:absolute;left:14px;top:10px;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+figure{margin:14px 0}
+figure img{width:100%;border:1px solid var(--line);border-radius:10px;display:block}
+figcaption{color:var(--ink3);font-size:14px;margin-top:6px}
+table{width:100%;border-collapse:collapse;font-size:14.5px;background:var(--card)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin:12px 0}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--ink3);font-weight:600;background:var(--bg)}
+code,.mono{font-family:Consolas,"JetBrains Mono",monospace;background:var(--code);padding:1px 5px;border-radius:4px;font-size:.92em}
+.tag{display:inline-block;font-family:Consolas,monospace;font-size:13px;font-weight:700;padding:1px 7px;border-radius:5px;color:#fff;background:#b06e12}
+.tag.auto{background:#2d79b5}.tag.eng{background:#b3261e}
+svg{max-width:100%;height:auto}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:820px){.grid2{grid-template-columns:1fr}nav{position:static;max-width:none}}
+@media print{nav{display:none}main{padding:0}h2{break-before:page}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="目錄">
+  <b>CF-AOI 操作手冊</b>
+  <a href="#arch">1. 系統架構</a>
+  <a href="#daily">2. 每天生產：主控台</a>
+  <a href="#setup">3. 裝機設定（⓪①②③）</a>
+  <a href="#autotune">4. 換型號：自動調整</a>
+  <a href="#codes">5. 異常代碼與處理</a>
+  <a href="#offline">6. 主機離線</a>
+  <a href="#degrade">7. 降級運轉</a>
+  <a href="#status">8. 系統狀態頁</a>
+  <a href="#monday">9. 實驗室驗證步驟（相機改接交換機）</a>
+  <a href="#numbers">10. 參數與數字</a>
+  <a href="#changes">11. 版本與修改紀錄</a>
+</nav>
+<main>
+<h1>CF-AOI Control 操作手冊</h1>
+<p class="sub">版本 {{VERSION}} ・ 給線上操作員與工程師 ・ 本檔不需要網路，直接用瀏覽器開即可（Control 左側選單「操作手冊」）</p>
+
+<div class="tip"><b>只記一件事：</b>任何異常都會出現在主控台的「異常卡」，照卡片上的「你要做的 1-2-3」做；做不完就按「收診斷包」交給工程師。系統<b>不會</b>把不確定的結果當成 PASS 回報上位機。</div>
+
+<!-- ═════════ 1 ═════════ -->
+<h2 id="arch">1. 系統架構</h2>
+<svg viewBox="0 0 900 330" role="img" aria-label="系統架構圖：Control 經控制網連上下排 Grab 與上下排 IP；相機經交換機接到 Grab；Grab 以 RDMA 直連 IP">
+  <g font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" font-size="14" fill="currentColor">
+    <rect x="20" y="130" width="150" height="70" rx="10" fill="none" stroke="#0e7f8c" stroke-width="2"/>
+    <text x="95" y="160" text-anchor="middle" font-weight="700">Control</text>
+    <text x="95" y="182" text-anchor="middle" font-size="12">Windows ・ 上位機 8787</text>
+    <rect x="300" y="40" width="170" height="70" rx="10" fill="none" stroke="#2d79b5" stroke-width="2"/>
+    <text x="385" y="70" text-anchor="middle" font-weight="700">上排 Grab</text>
+    <text x="385" y="92" text-anchor="middle" font-size="12">192.168.10.21 ・ 8100</text>
+    <rect x="300" y="220" width="170" height="70" rx="10" fill="none" stroke="#b06e12" stroke-width="2"/>
+    <text x="385" y="250" text-anchor="middle" font-weight="700">下排 Grab</text>
+    <text x="385" y="272" text-anchor="middle" font-size="12">192.168.10.22 ・ 8100</text>
+    <rect x="640" y="40" width="200" height="70" rx="10" fill="none" stroke="#2d79b5" stroke-width="2"/>
+    <text x="740" y="70" text-anchor="middle" font-weight="700">上排 IP（spark-02）</text>
+    <text x="740" y="92" text-anchor="middle" font-size="12">檢測 8200 ・ RDMA 192.168.3.1</text>
+    <rect x="640" y="220" width="200" height="70" rx="10" fill="none" stroke="#b06e12" stroke-width="2"/>
+    <text x="740" y="250" text-anchor="middle" font-weight="700">下排 IP（spark-03）</text>
+    <text x="740" y="272" text-anchor="middle" font-size="12">檢測 8200 ・ RDMA 192.168.17.1</text>
+    <path d="M170 150 L300 75 M170 180 L300 255" stroke="#6b7380" stroke-width="2" fill="none"/>
+    <text x="200" y="110" font-size="12">控制網</text>
+    <path d="M470 75 L640 75 M470 255 L640 255" stroke="#6b7380" stroke-width="4" fill="none"/>
+    <text x="555" y="66" text-anchor="middle" font-size="12">RDMA 直連（送圖）</text>
+    <text x="555" y="246" text-anchor="middle" font-size="12">RDMA 直連（送圖）</text>
+    <path d="M740 110 L740 220" stroke="#6b7380" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+    <text x="748" y="170" font-size="12">Spark ↔ Spark</text>
+    <text x="385" y="20" text-anchor="middle" font-size="12">相機 1–37（raL8192）→ 交換機 → 上排 Grab</text>
+    <text x="385" y="318" text-anchor="middle" font-size="12">相機 38–55（L803K 經 iPORT）→ 交換機 → 下排 Grab</text>
+  </g>
+</svg>
+<div class="card">
+<b>一片玻璃怎麼跑</b>：上位機 <code>CF_LOAD_RECIPE</code>（載配方、相機預熱）→ <code>CF_GRAB_START</code>（55 台同時取像，每 0.392 s 一張、每台 63 張）→ Grab 經 RDMA 把每張送到指定的 Spark → Spark 先找對位 Mark、再檢測 → 上位機 <code>CF_GET_RESULT</code> 取「這一片」的缺陷數與「未檢 / 待確認 CCD」清單。
+</div>
+
+<!-- ═════════ 2 ═════════ -->
+<h2 id="daily">2. 每天生產：主控台</h2>
+<figure><img src="{{IMG:dash_issues}}" alt="主控台：上方狀態磚，下方異常中心顯示 4 張離線異常卡"><figcaption>主控台。有異常時中間出現黃色「異常中心」：左邊是清單，右邊是選中的那張卡。</figcaption></figure>
+<h3>異常卡怎麼看（每張都一樣四段）</h3>
+<ol class="steps">
+  <li><b>發生什麼</b>：一句人話，哪一台、哪裡（離線卡還會附自動檢查結果）。</li>
+  <li><b>這片會怎樣</b>：照常 / 回報上位機「待確認」/ 這台不檢 / 這片不跑。</li>
+  <li><b>你要做的</b>：最多三步，有按鈕的直接按（開系統狀態、重新啟動服務、降級運轉、收診斷包）。</li>
+  <li><b>即時紀錄</b>：幾點幾分發生什麼（例：第 1 次沒回應 → 判離線 → 自動檢查 → 恢復）。處理完按「我已處理，關閉這張」。</li>
+</ol>
+<div class="note"><b>代碼顏色</b>：<span class="tag auto">藍</span> 系統已自動處理，只通知 ・ <span class="tag">橘</span> 操作員照步驟排除 ・ 紅框 = 需要工程師。</div>
+<div class="card"><b>「待確認」是什麼？</b>某台這片的結果可能不可信（缺張、對位找不到 Mark、取像中斷線），系統會把它列在回報上位機的「未檢 CCD」欄，<b>不會</b>回成 0 缺陷 PASS。上位機據此決定放行或人工複檢。</div>
+
+<!-- ═════════ 3 ═════════ -->
+<h2 id="setup">3. 裝機設定（新機台 / 換相機 / 換主機）</h2>
+<p>左側選單「裝機設定」。照順序做：⓪ 主機與網路 → ① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整。</p>
+<figure><img src="{{IMG:setup_0_overview}}" alt="裝機設定總覽"><figcaption>總覽：每一步的進度、機台參數（速度、解析度、每張列數、玻璃長、節拍）。</figcaption></figure>
+
+<h3>⓪ 主機與網路（上下排 Grab、上下排 IP）</h3>
+<figure><img src="{{IMG:setup_h_hosts}}" alt="主機與網路設定頁"><figcaption>每台主機一張卡：網口用途、IP、速度/MTU、檢查結果、CPU/記憶體、服務。上方是連線拓樸。</figcaption></figure>
+<ol class="steps">
+  <li>按「重新讀取」：四張卡都要顯示「線上」。紅字 = 這台的節點代理連不上（見第 6 節）。</li>
+  <li>看每個網口的「檢查」：RDMA、相機網口 MTU 要 9000；「未使用」是沒用到的網口，不用管；「同網段衝突」一定要修（同一台主機兩個網口不能同網段）。</li>
+  <li>按「全部連線測試」：Control → 每台主機、每台 Grab → 它的 Spark（RDMA 位址）都要是綠點。</li>
+  <li>要改某個網口 IP：按該列「設定」→ 填 IP / MTU → 「先檢查」→「試套用」→ 確認連線正常後按「確認保留」。<b>120 秒內沒確認會自動還原</b>，改錯也不會失聯。生產中（60 秒內有取像）不能改。</li>
+</ol>
+<div class="note">設定網口 IP 需要該主機的 NetworkManager 權限（工程師裝機時給一次）。沒有權限時畫面會寫明，不會亂改。</div>
+
+<h3>① 相機 IP 與綁定（Camera 1–55）</h3>
+<figure><img src="{{IMG:setup_1_cameras}}" alt="相機 IP 設定與綁定"><figcaption>掃描兩台 Grab 的所有網卡（相機插在交換機或直插 Grab 都抓得到），依 MAC 合併。下方 55 格：綠 = 在線且相符、灰 = 已綁定但沒掃到、紅 = 衝突。</figcaption></figure>
+<ol class="steps">
+  <li>按「掃描相機」。已命名 CCDnn 的相機會自動綁到 Camera nn。</li>
+  <li>新相機：在表格選它 → 系統建議 Camera 編號與 IP（上排 192.168.5.nn、下排 192.168.4.nn）→ 「套用：寫名稱 + IP 並讀回驗證」。</li>
+  <li>畫面寫「被產線 Grab 使用中」→ 確認沒在跑片 → 按「暫停這台 Grab 並設定」（設完自動恢復）。</li>
+  <li>少了幾台：畫面會列出編號與檢查步驟（電源燈 → 網路線兩端燈號 → 換線 / 換埠 → 再掃）。</li>
+</ol>
+
+<h3>② 運算分配（每台相機給哪台 Spark 算）</h3>
+<figure><img src="{{IMG:setup_2_compute}}" alt="運算分配與預估負載"><figcaption>快速分配（上排/下排、平分 27/28、依負載平衡）；格子點一下換 Spark；每台 Spark 顯示預估負載、掃描完多久出資料、頻寬。</figcaption></figure>
+<ol class="steps">
+  <li>按「平分 27 / 28」（建議）或「依負載自動平衡」。負載 ≥ 85% 黃、> 100% 紅。</li>
+  <li>每張 Spark 卡填「Grab 送圖位址」（例 <code>192.168.17.1:18515</code>）。</li>
+  <li>看「注意」：若某台 Spark 同時收兩台 Grab 的圖，需要那條網路線與第二個接收埠（見第 7 節）。</li>
+  <li>按「套用分配」：寫入每台 Grab 的送圖路由與 Control 的運算節點；<b>Grab 重啟後</b>下一片生效。</li>
+</ol>
+
+<h3>③ 自動調整參數</h3>
+<p>按總覽的「前往自動調整」，見第 4 節。</p>
+
+<!-- ═════════ 4 ═════════ -->
+<h2 id="autotune">4. 換型號：自動調整</h2>
+<figure><img src="{{IMG:autotune_overview}}" alt="自動調整總覽"><figcaption>自動調整總覽：存原圖開關、本輪時間、可用 / 要人看 / 略過的台數。</figcaption></figure>
+<ol class="steps">
+  <li>按「開存原圖」，讓上位機送一片新型號玻璃。</li>
+  <li>按「使用最新原圖」：兩台 Spark 各自轉檔。有缺張會列出哪幾台（中間缺張的台這輪不參與，下一片補調）。</li>
+  <li>按「開始自動調整」：兩台 Spark 平分，每台約 3–5 分鐘。</li>
+  <li>結束後看「要人看」的台：點台號進「檢查修正」→ 拉門檻看即時檢出數、改晶片框、選對位 Mark。</li>
+  <li>按「下一步：套用」→ 寫入每台配方（舊版自動備份，可一鍵還原）；存原圖自動關閉。</li>
+</ol>
+<div class="tbl"><table>
+<tr><th>狀態</th><th>意思</th><th>你要做的</th></tr>
+<tr><td>可用</td><td>參數已調好</td><td>直接套用（有「告警」的看一下說明）</td></tr>
+<tr><td>重調</td><td>這片調不出來（雜點太多、時間到…）</td><td>照原因排除後，下一片自動再調；第幾次會顯示「第 n/3 次」</td></tr>
+<tr><td>要人看</td><td>連續 3 次不 OK，或某顆晶片收斂不了</td><td>檢查修正：手動拉門檻到 20 顆以下；或略過這台並回報</td></tr>
+<tr><td>略過</td><td>影像太暗 / 找不到晶片 / 影像異常（硬體問題）</td><td>查光源、對焦、鏡頭髒污 → 「重調這台」</td></tr>
+<tr><td>沒結果 / 出錯</td><td>Spark 中途斷線或這台讀圖失敗</td><td>Spark 恢復後按「重調未完成的台」</td></tr>
+</table></div>
+<div class="card"><b>對位 Mark 找不到候選時</b>（三個選項）：① 整台偏暗 → 先調亮度再挑；② 這段都是重複圖案 → 換一段找或手動框選；③ 玻璃每次都放得很準 → 這台不對位（用原位置檢測）。</div>
+
+<!-- ═════════ 5 ═════════ -->
+<h2 id="codes">5. 異常代碼與處理</h2>
+<p>S = 裝機、T = 換型號（自動調整）、P = 生產。</p>
+<div class="tbl"><table>
+<tr><th>代碼</th><th>你看到</th><th>系統會自動</th><th>你要做的</th></tr>
+{{CODES}}
+</table></div>
+
+<!-- ═════════ 6 ═════════ -->
+<h2 id="offline">6. 主機離線（Grab / Spark）</h2>
+<div class="card">
+<b>判定規則（不誤報也不漏報）</b>
+<ul>
+<li>每 2.5 秒問一次；<b>連續 2 次沒回應</b>才判離線（約 5 秒內）。只沒回一次只記錄，避免網路抖一下就打擾。</li>
+<li>Control 開機後 15 秒仍連不上的主機，也會開離線卡。</li>
+<li>判離線的同時：主控台異常卡、上位機問「就緒」回未就緒（附原因）、寫入紀錄。</li>
+<li>恢復：連上後先<b>重送配方 / 重新預熱</b>，完成前仍回未就緒（避免用預設配方檢測）；完成後卡片自動消失。</li>
+</ul></div>
+<h3>系統自動做三項檢查，判斷是哪一種離線</h3>
+<div class="tbl"><table>
+<tr><th>① 主機 ping</th><th>② 節點代理</th><th>③ 程式埠</th><th>代表什麼</th><th>你要做的</th></tr>
+<tr><td>不通</td><td>不通</td><td>—</td><td>主機關機或控制網線斷</td><td>看主機電源燈 → 控制網線兩端燈號 → 重插 / 換線；當機就長按電源重開</td></tr>
+<tr><td>通</td><td>不通</td><td>不通</td><td>主機卡住（網路通、系統沒反應）</td><td>等 1 分鐘 → 系統狀態「重新開機」→ 不行就按主機電源</td></tr>
+<tr><td>通</td><td>通</td><td>不通</td><td>取像 / 檢測程式停了</td><td>系統會自動重啟，等 30 秒 → 卡片上按「重新啟動服務」→ 常發生就收診斷包</td></tr>
+</table></div>
+<div class="note">等不及修好：卡片最後一步「降級運轉」，見第 7 節。</div>
+
+<!-- ═════════ 7 ═════════ -->
+<h2 id="degrade">7. 降級運轉（先讓機台跑起來）</h2>
+<figure><img src="{{IMG:setup_d_degrade}}" alt="降級運轉頁"><figcaption>降級運轉：三種情況各一張卡；按「檢查」後列出每一項前置條件（✓ / ! / ✕），全部通過才能按「確認切換」。</figcaption></figure>
+<div class="grid2">
+<div class="card"><b>A 相機找不到 → 先停用</b><br>按「找出缺的相機」→ 確認切換。停用的台每片在「未檢 CCD」回報上位機，其他相機照常。修好後在同一頁按「CCDnn 恢復」。停用超過 3 台會提醒漏檢範圍變大。</div>
+<div class="card"><b>C Spark 找不到 → 改由一台算</b><br>會先顯示負載（例：55 台一台算約 163%、每片 40.6 s &gt; 節拍 30 s：<b>會變慢但不漏檢</b>）。需要：活著那台 Spark 有「第二個接收埠」、兩台 Grab 到它的網路通。切換時改送圖路由並重啟受影響的 Grab。</div>
+<div class="card"><b>B Grab 找不到 → 改用一台 Grab</b><br>活著的 Grab 另開「接替程式」取另一排；要先確認它看得到那一排的相機（交換機要接到它）。接替程式由工程師裝機時預先裝好，否則這個選項會顯示「不能切換」。</div>
+<div class="card"><b>規則</b><br>只在兩片之間切換；先檢查再切換；降級中「就緒」照常回 OK、卡片持續提醒；<b>恢復要人按</b>「恢復正常配置」（原設備回來不會自動切回，避免來回跳）；全部寫進紀錄。</div>
+</div>
+
+<!-- ═════════ 8 ═════════ -->
+<h2 id="status">8. 系統狀態頁</h2>
+<figure><img src="{{IMG:settings_status}}" alt="系統狀態頁"><figcaption>系統設定 › 系統狀態：每台主機的服務、版本、校時、磁碟。</figcaption></figure>
+<ul>
+<li><b>重新啟動 / 停止 / 啟動</b>：每個服務一列。停止期間這台不會取像或檢測，做完記得按「啟動」。</li>
+<li><b>看 log</b>：最近 300 行，給工程師看。</li>
+<li><b>收診斷包</b>：所有主機的 log、設定、行車紀錄打包到 Control，交給工程師。</li>
+<li><b>一鍵健檢</b>：相機 / 取像 / 交換機 / RDMA / GPU 全部檢查，出一份報告。</li>
+</ul>
+
+<!-- ═════════ 9 ═════════ -->
+<h2 id="monday">9. 實驗室驗證步驟：相機改接交換機 → IP 設定 → 指定 Grab 送哪台 Spark</h2>
+<div class="note"><b>開始前</b>（工程師）：四台主機的節點代理、Grab、IP 都更新到本版；Control 用本版免安裝包；<code>appsettings.json</code> 的 <code>Agents</code> 列出四台主機、<code>ExtraGrabNodes</code>/<code>ExtraIpNodes</code> 設好第二台；節點代理 <code>ALLOW</code> 要包含 Control 所在網段（含 192.168.17.0/24 若從那段連）。</div>
+<ol class="steps">
+  <li><b>停取像</b>：系統狀態 → 下排 Grab「停止」（相機要換線，先讓它放開相機）。</li>
+  <li><b>換線</b>：把原本直插 DownGrab 的相機改插交換機；交換機上聯接到 DownGrab 的相機網卡（100G 埠）。確認相機電源燈、交換機埠燈都亮。</li>
+  <li><b>⓪ 主機與網路</b>：重新讀取 → DownGrab 相機網卡要有 192.168.4.x / 192.168.5.x（看要接哪排的相機）、MTU 9000、沒有同網段衝突；必要時用「設定」改 IP（120 秒內確認）。</li>
+  <li><b>① 相機</b>：掃描相機 → 每台都出現在表格、「在哪裡看到」是 DownGrab 的相機網卡；新相機選它 → 綁 Camera 編號 → 套用（寫名稱 + IP 並讀回驗證）。55 格裡對應的格子變綠。</li>
+  <li><b>② 運算分配</b>：選分配方式（例：先全部給 spark-03 驗證，或平分）→ 每台 Spark 填送圖位址 → 「套用分配」→ 系統狀態把 Grab「重新啟動」讓路由生效。</li>
+  <li><b>⓪ 連線測試</b>：「全部連線測試」→ DownGrab → 指定 Spark 的 RDMA 位址要綠點。</li>
+  <li><b>試跑一片</b>：主控台按 LOAD_RECIPE → 用上位機或測試工具送 CF_GRAB_START → CF_GET_RESULT。確認：結果夾只有這一片的張數；異常中心沒有卡（有的話照卡片處理）。</li>
+  <li><b>故意製造異常（驗證處理流程）</b>：拔一台相機 → 預熱失敗卡 P02 寫明少哪台 → 降級頁「停用」它 → 再跑一片，這台出現在「未檢 CCD」；插回 → 「恢復」。</li>
+</ol>
+
+<!-- ═════════ 10 ═════════ -->
+<h2 id="numbers">10. 參數與數字</h2>
+<div class="tbl"><table>
+<tr><th>項目</th><th>值</th><th>說明</th></tr>
+<tr><td>平台速度</td><td>102 mm/s</td><td>每張 5000 列 × 8 µm = 40 mm → 0.392 s 一張（<b>由速度推算，非實測</b>；實際掃描窗若比 24.7 s 短，即時負載會更高，例：28 台 @11.6 ms 在 22 s 掃描窗 = 93%、20 s = 102%）</td></tr>
+<tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm ÷ 40 mm；掃描約 24.7 s；節拍 30 s</td></tr>
+<tr><td>L8B 相機</td><td>55 台</td><td>上排 37（raL8192，192.168.5.nn）＋ 下排 18（L803K 經 iPORT，192.168.4.nn）</td></tr>
+<tr><td>L8A 測試影像</td><td>上排 24 台、12 µm</td><td>下排無</td></tr>
+<tr><td>每張處理時間</td><td>8 µm 估 11.6 ms</td><td>實測 12 µm 平均 8.4 ms；慢台 13.7–17.6 ms</td></tr>
+</table></div>
+<div class="card"><b>兩種負載（兩個都要 &lt; 100%）</b>
+<ul>
+<li><b>掃描中即時負載</b>（裝機設定 ② 顯示的）：每 0.392 s 每台到一張，一台 Spark 每批處理 = Σ各台每張 ms。例：27 台 × 11.6 = 313 ms ÷ 392 ms = <b>80%</b>。&gt; 100% 代表掃描完要延遲出資料。</li>
+<li><b>每片總算力 ÷ 節拍</b>：例：27 台 × 63 張 × 11.6 ms = 19.7 s ÷ 30 s ≈ <b>66%</b>。</li>
+</ul>
+兩者固定比 1.215（= 30 s ÷ 掃描窗 24.7 s），不會給出相反的「有沒有超」，只是門檻不同。每張平均上限（即時）：27 台 14.5 ms、28 台 14.0 ms、37 台 10.6 ms、55 台 7.1 ms。
+<b>單台 Spark 算上排 37 台（L8B 8 µm）即時負載約 110%</b>：已超過，所以 27/28 分流是必要條件，不只是優化。
+即時負載比較嚴格；之後加外圍線路區檢查會再增加。</div>
+<div class="tbl"><table>
+<tr><th>設定（appsettings.json）</th><th>用途</th></tr>
+<tr><td><code>Nodes.GrabA</code> / <code>ExtraGrabNodes</code></td><td>上排 / 下排 Grab 的 8100 位址；CF 取像命令送全部 Grab</td></tr>
+<tr><td><code>ActiveIpNode</code> / <code>ExtraIpNodes</code></td><td>上排 / 下排 IP 的 8200 位址；配方全送、結果合併</td></tr>
+<tr><td><code>Agents</code></td><td>四台主機的節點代理（8300）：掃相機、網口、重啟服務、降級</td></tr>
+<tr><td><code>Grab.BypassCcds</code></td><td>停用 / 略過的相機（降級 A、自動調整「略過」會寫這裡）</td></tr>
+<tr><td><code>Grab.FramesPerPanel</code></td><td>每片每台張數（生產 = 63）</td></tr>
+<tr><td><code>config/machine_setup.json</code></td><td>裝機設定：Camera 1–55 綁定、運算分配、Spark 送圖位址 / 第二接收埠、Grab 接替程式</td></tr>
+</table></div>
+
+<!-- ═════════ 11 ═════════ -->
+<h2 id="changes">11. 版本與修改紀錄</h2>
+{{CHANGES}}
+<p class="sub">設計稿（Claude Design）：裝機三步驟、操作流程與異常排除。原始碼與說明：<code>control/CLAUDE.md</code> 不變式 15–17、<code>ip/CLAUDE.md</code> 30–31、<code>grab/CLAUDE.md</code> 14–16。</p>
+</main>
+</div>
+</body>
+</html>

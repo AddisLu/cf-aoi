@@ -1,5 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using CfAoiControl.Controllers;
@@ -28,7 +29,67 @@ public partial class MainWindowViewModel : ViewModelBase
     public SingleCcdSetupViewModel SingleCcdSetup { get; }   // 塊3：單 CCD 設定整合頁
     public CameraWorkbenchViewModel Workbench { get; }       // 相機工作台（操作員五步驟動線）
     public AutotuneViewModel Autotune { get; }
-    public SetupViewModel Setup { get; }                     // 裝機設定（① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整）               // 自動調整（線上換型號：存原圖 → 自動調參 → 檢查修正 → 套用）
+    public SetupViewModel Setup { get; }                     // 裝機設定（① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整）
+
+    // ===== 異常中心（主控台異常卡；設計稿 Claude Design「CF-AOI 操作流程與異常排除」①）=====
+    public ObservableCollection<IssueItem> ActiveIssues { get; } = new();
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasSelectedIssue))] private IssueItem? selectedIssue;
+    [ObservableProperty] private bool hasIssues;
+    [ObservableProperty] private string issueBanner = "";
+    public bool HasSelectedIssue => SelectedIssue is not null;
+    private ProductionMonitor? _monitor;
+
+    private void RefreshIssues()
+    {
+        var keep = SelectedIssue?.Key;
+        ActiveIssues.Clear();
+        foreach (var i in _svc.Issues.Active) ActiveIssues.Add(new IssueItem(i));
+        HasIssues = ActiveIssues.Count > 0;
+        var pending = ActiveIssues.Where(i => i.Code is "P03" or "P04" or "P05").Select(i => i.Title).ToList();
+        IssueBanner = !HasIssues ? "" : $"{ActiveIssues.Count} 項異常需要處理" +
+                      (pending.Count > 0 ? $" ・ 最近一片已回報上位機「待確認」：{string.Join("、", pending.Take(3))}" : "");
+        SelectedIssue = ActiveIssues.FirstOrDefault(i => i.Key == keep) ?? ActiveIssues.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private void RunIssueAction(IssueStepItem? st)
+    {
+        if (st is null || string.IsNullOrEmpty(st.Action)) return;
+        if (st.Action.StartsWith("nav:")) { CurrentScreen = st.Action[4..]; return; }
+        if (st.Action == "diag") { CurrentScreen = "settings"; SysSettings.Agents.CollectDiagCommand.Execute(null); return; }
+        if (st.Action.StartsWith("restart:")) { _ = RestartNodeServiceAsync(st.Action[8..]); return; }
+        if (st.Action.StartsWith("degrade:")) { CurrentScreen = "setup"; Setup.OpenDegrade(st.Action[8..]); }
+    }
+
+    /// <summary>異常卡「重新啟動服務」：經該主機的節點代理重啟（Grab：cfaoi-grab；IP：cfaoi-ip-production）。</summary>
+    private async Task RestartNodeServiceAsync(string node)
+    {
+        var agentName = _svc.NodeAgents.TryGetValue(node, out var an) ? an : "";
+        var nodeHost = _svc.Config.Nodes.TryGetValue(node, out var nc) ? nc.Host : "";
+        var a = _svc.Config.Agents.FirstOrDefault(x => x.Name == agentName) ?? _svc.Config.Agents.FirstOrDefault(x => x.Host == nodeHost);
+        bool grab = node == "GrabA" || _svc.Config.ExtraGrabNodes.Contains(node);
+        var unit = grab ? "cfaoi-grab" : "cfaoi-ip-production";
+        if (a is null) { _svc.Issues.Note($"P01:{node}", "找不到這台主機的節點代理（appsettings Agents），無法遠端重啟"); return; }
+        _svc.Issues.Note($"P01:{node}", $"人員按下重新啟動 {unit}…");
+        try { await new AgentClient(a.Host, a.Port).ServiceAsync(unit, "restart"); _svc.Issues.Note($"P01:{node}", $"已送出重新啟動 {unit}，等它連回來"); }
+        catch (Exception ex) { _svc.Issues.Note($"P01:{node}", $"重新啟動失敗：{ex.Message}"); }
+    }
+
+    /// <summary>左側選單「操作手冊」：用系統預設瀏覽器開程式目錄的 docs/CF-AOI_Manual.html（離線可看）。</summary>
+    [RelayCommand]
+    private void OpenManual()
+    {
+        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "docs", "CF-AOI_Manual.html");
+        if (!System.IO.File.Exists(path)) { _log.Warn($"找不到操作手冊：{path}"); return; }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true }); }
+        catch (Exception ex) { _log.Warn($"開啟操作手冊失敗：{ex.Message}（請直接用瀏覽器開 {path}）"); }
+    }
+
+    [RelayCommand]
+    private void CloseIssue()
+    {
+        if (SelectedIssue is { } i) _svc.Issues.Resolve(i.Key, "operator");
+    }               // 自動調整（線上換型號：存原圖 → 自動調參 → 檢查修正 → 套用）
     public SystemConfigModel Config => _svc.Config;
     public RecipeStore Store => _svc.RecipeStore;   // 配方共用來源（主視窗 Recipe 區預覽）
     public ShareSettingModel ShareSetting => _svc.Config.ShareSetting;   // 全域旗標（ShareSetting 面板）
@@ -52,6 +113,7 @@ public partial class MainWindowViewModel : ViewModelBase
     // ===== Status 群（每秒更新；對應 lblCurXxx）=====
     [ObservableProperty] private string curCommand = "CF_READY";
     [ObservableProperty] private string curCamStatus = "Idle";
+    [ObservableProperty] private bool camStatusOk;
     [ObservableProperty] private string curRecipe = "";
     [ObservableProperty] private string curPanelId = "";
     [ObservableProperty] private string curDetectMode = "OFF-LINE";
@@ -127,6 +189,8 @@ public partial class MainWindowViewModel : ViewModelBase
         Autotune = new AutotuneViewModel(svc);
         Setup = new SetupViewModel(svc);
         Setup.NavigateRequested += s => CurrentScreen = s;    // ③ → 自動調整頁
+        svc.Issues.Changed += () => Dispatcher.UIThread.Post(RefreshIssues);
+        RefreshIssues();
         // （2026-07-31 導覽收斂）舊「設定頁點槽 → 跳單 CCD 頁」master→detail 已移除：
         // 系統設定不再顯示相機陣列，槽位選擇/檢測全部走相機工作台（Step 4 內嵌 SingleCcdSetup）。
 
@@ -154,9 +218,17 @@ public partial class MainWindowViewModel : ViewModelBase
             IsIpConnected = _conn.IsIpConnected;
             IsGrabConnected = _conn.IsGrabConnected;
             IsUpstreamConnected = _conn.IsUpstreamConnected;
-            CurCamStatus = _conn.IsIpConnected ? "IP Connected" : "IP Disconnected";
+            CurCamStatus = _conn.IsIpConnected ? "Spark 連線中" : "Spark 斷線";
+            CamStatusOk = _conn.IsIpConnected;
         };
         timer.Start();
+        // 生產巡檢（斷線 / Spark 重啟自動重送配方 / 取像中斷線）→ 異常卡
+        _monitor = new ProductionMonitor(svc);
+        _conn.LinkChanged += _monitor.OnLinkChanged;          // 判離線 / 恢復當下就處理（不等輪詢）
+        _conn.HeartbeatMissed += _monitor.OnHeartbeatMissed;
+        var mon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        mon.Tick += async (_, _) => { try { await _monitor.TickAsync(); } catch (Exception ex) { _log.Warn($"巡檢失敗：{ex.Message}"); } };
+        mon.Start();
     }
 
     private static void Append(ObservableCollection<LogEntry> col, LogEntry e)

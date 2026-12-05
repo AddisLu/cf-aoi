@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <exception>
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -68,9 +69,18 @@ inline size_t                   script_pos = 0;
 inline std::map<std::string, int64_t> ints;
 inline std::map<std::string, int64_t> int_max;
 
+// 列舉/開機模擬（grab_flow 測試用；2026-12-05）：EnumerateDevices 回 devices；
+// CreateDevice(序號) 後 Open() 時，序號在 fail_open 內 → 擲例外（模擬被佔用/斷線的相機）。
+struct Dev { std::string sn, mac, uid; };
+inline std::vector<Dev>      devices;
+inline std::set<std::string> fail_open;
+inline std::string           last_create_sn;
+inline std::vector<std::string> opened;     // Open() 成功的序號（降級測試：驗「停用的台沒被開」）
+
 inline void reset() { throw_on_start = throw_on_retrieve = throw_on_stop
                     = deliver_frames = grabbing_ticks = 0;
-                      script.clear(); script_pos = 0; ints.clear(); int_max.clear(); }
+                      script.clear(); script_pos = 0; ints.clear(); int_max.clear();
+                      devices.clear(); fail_open.clear(); last_create_sn.clear(); opened.clear(); }
 } // namespace PylonStub
 
 namespace Pylon {
@@ -86,14 +96,17 @@ inline void PylonTerminate()  {}
 
 class CDeviceInfo {
 public:
-    void     SetSerialNumber(const char*) {}
+    CDeviceInfo() = default;
+    explicit CDeviceInfo(const PylonStub::Dev& d) : sn_(d.sn), mac_(d.mac), uid_(d.uid) {}   // stub only
+    void     SetSerialNumber(const char* s) { sn_ = s ? s : ""; }
     String_t GetModelName()    const { return String_t("stub-model"); }
-    String_t GetSerialNumber() const { return String_t("stub-sn"); }
+    String_t GetSerialNumber() const { return String_t(sn_.c_str()); }
     String_t GetDeviceClass()  const { return String_t("BaslerGigE"); }
-    String_t GetMacAddress()   const { return String_t("003053531941"); }
+    String_t GetMacAddress()   const { return String_t(mac_.c_str()); }
     String_t GetIpAddress()    const { return String_t("192.168.1.10"); }
     String_t GetIpConfigCurrent() const { return String_t("Persistent"); }
-    String_t GetUserDefinedName() const { return String_t("CCD00"); }
+    String_t GetUserDefinedName() const { return String_t(uid_.c_str()); }
+    std::string sn_ = "stub-sn", mac_ = "003053531941", uid_ = "CCD00";   // stub only
     bool IsUserDefinedNameAvailable() const { return true; }
     bool IsMacAddressAvailable()     const { return true; }
     bool IsIpAddressAvailable()      const { return true; }
@@ -108,9 +121,13 @@ class IPylonDevice {};
 class CTlFactory {
 public:
     static CTlFactory& GetInstance() { static CTlFactory f; return f; }
-    IPylonDevice* CreateFirstDevice() { return nullptr; }
-    IPylonDevice* CreateDevice(const CDeviceInfo&) { return nullptr; }
-    int EnumerateDevices(DeviceInfoList_t&) { return 0; }
+    IPylonDevice* CreateFirstDevice() { PylonStub::last_create_sn = "auto"; return nullptr; }
+    IPylonDevice* CreateDevice(const CDeviceInfo& d) { PylonStub::last_create_sn = d.sn_; return nullptr; }
+    int EnumerateDevices(DeviceInfoList_t& out) {
+        out.clear();
+        for (const auto& d : PylonStub::devices) out.emplace_back(d);
+        return (int)out.size();
+    }
 };
 
 class CGrabResultData {
@@ -151,7 +168,10 @@ public:
     int64_t MaxNumBuffer = 0;
 
     void Attach(IPylonDevice*) {}
-    void Open()  {}
+    void Open()  {
+        if (PylonStub::fail_open.count(PylonStub::last_create_sn)) throw GenericException();
+        PylonStub::opened.push_back(PylonStub::last_create_sn);
+    }
     void Close() {}
 
     GenApi::INodeMap& GetNodeMap() { return nm_; }

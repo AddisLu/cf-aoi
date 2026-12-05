@@ -59,6 +59,9 @@ public static class SelfTest
                 case "autotune-live": return await AutotuneLiveTest(rest);
                 case "multiip":   return await MultiIpTest();
                 case "setup":     return await SetupTest();
+                case "issues":    return await IssuesTest();
+                case "issues-live": return await IssuesLiveTest(rest);
+                case "hosts":     return await HostsTest();
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
@@ -955,6 +958,365 @@ public static class SelfTest
         lu.Stop(); ld2.Stop();
         try { System.IO.Directory.Delete(tmp, true); } catch { }
         Console.WriteLine(fail == 0 ? "✓ setup 全部通過" : $"✗ setup {fail} 項失敗");
+        return fail == 0 ? 0 : 1;
+    }
+
+    // ── 異常處理（2026-12-05）：不可假 PASS + 異常卡。假 IP / 假 Grab 走上位機 CF_ 回呼 ──
+    private static async Task<int> IssuesTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+
+        // 可切換行為的假節點（持久連線，一行一個 JSON）
+        (System.Net.Sockets.TcpListener l, int port) Fake(Func<string, JsonNode, JsonObject> handle)
+        {
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.Sockets.TcpClient cli;
+                    try { cli = await l.AcceptTcpClientAsync(); } catch { return; }
+                    _ = Task.Run(async () =>
+                    {
+                        using var c = cli;
+                        using var ns = c.GetStream();
+                        var rd = new System.IO.StreamReader(ns, System.Text.Encoding.UTF8);
+                        while (await rd.ReadLineAsync() is { } line && line.Length > 0)
+                        {
+                            var req = JsonNode.Parse(line)!;
+                            var resp = handle((string?)req["cmd"] ?? "", req["params"] ?? new JsonObject());
+                            resp["seq"] = (int?)req["seq"] ?? 0;
+                            await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp.ToJsonString() + "\n"));
+                        }
+                    });
+                }
+            });
+            return (l, ((System.Net.IPEndPoint)l.LocalEndpoint).Port);
+        }
+        bool armFail = true, ipDown = false;
+        var (li, pi) = Fake((cmd, p) => cmd switch
+        {
+            "LIST_DEFECT_FOLDERS" when ipDown => new JsonObject { ["status"] = "ERR", ["error"] = "disk gone" },
+            "LIST_DEFECT_FOLDERS" when p["panel_hash"] is null => new JsonObject { ["status"] = "OK", ["folders"] = new JsonArray(
+                new JsonObject { ["folder_name"] = "OLD_000000_DEFAULT", ["defect_count"] = 9 },
+                new JsonObject { ["folder_name"] = "CCD01_000001_DEFAULT", ["defect_count"] = 0 },
+                new JsonObject { ["folder_name"] = "CCD02_000002_DEFAULT", ["defect_count"] = 0 }) },
+            "LIST_DEFECT_FOLDERS" => new JsonObject { ["status"] = "OK", ["panel_filtered"] = true,
+                ["panel_known"] = (uint?)p["panel_hash"] == Controllers.IpClient.PanelHash("P1"),
+                ["folders"] = (uint?)p["panel_hash"] == Controllers.IpClient.PanelHash("P1") ? new JsonArray(
+                new JsonObject { ["folder_name"] = "CCD01_000001_DEFAULT", ["defect_count"] = 0 },
+                new JsonObject { ["folder_name"] = "CCD02_000002_DEFAULT", ["defect_count"] = 0 }) : new JsonArray() },
+            "GET_STATUS" => new JsonObject { ["status"] = "OK", ["data"] = JsonNode.Parse("""
+                {"started_at":1796462024,"recipe_loaded":true,"recipe":"DEFAULT","panel_id":"P1",
+                 "panel_report":{"1":{"panel":7,"total_slice":6,"received":6,"lost_frames":0},
+                                 "2":{"panel":7,"total_slice":6,"received":4,"lost_frames":0},
+                                 "3":{"panel":7,"total_slice":6,"received":6,"lost_frames":0},
+                                 "4":{"panel":7,"total_slice":6,"received":6,"lost_frames":0}},
+                 "cam_align":{"1":{"panel":7,"attempted":true,"ok":true,"score":0.86},
+                              "3":{"panel":7,"attempted":true,"ok":false,"score":0.41,"error":"score 0.41 < 0.60"},
+                              "4":{"panel":6,"attempted":true,"ok":true,"score":0.9}}}
+                """) },
+            _ => new JsonObject { ["status"] = "OK" },
+        });
+        var (lg, pg) = Fake((cmd, p) => cmd switch
+        {
+            "GRAB_ARM" when armFail => JsonNode.Parse("""
+                {"status":"ERR","error":"可用相機 1 台 < 要求 6 台",
+                 "detail":{"kind":"cam_count","requested":6,"available":1,"missing":["CCD02","CCD03"]}}
+                """)!.AsObject(),
+            "CHECK_HEALTH" => JsonNode.Parse("""
+                {"status":"OK","data":{"faulted_cams":[],"panel_report":{"panel_id":"P1","frames_per_panel":6,"done":true,
+                 "cams":[{"cam_id":1,"sent":6,"stitch_dropped":0,"faulted":false},
+                         {"cam_id":5,"sent":3,"stitch_dropped":0,"faulted":true,"error":"相機斷線（GrabFailed）"}]}}}
+                """)!.AsObject(),
+            _ => new JsonObject { ["status"] = "OK" },
+        });
+
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cfaoi_iss_" + Guid.NewGuid().ToString("N")[..8]);
+        System.IO.Directory.CreateDirectory(tmp);
+        var svc = AppServices.Build();
+        svc.Config.Grab.BypassCcds = new List<int> { 9 };
+        svc.Config.Paths.RecipeDir = System.IO.Path.Combine(tmp, "recipes");
+        await svc.Connection.Ip.ConnectAsync("127.0.0.1", pi);
+        await svc.Connection.Grab.ConnectAsync("127.0.0.1", pg);
+        var up = new Controllers.UpstreamServer(0);
+        Controllers.UpstreamWiring.Bind(up, svc);
+
+        Console.WriteLine("issues：CF_LOAD_RECIPE 時相機開不起來（P02）");
+        up.LastError = "";
+        bool lr = await up.OnLoadRecipe!("DEFAULT", "P1", "");
+        Check(!lr && up.LastError.Contains("只找到 1 台相機") && up.LastError.Contains("CCD02"), $"回失敗並寫明原因（{up.LastError}）");
+        Check(svc.Issues.Has("P02"), "開 P02 異常卡");
+        armFail = false;
+        lr = await up.OnLoadRecipe!("DEFAULT", "P1", "");
+        Check(lr && !svc.Issues.Has("P02") && svc.LastLoad?.Recipe == "DEFAULT", "相機恢復 → OK、P02 自動解除、記住最近配方");
+
+        Console.WriteLine("issues：CF_GET_RESULT 結果可信度（P03 / P04 / P05）");
+        var r = await up.OnGetResult!();
+        Check(r.Ok && r.FilePaths == "CCD01_000001_DEFAULT,CCD02_000002_DEFAULT", $"只回這一片的結果夾（不含舊片；{r.FilePaths}）");
+        Check(Controllers.IpClient.PanelHash("LIVE172045") == 0x62bd4bfaU, "片號雜湊與 Grab 相同（實機 LIVE172045 → 0x62bd4bfa）");
+        Check(r.NotInspected == "CCD02,CCD03,CCD04,CCD05,CCD09",
+              $"第 3 參數 = 略過 + 待確認（{r.NotInspected}）");
+        Check(svc.Issues.Has("P05:2") && svc.Issues.Active.First(i => i.Key == "P05:2").What.Contains("4 / 6"), "CCD02 缺張 → P05（只收到 4 / 6 張）");
+        Check(svc.Issues.Has("P04:3") && svc.Issues.Active.First(i => i.Key == "P04:3").What.Contains("0.41"), "CCD03 對位失敗 → P04（相似度 0.41）");
+        Check(svc.Issues.Has("P04:4"), "CCD04 這片沒做對位（上一片的結果）→ P04");
+        Check(svc.Issues.Has("P03:5"), "CCD05 取像中斷線 → P03");
+        Check(!svc.Issues.Has("P04:1") && !svc.Issues.Has("P05:1"), "CCD01 正常 → 沒有異常");
+        var wire = $"OK|{r.FilePaths}|{r.DefectCounts}|{r.NotInspected}";
+        Check(wire.Split('|').Length == 4, "回應欄位數不變（| 分隔）");
+
+        Console.WriteLine("issues：主 Spark 取不到結果（P08）不可回 0 缺陷");
+        ipDown = true;
+        var r2 = await up.OnGetResult!();
+        Check(!r2.Ok && r2.Error.Contains("沒有回應"), $"回 ERR（{r2.Error}）");
+        Check(svc.Issues.Has("P08"), "開 P08 異常卡");
+        ipDown = false;
+        var r3 = await up.OnGetResult!();
+        Check(r3.Ok && !svc.Issues.Has("P08"), "恢復 → P08 自動解除");
+
+        Console.WriteLine("issues：CF_READY 未就緒原因上主控台（P09）");
+        var (rok, rerr) = up.OnReady!();
+        Check(!rok && svc.Issues.Has("P09"), $"未就緒 → P09（{rerr}）");
+
+        Console.WriteLine("issues：異常中心");
+        var n = svc.Issues.Active.Count;
+        svc.Issues.Resolve("P09", "operator");
+        Check(svc.Issues.Active.Count == n - 1 && svc.Issues.History.Any(h => h.Key == "P09" && h.ResolvedBy == "operator"), "人員關閉 → 移到紀錄");
+        Check(Issues.P04(12, "x", 3).Impact.Contains("已連續 3 片"), "P04 卡片顯示連續片數");
+        Check(Controllers.UpstreamWiring.ArmReason(JsonNode.Parse("{\"status\":\"ERR\",\"error\":\"RDMA connect failed\",\"detail\":{\"kind\":\"rdma\",\"dest\":\"192.168.17.1:18515\"}}")) == "Grab 連不上 Spark（192.168.17.1:18515）",
+              "Grab RDMA 失敗翻成人話");
+
+        li.Stop(); lg.Stop();
+        try { System.IO.Directory.Delete(tmp, true); } catch { }
+        Console.WriteLine(fail == 0 ? "✓ issues 全部通過" : $"✗ issues {fail} 項失敗");
+        return fail == 0 ? 0 : 1;
+    }
+
+    // 實機驗證（2026-12-05）：真 Grab + 真 IP，經 UpstreamWiring 走 CF_LOAD_RECIPE → CF_GRAB_START → CF_GET_RESULT，印出異常卡。
+    //   --selftest issues-live <grab host:port> <ip host:port> <recipe 目錄> [每片張數]
+    private static async Task<int> IssuesLiveTest(string[] a)
+    {
+        if (a.Length < 3) { Console.WriteLine("用法: --selftest issues-live <grab host:port> <ip host:port> <recipe 目錄> [每片張數]"); return 2; }
+        (string, int) HP(string x) { var i = x.LastIndexOf(':'); return (x[..i], int.Parse(x[(i + 1)..])); }
+        var (gh, gp) = HP(a[0]); var (ih, ip) = HP(a[1]);
+        int fpp = a.Length > 3 ? int.Parse(a[3]) : 3;
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cfaoi_live_" + Guid.NewGuid().ToString("N")[..8]);
+        System.IO.Directory.CreateDirectory(tmp);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(tmp, "appsettings.json"), "{}");
+        var svc = AppServices.Build();
+        svc.Config.Paths.RecipeDir = a[2];
+        svc.Config.Grab.FramesPerPanel = fpp;
+        svc.Config.Grab.BypassCcds = new List<int>();
+        svc.RecipeStore.RefreshNames();
+        await svc.Connection.Grab.ConnectAsync(gh, gp);
+        await svc.Connection.Ip.ConnectAsync(ih, ip);
+        var up = new Controllers.UpstreamServer(0);
+        Controllers.UpstreamWiring.Bind(up, svc);
+        void Cards(string when)
+        {
+            Console.WriteLine($"  ── 異常卡（{when}）：{svc.Issues.Active.Count} 張");
+            foreach (var i in svc.Issues.Active)
+            {
+                Console.WriteLine($"    [{i.Code}] {i.Title}");
+                Console.WriteLine($"         發生什麼：{i.What}");
+                Console.WriteLine($"         這片會怎樣：{i.Impact}");
+                foreach (var (st, n) in i.Steps.Select((st, n) => (st, n + 1)))
+                    Console.WriteLine($"         {n}. {st.Text}{(st.ActionLabel.Length > 0 ? $"  [{st.ActionLabel}]" : "")}");
+            }
+        }
+        var panel = "LIVE" + DateTime.Now.ToString("HHmmss");
+        Console.WriteLine($"CF_LOAD_RECIPE DEFAULT {panel}");
+        up.LastError = "";
+        bool lr = await up.OnLoadRecipe!("DEFAULT", panel, "");
+        Console.WriteLine($"  → {(lr ? "OK" : "ERR: load recipe failed: " + up.LastError)}");
+        if (!lr) { Cards("載入配方後"); return 0; }
+        Console.WriteLine($"CF_GRAB_START（每片 {fpp} 張）");
+        up.LastError = "";
+        bool gs = await up.OnGrabStart!("40000");
+        Console.WriteLine($"  → {(gs ? "OK" : "ERR: grab failed: " + up.LastError)}");
+        if (!gs) { Cards("取像後"); return 0; }
+        for (int t = 0; t < 40; t++)
+        {
+            await Task.Delay(500);
+            var pr = (await svc.Connection.Grab.CheckHealthAsync())?["data"]?["panel_report"];
+            if ((bool?)pr?["done"] == true) { Console.WriteLine($"  Grab panel_report：{pr?.ToJsonString()}"); break; }
+        }
+        Console.WriteLine("CF_GET_RESULT");
+        var r = await up.OnGetResult!();
+        Console.WriteLine(r.Ok ? $"  → OK|{(r.FilePaths.Length > 80 ? r.FilePaths[..80] + "…" : r.FilePaths)}|{r.DefectCounts}|{r.NotInspected}"
+                               : $"  → ERR: result unavailable: {r.Error}");
+        var s = (await svc.Connection.Ip.GetStatusAsync())?["data"];
+        Console.WriteLine($"  IP panel_report：{s?["panel_report"]?.ToJsonString()}");
+        Cards("取結果後");
+        await svc.Connection.Grab.GrabStopAsync();
+        return 0;
+    }
+
+    // ── 主機與網路 / 離線即時處理 / 降級運轉（2026-12-05）──
+    private static async Task<int> HostsTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+        var calls = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        // 持久連線假節點（Grab / IP 用）與短連線假代理共用同一個伺服器寫法
+        (System.Net.Sockets.TcpListener l, int port) Fake(string tag, Func<string, JsonNode, JsonObject> handle)
+        {
+            var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            l.Start();
+            _ = Task.Run(async () =>
+            {
+                while (true)
+                {
+                    System.Net.Sockets.TcpClient cli;
+                    try { cli = await l.AcceptTcpClientAsync(); } catch { return; }
+                    _ = Task.Run(async () =>
+                    {
+                        using var c = cli;
+                        using var ns = c.GetStream();
+                        var rd = new System.IO.StreamReader(ns, System.Text.Encoding.UTF8);
+                        while (await rd.ReadLineAsync() is { } line && line.Length > 0)
+                        {
+                            var req = JsonNode.Parse(line)!;
+                            var cmd = (string?)req["cmd"] ?? "";
+                            var prm = req["params"] ?? new JsonObject();
+                            calls.Enqueue($"{tag}:{cmd}:{prm.ToJsonString()}");
+                            var resp = handle(cmd, prm);
+                            resp["seq"] = (int?)req["seq"] ?? 0;
+                            await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp.ToJsonString() + "\n"));
+                        }
+                    });
+                }
+            });
+            return (l, ((System.Net.IPEndPoint)l.LocalEndpoint).Port);
+        }
+        JsonNode J(string q) => JsonNode.Parse(q.Replace('\'', '"'))!;
+        JsonObject Ok(JsonNode? data = null) => new() { ["status"] = "OK", ["data"] = data ?? new JsonObject() };
+        // 上排 Grab：CCD01–03 綁在它，但只列舉到 01、03（02 缺）
+        var (lg, pg) = Fake("grabA", (cmd, p) => cmd switch
+        {
+            "LIST_CAMERAS" => new JsonObject { ["status"] = "OK", ["cameras"] = new JsonArray(
+                new JsonObject { ["cam_id"] = 1, ["bound"] = true, ["ccd_id"] = "CCD01" },
+                new JsonObject { ["cam_id"] = 3, ["bound"] = true, ["ccd_id"] = "CCD03" }) },
+            _ => new JsonObject { ["status"] = "OK" },
+        });
+        var (lgb, pgb) = Fake("grabB", (cmd, p) => new JsonObject { ["status"] = "OK", ["cameras"] = new JsonArray() });
+        var (li, pi) = Fake("ipA", (cmd, p) => new JsonObject { ["status"] = "OK" });
+        var agentJson = new Dictionary<string, Func<string, JsonNode, JsonObject>>
+        {
+            ["UpGrab"] = (cmd, p) => cmd switch
+            {
+                "STATUS" => Ok(J("{'hostname':'UpGrab','services':[{'unit':'cfaoi-grab','label':'Grab 取像','active':'active'}],'timesync':{'synced':true},'disk':{'used_pct':40}}")),
+                "RESOURCE" => Ok(new JsonObject { ["cpu_pct"] = 12.0, ["mem_used_pct"] = 30.0 }),
+                "NETINFO" => Ok(J("{'interfaces':[{'name':'enp3s0','ipv4':['192.168.10.21/24'],'mtu':1500,'speed_mbps':2500,'operstate':'up'}, {'name':'enp1s0f0np0','ipv4':['192.168.3.2/24'],'mtu':1500,'speed_mbps':100000,'operstate':'up'}],'conflicts':[]}")),
+                "NETTEST" => Ok(J("{'results':[{'host':'x','ok':true,'avg_ms':0.4}]}")),
+                _ => Ok(new JsonObject { ["cams"] = 3 }),
+            },
+            ["DownGrab"] = (cmd, p) => cmd == "NETTEST" ? Ok(J("{'results':[{'host':'x','ok':true,'avg_ms':0.5}]}")) : Ok(new JsonObject { ["cams"] = 1 }),
+            ["SparkA"] = (cmd, p) => cmd == "RESOURCE" ? Ok(new JsonObject { ["mem_used_pct"] = 40.0, ["cpu_pct"] = 20.0 }) : Ok(),
+            ["SparkB"] = (cmd, p) => Ok(),
+        };
+        var agentPorts = new Dictionary<string, int>();
+        var listeners = new List<System.Net.Sockets.TcpListener> { lg, lgb, li };
+        foreach (var (name, h) in agentJson) { var (l, port) = Fake(name, h); agentPorts[name] = port; listeners.Add(l); }
+
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "cfaoi_hosts_" + Guid.NewGuid().ToString("N")[..8]);
+        System.IO.Directory.CreateDirectory(tmp);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(tmp, "appsettings.json"), "{}");
+        var svc = AppServices.Build();
+        svc.Config.ActiveIpNode = "IpSpark";
+        svc.Config.Nodes["IpSpark"] = new NodeConfig { Host = "127.0.0.1", Port = pi };
+        svc.Config.Nodes["IpSpark2"] = new NodeConfig { Host = "127.0.0.2", Port = 1 };
+        svc.Config.Nodes["GrabA"] = new NodeConfig { Host = "127.0.0.1", Port = pg };
+        svc.Config.Nodes["GrabB"] = new NodeConfig { Host = "127.0.0.1", Port = pgb };
+        svc.Config.ExtraIpNodes.Clear(); svc.Config.ExtraIpNodes.Add("IpSpark2");
+        svc.Config.ExtraGrabNodes.Clear(); svc.Config.ExtraGrabNodes.Add("GrabB");
+        svc.Config.Agents.Clear();
+        svc.Config.Agents.Add(new AgentConfig { Name = "UpGrab", Role = "grab", Host = "127.0.0.1", Port = agentPorts["UpGrab"] });
+        svc.Config.Agents.Add(new AgentConfig { Name = "DownGrab", Role = "grab", Host = "127.0.0.3", Port = agentPorts["DownGrab"] });
+        svc.Config.Agents.Add(new AgentConfig { Name = "SparkA", Role = "ip", Host = "127.0.0.1", Port = agentPorts["SparkA"] });
+        svc.Config.Agents.Add(new AgentConfig { Name = "SparkB", Role = "ip", Host = "127.0.0.2", Port = agentPorts["SparkB"] });
+        svc.Config.Grab.BypassCcds = new List<int>();
+        svc.Connection.ConfigureForTest(TimeSpan.FromMilliseconds(400), TimeSpan.FromMilliseconds(400), 2, 150);
+        svc.Connection.Start(svc.Config);
+        var vm = new ViewModels.SetupViewModel(svc, new[] { ("UpGrab", new Controllers.AgentClient("127.0.0.1", agentPorts["UpGrab"])),
+                                                             ("DownGrab", new Controllers.AgentClient("127.0.0.1", agentPorts["DownGrab"])) },
+                                               System.IO.Path.Combine(tmp, "config", "setup.json"))
+        { ConfigBasePath = tmp };
+        vm.AgentOverride = n => agentPorts.TryGetValue(n, out var port) ? new Controllers.AgentClient("127.0.0.1", port) : null;
+        vm.Model.Sparks[1].AltRdmaDest = "";
+        vm.Model.Sparks[0].AltRdmaDest = "127.0.0.1:18516";
+        vm.Model.Slot(1)!.Mac = "aa"; vm.Model.Slot(2)!.Mac = "bb"; vm.Model.Slot(3)!.Mac = "cc";
+        foreach (var c in new[] { 1, 2, 3 }) vm.Model.Slot(c)!.Grab = "UpGrab";
+        vm.PublishNodeMaps();
+        Check(svc.NodeLabels["GrabB"] == "下排 Grab" && svc.NodeLabels["IpSpark2"].StartsWith("下排 IP") && svc.NodeAgents["IpSpark"] == "SparkA",
+              $"節點名 → 人話 / 代理（{svc.NodeLabels["IpSpark2"]}）");
+        await Task.Delay(1200);
+        Check(svc.Connection.IsNodeConnected("GrabA") && svc.Connection.IsNodeConnected("GrabB") && svc.Connection.AllGrabs().Count() == 2,
+              "兩台 Grab 都連上（GrabA + ExtraGrabNodes）");
+
+        Console.WriteLine("hosts：⓪ 主機卡片");
+        var card = new ViewModels.HostCardItem(vm, "上排 Grab", "UpGrab", "GrabA", Avalonia.Media.Brushes.Blue);
+        await card.LoadAsync(new Controllers.AgentClient("127.0.0.1", agentPorts["UpGrab"]));
+        Check(card.Online && card.Nics.Count == 2 && card.ResourceText.Contains("CPU 12%"), $"網口 {card.Nics.Count}、{card.ResourceText}");
+        Check(card.Nics[1].Use.StartsWith("RDMA") && card.Nics[1].Check.Contains("MTU 應為 9000") && card.Nics[0].Check == "✓",
+              $"RDMA 網口 MTU 1500 → 提醒（{card.Nics[1].Check}）");
+
+        Console.WriteLine("hosts：離線即時處理（P01）");
+        var mon = new Controllers.ProductionMonitor(svc);
+        mon.OnHeartbeatMissed("IpSpark2", 1);
+        mon.OnLinkChanged("IpSpark2", false);
+        await Task.Delay(4000);
+        var p01 = svc.Issues.Active.FirstOrDefault(i => i.Key == "P01:IpSpark2");
+        Check(p01 is not null && p01.Title.StartsWith("下排 IP"), $"開 P01 卡（{p01?.Title}）");
+        Check(p01 is not null && p01.Timeline.Any(t => t.Contains("第 1 次")) && p01.Timeline.Any(t => t.Contains("判離線")), "即時紀錄：第 1 次沒回應 → 判離線");
+        Check(p01 is not null && p01.What.Contains("①") && p01.Steps.Any(s => s.Action.StartsWith("degrade:spark:")), $"自動三項檢查 + 降級選項（{p01?.What}）");
+        svc.Issues.Resolve("P01:IpSpark2");
+        var mon2 = new Controllers.ProductionMonitor(svc, TimeSpan.Zero);
+        await mon2.TickAsync();
+        Check(svc.Issues.Active.FirstOrDefault(i => i.Key == "P01:IpSpark2")?.Timeline.Any(t => t.Contains("啟動")) == true,
+              "Control 啟動時就連不上的節點 → 寬限期後也開離線卡");
+        var up = new Controllers.UpstreamServer(0);
+        Controllers.UpstreamWiring.Bind(up, svc);
+        svc.PendingReload["IpSpark"] = DateTime.Now;
+        var (rok, rerr) = up.OnReady!();
+        Check(!rok && rerr.Contains("剛恢復連線"), $"恢復後配方還沒重送 → 未就緒（{rerr}）");
+        svc.PendingReload.Clear();
+
+        Console.WriteLine("hosts：降級 A 停用相機");
+        var planA = await vm.Degrade.PlanDisableCamsAsync();
+        Check(planA.Cams.SequenceEqual(new[] { 2 }), $"找出缺的相機：{string.Join(",", planA.Cams)}");
+        svc.LastLoad = ("DEFAULT", "P1");
+        var (okA, msgA) = await vm.Degrade.DisableCamsAsync(planA.Cams);
+        Check(okA && svc.Config.Grab.BypassCcds.SequenceEqual(new[] { 2 }), $"停用 CCD02（{msgA}）");
+        Check(calls.Any(c => c.StartsWith("grabA:GRAB_ARM:") && c.Contains("\"disabled\":[2]")), "重新預熱帶 disabled=[2]");
+        var appj = JsonNode.Parse(System.IO.File.ReadAllText(System.IO.Path.Combine(tmp, "appsettings.json")))!;
+        Check(appj["Grab"]?["BypassCcds"]?.AsArray().Count == 1, "停用清單寫回 appsettings");
+        await vm.Degrade.EnableCamAsync(2);
+        Check(svc.Config.Grab.BypassCcds.Count == 0, "恢復 CCD02");
+
+        Console.WriteLine("hosts：降級 C 單 Spark");
+        var planC = await vm.Degrade.PlanSingleSparkAsync("IpSpark2");
+        Check(planC.AliveNode == "IpSpark" && planC.Checks.Any(c => c.Name.Contains("第二個接收埠") && c.Ok), "活著的 Spark 有第二個接收埠");
+        Check(planC.LoadText.Contains("55 台") && planC.LoadText.Contains("%"), $"負載預估（{planC.LoadText}）");
+        Check(planC.CanExecute, $"檢查全部通過（{string.Join("；", planC.Checks.Select(c => $"{c.Name}:{c.Ok}"))}）");
+        var (okC, msgC) = await vm.Degrade.ExecuteSingleSparkAsync(planC);
+        Check(okC && svc.Connection.Suspended.ContainsKey("IpSpark2") && svc.Connection.AllIps().All(x => x.Name != "IpSpark2"), $"切換：暫停 IpSpark2（{msgC}）");
+        Check(calls.Any(c => c.StartsWith("DownGrab:ROUTES:") && c.Contains("127.0.0.1:18516")) && calls.Any(c => c.StartsWith("DownGrab:SERVICE:") && c.Contains("restart")),
+              "下排 Grab 路由改到第二個接收埠並重啟");
+        var (_, rerr2) = up.OnReady!();
+        Check(!rerr2.Contains("IpSpark2"), $"暫停的節點不擋就緒（{rerr2}）");
+        var (okR, msgR) = await vm.Degrade.RestoreAsync();
+        Check(okR && !svc.Connection.Suspended.ContainsKey("IpSpark2") && !vm.Degrade.Active, $"恢復正常配置（{msgR}）");
+
+        Console.WriteLine("hosts：降級 B 單 Grab（沒設接替程式 → 擋下）");
+        var planB = await vm.Degrade.PlanSingleGrabAsync("GrabB");
+        Check(!planB.CanExecute && planB.Checks.Any(c => c.Name == "接替用的取像程式" && !c.Ok), "沒設定接替程式 → 不能切換");
+
+        foreach (var l in listeners) l.Stop();
+        try { System.IO.Directory.Delete(tmp, true); } catch { }
+        Console.WriteLine(fail == 0 ? "✓ hosts 全部通過" : $"✗ hosts {fail} 項失敗");
         return fail == 0 ? 0 : 1;
     }
 

@@ -4,14 +4,21 @@
 //
 // 支援命令（共 11 個；dispatch 鏈見 control_server.cpp handle_client，未知 cmd → ERR unknown command）：
 //   CHECK_HEALTH      → OK + data={grabbing,armed,cams,running,frames_per_panel,grabbed,dropped,
-//                       sent_frames,sent_bytes}（皆為全陣列總和，無 per-cam 明細）
+//                       sent_frames,sent_bytes,faulted,faulted_cams,[rdma_dests],panel_report}
+//                       panel_report = 目前/最後一片的每台送出明細（grab_flow.h PanelReport）
 //   LOAD_RECIPE       params{recipe, panel_id}  → load_recipe callback（更新 panel_hash，不取像）
-//   GRAB_ARM          → grab_arm callback（預熱：開相機陣列+套參數+RDMA connect，冪等）
+//   GRAB_ARM          params{disabled?:[cam_id..], cam_count?:N|"ALL"} → grab_arm callback
+//                     （預熱：開相機陣列+套參數+RDMA connect，冪等）。disabled/cam_count = 降級運轉
+//                     （不變式 15）；有帶時 OK 回應附 disabled_cams/required_cams/opened_cams
+//                     ERR 時除 error 字串外附 detail{kind,requested,available,missing,failed,dest}
+//                     （GRAB_START 的隱含 ARM / 台數不足同樣附；kind 見 grab_flow.h）
 //                     軟體觸發架構：重活提前到 ARM，GRAB_START 只剩 ms 級 start
-//   GRAB_START        params{timeout_ms?, frames_per_panel?} → grab_start callback
+//   GRAB_START        params{timeout_ms?, frames_per_panel?, disabled?, cam_count?} → grab_start callback
+//                     （disabled/cam_count 用於隱含 ARM；與已 ARM 的設定不同 → 重 ARM）
 //                     frames_per_panel：每台收滿 N 張自動停（0/缺省 = 連續，legacy）
 //                     未 ARM 時自動先 ARM（相容 nc 手動測試，但觸發延遲=冷啟秒級）
-//   GRAB_STOP                                    → grab_stop callback
+//   GRAB_STOP                                    → grab_stop callback（有限等待；逾時回 ERR，
+//                     停止在背景繼續，期間其他命令回 busy、CHECK_HEALTH 回快照 + busy）
 //   SET_CAM_PARAMS    params{cam_id,exposure_us,gain_raw} → set_cam callback（回 actual read-back）
 //   GET_CAM_PARAMS    params{cam_id}             → get_cam callback（未開 → 回 cam_config 條目）
 //   LIST_CAMERAS      （唯讀列舉，不開相機）→ {"status":"OK","cameras":[{cam_id,ccd_id,bound,mac,
@@ -32,11 +39,19 @@
 class ControlServer {
 public:
     // frames_per_panel：每台收滿 N 張自動停（0 = 連續取像，legacy 行為）
-    using GrabStartFn  = std::function<bool(int timeout_ms, int frames_per_panel,
-                                            std::string& err)>;
+    // detail：失敗時的結構化明細（JSON 物件字串；空 = 不附）→ ERR 回應的 "detail" 欄位。
+    //   形狀見 grab_flow.h make_detail：{kind,requested,available,missing,failed,dest}（2026-12-05）
+    // params：命令的 params 物件（JSON 字串；缺 = ""）。extra：成功時要併進回應的欄位（JSON 物件字串；
+    //   空 = 不附 → 回應與舊版逐字相同）。
+    using GrabStartFn  = std::function<bool(int timeout_ms, int frames_per_panel, const std::string& params,
+                                            std::string& err, std::string& detail, std::string& extra)>;
     // GRAB_ARM：預熱（開相機陣列+套曝光增益+RDMA connect），冪等可重呼
-    using GrabArmFn    = std::function<bool(std::string& err)>;
-    using GrabStopFn   = std::function<void()>;
+    using GrabArmFn    = std::function<bool(const std::string& params,
+                                            std::string& err, std::string& detail, std::string& extra)>;
+    // GRAB_STOP：true = 已停好（回 OK，同舊版）；false = 停止逾時（err 說明卡在哪，回 ERR）
+    using GrabStopFn   = std::function<bool(std::string& err)>;
+    // 忙碌檢查（背景停止進行中）：回非空字串 = 拒絕命令的原因。CHECK_HEALTH / GRAB_STOP 不經此檢查。
+    using BusyFn       = std::function<std::string()>;
     using LoadRecipeFn = std::function<void(const std::string& recipe,
                                             const std::string& panel_id)>;
     using StatusFn     = std::function<std::string()>;  // 回傳 JSON 物件字串
@@ -79,6 +94,7 @@ public:
     void set_tune_mean_handler(TuneMeanFn fn) { tune_mean_fn_ = std::move(fn); }
     void set_get_nodes_handler(GetNodesFn fn) { get_nodes_fn_ = std::move(fn); }
     void set_cam_map_handler(SetCamMapFn fn) { set_map_fn_ = std::move(fn); }
+    void set_busy_check(BusyFn fn)         { busy_fn_    = std::move(fn); }
 
     bool start();   // 建立 listener，開接受 thread
     void stop();    // 關閉 listener，join thread
@@ -112,4 +128,5 @@ private:
     TuneMeanFn   tune_mean_fn_;
     GetNodesFn   get_nodes_fn_;
     SetCamMapFn  set_map_fn_;
+    BusyFn       busy_fn_;
 };

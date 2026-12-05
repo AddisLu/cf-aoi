@@ -151,8 +151,25 @@ void ControlServer::handle_client(int fd) {
             int  seq = req.value("seq", 0);
             std::string cmd = req.value("cmd", "");
             resp["seq"] = seq;
+            // params 原樣交給 handler（降級參數等）；缺 = ""
+            const std::string params = req.contains("params") ? req["params"].dump() : std::string();
+            // 成功時把 handler 給的附加欄位併進回應（空 = 不附，回應與舊版逐字相同）
+            auto merge_extra = [&](const std::string& extra) {
+                if (extra.empty()) return;
+                try { for (auto& kv : json::parse(extra).items()) resp[kv.key()] = kv.value(); } catch (...) {}
+            };
+            // 背景停止進行中（GRAB_STOP 逾時後）：除 CHECK_HEALTH / GRAB_STOP 外一律回 busy，
+            // 不讓命令去搶被停止流程持有的 state_mtx（否則 8100 又被卡死）。平常 busy_fn_ 回 "" → 不影響。
+            const std::string busy = (busy_fn_ && cmd != "CHECK_HEALTH" && cmd != "GRAB_STOP") ? busy_fn_() : "";
 
-            if (cmd == "CHECK_HEALTH") {
+            if (!busy.empty()) {
+                resp["status"] = "ERR";
+                resp["error"]  = busy;
+                resp["detail"] = {{"kind", "busy"}, {"requested", 0}, {"available", -1},
+                                  {"missing", json::array()}, {"failed", json::array()}, {"dest", ""}};
+                printf("[ctrl] %s → ERR（busy：%s）\n", cmd.c_str(), busy.c_str());
+
+            } else if (cmd == "CHECK_HEALTH") {
                 resp["status"] = "OK";
                 if (status_fn_) {
                     // status_fn_ 回傳 JSON 物件字串，嵌入 data 欄位
@@ -175,10 +192,14 @@ void ControlServer::handle_client(int fd) {
                     resp["status"] = "ERR";
                     resp["error"]  = "no handler";
                 } else {
-                    std::string err;
-                    bool ok = arm_fn_(err);
+                    std::string err, detail, extra;
+                    bool ok = arm_fn_(params, err, detail, extra);
                     resp["status"] = ok ? "OK" : "ERR";
+                    if (ok) merge_extra(extra);
                     if (!ok) resp["error"] = err;
+                    if (!ok && !detail.empty()) {
+                        try { resp["detail"] = json::parse(detail); } catch (...) {}
+                    }
                 }
                 printf("[ctrl] GRAB_ARM → %s\n", resp["status"].get<std::string>().c_str());
 
@@ -198,10 +219,14 @@ void ControlServer::handle_client(int fd) {
                     resp["status"] = "ERR";
                     resp["error"]  = "no handler";
                 } else {
-                    std::string err;
-                    bool ok = start_fn_(timeout_ms, frames_per_panel, err);
+                    std::string err, detail, extra;
+                    bool ok = start_fn_(timeout_ms, frames_per_panel, params, err, detail, extra);
                     resp["status"] = ok ? "OK" : "ERR";
+                    if (ok) merge_extra(extra);
                     if (!ok) resp["error"] = err;
+                    if (!ok && !detail.empty()) {
+                        try { resp["detail"] = json::parse(detail); } catch (...) {}
+                    }
                 }
                 printf("[ctrl] GRAB_START timeout_ms=%d frames_per_panel=%d → %s\n",
                        timeout_ms, frames_per_panel,
@@ -209,9 +234,11 @@ void ControlServer::handle_client(int fd) {
 
             } else if (cmd == "GRAB_STOP") {
                 // ⚠️ 已知限制（B18）：無 handler 時仍回 OK（同 LOAD_RECIPE 註記）。
-                if (stop_fn_) stop_fn_();
-                resp["status"] = "OK";
-                printf("[ctrl] GRAB_STOP\n");
+                std::string err;
+                const bool ok = stop_fn_ ? stop_fn_(err) : true;
+                resp["status"] = ok ? "OK" : "ERR";
+                if (!ok) resp["error"] = err;
+                printf("%s\n", ok ? "[ctrl] GRAB_STOP" : "[ctrl] GRAB_STOP → ERR（逾時，停止在背景繼續）");
 
             } else if (cmd == "SET_CAM_PARAMS") {
                 auto& prms   = req["params"];

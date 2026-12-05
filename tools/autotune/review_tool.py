@@ -75,6 +75,7 @@ def marks(a):
                                               'subpix_err', 'passed', 'kind', 'tag', 'why', 'flags')}
                        | {'golden_png_base64': base64.b64encode(png.tobytes()).decode() if ok else ''})
         res = {'ccd': r.get('ccd'), 'search': m.get('search'), 'warnings': m.get('warnings', []),
+               'advice': m.get('advice', []), 'options': m.get('options', []),
                'elapsed_s': m.get('elapsed_s'), 'candidates': out}
         json.dump(res, open(a.out + '.tmp', 'w', encoding='utf-8'), ensure_ascii=False)
         os.replace(a.out + '.tmp', a.out)

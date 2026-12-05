@@ -176,6 +176,14 @@ public partial class CameraWorkbenchViewModel : ViewModelBase
     [RelayCommand] private void AskUnbind()    => ShowUnbindConfirm = true;
     [RelayCommand] private void CancelUnbind() => ShowUnbindConfirm = false;
 
+    // 「去檢查接線」：原本綁到 CancelUnbind（按了沒反應；盤點 2026-12-05）→ 改成顯示檢查步驟
+    [ObservableProperty] private string wiringHelp = "";
+    [RelayCommand]
+    private void CheckWiring() => WiringHelp =
+        "請依序檢查：① 這個槽位的網路線是不是接到預期那台相機（看相機背面貼的序號）" +
+        "② 交換機 / Grab 網卡的 port 有沒有插錯 ③ 查完按左上「重新列舉」。" +
+        "確定是換了新相機 → 按「確認換機：改綁這台」。";
+
     [RelayCommand]
     private async Task ConfirmUnbind()
     {

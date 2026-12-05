@@ -30,12 +30,68 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     /// <summary>所有 IP（主 + 額外），送配方 / 取結果用。</summary>
     public System.Collections.Generic.IEnumerable<(string Name, IpClient Client)> AllIps()
     {
-        yield return (_cfg.ActiveIpNode, Ip);
-        foreach (var e in ExtraIps) yield return (e.Name, e.Client);
+        if (!Suspended.ContainsKey(_cfg.ActiveIpNode)) yield return (_cfg.ActiveIpNode, Ip);
+        foreach (var e in ExtraIps) if (!Suspended.ContainsKey(e.Name)) yield return (e.Name, e.Client);
     }
     /// <summary>主 IP 與所有額外 IP 都連上。</summary>
-    public bool AllIpsConnected => IsIpConnected && ExtraIps.TrueForAll(e => e.Connected);
+    public bool AllIpsConnected => (IsIpConnected || Suspended.ContainsKey(_cfg.ActiveIpNode)) &&
+                                   ExtraIps.TrueForAll(e => e.Connected || Suspended.ContainsKey(e.Name));
     public GrabClient Grab { get; } = new();
+
+    /// <summary>額外 Grab 節點（appsettings ExtraGrabNodes；上下排各一台 Grab）。</summary>
+    public sealed class GrabNodeLink
+    {
+        public string Name { get; init; } = "";
+        public GrabClient Client { get; } = new();
+        public bool Connected { get; set; }
+    }
+    public System.Collections.Generic.List<GrabNodeLink> ExtraGrabs { get; } = new();
+
+    /// <summary>降級運轉中暫停使用的節點（不送命令、不算就緒；心跳照跑以便偵測恢復）。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, bool> Suspended { get; } = new();
+
+    /// <summary>所有 Grab（主 GrabA + 額外；略過暫停的），CF 取像命令用。</summary>
+    public System.Collections.Generic.IEnumerable<(string Name, GrabClient Client)> AllGrabs()
+    {
+        if (!Suspended.ContainsKey("GrabA")) yield return ("GrabA", Grab);
+        foreach (var e in ExtraGrabs) if (!Suspended.ContainsKey(e.Name)) yield return (e.Name, e.Client);
+    }
+
+    /// <summary>執行中加一個 Grab 節點（降級：改用一台 Grab 時，接上它另開的取像程式）。已存在 → 只取消暫停。</summary>
+    public void AddGrabNode(string name)
+    {
+        Suspended.TryRemove(name, out _);
+        if (name == "GrabA" || ExtraGrabs.Exists(e => e.Name == name) || _cts is null) return;
+        var link = new GrabNodeLink { Name = name };
+        ExtraGrabs.Add(link);
+        var ct = _cts.Token;
+        _ = Task.Run(() => HeartbeatLoop($"Grab({name})", link.Client,
+            () => _cfg.Nodes.TryGetValue(name, out var n) ? n : null, v => link.Connected = v, ct, name));
+    }
+
+    /// <summary>執行中加一個 IP 節點（恢復雙 Spark 時用）。已存在 → 只取消暫停。</summary>
+    public void AddIpNode(string name)
+    {
+        Suspended.TryRemove(name, out _);
+        if (name == _cfg.ActiveIpNode || ExtraIps.Exists(e => e.Name == name) || _cts is null) return;
+        var link = new IpNodeLink { Name = name };
+        ExtraIps.Add(link);
+        var ct = _cts.Token;
+        _ = Task.Run(() => HeartbeatLoop($"IP({name})", link.Client,
+            () => _cfg.Nodes.TryGetValue(name, out var n) ? n : null, v => link.Connected = v, ct, name));
+    }
+    public bool AllGrabsConnected => IsGrabConnected && ExtraGrabs.TrueForAll(e => e.Connected);
+
+    /// <summary>節點是否連著（名稱 = Nodes 鍵；主 IP 用 ActiveIpNode、主 Grab 用 "GrabA"）。</summary>
+    public bool IsNodeConnected(string name) =>
+        name == _cfg.ActiveIpNode ? IsIpConnected :
+        name == "GrabA" ? IsGrabConnected :
+        ExtraIps.Find(e => e.Name == name)?.Connected ?? ExtraGrabs.Find(e => e.Name == name)?.Connected ?? false;
+
+    /// <summary>即時事件（心跳執行緒觸發）：(節點名, 連上?)——只在狀態翻轉時。異常中心靠它在判定當下就通知，不等輪詢。</summary>
+    public event Action<string, bool>? LinkChanged;
+    /// <summary>單次心跳沒回應（還不判離線）：(節點名, 連續第幾次)。給即時紀錄用。</summary>
+    public event Action<string, int>? HeartbeatMissed;
 
     [ObservableProperty] private bool isIpConnected;
     [ObservableProperty] private bool isGrabConnected;
@@ -54,18 +110,26 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         // IP（必接）
-        _ = Task.Run(() => HeartbeatLoop("IP", Ip, () => _cfg.ActiveIp, v => IsIpConnected = v, ct));
+        _ = Task.Run(() => HeartbeatLoop("IP", Ip, () => _cfg.ActiveIp, v => IsIpConnected = v, ct, cfg.ActiveIpNode));
         foreach (var name in cfg.ExtraIpNodes)
         {
             if (string.IsNullOrWhiteSpace(name) || name == cfg.ActiveIpNode || ExtraIps.Exists(e => e.Name == name)) continue;
             var link = new IpNodeLink { Name = name };
             ExtraIps.Add(link);
             _ = Task.Run(() => HeartbeatLoop($"IP({name})", link.Client,
-                () => _cfg.Nodes.TryGetValue(name, out var n) ? n : null, v => link.Connected = v, ct));
+                () => _cfg.Nodes.TryGetValue(name, out var n) ? n : null, v => link.Connected = v, ct, name));
         }
         // Grab（Step 1 可能無 → 靜默重試；架構一致）
         _ = Task.Run(() => HeartbeatLoop("Grab", Grab,
-            () => _cfg.Nodes.TryGetValue("GrabA", out var g) ? g : null, v => IsGrabConnected = v, ct));
+            () => _cfg.Nodes.TryGetValue("GrabA", out var g) ? g : null, v => IsGrabConnected = v, ct, "GrabA"));
+        foreach (var name in cfg.ExtraGrabNodes)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name == "GrabA" || ExtraGrabs.Exists(e => e.Name == name)) continue;
+            var link = new GrabNodeLink { Name = name };
+            ExtraGrabs.Add(link);
+            _ = Task.Run(() => HeartbeatLoop($"Grab({name})", link.Client,
+                () => _cfg.Nodes.TryGetValue(name, out var n) ? n : null, v => link.Connected = v, ct, name));
+        }
     }
 
     // 心跳容忍度（2026-07-30 依實測調整）。取捨：
@@ -86,7 +150,8 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     }
 
     private async Task HeartbeatLoop(string name, IHeartbeatClient client,
-                                     Func<NodeConfig?> nodeOf, Action<bool> setStatus, CancellationToken ct)
+                                     Func<NodeConfig?> nodeOf, Action<bool> setStatus, CancellationToken ct,
+                                     string nodeKey = "")
     {
         bool prev = false, everUp = false;
         int consecutiveFails = 0;
@@ -128,6 +193,7 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
                     else
                     {
                         ++consecutiveFails;
+                        if (prev) try { HeartbeatMissed?.Invoke(nodeKey, consecutiveFails); } catch { }
                         if (consecutiveFails >= _maxConsecutiveFails)
                         {
                             client.Disconnect();            // 關閉壞掉的 socket → 下回合重連
@@ -145,8 +211,10 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
             if (ok && !prev) { _log?.Info($"{name} {(everUp ? "已重新連線" : "已連線")} ({client.Host}:{client.Port})"); everUp = true; }
             else if (!ok && prev) { _log?.Error($"{name} 連線中斷（{client.Host}:{client.Port}）"); }
 
+            bool changed = ok != prev;
             prev = ok;
             setStatus(ok);
+            if (changed) try { LinkChanged?.Invoke(nodeKey, ok); } catch { }
 
             try { await Task.Delay(_beatIntervalMs, ct); } catch { break; }
         }
@@ -158,5 +226,6 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
         Ip.Dispose();
         foreach (var e in ExtraIps) e.Client.Dispose();
         Grab.Dispose();
+        foreach (var e in ExtraGrabs) e.Client.Dispose();
     }
 }

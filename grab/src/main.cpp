@@ -63,6 +63,7 @@
 #include "control_server.h"
 #include "rdma_sender.h"
 #include "rdma_dest_map.h"
+#include "grab_flow.h"
 #include "../../shared/FrameHeader.h"
 
 #include <sched.h>
@@ -440,7 +441,8 @@ int main(int argc, char** argv) {
     }
 
     // ---- 狀態（mutex 保護，跨 ControlServer thread 與 N 個 cam grab thread）----
-    std::mutex          state_mtx;
+    // timed_mutex：CHECK_HEALTH 在「GRAB_STOP 背景停止持鎖中」時要能放棄等待（見 set_status_provider）
+    std::timed_mutex    state_mtx;
     bool                grabbing    = false;   // GRAB_START 後為 true（收滿自動停不清，GRAB_STOP 才清）
     bool                armed       = false;   // GRAB_ARM 後為 true（相機開+參數套+RDMA 連）
     std::string         panel_id    = "PANEL";
@@ -478,6 +480,21 @@ int main(int argc, char** argv) {
     // send 鎖改為每目的地一把（RdmaDest::send_mtx）：共用同一條 QP 的相機 thread 才需要序列化
     std::atomic<uint32_t> total_slice{1};      // frames_per_panel（0/連續 → 1，legacy 語意）
     std::vector<uint32_t> slice_seq;           // 每台自己的 slice 計數（各 thread 只動自己那格）
+    // 每片取像報告（8100 CHECK_HEALTH data.panel_report；GRAB_START 歸零）。見 grab_flow.h
+    grab_flow::PanelReport panel_report;
+
+    // ---- GRAB_STOP 背景停止（見 set_grab_stop）----
+    grab_flow::BgTask    stopper;
+    grab_flow::StopTrace stop_trace;
+    // 8100 等停止完成的上限（預設 30s；CFAOI_GRAB_STOP_TIMEOUT_MS 可改）。正常 eBUS/pylon 停止 <數秒；
+    // 37 台 pylon 逐台關約十秒級，故不設太短。
+    const int64_t stop_timeout_ms = [] {
+        const char* e = std::getenv("CFAOI_GRAB_STOP_TIMEOUT_MS");
+        const long long v = e ? atoll(e) : 0;
+        return (int64_t)(v > 0 ? v : 30000);
+    }();
+    std::mutex  status_cache_m;              // CHECK_HEALTH 上一份回應（背景停止持鎖時回這份）
+    std::string status_cache;
 
     // ---- 每幀回呼（跑在各 CamPylon 的 grab thread 裡，併發）----
     FrameCb frame_cb = [&](uint16_t cid, const uint8_t* data,
@@ -504,13 +521,16 @@ int main(int argc, char** argv) {
         // CRC 損毀，1 台或無背壓皆 0）。
         // （多目的地：seq 為每目的地計數，理由見 RdmaDest 註解；單一目的地 = 原全域 seq）
         uint64_t seq = ++d->seq;     // d->send_mtx 內：該 QP 上唯一且單調，順序 == wire 順序
+        const uint64_t before = d->sender.sent_frames();
         d->sender.send_frame(cid, seq, phash, data, bytes, w, h,
                           slice, (uint16_t)(total > 65535u ? 65535u : total), crc);
+        // send_frame 斷線後靜默丟幀（B2）→ 以 sent_frames 有沒有增加判定這張是否真的送出
+        panel_report.on_frame(cid, d->sender.sent_frames() > before);
     };
 
     // ---- Control 回呼 ----
     ctrl.set_load_recipe([&](const std::string& recipe, const std::string& pid) {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         panel_id = pid.empty() ? recipe : pid;
         const uint32_t h = frame_panel_hash(panel_id);
         panel_hash.store(h, std::memory_order_relaxed);
@@ -522,13 +542,15 @@ int main(int argc, char** argv) {
     // ---- ARM（預熱，冪等）：開陣列 → 套每台曝光/增益 → 連 RDMA。呼叫端須已持 state_mtx。
     // 軟體觸發架構（docs plan「37 CCD 觸發設計」）：冷啟重活（開 37 台=秒級、RDMA connect）
     // 全部提前到這裡（掛在 LOAD_RECIPE 後的空檔）；GRAB_START 觸發本體只剩 ms 級 start_all。
-    auto do_arm = [&](std::string& err) -> bool {
-        // 開相機陣列（冪等：台數符合直接重用；fail-fast：任一台失敗全關）
-        if (!mgr.open_all(cam_count, serial, pkt_size, err)) return false;
+    // 狀態轉移在 grab_flow::arm：**任何失敗 → 停相機 + 斷 RDMA + armed=false**（2026-12-05 修：
+    // 舊碼失敗時 armed 殘留上次的 true → 下一發 GRAB_START 對 0 台 start_all 回 OK）。
+    grab_flow::ArmHooks arm_hooks;
+    arm_hooks.configure = [&] {
         // 單台模式沿用 --cam-id（legacy：FrameHeader.camId 可自訂）；多台依列舉順序 0..N-1
         // ⚠️ 已知限制（docs/code_review_20260802.md B7）：有 cam_map 時這行仍會把 MAC 綁定查回的
         //   cam_id 蓋成 CLI 值（預設 0）→ 單台隔離測試時 camId／cam_config 歸屬對錯台。
-        if (cam_count == 1 && !mgr.empty()) mgr.entries().front().cam_id = cam_id;
+        // 降級 ARM（disabled/cam_count）不做這個覆寫：身分必須來自相機（不變式 15）
+        if (cam_count == 1 && !mgr.empty() && !mgr.open_opts().degraded()) mgr.entries().front().cam_id = cam_id;
 
         // 每台套用 cam_config.json 對應條目的曝光/增益（read-back actual 後 re-save）
         for (auto& e : mgr.entries()) {
@@ -543,10 +565,11 @@ int main(int argc, char** argv) {
                        e.cam_id);
             }
         }
-
-        // 連 RDMA（冪等；frame_cap = 陣列最大 PayloadSize）。
-        // 需要的目的地 = 本次開啟的相機路由到的目的地；**全部**連上才算 ARM 成功，
-        // 任一連不上 → 全部斷開 + 停相機 + 錯誤訊息寫明哪個目的地（不可半連：那幾台會靜默丟幀）。
+    };
+    // 連 RDMA（冪等；frame_cap = 陣列最大 PayloadSize）。
+    // 需要的目的地 = 本次開啟的相機路由到的目的地；**全部**連上才算 ARM 成功，
+    // 任一連不上 → 回 false，由 grab_flow 全部斷開 + 停相機 + armed=false（不可半連：那幾台會靜默丟幀）。
+    arm_hooks.connect = [&](std::string& dest, std::string& err) -> bool {
         std::vector<RdmaDest*> need;
         for (auto& e : mgr.entries()) {
             RdmaDest* d = route(e.cam_id);
@@ -560,22 +583,30 @@ int main(int argc, char** argv) {
         for (auto* d : need) {
             if (d->sender.is_connected()) continue;
             if (!d->sender.connect(d->host.c_str(), d->port.c_str(), (size_t)mgr.max_payload())) {
-                disconnect_all();
-                mgr.stop_all();
+                dest = d->host + ":" + d->port;
                 // 單一目的地（沒給 map）維持原字串；多目的地附上是哪一個
-                err = rdma_map_path.empty() ? "RDMA connect failed"
-                                            : "RDMA connect failed: " + d->host + ":" + d->port;
+                err = rdma_map_path.empty() ? "RDMA connect failed" : "RDMA connect failed: " + dest;
                 return false;
             }
         }
         armed_dests = need;
-        armed = true;
+        return true;
+    };
+    arm_hooks.disconnect = [&] { disconnect_all(); };
+
+    auto do_arm = [&](std::string& err, json& detail, const grab_flow::ArmRequest& req) -> bool {
+        panel_report.freeze(mgr);   // 重 ARM 可能關掉/換掉相機物件 → 先抓下上一片的最終計數
+        if (!grab_flow::arm(mgr, req.given ? req.want : cam_count, serial, pkt_size, arm_hooks, armed, err, detail,
+                            req.given ? req.opts : CamManager::OpenOpts{})) {
+            fprintf(stderr, "[main] GRAB_ARM 失敗（已停相機、斷 RDMA、armed=false）：%s\n", err.c_str());
+            return false;
+        }
         if (rdma_map_path.empty()) {
             printf("[main] GRAB_ARM  %zu 台就緒  rdma→%s:%s（等觸發）\n",
                    mgr.size(), rdma_host.c_str(), rdma_port.c_str());
         } else {
             std::string ds;
-            for (auto* d : need) {
+            for (auto* d : armed_dests) {
                 size_t n = 0;
                 for (auto& e : mgr.entries()) n += route(e.cam_id) == d ? 1 : 0;
                 ds += (ds.empty() ? "" : "  ") + d->host + ":" + d->port + "(" + std::to_string(n) + "台)";
@@ -585,14 +616,31 @@ int main(int argc, char** argv) {
         return true;
     };
 
-    ctrl.set_grab_arm([&](std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+    // params 的降級參數（disabled / cam_count）解析；格式錯 → ERR detail.kind="params"
+    auto parse_req = [&](const std::string& params, grab_flow::ArmRequest& req,
+                         std::string& err, std::string& detail_out) -> bool {
+        json p = json::object();
+        if (!params.empty()) { try { p = json::parse(params); } catch (...) {} }
+        if (grab_flow::parse_arm_request(p, cam_count, req, err)) return true;
+        detail_out = grab_flow::make_detail("params", cam_count, -1).dump();
+        return false;
+    };
+
+    ctrl.set_grab_arm([&](const std::string& params, std::string& err, std::string& detail_out,
+                          std::string& extra) -> bool {
+        grab_flow::ArmRequest req;
+        if (!parse_req(params, req, err, detail_out)) { note_cmd("GRAB_ARM", false, err); return false; }
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         if (grabbing && mgr.running_count() > 0) {
             err = "grabbing 中，不可 ARM";
+            detail_out = grab_flow::make_detail("busy", cam_count, (int)mgr.size()).dump();
             note_cmd("GRAB_ARM", false, err);
             return false;
         }
-        const bool ok = do_arm(err);
+        json detail;
+        const bool ok = do_arm(err, detail, req);
+        if (!ok) { detail_out = detail.dump(); grabbing = false; }   // 相機已全關：不留「DONE」假象
+        if (ok && req.opts.degraded()) extra = grab_flow::degraded_fields(mgr).dump();
         note_cmd("GRAB_ARM", ok, err);
         return ok;
     });
@@ -602,18 +650,33 @@ int main(int argc, char** argv) {
     // frames_per_panel（命令參數優先，其次 --frames-per-panel CLI）>0 → 每台收滿自動停。
     // ⚠️ 已知限制（docs/code_review_20260802.md B8）：timeout_ms 在此被忽略——收滿無 watchdog，
     //   任一台 0 幀時 panel 永不完成（running 永 ≥1），逾時控管完全依賴上位機。
-    ctrl.set_grab_start([&](int /*timeout_ms*/, int frames_per_panel,
-                            std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+    //   （2026-12-05 評估後仍不在 Grab 端實作逾時停機：要在 state_mtx 外起計時 thread 停相機，
+    //   與 GRAB_STOP/stop_all 的 join 有鎖環風險。Control 可輪詢 CHECK_HEALTH data.panel_report：
+    //   逾時仍 done=false 即可判這片不可信，再下 GRAB_STOP。）
+    // 台數守門（2026-12-05）：已開相機 0 台或少於 --cam-count → ERR + detail，絕不對 0 台回 OK。
+    ctrl.set_grab_start([&](int /*timeout_ms*/, int frames_per_panel, const std::string& params,
+                            std::string& err, std::string& detail_out, std::string& extra) -> bool {
+        grab_flow::ArmRequest req;
+        if (!parse_req(params, req, err, detail_out)) { note_cmd("GRAB_START", false, err); return false; }
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         // 收滿自動停後 running_count=0 → 視為上一片完成，允許直接開下一片
         if (grabbing && mgr.running_count() > 0) {
             err = "already grabbing";
+            detail_out = grab_flow::make_detail("busy", cam_count, (int)mgr.size()).dump();
             note_cmd("GRAB_START", false, err);
             return false;
         }
-        if (!armed) {
-            printf("[main] GRAB_START 未 ARM → 自動預熱（冷啟；產線請先 GRAB_ARM）\n");
-            if (!do_arm(err)) { note_cmd("GRAB_ARM", false, err); return false; }
+        if (!armed) printf("[main] GRAB_START 未 ARM → 自動預熱（冷啟；產線請先 GRAB_ARM）\n");
+        panel_report.freeze(mgr);
+        json detail;
+        bool did_arm = false;
+        if (!grab_flow::prepare_start(mgr, cam_count, serial, pkt_size, arm_hooks, armed,
+                                      err, detail, &did_arm, req.given ? &req : nullptr)) {
+            grabbing = false;
+            detail_out = detail.dump();
+            fprintf(stderr, "[main] GRAB_START 拒絕（armed=false）：%s\n", err.c_str());
+            note_cmd(did_arm ? "GRAB_ARM" : "GRAB_START", false, err);
+            return false;
         }
         const int n_frames = frames_per_panel > 0 ? frames_per_panel : cli_frames;
 
@@ -626,34 +689,64 @@ int main(int argc, char** argv) {
         for (auto& e : mgr.entries()) max_id = std::max(max_id, e.cam_id);
         slice_seq.assign((size_t)max_id + 1, 0u);   // 以 cam_id 直接索引（含 --cam-id 自訂值）
         total_slice.store(n_frames > 0 ? (uint32_t)n_frames : 1u);
+        panel_report.reset(panel_id, n_frames > 0 ? (uint32_t)n_frames : 0u, mgr);   // thread 啟動前歸零
 
         mgr.start_all((uint64_t)(n_frames > 0 ? n_frames : 0), frame_cb);
         grabbing = true;
         printf("[main] GRAB_START  %zu 台  rdma→%s:%s  panel=%s  frames/panel=%d%s\n",
                mgr.size(), rdma_host.c_str(), rdma_port.c_str(), panel_id.c_str(),
                n_frames, n_frames > 0 ? "" : "(連續)");
+        if (req.opts.degraded()) extra = grab_flow::degraded_fields(mgr).dump();
         note_cmd("GRAB_START", true);
         return true;
     });
 
-    ctrl.set_grab_stop([&]() {
-        std::lock_guard<std::mutex> lk(state_mtx);
-        if (!grabbing && !armed) return;
-        mgr.stop_all();
-        disconnect_all();
-        grabbing = false;
-        armed    = false;
-        printf("[main] GRAB_STOP  已送 %llu 幀（%llu bytes）\n",
-               (unsigned long long)sum_sent_frames(),
-               (unsigned long long)sum_sent_bytes());
-        note_cmd("GRAB_STOP", true);
+    // GRAB_STOP（2026-12-05 改為有限等待）：停止本體在背景 thread 跑（持 state_mtx），8100 最多等
+    // stop_timeout_ms。完成 → OK（同舊版）；逾時 → ERR + 卡在哪（StopTrace），本體繼續在背景跑，
+    // 期間 busy_check 擋掉其他命令、CHECK_HEALTH 回快照 + busy。背景卡 >120s → watchdog 重啟（見 Pinger）。
+    // 起因：eBUS 實機 GRAB_STOP 後 8100 thread 永久卡在 futex（grab/CLAUDE.md 不變式 14 補充）。
+    ctrl.set_grab_stop([&](std::string& err) -> bool {
+        if (!stopper.busy()) {
+            {
+                std::lock_guard<std::timed_mutex> lk(state_mtx);
+                if (!grabbing && !armed) return true;      // 沒東西可停（同舊版：直接 OK）
+            }
+            stop_trace.at_step("開始停止");
+            stopper.launch([&] {
+                std::lock_guard<std::timed_mutex> lk(state_mtx);
+                if (!grabbing && !armed) { stop_trace.clear(); return; }
+                panel_report.freeze(mgr);    // 相機關掉前抓下本片最終計數（之後 panel_report 仍回這片）
+                grab_flow::stop_cams_traced(mgr, stop_trace);
+                stop_trace.at_step("斷開 RDMA（等送出中的幀完成 / 釋放 QP）");
+                disconnect_all();
+                stop_trace.clear();
+                grabbing = false;
+                armed    = false;
+                printf("[main] GRAB_STOP  已送 %llu 幀（%llu bytes）\n",
+                       (unsigned long long)sum_sent_frames(),
+                       (unsigned long long)sum_sent_bytes());
+                note_cmd("GRAB_STOP", true);
+            });
+        }
+        if (stopper.wait_ms(stop_timeout_ms)) return true;
+        err = "GRAB_STOP 逾時：已等 " + std::to_string(stopper.elapsed_ms() / 1000) + " 秒仍未停完，卡在「" +
+              stop_trace.describe() + "」；停止在背景繼續，期間其他命令回 busy。"
+              "若持續卡住請重啟 cfaoi_grab（必要時相機/iPORT 重新上電）";
+        fprintf(stderr, "[main] ⚠ %s\n", err.c_str());
+        note_cmd("GRAB_STOP", false, err);
+        return false;
+    });
+    ctrl.set_busy_check([&]() -> std::string {
+        if (!stopper.busy()) return "";
+        return "Grab 正在停止相機（GRAB_STOP 背景進行中 " + std::to_string(stopper.elapsed_ms() / 1000) +
+               " 秒，卡在「" + stop_trace.describe() + "」）；請稍後再試或重啟 cfaoi_grab";
     });
 
     // Gap #2：SET_CAM_PARAMS handler（依 cam_id 路由；該台未開 → 只存 JSON，啟動時套用）
     ctrl.set_cam_params_handler([&](int cid, float exp_us, int gain_raw,
                                      float& exp_actual, int& gain_actual,
                                      std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         ICamera* c = mgr.get(cid);
         // 陣列已開卻找不到該 cam_id → 誠實 ERR（不可默默寫進 cam_config 假裝成功）
         if (!c && !mgr.empty()) { err = "unknown cam_id " + std::to_string(cid); return false; }
@@ -677,7 +770,7 @@ int main(int argc, char** argv) {
     ctrl.get_cam_params_handler([&](int cid,
                                      float& exp_actual, int& gain_actual,
                                      std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         ICamera* c = mgr.get(cid);
         if (!c && !mgr.empty()) { err = "unknown cam_id " + std::to_string(cid); return false; }
         if (!c || !c->is_open()) {
@@ -724,7 +817,7 @@ int main(int argc, char** argv) {
 
     // GET_CAM_NODES：回 GigE 機器層參數（PixelFormat/Auto/Trigger/ROI/封包），供 UI 顯示
     ctrl.set_get_nodes_handler([&](int cid, std::string& js, std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         // 依 cam_id 路由；陣列未開時退回 primary（單台 legacy 行為不變）
         // ⚠️ 已知限制（docs/code_review_20260802.md B6）：idle（陣列未開）第一發會開「列舉第一台」
         //   並以請求的 cam_id 回聲——有 cam_map 且該台非第一台時 = 靜默回錯台（★4 的 idle 殘留孔）。
@@ -754,7 +847,7 @@ int main(int argc, char** argv) {
     // Gap #21 綁定動作：SET_CAM_MAP（Control 送完整映射表 → 寫 cam_map.json 並重載）
     ctrl.set_cam_map_handler([&](const std::string& entries_json,
                                  int& written, std::string& path, std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         // ⚠️ 取像中一律拒絕：cam_id 決定 FrameHeader.camId 與 IP 端輸出夾，
         // 途中換映射等於同一片面板前後半段的影像被歸給不同 CCD → 資料對錯台。
         if (grabbing || armed) {
@@ -772,7 +865,7 @@ int main(int argc, char** argv) {
     ctrl.set_tune_mean_handler([&](int cid, float exp_us, int gain_raw,
                                    float& ea, int& ga, double& mean,
                                    std::string& err) -> bool {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         if (grabbing) { err = "取像中，請先 GRAB_STOP 再調參預覽"; return false; }
         ICamera* c = mgr.get(cid);
         // 陣列已開時不得 fallback 到 primary，否則 cam1 的調參會靜默套到 cam0
@@ -798,8 +891,20 @@ int main(int argc, char** argv) {
         uint32_t tslice;
         std::vector<CamManager::Fault> faults;
         json dj;                             // 有 --rdma-dest-map 才附 rdma_dests（沒給 = 回應與舊版逐字相同）
+        json pr;                             // 每片取像報告（2026-12-05；附在最後，舊欄位不變）
+        json degraded;                       // 降級陣列才有（disabled_cams/required_cams；沒降級 = 不附）
         {
-            std::lock_guard<std::mutex> lk(state_mtx);
+            // 不可無限等 state_mtx：GRAB_STOP 逾時後停止本體在背景持鎖（可能永遠卡住）。
+            // 拿不到 → 回上一份快照 + busy（平常 8100 單 thread、只有狀態檔 thread 會短暫持鎖，300ms 足夠）。
+            std::unique_lock<std::timed_mutex> lk(state_mtx, std::defer_lock);
+            if (!lk.try_lock_for(std::chrono::milliseconds(300))) {
+                json j = json::object();
+                { std::lock_guard<std::mutex> ck(status_cache_m);
+                  if (!status_cache.empty()) { try { j = json::parse(status_cache); } catch (...) {} } }
+                j["busy"] = {{"cmd", stopper.busy() ? "GRAB_STOP" : ""}, {"ms", stopper.elapsed_ms()},
+                             {"where", stop_trace.describe()}, {"stale", true}};
+                return j.dump();
+            }
             g       = grabbing;
             a       = armed;
             cams    = mgr.size();
@@ -811,6 +916,9 @@ int main(int argc, char** argv) {
             tslice  = total_slice.load(std::memory_order_relaxed);
             faults  = mgr.faults();          // B1：拔線/斷電中止的台（本行程仍活著）
             if (!rdma_map_path.empty()) dj = dests_json();
+            pr      = panel_report.to_json(mgr);
+            if (mgr.open_opts().degraded())
+                degraded = {{"disabled_cams", mgr.open_opts().disabled}, {"required_cams", mgr.required()}};
         }
         char buf[352];
         snprintf(buf, sizeof(buf),
@@ -836,7 +944,12 @@ int main(int argc, char** argv) {
         out += ",\"faulted\":" + std::to_string(faults.size());
         out += ",\"faulted_cams\":" + fj.dump();
         if (!rdma_map_path.empty()) out += ",\"rdma_dests\":" + dj.dump();
+        out += ",\"panel_report\":" + pr.dump();
+        if (!degraded.is_null())
+            out += ",\"disabled_cams\":" + degraded["disabled_cams"].dump() +
+                   ",\"required_cams\":" + degraded["required_cams"].dump();
         out += "}";
+        { std::lock_guard<std::mutex> ck(status_cache_m); status_cache = out; }
         return out;
     });
 
@@ -865,7 +978,14 @@ int main(int argc, char** argv) {
     // ARM 37 台冷啟 ~20s、TUNE_MEAN 數秒 → 120s 已很寬；卡死（例：GRAB_STOP 被 RDMA 背壓卡住，
     // code_review B5）或 accept 迴圈退出（B11）→ 停止回報 → systemd 於 WatchdogSec 後重啟。
     // 手動執行（不在 systemd 下）時什麼都不做。
-    sdwd::Pinger watchdog([&] { return ctrl.liveness().check("Grab 8100", 120000); });
+    // GRAB_STOP 逾時後 8100 不再卡（背景停止），故另看背景停止本身：卡 >120s 視同 8100 卡死 → 照樣重啟。
+    sdwd::Pinger watchdog([&] {
+        std::string why = ctrl.liveness().check("Grab 8100", 120000);
+        if (why.empty() && stopper.elapsed_ms() > 120000)
+            why = "GRAB_STOP 背景停止已卡 " + std::to_string(stopper.elapsed_ms() / 1000) + " 秒（" +
+                  stop_trace.describe() + "）";
+        return why;
+    });
 
     // ---- 本機狀態檔（每秒；tools/status_board 的狀態畫面讀它）----
     // 為什麼不讓畫面直接問 8100：8100 一次只服務一條連線，Control 連著時畫面問不到。
@@ -899,7 +1019,11 @@ int main(int argc, char** argv) {
                 j["last_cmd"] = {{"name", note.cmd}, {"status", note.cmd_status}, {"ts_ms", note.cmd_ts_ms}};
                 j["last_error"] = {{"code", note.err_code}, {"msg", note.err_msg}, {"ts_ms", note.err_ts_ms}};
             }
-            std::unique_lock<std::mutex> lk(state_mtx, std::try_to_lock);
+            std::unique_lock<std::timed_mutex> lk(state_mtx, std::try_to_lock);
+            if (stopper.busy())                        // GRAB_STOP 背景停止中：卡在哪（卡住時畫面看得到）
+                j["stopping"] = {{"ms", stopper.elapsed_ms()}, {"where", stop_trace.describe()}};
+            else
+                j.erase("stopping");
             if (!lk.owns_lock()) {
                 if (!busy_since) busy_since = now_ms();
                 j["busy_ms"] = now_ms() - busy_since;  // 命令執行中拿不到鎖；持續很久 = 卡住
@@ -931,6 +1055,9 @@ int main(int argc, char** argv) {
                                   {"fault", e.cam->is_faulted() ? e.cam->fault_message() : ""}});
                 }
                 j["cams_detail"] = cd;
+                j["disabled_cams"] = mgr.open_opts().disabled;   // 降級運轉停用的 cam_id（沒有 = []）
+                j["required_cams"] = mgr.required();
+                j["panel_report"] = panel_report.to_json(mgr);
                 // 目前成立的異常（畫面的紅/黃條）：代碼見 shared/error_codes.json
                 json act = json::array();
                 for (const auto& f : faults)
@@ -972,9 +1099,17 @@ int main(int argc, char** argv) {
     if (status_thread.joinable()) status_thread.join();
     write_status({{"role", "grab"}, {"pid", (int)::getpid()}, {"ts_ms", now_ms()}, {"started_ms", started_ms},
                   {"state", "STOPPED"}});
+    // GRAB_STOP 背景停止仍卡著 → 相機/RDMA 物件正被它使用，不可再碰也不可解構 → 直接結束行程
+    if (stopper.busy() && !stopper.wait_ms(5000)) {
+        fprintf(stderr, "[main] ⚠ GRAB_STOP 背景停止仍卡住（%s，%llds）→ 直接結束行程（不清理相機/RDMA）\n",
+                stop_trace.describe().c_str(), (long long)(stopper.elapsed_ms() / 1000));
+        fflush(stdout); fflush(stderr);
+        std::_Exit(3);
+    }
     {
-        std::lock_guard<std::mutex> lk(state_mtx);
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
         if (grabbing) {
+            panel_report.freeze(mgr);
             mgr.stop_all();
             disconnect_all();
             grabbing = false;

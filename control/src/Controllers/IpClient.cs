@@ -127,6 +127,19 @@ public sealed class IpClient : IDisposable, IHeartbeatClient
         => SendCommandAsync("SEND_IMAGE_STREAM_BEGIN", new JsonObject { ["panel_id"] = panelId }, ct);
 
     /// <summary>列出 IP output 目錄中（指定日期的）缺陷結果資料夾。date 為 "yyyy-MM-dd"（空=全部）。</summary>
+    /// <summary>只列這一片的結果夾（CF_GET_RESULT）：panelHash = Grab 以 panel_id 算的 FNV-1a（<see cref="PanelHash"/>）。
+    /// 回應有 panel_filtered=true 才代表 IP 支援（舊版 IP 會忽略參數、回全部）。</summary>
+    public Task<JsonNode?> ListPanelFoldersAsync(uint panelHash, CancellationToken ct = default)
+        => SendCommandAsync("LIST_DEFECT_FOLDERS", new JsonObject { ["date"] = "", ["panel_hash"] = panelHash }, ct);
+
+    /// <summary>panel_id 字串 → FrameHeader.panelId（FNV-1a 32-bit over UTF-8，與 shared/FrameHeader.h、Grab 相同）。</summary>
+    public static uint PanelHash(string panelId)
+    {
+        uint h = 0x811C9DC5u;
+        foreach (var b in System.Text.Encoding.UTF8.GetBytes(panelId)) { h ^= b; h *= 0x01000193u; }
+        return h;
+    }
+
     public Task<JsonNode?> ListDefectFoldersAsync(string date, CancellationToken ct = default)
         => SendCommandAsync("LIST_DEFECT_FOLDERS", new JsonObject { ["date"] = date }, ct);
 

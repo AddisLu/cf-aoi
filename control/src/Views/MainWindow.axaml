@@ -2,9 +2,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CfAoiControl.ViewModels"
         xmlns:svc="using:CfAoiControl.Services"
+        xmlns:sys="using:System"
         xmlns:views="using:CfAoiControl.Views"
         x:Class="CfAoiControl.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
+        x:Name="Root"
         Width="1280" Height="800" MinWidth="1100" MinHeight="700"
         Background="{DynamicResource Bg}"
         TransparencyLevelHint="None"
@@ -139,6 +141,8 @@
                        Foreground="{DynamicResource Txt3}" Margin="10,2,0,4"/>
             <Button Classes="nav" Classes.active="{Binding IsSettings}"
                     Command="{Binding NavigateCommand}" CommandParameter="settings" Content="系統設定"/>
+            <Button Classes="nav" Command="{Binding OpenManualCommand}" Content="操作手冊"
+                    ToolTip.Tip="開啟操作手冊（離線 HTML，用預設瀏覽器）"/>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -147,7 +151,7 @@
       <Panel Grid.Column="1" Background="{DynamicResource Bg}">
 
         <!-- ============ 主控台 ============ -->
-        <Grid IsVisible="{Binding IsDashboard}" Margin="18" RowDefinitions="Auto,Auto,*" >
+        <Grid IsVisible="{Binding IsDashboard}" Margin="18" RowDefinitions="Auto,Auto,Auto,*" >
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
             <TextBlock Grid.Column="0" Classes="h1" Text="主控台" VerticalAlignment="Center"/>
             <TextBlock Grid.Column="1" Classes="mono dim" FontSize="12" VerticalAlignment="Center"
@@ -162,7 +166,10 @@
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
               <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="相機狀態" Margin="0,0,0,6"/>
-                <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ok}" Text="{Binding CurCamStatus}"/></StackPanel>
+                <Panel>
+                  <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ok}" Text="{Binding CurCamStatus}" IsVisible="{Binding CamStatusOk}"/>
+                  <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Bad}" Text="{Binding CurCamStatus}" IsVisible="{Binding !CamStatusOk}"/>
+                </Panel></StackPanel>
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
               <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="目前配方" Margin="0,0,0,6"/>
@@ -182,7 +189,90 @@
             </Border>
           </UniformGrid>
 
-          <Grid Grid.Row="2" ColumnDefinitions="360,*" >
+          <!-- 異常中心（設計稿「CF-AOI 操作流程與異常排除」①）：有異常才出現；每張卡 = 發生什麼 / 這片會怎樣 / 你要做的 / 還是不行 -->
+          <Border Grid.Row="2" IsVisible="{Binding HasIssues}" Margin="0,0,0,14" CornerRadius="12"
+                  Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}" BorderThickness="1">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Top" Margin="16,12" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
+                         Foreground="{DynamicResource WarnTx}" Text="{Binding IssueBanner}"/>
+              <Grid ColumnDefinitions="340,*" Margin="12,0,12,12" MaxHeight="420">
+                <ListBox ItemsSource="{Binding ActiveIssues}" SelectedItem="{Binding SelectedIssue}" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:IssueItem">
+                      <Border BorderBrush="{Binding RingBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8">
+                        <StackPanel Spacing="3">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Border Background="{Binding CodeBrush}" CornerRadius="4" Padding="6,1">
+                              <TextBlock Classes="mono" FontSize="12" Foreground="{DynamicResource AccentInk}" Text="{Binding Code}"/>
+                            </Border>
+                            <TextBlock FontWeight="Bold" FontSize="14" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <TextBlock Classes="dim2" FontSize="12" Text="{Binding Sub}"/>
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <Border Grid.Column="1" Classes="card" Margin="12,0,0,0" IsVisible="{Binding HasSelectedIssue}">
+                  <ScrollViewer>
+                    <StackPanel Spacing="12">
+                      <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Border Background="{Binding SelectedIssue.CodeBrush, FallbackValue={x:Null}}" CornerRadius="4" Padding="8,2">
+                          <TextBlock Classes="mono" Foreground="{DynamicResource AccentInk}" Text="{Binding SelectedIssue.Code, FallbackValue=''}"/>
+                        </Border>
+                        <TextBlock FontSize="20" FontWeight="Bold" Text="{Binding SelectedIssue.Title, FallbackValue=''}"/>
+                      </StackPanel>
+                      <Grid ColumnDefinitions="*,12,*">
+                        <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12">
+                          <StackPanel Spacing="4">
+                            <TextBlock Classes="dim" FontSize="12" Text="發生什麼"/>
+                            <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding SelectedIssue.What, FallbackValue=''}"/>
+                          </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12">
+                          <StackPanel Spacing="4">
+                            <TextBlock Classes="dim" FontSize="12" Text="這片會怎樣"/>
+                            <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding SelectedIssue.Impact, FallbackValue=''}"/>
+                          </StackPanel>
+                        </Border>
+                      </Grid>
+                      <TextBlock Classes="dim" FontSize="12" Text="你要做的"/>
+                      <ItemsControl ItemsSource="{Binding SelectedIssue.Steps, FallbackValue={x:Null}}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:IssueStepItem">
+                            <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+                              <Grid ColumnDefinitions="Auto,10,*,10,Auto">
+                                <Border Width="26" Height="26" CornerRadius="13" Background="{DynamicResource Accent}" VerticalAlignment="Center">
+                                  <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold"
+                                             Foreground="{DynamicResource AccentInk}" Text="{Binding No}"/>
+                                </Border>
+                                <TextBlock Grid.Column="2" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Text}"/>
+                                <Button Grid.Column="4" Classes="ghost" IsVisible="{Binding HasAction}" Content="{Binding ActionLabel}"
+                                        Command="{ReflectionBinding #Root.DataContext.RunIssueActionCommand}" CommandParameter="{Binding}"/>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <StackPanel Spacing="4" IsVisible="{Binding SelectedIssue.HasTimeline, FallbackValue=False}">
+                        <TextBlock Classes="dim" FontSize="12" Text="即時紀錄"/>
+                        <ItemsControl ItemsSource="{Binding SelectedIssue.Timeline, FallbackValue={x:Null}}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="sys:String">
+                              <TextBlock Classes="mono" FontSize="12" TextWrapping="Wrap" Text="{Binding}"/>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                      <Button Classes="ghost" HorizontalAlignment="Right" Content="我已處理，關閉這張" Command="{Binding CloseIssueCommand}"/>
+                    </StackPanel>
+                  </ScrollViewer>
+                </Border>
+              </Grid>
+            </DockPanel>
+          </Border>
+
+          <Grid Grid.Row="3" ColumnDefinitions="360,*" >
             <!-- 左：命令 + 配方 -->
             <Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="0,0,14,0">
               <Border Grid.Row="0" Classes="card" Margin="0,0,0,14">

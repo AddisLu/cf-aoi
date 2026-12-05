@@ -59,6 +59,14 @@ public partial class App : Application
                         bmp.Render(win);
                         bmp.Save(System.IO.Path.Combine(dir, name + ".png"));
                     }
+                    // 主控台：等心跳判定（測試設定的節點連不上 → 異常卡）
+                    vm.NavigateCommand.Execute("dashboard");
+                    await System.Threading.Tasks.Task.Delay(24000);   // 啟動寬限 15 s + 巡檢 5 s + 自動檢查
+                    await Shot("dash_issues");
+                    vm.NavigateCommand.Execute("autotune");
+                    await Shot("autotune_overview");
+                    vm.NavigateCommand.Execute("settings");
+                    await Shot("settings_status");
                     vm.NavigateCommand.Execute("setup");
                     vm.Setup.GoCommand.Execute("overview");
                     await Shot("setup_0_overview");
@@ -68,6 +76,12 @@ public partial class App : Application
                     await Shot("setup_1_cameras");
                     vm.Setup.GoCommand.Execute("compute");
                     await Shot("setup_2_compute");
+                    vm.Setup.GoCommand.Execute("hosts");
+                    await vm.Setup.RefreshHostsCommand.ExecuteAsync(null);
+                    await Shot("setup_h_hosts");
+                    vm.Setup.GoCommand.Execute("degrade");
+                    await vm.Setup.PlanDegradeCommand.ExecuteAsync("spark:IpSpark2");
+                    await Shot("setup_d_degrade");
                     desktop.Shutdown();
                 };
             }

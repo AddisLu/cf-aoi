@@ -94,6 +94,14 @@ public sealed partial class AutotuneViewModel : ObservableObject
                 var r = await n.Client.AutotuneIngestAsync();
                 dirs.Add(AtJson.S(r?["glass_dir"]));
                 info.Add($"{n.Name} {AtJson.S(r?["glass"])}（{(r?["ccds"] as JsonArray)?.Count ?? 0} 台）");
+                // 缺張（ingest 結束碼 2）不再當失敗：列出哪幾台缺張（中間缺張的台不參與這輪，下一片補調）
+                if (r?["complete"] is { } cpl && !cpl.GetValue<bool>())
+                {
+                    var inc = (r?["incomplete"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
+                        .Select(o => $"{AtJson.S(o["ccd"])}{(o["used"]?.GetValue<bool>() == false ? "（不參與）" : "")}").ToList();
+                    info.Add($"⚠ {n.Name} 有缺張：{string.Join("、", inc)}" +
+                             (AtJson.S(r?["note"]) is { Length: > 0 } note ? $"（{note}）" : ""));
+                }
             }
             catch (Exception ex) { errs.Add($"{n.Name}：{ex.Message}"); }
         }
@@ -225,7 +233,8 @@ public sealed partial class AutotuneViewModel : ObservableObject
             try
             {
                 var r = await node.Client.AutotuneStartAsync(GlassDir, mine.Select(c => c.Id), at.BudgetSec, at.Jobs, at.T1Target,
-                                                              default, at.PitchHintUmX, at.PitchHintUmY, at.UmPerPx);
+                                                              default, at.PitchHintUmX, at.PitchHintUmY, at.UmPerPx,
+                                                              scope: _svc.RecipeStore.SelectedRecipe);   // 「連續 3 次不 OK」依型號 + CCD 計次
                 node.RunId = AtJson.S(r?["run_id"]);
                 node.Running = true;
                 foreach (var c in mine) { c.Reset(); c.RunId = node.RunId; c.Set(AtState.Running, "排隊中"); }
@@ -265,8 +274,23 @@ public sealed partial class AutotuneViewModel : ObservableObject
         foreach (var node in _nodes.Where(n => !string.IsNullOrEmpty(n.RunId)))
         {
             JsonNode? s;
-            try { s = await node.Client.AutotuneStatusAsync(node.RunId); }
-            catch (Exception ex) { StatusMessage = $"{node.Name} 查詢失敗：{ex.Message}"; continue; }
+            try { s = await node.Client.AutotuneStatusAsync(node.RunId); node.Fails = 0; }
+            catch (Exception ex)
+            {
+                // 原本 continue → node.Running 永遠不清，本輪永遠不結束、畫面卡在 100%（盤點 2026-12-05 T08）。
+                // 連續 3 次（約 6 秒）沒回應 → 判斷線：它負責的台標「沒結果」、本輪照常收尾，可「重調未完成的台」。
+                if (++node.Fails < 3) { StatusMessage = $"{node.Name} 暫時沒回應，重試中…"; continue; }
+                if (node.Running)
+                {
+                    node.Running = false;
+                    foreach (var c in Ccds.Where(c => c.Node == node && c.RunId == node.RunId && c.State is (AtState.Running or AtState.Pending)))
+                        c.Set(AtState.Failed, $"{node.Name} 中途斷線（沒結果）");
+                    _svc.Issues.Raise(Issues.T08(node.Name));
+                    _svc.Log.Warn($"自動調整：{node.Name} 連續 3 次查詢失敗（{ex.Message}）→ 它負責的台標沒結果");
+                }
+                continue;
+            }
+            _svc.Issues.Resolve($"T08:{node.Name}");
             node.Running = s?["running"]?.GetValue<bool>() ?? false;
             maxElapsed = Math.Max(maxElapsed, AtJson.D(s?["elapsed_s"]));
             var done = (s?["done_ccds"]?.AsArray() ?? new JsonArray()).Select(x => AtJson.S(x)).ToHashSet();
@@ -691,6 +715,7 @@ public sealed class AtNode
     public AgentClient Client { get; }
     public string RunId { get; set; } = "";
     public bool Running { get; set; }
+    public int Fails { get; set; }          // 連續查詢失敗次數（3 次 = 判斷線）
     public AtNode(string name, AgentClient client) { Name = name; Client = client; }
 }
 
@@ -763,6 +788,8 @@ public sealed partial class AtCcdItem : ObservableObject
     {
         var st = AtJson.S(r?["status"]);
         Why = AtJson.S(r?["why"]);
+        // pitch 偏離提示 > 5%（白話）→ 併入說明，操作員在總覽「需要注意」看得到
+        if (AtJson.S(r?["pitch_warning"]) is { Length: > 0 } pw) Why = Why.Length > 0 ? $"{Why}；{pw}" : pw;
         NChips = AtJson.I(r?["n_chips"]);
         var fails = AtJson.I(r?["fails"]);
         var thm = r?["th_median"] as JsonArray;
@@ -779,7 +806,7 @@ public sealed partial class AtCcdItem : ObservableObject
             AtState.Retry => fails > 0 ? $"第 {fails}/3 次" : "重調",
             AtState.Review => "連續不 OK",
             AtState.Bypass => Why.Length > 12 ? Why[..12] + "…" : Why,
-            _ => "沒有結果",
+            _ => st == "ERROR" ? "出錯（可重調）" : "沒有結果",
         };
         if (s == AtState.Ok && cand > 0) sub += $" ・ 候選 {cand}";
         if (!HasEdits) Sub = sub;

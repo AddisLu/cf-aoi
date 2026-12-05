@@ -276,6 +276,25 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
             _svc.Log.Info($"系統狀態：重新啟動 {n.Name} {s.Unit}");
         });
 
+    // 停止 / 啟動（2026-12-05：裝機設定改相機 IP 前要先停該台 Grab，原本頁面上沒有停止鈕）
+    internal void AskStop(AgentNodeItem n, AgentServiceItem s) =>
+        Ask($"停止 {n.Name} 的「{s.Label}」？停止期間這台不會取像 / 檢測，設定完請記得按「啟動」。", async () =>
+        {
+            ActionStatus = $"停止 {n.Name} {s.Label}…";
+            await n.Client.ServiceAsync(s.Unit, "stop");
+            ActionStatus = $"✓ 已停止 {n.Name} {s.Label}（完成後按「啟動」）";
+            _svc.Log.Warn($"系統狀態：停止 {n.Name} {s.Unit}");
+        });
+
+    internal void AskStart(AgentNodeItem n, AgentServiceItem s) =>
+        Ask($"啟動 {n.Name} 的「{s.Label}」？", async () =>
+        {
+            ActionStatus = $"啟動 {n.Name} {s.Label}…";
+            await n.Client.ServiceAsync(s.Unit, "start");
+            ActionStatus = $"✓ 已啟動 {n.Name} {s.Label}";
+            _svc.Log.Info($"系統狀態：啟動 {n.Name} {s.Unit}");
+        });
+
     internal void AskSwitchTo(AgentNodeItem n, AgentServiceItem s) =>
         Ask($"把 {n.Name} 切到「{s.Label}」？另一個模式會自動停止（生產↔調參互斥）。", async () =>
         {
@@ -484,6 +503,8 @@ public sealed partial class AgentNodeItem : ObservableObject
 
     internal void RequestRestart(AgentServiceItem s) => _owner.AskRestart(this, s);
     internal void RequestSwitch(AgentServiceItem s) => _owner.AskSwitchTo(this, s);
+    internal void RequestStop(AgentServiceItem s) => _owner.AskStop(this, s);
+    internal void RequestStart(AgentServiceItem s) => _owner.AskStart(this, s);
     internal Task RequestLogs(AgentServiceItem s) => _owner.ShowLogsAsync(this, s);
 
     [RelayCommand]
@@ -531,5 +552,7 @@ public sealed partial class AgentServiceItem : ObservableObject
 
     [RelayCommand] private void Restart() => _node.RequestRestart(this);
     [RelayCommand] private void SwitchTo() => _node.RequestSwitch(this);
+    [RelayCommand] private void Stop() => _node.RequestStop(this);
+    [RelayCommand] private void Start() => _node.RequestStart(this);
     [RelayCommand] private Task ShowLogs() => _node.RequestLogs(this);
 }

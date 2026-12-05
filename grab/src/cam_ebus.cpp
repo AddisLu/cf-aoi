@@ -166,17 +166,29 @@ public:
             p->SetBooleanValue("BulkSoftReset", true);
             p->SetBooleanValue("BulkSoftReset", false);
         }
+        close();                                   // 防呆：上一輪若沒關乾淨，先在舊 PvDevice 還活著時收掉
         adapter_ = std::make_unique<PvDeviceAdapter>(dev);
         PvResult r = port_.Open(adapter_.get(), PvDeviceSerialBulk0);
-        if (!r.IsOK()) { err = std::string("Bulk0 序列埠開不了：") + r.GetCodeString().GetAscii(); return false; }
+        if (!r.IsOK()) { err = std::string("Bulk0 序列埠開不了：") + r.GetCodeString().GetAscii(); close(); return false; }
         port_.SetRxBufferSize(4096);
         // 讀一個已知暫存器確認相機有回應（eBUS 剛放手後第一次讀偶爾是空的 → read() 內有重試）
         std::vector<uint8_t> d;
-        if (!read(0x0E00, 1, d)) { err = "L800 無回應（Camera Link 序列線？相機電源？）"; port_.Close(); return false; }
+        if (!read(0x0E00, 1, d)) { err = "L800 無回應（Camera Link 序列線？相機電源？）"; close(); return false; }
         open_ = true;
         return true;
     }
-    void close() { if (open_) port_.Close(); open_ = false; }
+    // ⚠️ 順序 = Pleora DeviceSerialPort 範例：port.Close() → delete adapter → **之後**才 PvDevice::Free。
+    //   PvDeviceAdapter 註冊為 PvDevice 的事件 sink（含內部 mutex），它的解構子會回頭碰 PvDevice。
+    //   2026-12-05 前：close() 只關 port、adapter_ 留到 ~Impl（在 PvDevice::Free 之後）才解構，
+    //   且 port_ 又在 adapter_ 之後解構 → 兩次 use-after-free；第二次 open 時 `adapter_ = make_unique`
+    //   也會先解構「指向已釋放 PvDevice」的舊 adapter。實機 GRAB_STOP 後 8100 卡在 futex 的頭號嫌疑。
+    //   呼叫端（close_device）必須在 Disconnect/Free 之前呼叫本函式。
+    void close() {
+        if (port_.IsOpened()) port_.Close();
+        adapter_.reset();
+        open_ = false;
+    }
+    ~L800Serial() { close(); }   // 正常路徑 close_device 已關；這裡只是保險（adapter_ 已空則無動作）
     bool is_open() const { return open_; }
 
     bool read(uint16_t addr, uint8_t n, std::vector<uint8_t>& out) {
@@ -292,10 +304,27 @@ private:
         return false;
     }
 
-    PvDeviceSerialPort port_;
+    // 宣告順序刻意 adapter_ 在前：成員反序解構 → port_（引用 adapter）先解構、adapter_ 後解構
     std::unique_ptr<PvDeviceAdapter> adapter_;
+    PvDeviceSerialPort port_;
     bool open_ = false;
 };
+
+// 收尾：AcquisitionStop 之後把串流裡排著的緩衝全部取回（Pleora PvStreamSample 的做法：
+// AbortQueuedBuffers → 「GetQueuedBufferCount() > 0 就 RetrieveBuffer」）。
+// 舊碼用 RetrieveBuffer(timeout=0) 迴圈，abort 尚未生效時第一次就回 TIMEOUT → 緩衝留在串流裡就去 Close/delete。
+// 這裡每次最多等 200ms、總共最多 ~3s（不可無限等：這段跑在停止路徑上，8100 等著回應）。
+void drain_stream(PvStream* s) {
+    if (!s) return;
+    s->AbortQueuedBuffers();
+    const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (s->GetQueuedBufferCount() > 0 && std::chrono::steady_clock::now() < until) {
+        PvBuffer* b = nullptr; PvResult op;
+        s->RetrieveBuffer(&b, &op, 200);
+    }
+    if (const uint32_t left = s->GetQueuedBufferCount())
+        fprintf(stderr, "[cam_ebus] ⚠ 停止時串流仍有 %u 個緩衝取不回（AbortQueuedBuffers 3 秒內沒還）\n", left);
+}
 
 // 找 Pleora 裝置：serial 可以是序號或 MAC（含/不含冒號）；"auto"/"" = 第一台
 const PvDeviceInfo* find_device(PvSystem& sys, const std::string& want) {
@@ -467,21 +496,36 @@ bool CamEbus::open(const std::string& serial, int64_t pkt_size, Roi roi, double 
     return true;
 }
 
+// 停止/關閉各步驟：記在 phase_（卡住時 GRAB_STOP 逾時訊息 / CHECK_HEALTH busy.where 讀得到），
+// 並量時間——任一步 >1s 印出來（實機要確認「哪一步慢/卡」時看這行）。
+namespace {
+struct PhaseTimer {
+    std::atomic<const char*>& ph;
+    uint16_t cam;
+    std::chrono::steady_clock::time_point t0 = std::chrono::steady_clock::now();
+    PhaseTimer(std::atomic<const char*>& p, uint16_t c, const char* name) : ph(p), cam(c) { ph = name; }
+    ~PhaseTimer() {
+        const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+        if (s > 1.0) fprintf(stderr, "[cam_ebus] ⚠ cam%u 停止步驟「%s」花了 %.1f 秒\n", cam, ph.load(), s);
+        ph = "";
+    }
+};
+}  // namespace
+
 void CamEbus::close_device() {
-    d_->serial.close();
+    { PhaseTimer t(phase_, cam_id_, "關閉:序列埠(PvDeviceSerialPort::Close+PvDeviceAdapter)");
+      d_->serial.close(); }                    // 必須在 PvDevice::Free 之前（見 L800Serial::close）
     if (d_->stream) {
-        d_->stream->AbortQueuedBuffers();
-        PvBuffer* b = nullptr; PvResult op;
-        while (d_->stream->RetrieveBuffer(&b, &op, 0).IsOK()) {}
-        d_->stream->Close();
-        PvStream::Free(d_->stream);
+        { PhaseTimer t(phase_, cam_id_, "關閉:取回串流緩衝");     drain_stream(d_->stream); }
+        { PhaseTimer t(phase_, cam_id_, "關閉:PvStream::Close"); d_->stream->Close(); }
+        { PhaseTimer t(phase_, cam_id_, "關閉:PvStream::Free");  PvStream::Free(d_->stream); }
         d_->stream = nullptr;
     }
     for (auto* b : d_->buffers) delete b;
     d_->buffers.clear();
     if (d_->dev) {
-        d_->dev->Disconnect();
-        PvDevice::Free(d_->dev);
+        { PhaseTimer t(phase_, cam_id_, "關閉:PvDevice::Disconnect"); d_->dev->Disconnect(); }
+        { PhaseTimer t(phase_, cam_id_, "關閉:PvDevice::Free");       PvDevice::Free(d_->dev); }
         d_->dev = nullptr;
     }
     opened_ = false;
@@ -501,9 +545,13 @@ void CamEbus::start(uint16_t cam_id) {
     thread_ = std::thread(&CamEbus::grab_loop, this);
 }
 
+// 冪等：收滿自動停後 thread 已結束 → join 立即返回；已關過 → 什麼都不做。
 void CamEbus::stop() {
     stop_flag_ = true;
-    if (thread_.joinable()) thread_.join();
+    if (thread_.joinable()) {
+        PhaseTimer t(phase_, cam_id_, "等取像 thread 結束（AcquisitionStop/StreamDisable 收尾中）");
+        thread_.join();
+    }
     running_ = false;
     if (opened_) close_device();
 }
@@ -526,17 +574,17 @@ void CamEbus::grab_loop() {
     } catch (...) {
         note_fault("unknown: ", "非 std::exception 的未知例外");
     }
+    // 收尾順序 = Pleora PvStreamSample：AcquisitionStop → StreamDisable（它自己會解 TLParamsLocked）
+    // → AbortQueuedBuffers + 取回全部緩衝。每步記 phase_，卡住時讀得到在哪。
     try {
         if (d_->dev) {
-            d_->dev->GetParameters()->ExecuteCommand("AcquisitionStop");
-            d_->dev->GetParameters()->SetIntegerValue("TLParamsLocked", 0);
-            d_->dev->StreamDisable();
+            { PhaseTimer t(phase_, cam_id_, "收尾:AcquisitionStop");
+              d_->dev->GetParameters()->ExecuteCommand("AcquisitionStop"); }
+            { PhaseTimer t(phase_, cam_id_, "收尾:StreamDisable");
+              d_->dev->GetParameters()->SetIntegerValue("TLParamsLocked", 0);
+              d_->dev->StreamDisable(); }
         }
-        if (d_->stream) {
-            d_->stream->AbortQueuedBuffers();
-            PvBuffer* b = nullptr; PvResult op;
-            while (d_->stream->RetrieveBuffer(&b, &op, 0).IsOK()) {}
-        }
+        if (d_->stream) { PhaseTimer t(phase_, cam_id_, "收尾:取回串流緩衝"); drain_stream(d_->stream); }
     } catch (...) {}
     running_ = false;
 }

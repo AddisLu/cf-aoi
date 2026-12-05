@@ -2491,6 +2491,18 @@ int main(int argc, char** argv) {
         };
         std::map<int, CamAlignState> cam_align_state;
         std::atomic<bool> recipe_loaded{false};  // 首次 LOAD_RECIPE 後改用 server 的 saving/ioi 設定
+        // 每台本片收圖報告（GET_STATUS panel_report，2026-12-05）：Control 在 CF_GET_RESULT 據此判「待確認」
+        // （缺張 received < total_slice、收圖遺失、未對位）。結果不可信的片不可回乾淨 PASS。
+        struct CamPanelReport {
+            uint32_t panel = 0; int total_slice = 0; int received = 0; int last_slice = -1;
+            int lost_frames = 0; bool flood_skipped = false;
+        };
+        std::map<uint16_t, CamPanelReport> cam_panel_rep;
+        std::mutex panel_rep_mtx;
+        std::string loaded_recipe, loaded_panel;   // 最近一次成功的 LOAD_RECIPE（zones_mtx 保護）
+        // 啟動時間：Control 看到它變了 = IP 重啟過（watchdog / 當機）→ 自動重送目前配方（重啟後回到 CLI 預設配方）
+        const int64_t started_at = std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
         ControlServer ctrl_srv(args.control_port, queue);
         ctrl_srv.set_image_ingest_enabled(false);
         ctrl_srv.set_ai_enabled(pipe.ai_enabled());
@@ -2552,6 +2564,8 @@ int main(int argc, char** argv) {
                     zones = std::move(z);
                     cam_zones = std::move(cz);
                     recipe_loaded = true;
+                    loaded_recipe = recipe;
+                    loaded_panel = panel;
                     std::cout << "[rdma-process] LOAD_RECIPE "
                               << (recipe_xml.empty() ? ("'" + recipe + "'") : "(inline xml)")
                               << " panel=" << panel << " → " << zones.size() << " zones；per-cam 配方 "
@@ -2607,7 +2621,24 @@ int main(int argc, char** argv) {
             }
             s["flood_trips"]   = flood_trips.load();
             s["flood_skipped"] = flood_skipped.load();
+            s["started_at"]    = started_at;
+            s["recipe_loaded"] = recipe_loaded.load();
+            {
+                std::lock_guard<std::mutex> pl(panel_rep_mtx);
+                json pr = json::object();
+                for (const auto& kv : cam_panel_rep) {
+                    const auto& r = kv.second;
+                    pr[std::to_string(kv.first)] = {
+                        {"panel", r.panel}, {"total_slice", r.total_slice}, {"received", r.received},
+                        {"last_slice", r.last_slice}, {"lost_frames", r.lost_frames},
+                        {"flood_skipped", r.flood_skipped},
+                    };
+                }
+                s["panel_report"] = pr;
+            }
             std::lock_guard<std::mutex> lk(zones_mtx);
+            s["recipe"]   = loaded_recipe;
+            s["panel_id"] = loaded_panel;
             s["zones"] = zones.size();
             s["cam_recipes"] = cam_zones.size();   // per-cam 配方台數（0 = 全部用預設配方）
             if (!cam_align_state.empty()) {        // per-cam 對位最近一次結果（沒帶 cam_goldens → 不出此欄）
@@ -2923,6 +2954,19 @@ int main(int argc, char** argv) {
             ResultSaver::save(res, frame_px, hdr.width, hdr.height,
                               args.output, args.ip_name, frame_save_opt, &panel_dir);
             frame_save_opt.frame_keep.reset();
+            ctrl_srv.note_panel_folder(hdr.panelId, panel_dir);   // CF_GET_RESULT 只回這一片
+            {   // 本片收圖報告（GET_STATUS panel_report）：新的一片（panelId 換或 slice0）→ 重算
+                std::lock_guard<std::mutex> pl(panel_rep_mtx);
+                auto& pr = cam_panel_rep[hdr.camId];
+                if (pr.panel != hdr.panelId || (hdr.totalSlice > 1 && hdr.sliceIndex == 0 && pr.received > 0))
+                    pr = CamPanelReport{};
+                pr.panel = hdr.panelId;
+                pr.total_slice = hdr.totalSlice;
+                ++pr.received;
+                pr.last_slice = hdr.sliceIndex;
+                pr.lost_frames = res.frame_loss.lost_frames;
+                if (res.flood_skip.skipped) pr.flood_skipped = true;
+            }
             if (frame_keep && overlay_async && (args.overlay_always || res.total_defects() > 0)) {
                 // payload 已交給 save_writer，overlay 要另一塊（只有「有缺陷 + 有 IOI」的幀）
                 payload = queue.take_buffer();

@@ -117,6 +117,8 @@
                                     IsVisible="{Binding CanSwitch}"
                                     ToolTip.Tip="IP 生產/調參互斥：啟動這個會自動停另一個"/>
                             <Button Classes="ghost" Content="重新啟動" Command="{Binding RestartCommand}"/>
+                            <Button Classes="ghost" Content="停止" Command="{Binding StopCommand}" IsVisible="{Binding IsActive}"/>
+                            <Button Classes="ghost" Content="啟動" Command="{Binding StartCommand}" IsVisible="{Binding !IsActive}"/>
                             <Button Classes="ghost" Content="看 log" Command="{Binding ShowLogsCommand}"/>
                           </StackPanel>
                         </Grid>

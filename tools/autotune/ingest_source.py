@@ -228,6 +228,18 @@ def ingest_panel(panel, frs, glass_dir, a, skipped_global):
     return man, any_missing or bool(skipped)
 
 
+def list_json(src_dir, panels, skipped):
+    """每片一筆（新 → 舊）：panel = 可給 --panel 的片號；glass = 轉檔後的玻璃資料夾名。"""
+    rows = []
+    for k, frs in reversed(list(panels.items())):
+        t = max(x['mtime'] for x in frs)
+        cams = sorted({x['cam'] for x in frs})
+        rows.append({'panel': k, 'glass': f'P{k}' if frs[0]['fmt'] == 'A' else k, 'fmt': frs[0]['fmt'],
+                     'files': len(frs), 'ccds': [f'IP{c:02d}' for c in cams], 'n_ccd': len(cams),
+                     'epoch': round(t, 1), 'time': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(t))})
+    return {'source_dir': src_dir, 'panels': rows, 'skipped_files': len(skipped)}
+
+
 def main():
     ap = argparse.ArgumentParser(description='IP SaveSourceImage .bin → run_glass 的 IPnn/IPnn_Origin%06d.tif')
     ap.add_argument('src', help='IP 的 --output 目錄（含 source/）或 source/ 本身')
@@ -242,12 +254,14 @@ def main():
     ap.add_argument('--missing', choices=('exclude', 'keep', 'fill'), default='exclude', help='缺張處理（見檔頭說明）')
     ap.add_argument('--force', action='store_true', help='輸出 tif 已存在時覆蓋')
     ap.add_argument('--dry-run', action='store_true', help='只算 manifest、印結果，不寫檔')
+    ap.add_argument('--json', action='store_true', help='配 --list：輸出一行 JSON（新 → 舊；節點代理 AUTOTUNE panels 用）')
     a = ap.parse_args()
-    if cv2 is None:
-        raise SystemExit('需要 python3 cv2（opencv-python）')
 
     a.src_dir, frames, skipped = scan(a.src)
     panels = group_panels(frames)
+    if a.list and a.json:
+        print(json.dumps(list_json(a.src_dir, panels, skipped), ensure_ascii=False))
+        return 0
     if a.list or not a.out:
         print(f'來源 {a.src_dir}：{len(frames)} 檔可解析、{len(skipped)} 檔略過')
         for k, frs in panels.items():
@@ -260,6 +274,8 @@ def main():
             print('（沒給 --out，只列出）')
         return 0
 
+    if cv2 is None:
+        raise SystemExit('需要 python3 cv2（opencv-python）')
     if a.panel:
         want = []
         for p in a.panel:

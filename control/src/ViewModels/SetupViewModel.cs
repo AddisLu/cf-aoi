@@ -68,6 +68,7 @@ public sealed partial class SetupViewModel : ObservableObject
         LoadMachineFields();
         RebuildSlots();
         Recompute();
+        PublishNodeMaps();
     }
 
     // ══════════════════ 總覽 ═════════════════════════════════
@@ -130,6 +131,8 @@ public sealed partial class SetupViewModel : ObservableObject
     public ObservableCollection<string> ScanNotes { get; } = new();
     public ObservableCollection<string> ProvisionLog { get; } = new();
     [ObservableProperty] private string scanSummary = "尚未掃描";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(HasScanHelp))] private string scanHelp = "";
+    public bool HasScanHelp => ScanHelp.Length > 0;
     [ObservableProperty] private int boundCount;
     [ObservableProperty] private int onlineCount;
     [ObservableProperty] private bool showUnboundOnly;
@@ -142,6 +145,7 @@ public sealed partial class SetupViewModel : ObservableObject
     [ObservableProperty] private string bindIp = "";
     [ObservableProperty] private string bindCheck = "";
     [ObservableProperty] private bool bindOk;
+    [ObservableProperty] private bool canPauseGrab;
 
     partial void OnSelectedDeviceChanged(SetupDevice? value)
     {
@@ -172,6 +176,7 @@ public sealed partial class SetupViewModel : ObservableObject
     {
         var d = SelectedDevice;
         BindOk = false;
+        CanPauseGrab = false;
         if (d is null) { BindCheck = ""; return; }
         if (BindCamera < 1 || BindCamera > Model.Total) { BindCheck = $"Camera 編號須為 1–{Model.Total}"; return; }
         bool lower = !Model.IsUpper(BindCamera);
@@ -183,7 +188,13 @@ public sealed partial class SetupViewModel : ObservableObject
         if (dupName is not null) { BindCheck = $"✗ 名稱 {name} 已被 {dupName.Model} {dupName.Serial}（{dupName.Ip}）使用 → 先把那台改到別的編號"; return; }
         var dupIp = _allDevices.FirstOrDefault(x => x.Mac != d.Mac && x.Ip == BindIp);
         if (dupIp is not null) { BindCheck = $"✗ IP {BindIp} 已被 {dupIp.Model} {dupIp.Serial} 使用 → 先把那台改到暫時位址（例 .101）"; return; }
-        if (d.Busy == true) { BindCheck = "✗ 這台正被產線 Grab 控制中 → 先到「系統設定 › 系統狀態」停該台 Grab"; return; }
+        if (d.Busy == true)
+        {
+            // S05：取像中不能改 → 提供一鍵「暫停這台 Grab 並設定」（設完自動恢復）
+            BindCheck = $"這台正被 {d.Grab} 的產線 Grab 使用中。確認現在沒有在跑片，再按「暫停 {d.Grab} 的 Grab 並設定」（設完自動恢復）。";
+            CanPauseGrab = true;
+            return;
+        }
         if (string.IsNullOrEmpty(BindCheck))
             BindCheck = d.UserId == name && d.Ip == BindIp ? "✓ 已是這個設定（套用會重寫並讀回驗證）" : $"✓ 可套用：名稱 {name}、IP {BindIp}/24（Persistent）";
         BindOk = true;
@@ -209,7 +220,14 @@ public sealed partial class SetupViewModel : ObservableObject
             var seen = new Dictionary<string, SetupDevice>();
             foreach (var (name, data, err) in results)
             {
-                if (err is not null) { ScanNotes.Add($"✗ {name}：{err}"); continue; }
+                if (err is not null)
+                {
+                    // S01：整台 Grab 沒回應（不是相機的問題）
+                    ScanNotes.Add($"✗ {name} 沒有回應：這台 Grab 上的相機都掃不到。" +
+                                  "→ 到「系統設定 › 系統狀態」看它是否綠燈、按「重新啟動」，30 秒後再掃；仍不行查主機電源與網路線。");
+                    _svc.Log.Warn($"裝機掃描：{name} 代理無回應（{err}）");
+                    continue;
+                }
                 var devs = data?["devices"] as JsonArray ?? new JsonArray();
                 var ifs = string.Join("、", (data?["ifaces"] as JsonArray ?? new JsonArray()).OfType<JsonObject>()
                                               .Select(i => (string?)i["name"]));
@@ -230,6 +248,13 @@ public sealed partial class SetupViewModel : ObservableObject
             RebuildSlots();
             ScanSummary = $"找到 {_allDevices.Count} 台 ・ 已綁定 {BoundCount}/{Model.Total} ・ 未綁定 {_allDevices.Count(d => d.Ccd == 0)}"
                           + (auto > 0 ? $" ・ 依名稱自動綁定 {auto} 台" : "");
+            // S02：已綁定但這次沒掃到的台 → 列出編號與檢查步驟
+            var missing = UpperSlots.Concat(LowerSlots).Where(x => x.State == "offline").Select(x => x.Camera).ToList();
+            ScanHelp = missing.Count == 0 ? "" :
+                $"少了 Camera {SetupPlanner.Ranges(missing)}：① 看相機背面電源燈 ② 看網路線兩端燈號（相機端、交換機或 Grab 端）" +
+                "③ 燈不亮就重插或換線、換 port ④ 按「掃描相機」再掃一次。燈都亮仍沒有 → 換一台相機試。";
+            if (_allDevices.Count == 0 && results.All(r => r.Err is null))
+                ScanHelp = "一台相機都沒掃到：確認相機有上電、網路線有接到 Grab 或交換機；兩台 Grab 的相機網卡要有 192.168.5.x / 192.168.4.x 位址。";
         }
         finally { Busy = false; }
     }
@@ -312,6 +337,34 @@ public sealed partial class SetupViewModel : ObservableObject
             SelectedDevice = Devices.FirstOrDefault(x => x.Mac == d.Mac);
         }
         else if (SelectedDevice is not null) BindCamera = s.Camera;
+    }
+
+    /// <summary>S05：停該台 Grab 服務 → 設名稱 / IP → 重新掃描 → 啟動 Grab（失敗也一定嘗試啟動回去）。</summary>
+    [RelayCommand]
+    private async Task PauseGrabAndApplyAsync()
+    {
+        var d = SelectedDevice;
+        if (d is null || Busy) return;
+        var g = _grabs.FirstOrDefault(x => x.Name == d.Grab);
+        if (g.Client is null) return;
+        ProvisionLog.Clear();
+        ProvisionLog.Add($"暫停 {d.Grab} 的產線 Grab…");
+        try
+        {
+            await g.Client.ServiceAsync("cfaoi-grab", "stop");
+            await Task.Delay(1500);                       // 等相機釋放控制權
+            await ScanAsync();
+            SelectedDevice = Devices.FirstOrDefault(x => x.Mac == d.Mac);
+            CheckBind();
+            if (BindOk) await ApplyBindAsync();
+            else ProvisionLog.Add("✗ " + BindCheck);
+        }
+        catch (Exception ex) { ProvisionLog.Add("✗ " + ex.Message); }
+        finally
+        {
+            try { await g.Client.ServiceAsync("cfaoi-grab", "start"); ProvisionLog.Add($"✓ 已恢復 {d.Grab} 的產線 Grab"); }
+            catch (Exception ex) { ProvisionLog.Add($"✗ 恢復 {d.Grab} 的 Grab 失敗：{ex.Message} → 到系統狀態按「啟動」"); }
+        }
     }
 
     [RelayCommand]
@@ -466,6 +519,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
     private void TrySave()
     {
+        PublishNodeMaps();
         try { Model.Save(_setupPath); }
         catch (Exception ex) { Message = $"✗ 儲存 {_setupPath} 失敗：{ex.Message}"; }
     }

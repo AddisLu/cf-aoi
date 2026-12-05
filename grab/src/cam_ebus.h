@@ -46,6 +46,7 @@ public:
         std::lock_guard<std::mutex> lk(fault_mtx_);
         return fault_msg_;
     }
+    std::string stop_phase() const override { return phase_.load(); }
 
     bool set_params(float exposure_us, int gain_raw, float& exp_actual, int& gain_actual) override;
     bool get_params(float& exp_actual, int& gain_actual) override;
@@ -78,4 +79,6 @@ private:
     std::atomic<uint64_t> grabbed_{0};
     std::atomic<uint64_t> dropped_{0};
     std::atomic<uint64_t> max_frames_{0};
+    // 收尾/關閉目前步驟（只指向字串常值；"" = 不在停止中）。見 ICamera::stop_phase
+    std::atomic<const char*> phase_{""};
 };

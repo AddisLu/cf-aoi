@@ -79,7 +79,14 @@ public:
     virtual uint64_t grabbed() const = 0;
     virtual uint64_t dropped() const = 0;
     virtual bool        is_faulted() const = 0;
+    // 最近一次 open 失敗的相機層原文（例 pylon "The device is controlled by another application"）；
+    // CamManager 據此判 detail.kind=busy 並把原因上到 8100（2026-12-05：原本只在 stderr）
+    virtual std::string open_error() const { return ""; }
     virtual std::string fault_message() const = 0;
+    // stop()/收尾目前卡在哪一步（例 "關閉:串流"）；空 = 沒在停或後端不追蹤。
+    // 給 GRAB_STOP 逾時訊息與 CHECK_HEALTH busy.where 用（2026-12-05 eBUS 實機 8100 卡死後加）。
+    // 必須可在 stop() 進行中由別的 thread 呼叫（實作用 atomic）。
+    virtual std::string stop_phase() const { return ""; }
 
     // 曝光（µs）/ 增益（raw）。eBUS(L803K) 走 Camera Link 序列埠，單位換算由後端處理。
     virtual bool set_params(float exposure_us, int gain_raw, float& exp_actual, int& gain_actual) = 0;
