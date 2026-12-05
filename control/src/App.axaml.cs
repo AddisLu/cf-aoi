@@ -67,6 +67,16 @@ public partial class App : Application
                     await Shot("autotune_overview");
                     vm.NavigateCommand.Execute("settings");
                     await Shot("settings_status");
+                    vm.NavigateCommand.Execute("autotune");
+                    vm.Autotune.ShowApplyCommand.Execute(null);
+                    await Shot("autotune_apply");
+                    vm.Autotune.ShowOverviewCommand.Execute(null);
+                    vm.NavigateCommand.Execute("workbench");
+                    await Shot("workbench");
+                    vm.NavigateCommand.Execute("step1");
+                    await Shot("step1_review");
+                    vm.NavigateCommand.Execute("sort");
+                    await Shot("defect_sort");
                     vm.NavigateCommand.Execute("setup");
                     vm.Setup.GoCommand.Execute("overview");
                     await Shot("setup_0_overview");
@@ -79,6 +89,8 @@ public partial class App : Application
                     vm.Setup.GoCommand.Execute("hosts");
                     await vm.Setup.RefreshHostsCommand.ExecuteAsync(null);
                     await Shot("setup_h_hosts");
+                    var nicCard = System.Linq.Enumerable.FirstOrDefault(vm.Setup.HostCards, c => c.Nics.Count > 0);
+                    if (nicCard is not null) { nicCard.Nics[0].EditCommand.Execute(null); await Shot("setup_h_nic_edit"); }
                     vm.Setup.GoCommand.Execute("degrade");
                     await vm.Setup.PlanDegradeCommand.ExecuteAsync("spark:IpSpark2");
                     await Shot("setup_d_degrade");

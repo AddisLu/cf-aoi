@@ -7,39 +7,39 @@
              x:DataType="vm:CameraWorkbenchViewModel">
 
   <UserControl.Styles>
-    <Style Selector="Border.card"><Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#e5e7eb"/><Setter Property="BorderThickness" Value="1"/>
+    <Style Selector="Border.card"><Setter Property="Background" Value="{DynamicResource Bg2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="12,9"/></Style>
-    <Style Selector="Border.panel"><Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#e5e7eb"/><Setter Property="BorderThickness" Value="1"/>
+    <Style Selector="Border.panel"><Setter Property="Background" Value="{DynamicResource Bg2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="18"/></Style>
-    <Style Selector="Button.pri"><Setter Property="Background" Value="#4f46e5"/>
-      <Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="Bold"/>
+    <Style Selector="Button.pri"><Setter Property="Background" Value="{DynamicResource Accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/><Setter Property="FontWeight" Value="Bold"/>
       <Setter Property="CornerRadius" Value="9"/><Setter Property="Padding" Value="18,9"/></Style>
-    <Style Selector="Button.ghost"><Setter Property="Background" Value="#f3f4f6"/>
+    <Style Selector="Button.ghost"><Setter Property="Background" Value="{DynamicResource Bg3}"/>
       <Setter Property="CornerRadius" Value="9"/><Setter Property="Padding" Value="14,9"/></Style>
-    <Style Selector="Button.danger"><Setter Property="Background" Value="White"/>
-      <Setter Property="Foreground" Value="#dc2626"/><Setter Property="BorderBrush" Value="#dc2626"/>
+    <Style Selector="Button.danger"><Setter Property="Background" Value="{DynamicResource Bg2}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Bad}"/><Setter Property="BorderBrush" Value="{DynamicResource Bad}"/>
       <Setter Property="BorderThickness" Value="1.5"/><Setter Property="CornerRadius" Value="9"/>
       <Setter Property="Padding" Value="12,7"/></Style>
-    <Style Selector="Button.step"><Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#e5e7eb"/><Setter Property="BorderThickness" Value="1"/>
+    <Style Selector="Button.step"><Setter Property="Background" Value="{DynamicResource Bg2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Line}"/><Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="10,8"/>
-      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="#6b7280"/>
+      <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource Txt2}"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/></Style>
-    <Style Selector="Button.step.cur"><Setter Property="Background" Value="#eef2ff"/>
-      <Setter Property="BorderBrush" Value="#4f46e5"/><Setter Property="Foreground" Value="#4f46e5"/></Style>
-    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="#6b7280"/>
+    <Style Selector="Button.step.cur"><Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Style>
+    <Style Selector="TextBlock.muted"><Setter Property="Foreground" Value="{DynamicResource Txt2}"/>
       <Setter Property="FontSize" Value="12"/></Style>
     <Style Selector="TextBlock.big"><Setter Property="FontSize" Value="38"/>
       <Setter Property="FontWeight" Value="Bold"/></Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="Auto,*" Background="#f6f7f9">
+  <Grid ColumnDefinitions="Auto,*" Background="{DynamicResource Bg}">
 
     <!-- ═══ 左欄：槽位卡（Step 4 檢測工作區需要全寬 → 自動收合） ═══ -->
-    <Border Grid.Column="0" Width="272" Background="#fbfbfc" BorderBrush="#e5e7eb" BorderThickness="0,0,1,0"
+    <Border Grid.Column="0" Width="272" Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0"
             IsVisible="{Binding !IsStep4}">
       <ScrollViewer>
         <StackPanel Margin="12" Spacing="8">
@@ -78,7 +78,7 @@
           <ItemsControl ItemsSource="{Binding Unassigned}">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Classes="card" BorderThickness="4,1,1,1" BorderBrush="#d97706" Margin="0,0,0,6">
+                <Border Classes="card" BorderThickness="4,1,1,1" BorderBrush="{DynamicResource Warn}" Margin="0,0,0,6">
                   <StackPanel>
                     <TextBlock FontSize="12" FontWeight="SemiBold" Text="{Binding Model}"/>
                     <TextBlock Classes="muted" FontSize="11" Text="{Binding MacDisplay}"/>
@@ -145,7 +145,7 @@
               <TextBlock Text="{Binding BoundCamText}"/>
               <Button Classes="danger" Content="解除綁定…" Command="{Binding AskUnbindCommand}"
                       HorizontalAlignment="Left"/>
-              <Border Background="#fef2f2" CornerRadius="10" Padding="12"
+              <Border Background="{DynamicResource WarnBg}" CornerRadius="10" Padding="12"
                       IsVisible="{Binding ShowUnbindConfirm}">
                 <StackPanel Spacing="8">
                   <TextBlock Text="{Binding SelectedSlot.CcdId, StringFormat=解除 {0} 的綁定？}"/>

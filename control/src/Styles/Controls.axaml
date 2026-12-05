@@ -26,6 +26,14 @@
   <Style Selector="ListBoxItem">
     <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
   </Style>
+  <!-- Fluent 依作業系統切淺 / 深色，勾選框文字與表格標題會變成「深底暗字 / 白底白字」→ 一律跟主題 -->
+  <Style Selector="DataGrid">
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+  </Style>
+  <Style Selector="DataGridColumnHeader">
+    <Setter Property="Background" Value="{DynamicResource Bg3}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+  </Style>
 
   <!-- ===== 文字 ===== -->
   <Style Selector="TextBlock.h1">
@@ -208,7 +216,7 @@
     <Setter Property="CornerRadius" Value="{DynamicResource Rad}"/>
   </Style>
   <Style Selector="CheckBox">
-    <Setter Property="Foreground" Value="{DynamicResource Txt2}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
   </Style>
 
   <!-- 連線燈呼吸動畫（已連線 2.4s 緩慢明滅）-->
