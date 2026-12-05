@@ -194,5 +194,173 @@ md = T.render(rep, 'TEST')
 check('結論列出異常與注意（異常在前）', md.index('CCD05 不見了') < md.index('某注意事項') and '❌ 1 項異常' in md)
 check('worst = FAIL', rep.worst() == 0)
 
+print('7. 故障注入（第三輪測試 instance 情境；純邏輯，不連任何真機）')
+import tempfile  # noqa: E402
+import fault_inject as F  # noqa: E402
+
+NEW6 = ['spark_hang', 'rdma_mid_disconnect', 'slow_consumer', 'disk_full', 'stop_then_result', 'degrade_fail']
+st = F.scenarios()
+check('6 個新情境都註冊', all(n in st for n in NEW6), [n for n in NEW6 if n not in st])
+check('舊 13 個情境還在', all(n in st for n in ('cam_missing', 'ip_down', 'ini_changed', 'grab_down')))
+for n in NEW6:
+    sc = st[n]
+    check(f'{n}：有 inject / observe / restore / 預期 / 已知 / 測試 instance 標記',
+          all(callable(sc.get(k)) for k in ('inject', 'observe', 'restore'))
+          and sc.get('expected') and sc.get('known') and sc.get('test_instance'))
+codes = {'spark_hang': 'A6', 'rdma_mid_disconnect': 'A7', 'disk_full': 'C8', 'stop_then_result': 'A1b',
+         'degrade_fail': 'C11', 'slow_consumer': 'A9'}
+check('已知行為引用問題清單代號', all(c in st[n]['known'] for n, c in codes.items()),
+      {n: c for n, c in codes.items() if c not in st[n]['known']})
+
+
+def refused(cfg):
+    try:
+        F.guard_cfg(dict(F.TEST_CFG, **cfg))
+        return False
+    except F.GuardError:
+        return True
+
+
+check('防呆：cfaoi-ip-production 拒絕', refused({'service': 'cfaoi-ip-production'}))
+check('防呆：cfaoi-ip-manual 拒絕', refused({'service': 'cfaoi-ip-manual'}))
+check('防呆：正式 RDMA 埠 18515 拒絕', refused({'rdma_port': 18515}))
+check('防呆：正式控制埠 8200 拒絕', refused({'ctl_port': 8200}))
+check('防呆：測試 instance（cfaoi-ip-prof 18516/8201）放行', not refused({}))
+
+
+def argv_refused(argv):
+    try:
+        F.guard_argv(argv, F.TEST_CFG)
+        return False
+    except F.GuardError:
+        return True
+
+
+check('命令列沒帶埠（= 程式預設正式埠）拒絕', argv_refused(['cfaoi_ip', '--mode', 'rdma-process']))
+check('命令列 --rdma-port 18515 拒絕', argv_refused(['cfaoi_ip', '--rdma-port', '18515', '--control-port', '8201']))
+check('命令列測試埠放行', not argv_refused(['cfaoi_ip', '--rdma-port', '18516', '--control-port=8201']))
+check('空命令列（讀不到）拒絕', argv_refused([]))
+try:
+    F.guard_pid(123, [99, 123])
+    check('PID 屬正式服務拒絕', False)
+except F.GuardError:
+    check('PID 屬正式服務拒絕（guard_pid）', True)
+try:
+    F.guard_grab_dests({'rdma_dest': '192.168.17.1:18516',
+                        'rdma_dests': [{'dest': '192.168.17.1:18516'}, {'dest': '192.168.3.1:18515'}]}, F.TEST_CFG)
+    check('Grab 送圖目的地含正式埠 → 拒絕驅動取像', False)
+except F.GuardError:
+    check('Grab 送圖目的地含正式埠 → 拒絕驅動取像', True)
+check('Grab 送圖目的地全是測試埠 → 放行',
+      F.guard_grab_dests({'rdma_dest': '192.168.17.1:18516', 'rdma_dests': [{'dest': '192.168.17.1:18516'}]}, F.TEST_CFG))
+es = ('{ path=/home/a/cfaoi_ip ; argv[]=/home/a/cfaoi_ip --mode rdma-process --rdma-port 18516 --control-port 8201 '
+      '--output /home/a/out ; ignore_errors=no ; start_time=[n/a] }')
+av = F.parse_execstart(es)
+check('ExecStart 解析', av[:2] == ['/home/a/cfaoi_ip', '--mode'] and av[-1] == '/home/a/out', av)
+nv = F.with_args(av, {'--output': '/x', '--test-consumer-delay-ms': 400})
+check('with_args：換 --output、補延遲參數、埠不動', nv[nv.index('--output') + 1] == '/x'
+      and nv[-2:] == ['--test-consumer-delay-ms', '400'] and F.argv_ports(nv)['--rdma-port'] == 18516, nv)
+check('CF_GET_RESULT：ERR → PASS', F.classify_get_result('ERR|||||||||result unavailable').startswith('PASS'))
+check('CF_GET_RESULT：OK 0 缺陷無未檢 → 假 PASS', F.classify_get_result('OK|a.xml|0,0|').startswith('FAIL'))
+check('CF_GET_RESULT：OK 但列未檢 → 不算假 PASS', not F.classify_get_result('OK|a.xml|0|CCD05').startswith('FAIL'))
+
+
+class FakeRemote:
+    """記錄所有遠端命令；可指定正式服務 PID 與測試服務命令列。"""
+    def __init__(self, test_argv, prod_pids=(), test_pid=4242):
+        self.calls, self.test_argv, self.prod_pids, self.test_pid = [], test_argv, list(prod_pids), test_pid
+
+    def sh(self, cmd, timeout=60, check=True):
+        self.calls.append(cmd)
+        return ''
+
+    def sc(self, *a, check=True):
+        self.calls.append('systemctl ' + ' '.join(a))
+        return ''
+
+    def main_pid(self, unit):
+        return self.test_pid
+
+    def nrestarts(self, unit):
+        return 0
+
+    def active(self, unit):
+        return 'inactive'
+
+    def cmdline(self, pid):
+        return self.test_argv
+
+    def protected_pids(self):
+        return self.prod_pids
+
+    def exec_argv(self, unit):
+        return self.test_argv
+
+
+TEST_ARGV = ['cfaoi_ip', '--mode', 'rdma-process', '--rdma-port', '18516', '--control-port', '8201']
+tmp = tempfile.mkdtemp(prefix='fi_')
+nosleep = (lambda s: None)
+fake_triage = (lambda tag, out, extra=(): {'exit': 0, 'problems': []})
+
+# (a) 測試 instance 其實跑著正式埠 → 注入前拒絕、沒有任何 kill / stop
+fr = FakeRemote(['cfaoi_ip', '--mode', 'rdma-process'])
+res = F.run_one('spark_hang', F.scenarios(remote=fr)['spark_hang'], tmp, fake_triage, nosleep, run_triage=False)
+check('行程用正式埠 → spark_hang 拒絕且沒送任何 kill', res.get('refused') and not any('kill' in c for c in fr.calls), fr.calls)
+# (b) PID 是正式服務的 → 拒絕
+fr = FakeRemote(TEST_ARGV, prod_pids=[4242])
+res = F.run_one('spark_hang', F.scenarios(remote=fr)['spark_hang'], tmp, fake_triage, nosleep, run_triage=False)
+check('PID 屬正式服務 → 拒絕且沒送 kill', res.get('refused') and not any('kill' in c for c in fr.calls), fr.calls)
+# (c) 正常注入：SIGSTOP 後觀察出錯，finally 一定 SIGCONT
+fr = FakeRemote(TEST_ARGV)
+sc = dict(F.scenarios(remote=fr)['spark_hang'])
+
+
+def boom(ctx):
+    raise RuntimeError('觀察中途出錯')
+
+
+sc['observe'] = boom
+res = F.run_one('spark_hang', sc, tmp, fake_triage, nosleep, run_triage=False)
+stop_i = next((i for i, c in enumerate(fr.calls) if c == 'kill -STOP 4242'), None)
+cont_i = next((i for i, c in enumerate(fr.calls) if c == 'kill -CONT 4242'), None)
+check('觀察出錯 → 還原（SIGCONT）照樣執行', stop_i is not None and cont_i is not None and cont_i > stop_i
+      and res.get('restored') is True and 'error' in res, fr.calls)
+# (d) slow_consumer：沒給 --control/--grab → 拒絕驅動、測試服務不被停
+fr = FakeRemote(TEST_ARGV)
+res = F.run_one('slow_consumer', F.scenarios(remote=fr)['slow_consumer'], tmp, fake_triage, nosleep, run_triage=False)
+check('slow_consumer 沒給 Control/Grab → 拒絕、沒停任何服務',
+      res.get('refused') and not any(' stop ' in f' {c} ' for c in fr.calls), fr.calls)
+# (e) 注入本身中途失敗（已動手）→ 還原一定跑：back_to_normal 會停暫時服務並啟動測試服務
+fr = FakeRemote(TEST_ARGV)
+sc = dict(F.scenarios(remote=fr)['slow_consumer'])
+
+
+def half(ctx):
+    ctx['t'] = F.TestTarget(dict(F.TEST_CFG), fr)
+    ctx['touched'] = True
+    raise RuntimeError('systemd-run 失敗')
+
+
+sc['inject'] = half
+res = F.run_one('slow_consumer', sc, tmp, fake_triage, nosleep, run_triage=False)
+check('注入中途失敗 → 還原照跑（停暫時服務、啟動測試服務）',
+      res.get('restored') and any(F.TRANSIENT_UNIT in c and 'stop' in c for c in fr.calls)
+      and any(c == 'systemctl start cfaoi-ip-prof' for c in fr.calls), fr.calls)
+check('還原只碰測試服務 / 暫時服務，從不碰正式服務',
+      not any(p in c for c in fr.calls for p in F.PROTECTED_SERVICES), fr.calls)
+# (f) 還原本身失敗 → 標 restored=False、結果檔寫出
+sc = {'symptom': 's', 'inject': lambda ctx: None, 'restore': lambda ctx: (_ for _ in ()).throw(RuntimeError('x')),
+      'settle': 0}
+res = F.run_one('restore_fail', sc, tmp, fake_triage, nosleep)
+check('還原失敗 → restored=False 並寫結果檔', res['restored'] is False and os.path.exists(os.path.join(tmp, 'restore_fail.json')))
+# (g) 用正式服務名建 TestTarget → 直接拒絕
+try:
+    F.TestTarget(dict(F.TEST_CFG, service='cfaoi-ip-production'), FakeRemote(TEST_ARGV))
+    check('TestTarget 用正式服務名 → 拒絕', False)
+except F.GuardError:
+    check('TestTarget 用正式服務名 → 拒絕', True)
+check('CLI：--test-service cfaoi-ip-manual → 結束碼 3（拒絕）',
+      F.main(['run', 'spark_hang', '--test-service', 'cfaoi-ip-manual', '--out', tmp]) == 3)
+
 print('全數通過' if not FAIL else f'失敗 {len(FAIL)} 項：{FAIL}')
 sys.exit(1 if FAIL else 0)
