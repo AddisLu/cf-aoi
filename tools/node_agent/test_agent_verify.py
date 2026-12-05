@@ -271,7 +271,9 @@ print("5a. VERIFY_PROD_PORTS 解析不可 fail-open")
 check("預設 → {8200, 18515}", A._parse_prod_ports(None) == {8200, 18515}, A._parse_prod_ports(None))
 for raw in ("", "none", "abc", " , "):
     check(f"錯誤設定 {raw!r} → 退回預設（守門不關）", A._parse_prod_ports(raw) == {8200, 18515}, A._parse_prod_ports(raw))
-check("合法設定 '8200,18515,9000' → 照設定", A._parse_prod_ports("8200,18515,9000") == {8200, 18515, 9000})
+check("合法設定 '8200,18515,9000' → 預設 + 9000", A._parse_prod_ports("8200,18515,9000") == {8200, 18515, 9000})
+check("只寫 '8200' → 18515 仍在（只能加不能減）", A._parse_prod_ports("8200") == {8200, 18515}, A._parse_prod_ports("8200"))
+check("貼成測試埠 '8201,18516' → 正式埠仍擋（另加這兩個）", {8200, 18515} <= A._parse_prod_ports("8201,18516"), A._parse_prod_ports("8201,18516"))
 
 print("5. golden_replay")
 glass = os.path.join(TMP, "glass")

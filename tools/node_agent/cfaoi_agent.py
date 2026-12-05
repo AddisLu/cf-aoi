@@ -1619,14 +1619,17 @@ VERIFY_PROD_HOSTS = [h.strip() for h in os.environ.get("VERIFY_PROD_HOSTS", "192
 VERIFY_TEST_TARGETS = [h.strip() for h in os.environ.get("VERIFY_TEST_TARGETS", "").split(",") if h.strip()]
 # 正式埠：任何主機上的 8200（IP 控制）/ 18515（RDMA）一律視為正式或 cfaoi-ip-manual，golden_replay 拒絕。
 # 下排 spark-03 的正式與測試在同一個位址（192.168.17.1），只能用埠區分；測試 instance 用 8201 / 18516。
+_PROD_PORTS_DEFAULT = frozenset({8200, 18515})
+
+
 def _parse_prod_ports(raw):
-    """解析 VERIFY_PROD_PORTS；空值 / 打錯字 → 退回預設 {8200, 18515} 並警告（不可因設定錯就讓守門失效）。"""
-    ports = {int(x) for x in (raw or "").split(",") if x.strip().isdigit()}
-    if not ports:
-        if raw is not None:
-            print(f"[agent] ⚠ VERIFY_PROD_PORTS={raw!r} 解析不出任何埠 → 用預設 8200,18515（守門不關閉）", flush=True)
-        ports = {8200, 18515}
-    return ports
+    """解析 VERIFY_PROD_PORTS。**只能加、不能減**：結果 = 預設 {8200, 18515} ∪ 設定值。
+    設定寫錯（空 / 打錯字）或貼成測試埠（8201,18516）都不會縮小守門（只能更嚴，同三域守門原則）；
+    解析不出埠時印警告。要改正式埠號本身須改程式（刻意，不開放用設定縮小保護）。"""
+    extra = {int(x) for x in (raw or "").split(",") if x.strip().isdigit()}
+    if raw is not None and not extra:
+        print(f"[agent] ⚠ VERIFY_PROD_PORTS={raw!r} 解析不出任何埠 → 只用預設 8200,18515", flush=True)
+    return set(_PROD_PORTS_DEFAULT) | extra
 
 
 VERIFY_PROD_PORTS = _parse_prod_ports(os.environ.get("VERIFY_PROD_PORTS"))
