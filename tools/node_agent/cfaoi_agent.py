@@ -1619,7 +1619,17 @@ VERIFY_PROD_HOSTS = [h.strip() for h in os.environ.get("VERIFY_PROD_HOSTS", "192
 VERIFY_TEST_TARGETS = [h.strip() for h in os.environ.get("VERIFY_TEST_TARGETS", "").split(",") if h.strip()]
 # 正式埠：任何主機上的 8200（IP 控制）/ 18515（RDMA）一律視為正式或 cfaoi-ip-manual，golden_replay 拒絕。
 # 下排 spark-03 的正式與測試在同一個位址（192.168.17.1），只能用埠區分；測試 instance 用 8201 / 18516。
-VERIFY_PROD_PORTS = {int(x) for x in os.environ.get("VERIFY_PROD_PORTS", "8200,18515").split(",") if x.strip().isdigit()}
+def _parse_prod_ports(raw):
+    """解析 VERIFY_PROD_PORTS；空值 / 打錯字 → 退回預設 {8200, 18515} 並警告（不可因設定錯就讓守門失效）。"""
+    ports = {int(x) for x in (raw or "").split(",") if x.strip().isdigit()}
+    if not ports:
+        if raw is not None:
+            print(f"[agent] ⚠ VERIFY_PROD_PORTS={raw!r} 解析不出任何埠 → 用預設 8200,18515（守門不關閉）", flush=True)
+        ports = {8200, 18515}
+    return ports
+
+
+VERIFY_PROD_PORTS = _parse_prod_ports(os.environ.get("VERIFY_PROD_PORTS"))
 VERIFY_DEFAULT_PORT = {"cfaoi-grab": 8100, "cfaoi-ip-production": 8200, "cfaoi-ip-offline": 8200, "cfaoi-ip-manual": 8200}
 VERIFY_PROD_UNIT = "cfaoi-ip-production"
 TESTALL_PATH = os.path.join(REPO, "tools", "testall", "cfaoi_test_all.py")
@@ -2021,8 +2031,8 @@ def verify_golden_replay(p):
         need.append("ccds 或 cams")
     if need:
         raise ValueError("golden_replay 參數不足：缺 " + "、".join(need) +
-                         "（範例 {glass, ccds:'IP01,IP02', dest:'192.168.17.1:18515', ip:'192.168.17.1:8200', "
-                         "instance:'cfaoi-ip-manual', baseline:{1:12,2:7}}）")
+                         "（範例 {glass, ccds:'IP01,IP02', dest:'192.168.17.1:18516', ip:'192.168.17.1:8201', "
+                         "instance:'cfaoi-ip-prof', baseline:{1:12,2:7}}）")
     inst = str(p["instance"]).strip()
     dest = _hostport(p["dest"], "dest")
     ip = _hostport(p["ip"], "ip")

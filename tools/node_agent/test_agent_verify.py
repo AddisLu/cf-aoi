@@ -267,6 +267,12 @@ r = A.verify_testall({"_path": fake})
 check("rc 1 沒有報告 → fail、附錯誤尾段", not r["pass"] and "boom" in by_name(r, "--quick")["detail"])
 
 # ═══════════════════════════════════════════════════════════════════
+print("5a. VERIFY_PROD_PORTS 解析不可 fail-open")
+check("預設 → {8200, 18515}", A._parse_prod_ports(None) == {8200, 18515}, A._parse_prod_ports(None))
+for raw in ("", "none", "abc", " , "):
+    check(f"錯誤設定 {raw!r} → 退回預設（守門不關）", A._parse_prod_ports(raw) == {8200, 18515}, A._parse_prod_ports(raw))
+check("合法設定 '8200,18515,9000' → 照設定", A._parse_prod_ports("8200,18515,9000") == {8200, 18515, 9000})
+
 print("5. golden_replay")
 glass = os.path.join(TMP, "glass")
 os.makedirs(os.path.join(glass, "IP01"))
