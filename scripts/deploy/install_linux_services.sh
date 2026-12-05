@@ -55,8 +55,8 @@ ROLE=$1
 REPO=$REPO
 OUTPUT_DIR=$2
 PORT=8300
-# 允許來源：本機 / 控制網 / RDMA 直連網段 / Tailscale（開發期）
-ALLOW=127.0.0.0/8,192.168.10.0/24,192.168.3.0/24,100.64.0.0/10
+# 允許來源：本機 / 控制網 / RDMA 直連網段 / 相機交換機網段（Grab 主機互管）/ Tailscale（開發期）
+ALLOW=127.0.0.0/8,192.168.10.0/24,192.168.3.0/24,192.168.4.0/24,100.64.0.0/10
 EOF
     install_unit cfaoi-agent "[Unit]
 Description=CF-AOI 節點代理（Control 遠端管理，port 8300）
