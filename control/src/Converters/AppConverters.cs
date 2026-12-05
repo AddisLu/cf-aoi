@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using Avalonia.Controls;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
 using CfAoiControl.Services;
@@ -15,15 +16,18 @@ public sealed class BoolToGreenRedConverter : IValueConverter
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>LogLevel → 文字顏色（A5：紅錯/藍警/黑訊息）。</summary>
+/// <summary>LogLevel → 文字顏色。改用主題色（2026-12-05）：原本固定 紅 / 藍 / 黑（白底用），
+/// 深色主題下藍字與黑字幾乎看不見。錯誤 = Bad、警告 = Warn、一般 = Txt2；A/B 主題切換自動跟著變。</summary>
 public sealed class LogLevelToBrushConverter : IValueConverter
 {
     public static readonly LogLevelToBrushConverter Instance = new();
+    private static IBrush Res(string key, Color fallback)
+        => Avalonia.Application.Current?.TryFindResource(key, out var r) == true && r is IBrush b ? b : new SolidColorBrush(fallback);
     public object Convert(object? v, Type t, object? p, CultureInfo c) => v switch
     {
-        LogLevel.Error   => new SolidColorBrush(Colors.Red),
-        LogLevel.Warning => new SolidColorBrush(Colors.Blue),
-        _                => new SolidColorBrush(Colors.Black),
+        LogLevel.Error   => Res("Bad", Color.Parse("#E85F4D")),
+        LogLevel.Warning => Res("Warn", Color.Parse("#E5B045")),
+        _                => Res("Txt2", Color.Parse("#C9CDD3")),
     };
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
@@ -37,12 +41,19 @@ public sealed class CanSortToBrushConverter : IValueConverter
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 
-/// <summary>達檢測上限 → 紅字，否則黑字（DefectCnt 警示）。</summary>
+/// <summary>主題色（A/B 主題切換跟著變；找不到資源用後備色）。深色主題下不可用固定的黑 / 藍字（2026-12-05 對比修正）。</summary>
+internal static class ThemeBrush
+{
+    public static IBrush Get(string key, string fallback)
+        => Avalonia.Application.Current?.TryFindResource(key, out var r) == true && r is IBrush b ? b : new SolidColorBrush(Color.Parse(fallback));
+}
+
+/// <summary>達檢測上限 → 紅字，否則主文字色（DefectCnt 警示）。</summary>
 public sealed class AtCapToBrushConverter : IValueConverter
 {
     public static readonly AtCapToBrushConverter Instance = new();
     public object Convert(object? v, Type t, object? p, CultureInfo c)
-        => new SolidColorBrush(v is true ? Colors.Red : Colors.Black);
+        => v is true ? ThemeBrush.Get("Bad", "#E85F4D") : ThemeBrush.Get("Txt", "#E9EAEC");
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 
@@ -51,7 +62,7 @@ public sealed class DefectTypeToBrushConverter : IValueConverter
 {
     public static readonly DefectTypeToBrushConverter Instance = new();
     public object Convert(object? v, Type t, object? p, CultureInfo c)
-        => new SolidColorBrush((v as string)?.Contains("Bright") == true ? Colors.Red : Colors.Blue);
+        => (v as string)?.Contains("Bright") == true ? ThemeBrush.Get("OvBright", "#F25540") : ThemeBrush.Get("OvDark", "#4FA8E8");
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 

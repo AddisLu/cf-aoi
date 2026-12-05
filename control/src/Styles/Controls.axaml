@@ -15,6 +15,18 @@
     <Setter Property="Padding" Value="14"/>
   </Style>
 
+  <!-- ===== 清單內文字預設主色（2026-12-05：Fluent 深色主題的清單項目預設前景偏暗，表格列看不清楚；
+       明確指定 class（dim / dim2）或 Foreground 的仍照它們自己的顏色） ===== -->
+  <Style Selector="Window">
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+  </Style>
+  <Style Selector="ItemsControl">
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+  </Style>
+  <Style Selector="ListBoxItem">
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+  </Style>
+
   <!-- ===== 文字 ===== -->
   <Style Selector="TextBlock.h1">
     <Setter Property="FontFamily" Value="{DynamicResource HeadFont}"/>

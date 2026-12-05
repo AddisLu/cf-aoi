@@ -349,11 +349,13 @@ public static class SelfTest
         // (a) 處理 N(真) = 槽數
         bool procN = sp1.SlotCount == 2 && sp2.SlotCount == 1;
         // (b) 負載%(估算) = 公式算出值（非寫死；用同公式獨立重算比對）+ LoadText 標「估算」+ tooltip 寫投影
-        int expect1 = (int)System.Math.Round(sp1.SlotCount * 30 * 7.4 / 30000 * 100);
-        int expect2 = (int)System.Math.Round(sp2.SlotCount * 30 * 7.4 / 30000 * 100);
+        // 2026-12-05：即時負載 = N × 11.6 ms ÷ 每張週期（40 mm ÷ 102 mm/s = 392.16 ms）；舊公式 N×30×7.4/30000 低報 ~4 倍
+        double periodMs = 40.0 / 102.0 * 1000;
+        int expect1 = (int)System.Math.Round(sp1.SlotCount * 11.6 / periodMs * 100);
+        int expect2 = (int)System.Math.Round(sp2.SlotCount * 11.6 / periodMs * 100);
         bool loadCalc = sp1.EstLoadPct == expect1 && sp2.EstLoadPct == expect2
                         && sp1.EstMarginPct == 100 - expect1
-                        && sp1.LoadText.Contains("估算") && sp1.LoadDetail.Contains("未實機跑滿");
+                        && sp1.LoadText.Contains("估算") && sp1.LoadDetail.Contains("非即時量測");
         // (c) 連線(真)：ApplyTopology 後（home IP 未連）兩單元皆 false（不假綠）
         bool connDefault = !sp1.IsConnected && !sp2.IsConnected;
         // 連線規則（純函式，deterministic，不依賴 heartbeat）：active node 連上才綠、非 active 仍灰、未連皆灰

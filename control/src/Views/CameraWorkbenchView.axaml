@@ -141,7 +141,7 @@
             </StackPanel>
             <!-- 已綁定：檢視 + 解除 -->
             <StackPanel Spacing="8" IsVisible="{Binding BindModeIsBound}">
-              <TextBlock Foreground="#16a34a" FontWeight="SemiBold" Text="✓ 綁定正常"/>
+              <TextBlock Foreground="{DynamicResource Ok}" FontWeight="SemiBold" Text="✓ 綁定正常"/>
               <TextBlock Text="{Binding BoundCamText}"/>
               <Button Classes="danger" Content="解除綁定…" Command="{Binding AskUnbindCommand}"
                       HorizontalAlignment="Left"/>
@@ -158,7 +158,7 @@
             </StackPanel>
             <!-- MAC 不符：二選一出口 -->
             <StackPanel Spacing="8" IsVisible="{Binding BindModeIsMismatch}">
-              <TextBlock Foreground="#dc2626" FontWeight="SemiBold" Text="✗ MAC 不符"/>
+              <TextBlock Foreground="{DynamicResource Bad}" FontWeight="SemiBold" Text="✗ MAC 不符"/>
               <TextBlock Text="{Binding MismatchText}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="ghost" Content="去檢查接線" Command="{Binding CheckWiringCommand}"/>
@@ -177,7 +177,7 @@
               <TextBlock Classes="muted" Text="mean_gray"
                          ToolTip.Tip="&lt;3＝暗場（沒開光源），非相機故障。工作點 ≈90。"/>
               <TextBlock Classes="big" Text="{Binding MeanText}"/>
-              <TextBlock Foreground="#16a34a" FontWeight="SemiBold" Text="{Binding MeanJudgment}"/>
+              <TextBlock Foreground="{DynamicResource Ok}" FontWeight="SemiBold" Text="{Binding MeanJudgment}"/>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Classes="muted" Text="曝光 µs"/>
                 <TextBlock Grid.Column="1" FontWeight="Bold" Text="{Binding ExposureUs, StringFormat=F0}"/>

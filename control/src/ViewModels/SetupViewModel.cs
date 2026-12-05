@@ -502,6 +502,26 @@ public sealed partial class SetupViewModel : ObservableObject
                 }
                 catch (Exception ex) { ApplyLog.Add($"✗ {grab}：{ex.Message}"); allOk = false; }
             }
+            // 每台 Grab 只開自己那一排的相機（SET_CAM_MAP = 嚴格模式：沒列在映射裡的相機拒開）。
+            // 交換機是同一個廣播域時兩台 Grab 都看得到全部相機；沒有這份白名單，Grab 設 ALL 就可能開到另一排的相機且不報錯
+            //（2026-12-05 交換機盤點：HPE 5945 全部埠 VLAN 1）。
+            foreach (var gh in Model.Grabs.Where(g => g.Node.Length > 0))
+            {
+                var entries = SetupPlanner.Active(Model).Where(c => c.Bound && SetupPlanner.GrabOf(Model, c) == gh.Agent)
+                    .Select(c => (c.Mac, c.Camera, c.CcdName)).ToList();
+                if (entries.Count == 0) continue;
+                var client = _svc.Connection.AllGrabs().FirstOrDefault(x => x.Name == gh.Node).Client;
+                if (client is null || !_svc.Connection.IsNodeConnected(gh.Node))
+                { ApplyLog.Add($"⚠ {gh.Agent}：Control 沒連上它的取像程式，相機白名單（{entries.Count} 台）沒送 → 連上後再按一次套用"); continue; }
+                try
+                {
+                    var r = await client.SetCamMapAsync(entries);
+                    ApplyLog.Add(r?["status"]?.GetValue<string>() == "OK"
+                        ? $"✓ {gh.Agent}：只開自己的 {entries.Count} 台相機（Camera {SetupPlanner.Ranges(entries.Select(e => e.Camera))}）"
+                        : $"✗ {gh.Agent} 相機白名單：{r?["error"]?.GetValue<string>() ?? "無回應"}");
+                }
+                catch (Exception ex) { ApplyLog.Add($"✗ {gh.Agent} 相機白名單：{ex.Message}"); }
+            }
             var extra = SetupPlanner.ExtraIpNodes(Model, _svc.Config.ActiveIpNode);
             ConfigLoader.SaveExtraIpNodes(extra, ConfigBasePath);
             _svc.Config.ExtraIpNodes.Clear();

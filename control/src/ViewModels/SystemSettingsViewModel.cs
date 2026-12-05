@@ -520,15 +520,17 @@ public sealed partial class ComputeUnitGroup : ObservableObject
     public static bool UnitConnected(string unitNode, string connectedNode, bool nodeUp)
         => !string.IsNullOrEmpty(unitNode) && unitNode == connectedNode && nodeUp;
 
-    // ③ 負載%（估算容量投影，與連線無關）：§2 投影——7.4ms/張實測、每 CCD ~30 張(=1110/37)、30s 節拍；
-    //    37 CCD 吞吐未實機跑滿。代表「滿載時約多少」，非當下即時量測。
-    public const double MsPerImage = 7.4;     // 實測
-    public const int    ImagesPerCcd = 30;    // 投影 = 1110/37
-    public const double TactMs = 30000;       // 30s 節拍
-    public double EstPanelMs => SlotCount * ImagesPerCcd * MsPerImage;
-    public int EstLoadPct   => (int)Math.Round(EstPanelMs / TactMs * 100);
+    // ③ 負載%（估算，與連線無關；2026-12-05 改為與裝機設定 ② 同一套：SetupPlanner）：
+    //    舊公式 N×30 張×7.4 ms ÷ 30 s 三處過時（每台每片實為 63 張、生產兩段式每張 ~8.4–11.6 ms、該用「掃描中即時負載」）
+    //    → 37 台顯示 27%，真值約 110%，低報 ~4 倍。現在：每 0.392 s 每台到一張 → 每批 N × 每張 ms ÷ 392 ms。
+    private static readonly MachineParams Machine = new();       // 102 mm/s、8 µm、5000 列、2500 mm、30 s
+    public const double MsPerImage = 11.6;                       // L8B 8 µm 每張中位估計（與 MachineSetupModel.DefaultMsPerFrame 相同）
+    public double PeriodMs => Machine.FramePeriodS * 1000;
+    public double EstBatchMs => SlotCount * MsPerImage;
+    public int EstLoadPct   => PeriodMs > 0 ? (int)Math.Round(EstBatchMs / PeriodMs * 100) : 0;
     public int EstMarginPct => Math.Max(0, 100 - EstLoadPct);
-    public string LoadText   => $"負載 ~{EstLoadPct}% · 餘裕 ~{EstMarginPct}%（估算）";
+    public string LoadText   => $"即時負載 ~{EstLoadPct}% · 餘裕 ~{EstMarginPct}%（估算）";
     public string LoadDetail =>
-        $"估算容量投影（非即時量測）：{SlotCount}×{ImagesPerCcd}張×{MsPerImage}ms ≈ {EstPanelMs / 1000:F1}s / {TactMs / 1000:F0}s 節拍。7.4ms/張實測，37 CCD 吞吐未實機跑滿。";
+        $"估算（非即時量測）：每 {PeriodMs / 1000:0.000} s 每台到一張，{SlotCount} 台 × {MsPerImage} ms = {EstBatchMs:0} ms / {PeriodMs:0} ms。" +
+        "詳細與實測值見裝機設定 ② 運算分配。";
 }

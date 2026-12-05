@@ -12,11 +12,11 @@
   <Color x:Key="Bg2Color">#1E2126</Color>
   <Color x:Key="Bg3Color">#282C32</Color>
   <Color x:Key="LineColor">#353A41</Color>
-  <Color x:Key="Line2Color">#4D535B</Color>
+  <Color x:Key="Line2Color">#5A616B</Color>
   <!-- 文字 -->
   <Color x:Key="TxtColor">#E9EAEC</Color>
-  <Color x:Key="Txt2Color">#A6AAB0</Color>
-  <Color x:Key="Txt3Color">#797E86</Color>
+  <Color x:Key="Txt2Color">#C9CDD3</Color>
+  <Color x:Key="Txt3Color">#A3A9B1</Color>
   <!-- 強調 -->
   <Color x:Key="AccentColor">#1CB4C6</Color>
   <Color x:Key="AccentInkColor">#15181E</Color>
@@ -62,8 +62,8 @@
   <!-- 形狀 / 字型 token -->
   <CornerRadius x:Key="Rad">3</CornerRadius>
   <CornerRadius x:Key="RadPill">999</CornerRadius>
-  <FontFamily x:Key="MonoFont">Menlo,Consolas,monospace</FontFamily>
-  <FontFamily x:Key="HeadFont">Menlo,Consolas,monospace</FontFamily>
+  <FontFamily x:Key="MonoFont">Consolas,Cascadia Mono,DejaVu Sans Mono,Menlo,Microsoft JhengHei UI,Noto Sans CJK TC,monospace</FontFamily>
+  <FontFamily x:Key="HeadFont">Microsoft JhengHei UI,Microsoft JhengHei,Noto Sans CJK TC,Noto Sans TC,$Default</FontFamily>
   <FontFamily x:Key="UiFont">$Default</FontFamily>
   <BoxShadows x:Key="CardShadow">0 0 0 #00000000</BoxShadows>
   <x:Double x:Key="HeadLetterSpacing">0.6</x:Double>
