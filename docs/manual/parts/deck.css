@@ -1,0 +1,163 @@
+/* ===== 16:9 全螢幕頁面（投影片）版面 — 載入順序：manual.css → svg.css → content.css → deck.css =====
+   每個 section.page = 一頁；裡面的 .stage 固定 1920×1080 設計尺寸，由 deck.js 等比縮放成可視區內最大的 16:9。
+   字級以 1920 寬設計：正文 26px（1366×768 縮放 0.711 → 18.5px 等效），最小字 23px（→ 16.4px）。 */
+
+html.deck { scroll-snap-type: y mandatory; scroll-behavior: auto; overflow-x: hidden; scrollbar-width: none; }
+html.deck::-webkit-scrollbar, html.deck body::-webkit-scrollbar { display: none; }
+html.deck body { padding-top: 0 !important; background: var(--bg); }
+html.deck #layout { display: block; }
+html.deck #content { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+
+/* 一頁 = 一屏 */
+html.deck section.page {
+  width: 100%; height: 100vh; max-width: none; margin: 0 !important; padding: 0 !important;
+  border: 0; border-radius: 0; box-shadow: none; background: var(--bg);
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  scroll-snap-align: start; scroll-snap-stop: always; position: relative; break-before: auto;
+}
+.stage {
+  width: 1920px; height: 1080px; flex: none; box-sizing: border-box;
+  transform: scale(var(--k, 1)); transform-origin: center center;
+  background: var(--card); color: var(--ink); position: relative; overflow: hidden;
+  display: flex; flex-direction: column;
+  font-size: 26px; line-height: 1.5;
+}
+html.deck .stage { box-shadow: 0 0 0 1px var(--line); }
+
+/* 頁首：左邊章號 + 標題（右邊留給浮動工具列） */
+.stage > .page-head {
+  flex: none; height: 128px; margin: 0; padding: 0 64px; box-sizing: border-box;
+  display: flex; align-items: center; gap: 26px; border-bottom: 4px solid var(--ink);
+}
+.stage > .page-head .page-no {
+  min-width: 84px; height: 84px; padding: 0 12px; border-radius: 12px; font-size: 44px; box-sizing: border-box;
+  display: flex; align-items: center; justify-content: center;
+}
+.stage > .page-head .ttl { display: flex; flex-direction: column; justify-content: center; max-width: 900px; }
+.stage > .page-head h2 { font-size: 46px; line-height: 1.15; margin: 0; padding: 0; border: 0; }
+.stage > .page-head .page-sub { font-size: 27px; color: var(--ink2); margin-top: 4px; font-weight: 600; }
+.stage > .page-head .page-tag { display: none; }
+
+/* 內容區 */
+.stage > .body {
+  flex: 1 1 auto; min-height: 0; box-sizing: border-box; padding: 34px 64px 20px;
+  display: flex; flex-direction: column; gap: 22px; overflow: hidden;
+}
+.stage > .body > * { margin: 0 !important; }
+.stage .cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 34px; flex: 1 1 auto; min-height: 0; }
+.stage .cols.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stage .cols.wide-l { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.stage .cols.wide-r { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.stage .stack { display: flex; flex-direction: column; gap: 20px; min-height: 0; }
+.stage .stack > * { margin: 0 !important; }
+
+/* 頁尾：手冊名 + 頁碼 */
+.stage > .slide-foot {
+  flex: none; height: 54px; padding: 0 64px; display: flex; align-items: center; justify-content: space-between;
+  border-top: 1px solid var(--line); font-size: 23px; color: var(--ink2);
+}
+.slide-foot .pg { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+/* 元件放大到 1920 設計尺寸 */
+.stage h3 { font-size: 32px; margin: 0; }
+.stage .lead { font-size: 28px; }
+.stage .card, .stage .note, .stage .warn, .stage .danger, .stage .tip { font-size: 26px; padding: 18px 24px 18px 72px; border-radius: 14px; }
+.stage .card { padding-left: 24px; }
+.stage .note::before, .stage .warn::before, .stage .danger::before, .stage .tip::before { width: 36px; height: 36px; font-size: 24px; left: 20px; top: 20px; line-height: 36px; }
+.stage table.tbl { font-size: 24px; }
+.stage table.tbl th, .stage table.tbl td { padding: 11px 16px; }
+.stage .tbl-wrap { overflow: hidden; }
+.stage .tag { font-size: 23px; padding: 2px 10px; }
+.stage .pill { font-size: 23px; }
+.stage .kbd { font-size: 23px; }
+.stage ol.steps > li { font-size: 26px; }
+.stage ol.steps.compact > li { padding-top: 6px; padding-bottom: 6px; }
+.stage figure { margin: 0; }
+.stage figcaption { font-size: 23px; }
+
+/* SVG 圖：放大填滿內容區 */
+.stage figure.diagram { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 0; background: none; }
+.stage figure.diagram svg { width: 100%; height: 100%; max-height: 100%; min-height: 0; flex: 1 1 auto; }
+.stage figure.diagram figcaption { flex: none; text-align: center; }
+.stage .cols > figure.diagram, .stage .stack > figure.diagram { height: 100%; }
+
+/* 截圖頁：左截圖、右標註與步驟 */
+.stage .shot-grid { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 1060px minmax(0, 1fr); gap: 40px; align-items: start; }
+.stage .shot-grid figure.shot { margin: 0; }
+.stage .shot-grid figure.shot img { width: 100%; display: block; }
+.stage .shot-grid .shot-side { display: flex; flex-direction: column; gap: 16px; margin: 0; grid-template-columns: none; min-height: 0; }
+.stage .shot-side .legend { font-size: 24px; line-height: 1.35; margin: 0; }
+.stage .shot-side .legend li { margin: 0 0 6px; }
+.stage .shot-side .legend li b { margin-right: 8px; }
+.stage .shot-side .legend li span { display: inline; font-size: 23px; }
+.stage .shot-side .mini-h { font-size: 23px; margin: 4px 0 6px; }
+.stage .shot-side ol.steps > li { font-size: 24px; line-height: 1.35; margin: 4px 0; }
+.stage .shot-side ol.steps.compact > li { padding-top: 6px; padding-bottom: 6px; }
+.stage .shot-grid.full { grid-template-columns: 1fr; }
+.stage .shot-grid.full figure.shot { max-width: 1400px; margin: 0 auto; }
+.stage .shot .co b { transform: scale(1.35); transform-origin: top left; }
+
+/* 封面 */
+.stage.cover-stage { flex-direction: row; }
+.stage.cover-stage .cover-left { flex: 0 0 760px; box-sizing: border-box; padding: 90px 70px; background: var(--acc); color: var(--card); display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+.stage.cover-stage .cover-left h1 { font-size: 84px; line-height: 1.1; margin: 0; color: inherit; }
+.stage.cover-stage .cover-kicker { font-size: 28px; letter-spacing: .06em; }
+.stage.cover-stage .cover-sub { font-size: 30px; }
+.stage.cover-stage .cover-meta2 { margin-top: 30px; font-size: 26px; display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; }
+.stage.cover-stage .cover-meta2 b { opacity: .9; }
+.stage.cover-stage .cover-right { flex: 1 1 auto; display: flex; flex-direction: column; padding: 50px 60px 40px; gap: 24px; min-width: 0; }
+.stage.cover-stage .cover-right figure.diagram { flex: 1 1 auto; }
+
+/* 目錄頁卡片 */
+.stage .toc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.stage .toc-card { font-size: 28px; padding: 18px 22px; }
+.stage .toc-card b { flex-basis: 56px; height: 56px; font-size: 28px; }
+
+/* 待補截圖框 */
+.stage .shot-todo { font-size: 26px; padding: 40px 24px; }
+
+/* 浮動工具列（右上）、目錄抽屜（左） */
+html.deck #bar {
+  position: fixed; top: 10px; right: 12px; left: auto; width: auto; max-width: calc(100vw - 24px);
+  border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); border: 1px solid var(--line);
+  padding: 6px 8px; gap: 6px; flex-wrap: nowrap; height: auto; z-index: 100;
+}
+html.deck #bar .brand { display: none; }
+html.deck #q { width: 190px; }
+html.deck #code { width: 96px; }
+html.deck #bar .spacer { display: none; }
+html.deck #btn-menu { display: inline-block; }
+html.deck #toc {
+  position: fixed; top: 0; left: 0; bottom: 0; height: 100vh; z-index: 110; width: 340px;
+  transform: translateX(-105%); transition: transform .2s; box-shadow: var(--shadow); background: var(--card);
+  padding-top: 12px; overflow-y: auto;
+}
+html.deck body.toc-open #toc { transform: none; }
+html.deck body.toc-open #toc-mask { display: block; position: fixed; inset: 0; z-index: 105; background: rgba(0, 0, 0, .35); }
+html.deck #fab-top { display: none !important; }
+
+/* 翻頁鈕（右下） */
+#deck-nav {
+  position: fixed; right: 12px; bottom: 12px; z-index: 100; display: flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 4px 6px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .2); font-size: 15px; color: var(--ink);
+}
+#deck-nav button { font: inherit; font-size: 18px; min-width: 40px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--card2); color: var(--ink); cursor: pointer; }
+#deck-nav button:hover { border-color: var(--acc); }
+#deck-nav .n { min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 700; }
+
+/* 列印：A4 橫式，一頁一張 16:9 */
+@media print {
+  @page { size: A4 landscape; margin: 0; }
+  html.deck, html.deck body { height: auto; }
+  html.deck section.page { width: 297mm; height: 210mm; break-after: page; break-before: auto; break-inside: avoid; display: flex; align-items: center; justify-content: center; background: #fff; overflow: hidden; }
+  html.deck section.page:last-child { break-after: auto; }
+  .stage { transform: scale(.5846) !important; box-shadow: none !important; }
+  #deck-nav { display: none !important; }
+}
+
+/* 字級下限（1366×768 縮放後 ≥ 16px 等效）：蓋過 manual.css 較高優先的規則 */
+html.deck .stage figcaption, html.deck .stage figcaption b, html.deck .stage .nav-path { font-size: 23px !important; }
+html.deck section.page .stage h3 { font-size: 32px; margin: 0; padding-left: 14px; }
+html.deck .stage .shot .co b { font: 700 23px/1 var(--mono) !important; width: 38px; height: 38px; left: -19px; top: -19px; transform: none; }
+html.deck .stage .shot .co { border-width: 3px; }

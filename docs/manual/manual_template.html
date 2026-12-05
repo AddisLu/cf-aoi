@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="zh-Hant" data-theme="light">
+<html lang="zh-Hant" data-theme="light" class="deck">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CF-AOI Control 操作手冊</title>
-<!-- 由 build_manual.py 產生；請改 manual_template.html / parts/*，不要直接改輸出檔 -->
+<!-- 由 build_manual.py 產生；請改 manual_template.html / parts/*，不要直接改輸出檔。
+     每個 section.page = 一張 16:9 頁面（1920×1080 設計尺寸）；build 會包上 .stage、頁首（data-ch / data-title / data-sub）與頁尾頁碼。 -->
 <style>
 {{CSS}}
 </style>
@@ -16,282 +17,415 @@
 <main id="content">
 
 <!-- ═════════ 封面 ═════════ -->
-<section class="page cover" id="sec-cover" data-title="封面">
-  <div class="cover-band">
+<section class="page" id="sec-cover" data-title="封面" data-raw="cover">
+  <div class="cover-left">
     <div class="cover-kicker">CF-AOI 彩色濾光片 AOI 檢測系統</div>
-    <h1>Control 操作手冊</h1>
+    <h1>Control<br>操作手冊</h1>
     <div class="cover-sub">主控台・裝機設定・自動調整・異常處理・降級運轉</div>
+    <div class="cover-meta2">
+      <b>版本</b><span class="mono">{{VERSION}}</span>
+      <b>適用</b><span>CF-AOI Control（.NET 8）・L8B 55 台相機機台</span>
+      <b>對象</b><span>線上操作員・設備工程師</span>
+      <b>開啟</b><span>Control 左側選單「操作手冊」・離線可用</span>
+    </div>
   </div>
-  <figure class="diagram cover-art">{{SVG:overview_iso}}</figure>
-  <div class="cover-meta">
-    <div><span class="k">版本</span><span class="v mono">{{VERSION}}</span></div>
-    <div><span class="k">適用</span><span class="v">CF-AOI Control（.NET 8）・L8B 55 台相機機台</span></div>
-    <div><span class="k">對象</span><span class="v">線上操作員（第 3–8、10–12 章）・設備工程師（全部）</span></div>
-    <div><span class="k">開啟</span><span class="v">Control 左側選單「操作手冊」；本檔離線可用，不需網路</span></div>
+  <div class="cover-right">
+    <figure class="diagram">{{SVG:overview_iso}}</figure>
+    <div class="tip"><b>只記一件事：</b>異常都會出現在主控台的「異常卡」。照卡片上的 <b>1-2-3</b> 做；做不完按 <span class="kbd">收診斷包</span> 交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
   </div>
-  <div class="tip"><b>只記一件事：</b>任何異常都會出現在主控台的「異常卡」。照卡片上的 <b>1-2-3</b> 做；做不完就按 <span class="kbd">收診斷包</span> 交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
 </section>
 
-<!-- ═════════ 1 目錄 + 符號 ═════════ -->
-<section class="page" id="sec-toc" data-title="目錄與符號說明">
-  <header class="page-head"><span class="page-no">1</span><h2>目錄與符號說明</h2><span class="page-tag">先看這頁</span></header>
-  <div class="toc-grid">
-    <a href="#sec-safety" class="toc-card"><b>2</b><span>安全注意事項</span></a>
-    <a href="#sec-overview" class="toc-card"><b>3</b><span>系統總覽</span></a>
-    <a href="#sec-screen" class="toc-card"><b>4</b><span>畫面各部名稱</span></a>
-    <a href="#sec-power" class="toc-card"><b>5</b><span>開機 / 關機順序</span></a>
-    <a href="#sec-panel" class="toc-card"><b>6</b><span>生產：一片的流程</span></a>
-    <a href="#sec-issue" class="toc-card hot"><b>7</b><span>異常卡怎麼處理</span></a>
-    <a href="#sec-autotune" class="toc-card"><b>8</b><span>換型號：自動調整</span></a>
-    <a href="#sec-setup" class="toc-card"><b>9</b><span>裝機設定 ⓪①②</span></a>
-    <a href="#sec-codes" class="toc-card hot"><b>10</b><span>故障排除表 S / T / P</span></a>
-    <a href="#sec-offline" class="toc-card hot"><b>11</b><span>主機離線與降級運轉</span></a>
-    <a href="#sec-status" class="toc-card"><b>12</b><span>系統狀態與診斷包</span></a>
-    <a href="#sec-tools" class="toc-card"><b>13</b><span>工程師工具</span></a>
-    <a href="#sec-spec" class="toc-card"><b>14</b><span>規格與改版紀錄</span></a>
+<!-- ═════════ 1 目錄 ═════════ -->
+<section class="page" id="sec-toc" data-ch="1" data-title="目錄與符號說明" data-sub="點章節直接跳過去">
+  <div class="body">
+    <div class="toc-grid">
+      <a href="#sec-safety" class="toc-card"><b>2</b><span>安全注意事項</span></a>
+      <a href="#sec-overview" class="toc-card"><b>3</b><span>系統總覽</span></a>
+      <a href="#sec-screen" class="toc-card"><b>4</b><span>畫面各部名稱</span></a>
+      <a href="#sec-power" class="toc-card"><b>5</b><span>開機 / 關機順序</span></a>
+      <a href="#sec-panel" class="toc-card"><b>6</b><span>生產：一片的流程</span></a>
+      <a href="#sec-issue" class="toc-card hot"><b>7</b><span>異常卡怎麼處理</span></a>
+      <a href="#sec-autotune" class="toc-card"><b>8</b><span>換型號：自動調整</span></a>
+      <a href="#sec-setup" class="toc-card"><b>9</b><span>裝機設定 ⓪①②</span></a>
+      <a href="#sec-codes" class="toc-card hot"><b>10</b><span>故障排除表 S / T / P</span></a>
+      <a href="#sec-offline" class="toc-card hot"><b>11</b><span>主機離線與降級運轉</span></a>
+      <a href="#sec-status" class="toc-card"><b>12</b><span>系統狀態與診斷包</span></a>
+      <a href="#sec-tools" class="toc-card"><b>13</b><span>工程師工具</span></a>
+      <a href="#sec-spec" class="toc-card"><b>14</b><span>規格與改版紀錄</span></a>
+    </div>
+    <div class="cols">
+      <div class="card"><b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span> 或 <span class="kbd">PageUp</span> <span class="kbd">PageDown</span>；右下角是頁碼。右上 <span class="kbd">☰</span> 開目錄。</div>
+      <div class="card"><b>查找</b>：右上「搜尋」打關鍵字、Enter 跳下一筆；「代碼」打 <b>P02</b> 直接跳到處理方法；<span class="kbd">↶ 返回</span> 回剛才那頁。</div>
+    </div>
   </div>
-  <h3 id="sub-symbols">符號說明</h3>
-  <figure class="diagram">{{SVG:symbols}}</figure>
-  <div class="grid2">
-    <div class="note">注意：不照做可能影響這片的檢測結果。</div>
-    <div class="warn">警告：不照做可能停線或讓設定失效。</div>
-    <div class="danger">危險 / 禁止：可能損壞設備或造成漏檢。</div>
-    <div class="tip">提示：讓操作更快的小技巧。</div>
+</section>
+
+<section class="page" id="sub-symbols" data-ch="1" data-title="目錄與符號說明" data-sub="符號說明">
+  <div class="body">
+    <div class="cols wide-l">
+      <figure class="diagram">{{SVG:symbols}}</figure>
+      <div class="stack">
+        <div class="note">注意：不照做可能影響這片的檢測結果。</div>
+        <div class="warn">警告：不照做可能停線或讓設定失效。</div>
+        <div class="danger">危險 / 禁止：可能損壞設備或造成漏檢。</div>
+        <div class="tip">提示：讓操作更快的小技巧。</div>
+      </div>
+    </div>
   </div>
-  <h3 id="sub-howto">這份手冊怎麼用</h3>
-  <ol class="steps compact">
-    <li>上方 <span class="kbd">搜尋</span>：打關鍵字（例「掃描」「降級」），黃色標亮，<span class="kbd">Enter</span> 跳下一筆。</li>
-    <li>上方 <span class="kbd">代碼</span>：打異常卡上的代碼（例 <b>P02</b>），直接跳到處理方法。</li>
-    <li><span class="kbd">↶ 返回</span> 回到剛才看的位置；<span class="kbd">⤒ 頂端</span> 回最上面；<span class="kbd">列印</span> 印成 A4。</li>
-  </ol>
 </section>
 
 <!-- ═════════ 2 安全 ═════════ -->
-<section class="page" id="sec-safety" data-title="安全注意事項">
-  <header class="page-head"><span class="page-no">2</span><h2>安全注意事項</h2><span class="page-tag">操作前必讀</span></header>
-  <figure class="diagram">{{SVG:safety}}</figure>
-  <div class="danger"><b>取像中不要拔插相機線、不要關交換機。</b>這片會缺張或中斷（P03 / P05），只能等上位機重送。</div>
-  <div class="danger"><b>不要同時開「一鍵取像」、pylon Viewer、eBUS Player。</b>相機會被佔用，生產開不起來（P02）。</div>
-  <div class="warn"><b>改 IP / 相機名稱前先確認沒在跑片。</b>生產中（60 秒內有取像）系統會擋下；必要時按「暫停這台 Grab 並設定」，設完自動恢復。</div>
-  <div class="warn"><b>改主機網口 IP 一律用「試套用」。</b>120 秒內沒按「確認保留」會自動還原，改錯也不會失聯。</div>
-  <div class="warn"><b>降級運轉只在兩片之間切換。</b>恢復正常配置要人按，原設備回來不會自動切回。</div>
-  <div class="note"><b>異常卡不要沒看就關。</b>按「我已處理，關閉這張」前，確認卡片的 1-2-3 都做完；關掉的卡在系統設定可查。</div>
-  <div class="note"><b>Control 工控機不連外網、不開自動更新。</b>產線中 Windows 重開機 = 停線。</div>
+<section class="page" id="sec-safety" data-ch="2" data-title="安全注意事項" data-sub="操作前必讀">
+  <div class="body">
+    <figure class="diagram">{{SVG:safety}}</figure>
+    <div class="cols">
+      <div class="danger"><b>取像中不要拔插相機線、不要關交換機。</b>這片會缺張或中斷（P03 / P05）。</div>
+      <div class="danger"><b>不要同時開一鍵取像、pylon Viewer、eBUS Player。</b>相機被佔用，生產開不起來（P02）。</div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-safety-2" data-ch="2" data-title="安全注意事項" data-sub="改設定前">
+  <div class="body">
+    <div class="warn"><b>改 IP / 相機名稱前先確認沒在跑片。</b>生產中（60 秒內有取像）系統會擋下；必要時按「暫停這台 Grab 並設定」，設完自動恢復。</div>
+    <div class="warn"><b>改主機網口 IP 一律用「試套用」。</b>120 秒內沒按「確認保留」會自動還原，改錯也不會失聯。</div>
+    <div class="warn"><b>降級運轉只在兩片之間切換。</b>恢復正常配置要人按，原設備回來不會自動切回。</div>
+    <div class="note"><b>異常卡不要沒看就關。</b>按「我已處理，關閉這張」前，確認卡片的 1-2-3 都做完；關掉的卡在系統設定可查。</div>
+    <div class="note"><b>Control 工控機不連外網、不開自動更新。</b>產線中 Windows 重開機 = 停線。</div>
+  </div>
 </section>
 
 <!-- ═════════ 3 系統總覽 ═════════ -->
-<section class="page" id="sec-overview" data-title="系統總覽">
-  <header class="page-head"><span class="page-no">3</span><h2>系統總覽</h2><span class="page-tag">55 台相機・2 Grab・2 Spark</span></header>
-  <figure class="diagram">{{SVG:overview_iso}}<figcaption>上排（紫）與下排（桃紅）各自一條取像線：相機 → 交換機 → Grab → RDMA 直連 → Spark。Control 是唯一的操作畫面。</figcaption></figure>
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>設備</th><th>數量</th><th>做什麼</th><th>位址</th></tr>
-    <tr><td><b>上位機</b></td><td>1</td><td>送 CF_ 命令（載配方、取像、取結果）</td><td class="mono">→ Control :8787</td></tr>
-    <tr><td><b>Control</b></td><td>1</td><td>操作畫面、異常中心、裝機設定</td><td class="mono">192.168.10.1</td></tr>
-    <tr><td><b>上排 Grab</b></td><td>1</td><td>CCD01–37（Basler raL8192）取像</td><td class="mono">192.168.10.21 :8100</td></tr>
-    <tr><td><b>下排 Grab</b></td><td>1</td><td>CCD38–55（L803K 經 iPORT）取像</td><td class="mono">192.168.10.22 :8100</td></tr>
-    <tr><td><b>HPE 5945</b></td><td>1</td><td>相機交換機（相機可插任一埠）</td><td class="mono">—</td></tr>
-    <tr><td><b>spark-02</b></td><td>1</td><td>上排檢測（DGX Spark）</td><td class="mono">RDMA 192.168.3.1 :8200</td></tr>
-    <tr><td><b>spark-03</b></td><td>1</td><td>下排檢測（DGX Spark）</td><td class="mono">RDMA 192.168.17.1 :8200</td></tr>
-  </table></div>
-  <div class="tip">相機的編號與 IP 存在相機本身，所以<b>相機可以插交換機任一埠</b>；主機的網口則<b>不能插錯</b>（設定綁在特定網口）。</div>
+<section class="page" id="sec-overview" data-ch="3" data-title="系統總覽" data-sub="55 台相機・2 Grab・2 Spark">
+  <div class="body">
+    <figure class="diagram">{{SVG:overview_iso}}<figcaption>上排（紫）與下排（桃紅）各自一條取像線：相機 → 交換機 → Grab → RDMA 直連 → Spark。Control 是唯一的操作畫面。</figcaption></figure>
+  </div>
+</section>
+
+<section class="page" id="sub-overview-2" data-ch="3" data-title="系統總覽" data-sub="設備與位址">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>設備</th><th>數量</th><th>做什麼</th><th>位址</th></tr>
+      <tr><td><b>上位機</b></td><td>1</td><td>送 CF_ 命令（載配方、取像、取結果）</td><td class="mono">→ Control :8787</td></tr>
+      <tr><td><b>Control</b></td><td>1</td><td>操作畫面、異常中心、裝機設定</td><td class="mono">192.168.10.1</td></tr>
+      <tr><td><b>上排 Grab</b></td><td>1</td><td>CCD01–37（Basler raL8192）取像</td><td class="mono">192.168.10.21 :8100</td></tr>
+      <tr><td><b>下排 Grab</b></td><td>1</td><td>CCD38–55（L803K 經 iPORT）取像</td><td class="mono">192.168.10.22 :8100</td></tr>
+      <tr><td><b>HPE 5945</b></td><td>1</td><td>相機交換機（相機可插任一埠）</td><td class="mono">—</td></tr>
+      <tr><td><b>spark-02</b></td><td>1</td><td>上排檢測（DGX Spark）</td><td class="mono">RDMA 192.168.3.1 :8200</td></tr>
+      <tr><td><b>spark-03</b></td><td>1</td><td>下排檢測（DGX Spark）</td><td class="mono">RDMA 192.168.17.1 :8200</td></tr>
+    </table></div>
+    <div class="tip">相機的編號與 IP 存在相機本身，所以<b>相機可以插交換機任一埠</b>；主機的網口則<b>不能插錯</b>（設定綁在特定網口）。</div>
+  </div>
 </section>
 
 <!-- ═════════ 4 畫面 ═════════ -->
-<section class="page" id="sec-screen" data-title="畫面各部名稱">
-  <header class="page-head"><span class="page-no">4</span><h2>畫面各部名稱</h2><span class="page-tag">主控台</span></header>
-  {{SHOT:dash_issues}}
-  <div class="note">本手冊截圖取自測試環境：畫面上的主機名稱（spark-01 / spark-02）與位址（127.0.0.x）和實機（spark-02 / spark-03、192.168.x.x）不同，按鈕與操作完全相同。</div>
-  <h3 id="sub-nav">左側選單</h3>
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>選單</th><th>什麼時候用</th><th>手冊</th></tr>
-    <tr><td><b>主控台</b></td><td>每天生產；看燈號與異常卡</td><td><a href="#sec-issue">第 7 章</a></td></tr>
-    <tr><td><b>裝機設定</b></td><td>新機台、換相機、換主機</td><td><a href="#sec-setup">第 9 章</a></td></tr>
-    <tr><td><b>相機工作台</b></td><td>單台相機架設：綁定 → 取像 → 對位 → 調參 → 套用</td><td><a href="#sub-workbench">第 13 章</a></td></tr>
-    <tr><td><b>自動調整</b></td><td>線上換型號</td><td><a href="#sec-autotune">第 8 章</a></td></tr>
-    <tr><td><b>檢測複判</b></td><td>Run 貨有疑問時，載入存圖重測、看檢出</td><td><a href="#sub-review">第 13 章</a></td></tr>
-    <tr><td><b>缺陷分類</b></td><td>缺陷小圖人工標 T / P（AI 訓練資料）</td><td><a href="#sub-defectsort">第 13 章</a></td></tr>
-    <tr><td><b>系統設定</b></td><td>系統狀態、重啟服務、收診斷包</td><td><a href="#sec-status">第 12 章</a></td></tr>
-    <tr><td><b>操作手冊</b></td><td>開啟本手冊</td><td>—</td></tr>
-  </table></div>
+<section class="page" id="sec-screen" data-ch="4" data-title="畫面各部名稱" data-sub="主控台">
+  <div class="body">{{SHOT:dash_issues}}</div>
+</section>
+
+<section class="page" id="sub-nav" data-ch="4" data-title="畫面各部名稱" data-sub="左側選單">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>選單</th><th>什麼時候用</th><th>手冊</th></tr>
+      <tr><td><b>主控台</b></td><td>每天生產；看燈號與異常卡</td><td><a href="#sec-issue">第 7 章</a></td></tr>
+      <tr><td><b>裝機設定</b></td><td>新機台、換相機、換主機</td><td><a href="#sec-setup">第 9 章</a></td></tr>
+      <tr><td><b>相機工作台</b></td><td>單台相機架設：綁定 → 取像 → 對位 → 調參 → 套用</td><td><a href="#sec-tools">第 13 章</a></td></tr>
+      <tr><td><b>自動調整</b></td><td>線上換型號</td><td><a href="#sec-autotune">第 8 章</a></td></tr>
+      <tr><td><b>檢測複判</b></td><td>Run 貨有疑問時，載入存圖重測、看檢出</td><td><a href="#sub-review">第 13 章</a></td></tr>
+      <tr><td><b>缺陷分類</b></td><td>缺陷小圖人工標 T / P（AI 訓練資料）</td><td><a href="#sub-defectsort">第 13 章</a></td></tr>
+      <tr><td><b>系統設定</b></td><td>系統狀態、重啟服務、收診斷包</td><td><a href="#sec-status">第 12 章</a></td></tr>
+      <tr><td><b>操作手冊</b></td><td>開啟本手冊</td><td>—</td></tr>
+    </table></div>
+    <div class="note">本手冊截圖取自測試環境：主機名稱（spark-01 / spark-02）與位址（127.0.0.x）和實機（spark-02 / spark-03、192.168.x.x）不同，按鈕與操作完全相同。</div>
+  </div>
 </section>
 
 <!-- ═════════ 5 開關機 ═════════ -->
-<section class="page" id="sec-power" data-title="開機 / 關機順序">
-  <header class="page-head"><span class="page-no">5</span><h2>開機 / 關機順序</h2><span class="page-tag">每天 / 停機保養</span></header>
-  <h3 id="sub-power-on">開機</h3>
-  <figure class="diagram">{{SVG:power_on}}</figure>
-  <div class="tip">Grab 與 Spark 的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b></div>
-  <h3 id="sub-power-ok">開好了沒？看主控台右上 3 個燈</h3>
-  <div class="grid3">
-    <div class="card center"><span class="lamp ok"></span><b>IP</b><br>兩台 Spark 都連上</div>
-    <div class="card center"><span class="lamp ok"></span><b>Grab</b><br>兩台 Grab 都連上</div>
-    <div class="card center"><span class="lamp ok"></span><b>上位機</b><br>上位機已連到 8787</div>
+<section class="page" id="sec-power" data-ch="5" data-title="開機 / 關機順序" data-sub="開機">
+  <div class="body">
+    <figure class="diagram">{{SVG:power_on}}</figure>
+    <div class="tip">Grab 與 Spark 的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b></div>
   </div>
-  <div class="shot-todo"><b>實機畫面待補</b>：全綠、沒有異常卡的主控台（測試環境拍不出來）</div>
-  <p class="lead">3 燈全綠、異常中心沒有卡 → 上位機問 <b>CF_READY</b> 會回就緒，可以送料。</p>
-  <h3 id="sub-power-off">關機</h3>
-  <figure class="diagram">{{SVG:power_off}}</figure>
-  <div class="warn">關 Grab / Spark 用 <a href="#sec-status">系統狀態</a> 的「重新開機」或主機電源鍵；<b>不要在取像中斷電</b>。</div>
+</section>
+
+<section class="page" id="sub-power-ok" data-ch="5" data-title="開機 / 關機順序" data-sub="開好了沒？看主控台右上 3 個燈">
+  <div class="body">
+    <div class="cols c3">
+      <div class="card center"><span class="lamp ok"></span><b>IP</b><br>兩台 Spark 都連上</div>
+      <div class="card center"><span class="lamp ok"></span><b>Grab</b><br>兩台 Grab 都連上</div>
+      <div class="card center"><span class="lamp ok"></span><b>上位機</b><br>上位機已連到 8787</div>
+    </div>
+    <p class="lead">3 燈全綠、異常中心沒有卡 → 上位機問 <b>CF_READY</b> 會回就緒，可以送料。</p>
+    <div class="shot-todo"><b>實機畫面待補</b>全綠、沒有異常卡的主控台（測試環境拍不出來）</div>
+  </div>
+</section>
+
+<section class="page" id="sub-power-off" data-ch="5" data-title="開機 / 關機順序" data-sub="關機">
+  <div class="body">
+    <figure class="diagram">{{SVG:power_off}}</figure>
+    <div class="warn">關 Grab / Spark 用 <a href="#sec-status">系統狀態</a> 的「重新開機」或主機電源鍵；<b>不要在取像中斷電</b>。</div>
+  </div>
 </section>
 
 <!-- ═════════ 6 一片流程 ═════════ -->
-<section class="page" id="sec-panel" data-title="生產：一片的流程">
-  <header class="page-head"><span class="page-no">6</span><h2>生產：一片的流程</h2><span class="page-tag">約 30 秒一片</span></header>
-  <figure class="diagram">{{SVG:panel_flow}}</figure>
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>上位機命令</th><th>Control 做什麼</th><th>回 OK 代表</th></tr>
-    <tr><td class="mono">CF_READY</td><td>確認全部主機連線、沒有在診斷模式、剛恢復的主機已重送配方</td><td>可以送料</td></tr>
-    <tr><td class="mono">CF_LOAD_RECIPE</td><td>送配方給兩台 Spark；兩台 Grab 相機預熱</td><td>55 台相機都開好</td></tr>
-    <tr><td class="mono">CF_GRAB_START</td><td>55 台同時取像，每台 63 張（0.392 s / 張）</td><td>取像開始</td></tr>
-    <tr><td class="mono">CF_GET_RESULT</td><td>取回<b>這一片</b>的缺陷數 + 「未檢 / 待確認 CCD」</td><td>結果可信</td></tr>
-  </table></div>
-  <div class="note"><b>「待確認」是什麼？</b>某台這片的結果可能不可信（缺張、對位找不到 Mark、取像中斷線）。系統把它列在「未檢 CCD」回報上位機，<b>不會</b>回成 0 缺陷 PASS；上位機決定放行或人工複檢。</div>
+<section class="page" id="sec-panel" data-ch="6" data-title="生產：一片的流程" data-sub="約 30 秒一片">
+  <div class="body">
+    <figure class="diagram">{{SVG:panel_flow}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-panel-cmd" data-ch="6" data-title="生產：一片的流程" data-sub="上位機命令">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>上位機命令</th><th>Control 做什麼</th><th>回 OK 代表</th></tr>
+      <tr><td class="mono">CF_READY</td><td>確認全部主機連線、沒有在診斷模式、剛恢復的主機已重送配方</td><td>可以送料</td></tr>
+      <tr><td class="mono">CF_LOAD_RECIPE</td><td>送配方給兩台 Spark；兩台 Grab 相機預熱</td><td>55 台相機都開好</td></tr>
+      <tr><td class="mono">CF_GRAB_START</td><td>55 台同時取像，每台 63 張（0.392 s / 張）</td><td>取像開始</td></tr>
+      <tr><td class="mono">CF_GET_RESULT</td><td>取回<b>這一片</b>的缺陷數 + 「未檢 / 待確認 CCD」</td><td>結果可信</td></tr>
+    </table></div>
+    <div class="note"><b>「待確認」是什麼？</b>某台這片的結果可能不可信（缺張、對位找不到 Mark、取像中斷線）。系統把它列在「未檢 CCD」回報上位機，<b>不會</b>回成 0 缺陷 PASS；上位機決定放行或人工複檢。</div>
+  </div>
 </section>
 
 <!-- ═════════ 7 異常卡 ═════════ -->
-<section class="page" id="sec-issue" data-title="異常卡怎麼處理">
-  <header class="page-head"><span class="page-no">7</span><h2>異常卡怎麼處理</h2><span class="page-tag">最常用</span></header>
-  <figure class="diagram">{{SVG:issue_card}}</figure>
-  <h3 id="sub-issue-steps">處理步驟</h3>
-  <ol class="steps">
-    <li><div class="step-text">主控台出現黃色「<b>N 項異常需要處理</b>」→ 點左邊清單的一張卡。</div></li>
-    <li><div class="step-text">看「<b>發生什麼</b>」與「<b>這片會怎樣</b>」：知道是哪台、這片有沒有受影響。</div></li>
-    <li><div class="step-text">照「<b>你要做的</b>」1 → 2 → 3 做。右邊有按鈕的直接按（<span class="kbd">開系統狀態</span> <span class="kbd">重新啟動服務</span> <span class="kbd">降級運轉</span> <span class="kbd">收診斷包</span>）。</div></li>
-    <li><div class="step-text">看「<b>即時紀錄</b>」：系統自動恢復時卡片會自己消失。</div></li>
-    <li><div class="step-text">人工處理完 → 按 <span class="kbd">我已處理，關閉這張</span>。</div></li>
-  </ol>
-  <h3 id="sub-issue-color">代碼顏色</h3>
-  <div class="grid3">
-    <div class="card"><span class="tag auto">P05</span> <b>藍：系統已自動處理</b><br>只是通知，通常不用動手。</div>
-    <div class="card"><span class="tag op">P02</span> <b>橘：操作員排除</b><br>照卡片步驟做。</div>
-    <div class="card"><span class="tag eng">P07</span> <b>紅：找工程師</b><br>先收診斷包。</div>
+<section class="page" id="sec-issue" data-ch="7" data-title="異常卡怎麼處理" data-sub="四段式異常卡">
+  <div class="body">
+    <figure class="diagram">{{SVG:issue_card}}</figure>
   </div>
-  <div class="tip">在上方「代碼」欄打卡片上的代碼（例 <b>P04</b>），直接跳到 <a href="#sec-codes">故障排除表</a> 那一列。</div>
+</section>
+
+<section class="page" id="sub-issue-steps" data-ch="7" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
+  <div class="body">
+    <div class="cols wide-l">
+      <ol class="steps">
+        <li><div class="step-text">主控台出現黃色「<b>N 項異常需要處理</b>」→ 點左邊清單的一張卡。</div></li>
+        <li><div class="step-text">看「<b>發生什麼</b>」與「<b>這片會怎樣</b>」：哪台、這片有沒有受影響。</div></li>
+        <li><div class="step-text">照「<b>你要做的</b>」1 → 2 → 3 做；有按鈕直接按（<span class="kbd">開系統狀態</span> <span class="kbd">降級運轉</span> <span class="kbd">收診斷包</span>）。</div></li>
+        <li><div class="step-text">看「<b>即時紀錄</b>」：系統自動恢復時卡片會自己消失。</div></li>
+        <li><div class="step-text">人工處理完 → 按 <span class="kbd">我已處理，關閉這張</span>。</div></li>
+      </ol>
+      <div class="stack">
+        <div class="card"><span class="tag auto">P05</span> <b>藍：系統已自動處理</b><br>只是通知，通常不用動手。</div>
+        <div class="card"><span class="tag op">P02</span> <b>橘：操作員排除</b><br>照卡片步驟做。</div>
+        <div class="card"><span class="tag eng">P07</span> <b>紅：找工程師</b><br>先收診斷包。</div>
+        <div class="tip">「代碼」欄打卡片代碼（例 <b>P04</b>）直接跳到 <a href="#sec-codes">故障排除表</a>。</div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ═════════ 8 自動調整 ═════════ -->
-<section class="page" id="sec-autotune" data-title="換型號：自動調整">
-  <header class="page-head"><span class="page-no">8</span><h2>換型號：自動調整</h2><span class="page-tag">每台約 3–5 分鐘</span></header>
-  <figure class="diagram">{{SVG:autotune_flow}}</figure>
-  {{SHOT:autotune_overview}}
-  <h3 id="sub-autotune-state">結果狀態</h3>
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>狀態</th><th>意思</th><th>你要做的</th></tr>
-    <tr><td><span class="pill ok">可用</span></td><td>參數已調好</td><td>直接套用（有「告警」看一下說明）</td></tr>
-    <tr><td><span class="pill info">重調</span></td><td>這片調不出來</td><td>排除原因，下一片自動再調（顯示第 n/3 次）</td></tr>
-    <tr><td><span class="pill warn">要人看</span><br><small>（人員確認）</small></td><td>連續 3 次不 OK / 某顆晶片收斂不了</td><td>檢查修正：手動門檻拉到 20 顆以下；或略過並回報</td></tr>
-    <tr><td><span class="pill bad">略過</span></td><td>影像太暗、找不到晶片（硬體）</td><td>查光源、對焦、鏡頭 → 「重調這台」</td></tr>
-    <tr><td><span class="pill mute">沒結果</span></td><td>Spark 中途斷線（T08）</td><td>Spark 恢復後按「重調未完成的台」</td></tr>
-  </table></div>
-  <h3 id="sub-autotune-fix">檢查修正</h3>
-  <div class="shot-todo"><b>實機畫面待補</b>：自動調整 › 檢查修正（拉門檻看即時檢出數、改晶片框、選對位 Mark）</div>
-  <h3 id="sub-autotune-apply">套用</h3>
-  {{SHOT:autotune_apply}}
-  <div class="card"><b>找不到對位 Mark 時（T07）三選一：</b> ① 整台偏暗 → 先調亮度 ② 整段重複圖案 → 換一段找 / 手動框選 ③ 玻璃每次都放很準 → 這台不對位。</div>
+<section class="page" id="sec-autotune" data-ch="8" data-title="換型號：自動調整" data-sub="流程（每台約 3–5 分鐘）">
+  <div class="body">
+    <figure class="diagram">{{SVG:autotune_flow}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-autotune-overview" data-ch="8" data-title="換型號：自動調整" data-sub="總覽畫面">
+  <div class="body">{{SHOT:autotune_overview}}</div>
+</section>
+
+<section class="page" id="sub-autotune-state" data-ch="8" data-title="換型號：自動調整" data-sub="結果狀態">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>狀態</th><th>意思</th><th>你要做的</th></tr>
+      <tr><td><span class="pill ok">可用</span></td><td>參數已調好</td><td>直接套用（有「告警」看一下說明）</td></tr>
+      <tr><td><span class="pill info">重調</span></td><td>這片調不出來</td><td>排除原因，下一片自動再調（顯示第 n/3 次）</td></tr>
+      <tr><td><span class="pill warn">要人看</span>（人員確認）</td><td>連續 3 次不 OK / 某顆晶片收斂不了</td><td>檢查修正：手動門檻拉到 20 顆以下；或略過並回報</td></tr>
+      <tr><td><span class="pill bad">略過</span></td><td>影像太暗、找不到晶片（硬體）</td><td>查光源、對焦、鏡頭 → 「重調這台」</td></tr>
+      <tr><td><span class="pill mute">沒結果</span></td><td>Spark 中途斷線（T08）</td><td>Spark 恢復後按「重調未完成的台」</td></tr>
+    </table></div>
+    <div class="card"><b>找不到對位 Mark（T07）三選一：</b> ① 整台偏暗 → 先調亮度 ② 整段重複圖案 → 換一段找 / 手動框選 ③ 玻璃每次都放很準 → 這台不對位。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-autotune-fix" data-ch="8" data-title="換型號：自動調整" data-sub="檢查修正">
+  <div class="body">
+    <div class="shot-todo"><b>實機畫面待補</b>自動調整 › 檢查修正（測試環境拍不出來）</div>
+    <ol class="steps">
+      <li><div class="step-text">在總覽點黃色台號（要人看 / 重調）進入檢查修正。</div></li>
+      <li><div class="step-text">拉門檻，看即時檢出數；降到 20 顆以下。</div></li>
+      <li><div class="step-text">必要時改晶片框、重選對位 Mark。</div></li>
+      <li><div class="step-text">修不好的台「略過」並回報。</div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="page" id="sub-autotune-apply" data-ch="8" data-title="換型號：自動調整" data-sub="套用">
+  <div class="body">{{SHOT:autotune_apply}}</div>
 </section>
 
 <!-- ═════════ 9 裝機設定 ═════════ -->
-<section class="page" id="sec-setup" data-title="裝機設定 ⓪①②">
-  <header class="page-head"><span class="page-no">9</span><h2>裝機設定 ⓪ ① ②</h2><span class="page-tag">新機台・換相機・換主機</span></header>
-  <figure class="diagram">{{SVG:setup_flow}}</figure>
-  {{SHOT:setup_0_overview}}
-  <h3 id="sub-setup-0">⓪ 主機與網路</h3>
-  {{SHOT:setup_h_hosts}}
-  {{SHOT:setup_h_nic_edit}}
-  <div class="warn">改網口 IP：<span class="kbd">設定</span> → <span class="kbd">先檢查</span> → <span class="kbd">試套用</span> → 連線正常 → <span class="kbd">確認保留</span>。<b>120 秒內沒確認自動還原。</b></div>
-  <h3 id="sub-setup-1">① 相機 IP 與綁定</h3>
-  {{SHOT:setup_1_cameras}}
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>格子顏色</th><th>意思</th></tr>
-    <tr><td><span class="pill ok">綠</span></td><td>在線且名稱 / IP 相符</td></tr>
-    <tr><td><span class="pill info">青</span></td><td>已綁定、還沒掃描 → 按「掃描相機」</td></tr>
-    <tr><td><span class="pill mute">灰</span></td><td>已綁定但這次沒掃到 → 查電源與網路線（S02）</td></tr>
-    <tr><td><span class="pill bad">紅</span></td><td>衝突：名稱或 IP 撞到別台（S04）</td></tr>
-    <tr><td><span class="pill mute">暗底</span></td><td>這個編號還沒綁相機</td></tr>
-  </table></div>
-  <h3 id="sub-setup-2">② 運算分配</h3>
-  {{SHOT:setup_2_compute}}
-  <div class="note">負載 <b>≥ 85% 黃、&gt; 100% 紅</b>。一台 Spark 算上排 37 台約 110%，所以兩台分流是必要的。按 <span class="kbd">套用分配</span> 後要<b>重新啟動 Grab</b> 才生效（S08）。</div>
+<section class="page" id="sec-setup" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="新機台・換相機・換主機">
+  <div class="body">
+    <figure class="diagram">{{SVG:setup_flow}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-setup-overview" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="總覽">
+  <div class="body">{{SHOT:setup_0_overview}}</div>
+</section>
+
+<section class="page" id="sub-setup-0" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="⓪ 主機與網路">
+  <div class="body">{{SHOT:setup_h_hosts}}</div>
+</section>
+
+<section class="page" id="sub-setup-0-nic" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="⓪ 網口設定（120 秒內確認，否則自動還原）">
+  <div class="body">{{SHOT:setup_h_nic_edit}}</div>
+</section>
+
+<section class="page" id="sub-setup-1" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="① 相機 IP 與綁定">
+  <div class="body">{{SHOT:setup_1_cameras}}</div>
+</section>
+
+<section class="page" id="sub-setup-2" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="② 運算分配">
+  <div class="body">{{SHOT:setup_2_compute}}</div>
+</section>
+
+<section class="page" id="sub-setup-colors" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="顏色怎麼看">
+  <div class="body">
+    <div class="cols">
+      <div class="stack">
+        <h3>① 相機格子</h3>
+        <div class="tbl-wrap"><table class="tbl">
+          <tr><td><span class="pill ok">綠</span></td><td>在線且名稱 / IP 相符</td></tr>
+          <tr><td><span class="pill info">青</span></td><td>已綁定、還沒掃描 → 按「掃描相機」</td></tr>
+          <tr><td><span class="pill mute">灰</span></td><td>已綁定但沒掃到 → 查電源與網路線（S02）</td></tr>
+          <tr><td><span class="pill bad">紅</span></td><td>衝突：名稱或 IP 撞到別台（S04）</td></tr>
+          <tr><td><span class="pill mute">暗底</span></td><td>這個編號還沒綁相機</td></tr>
+        </table></div>
+      </div>
+      <div class="stack">
+        <h3>② Spark 負載</h3>
+        <div class="tbl-wrap"><table class="tbl">
+          <tr><td><span class="pill ok">綠</span></td><td>&lt; 85%：正常</td></tr>
+          <tr><td><span class="pill warn">黃</span></td><td>≥ 85%：偏高</td></tr>
+          <tr><td><span class="pill bad">紅</span></td><td>&gt; 100%：掃描完要延遲出資料（S06）</td></tr>
+        </table></div>
+        <div class="note">一台 Spark 算上排 37 台約 110%，兩台分流是必要的。<span class="kbd">套用分配</span> 後要<b>重新啟動 Grab</b> 才生效（S08）。</div>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ═════════ 10 故障排除表 ═════════ -->
-<section class="page" id="sec-codes" data-title="故障排除表 S / T / P">
-  <header class="page-head"><span class="page-no">10</span><h2>故障排除表</h2><span class="page-tag">S 裝機・T 自動調整・P 生產</span></header>
-  <p class="lead">在上方「代碼」欄打代碼直接跳到那一列。<span class="tag auto">藍</span> 自動處理 ・ <span class="tag op">橘</span> 操作員 ・ <span class="tag eng">紅</span> 工程師。</p>
-  {{CODES}}
+<section class="page" id="sec-codes" data-ch="10" data-title="故障排除表" data-sub="S　裝機設定（掃描相機、綁定 IP、運算分配時）">
+  <div class="body">{{CODES:S}}</div>
+</section>
+<section class="page" id="sub-codes-t" data-ch="10" data-title="故障排除表" data-sub="T　換型號（自動調整）">
+  <div class="body">{{CODES:T}}</div>
+</section>
+<section class="page" id="sub-codes-p" data-ch="10" data-title="故障排除表" data-sub="P　生產（P01–P05）">
+  <div class="body">{{CODES:P01-P05}}</div>
+</section>
+<section class="page" id="sub-codes-p2" data-ch="10" data-title="故障排除表" data-sub="P　生產（P06–P10）">
+  <div class="body">{{CODES:P06-P10}}</div>
 </section>
 
 <!-- ═════════ 11 離線 + 降級 ═════════ -->
-<section class="page" id="sec-offline" data-title="主機離線與降級運轉">
-  <header class="page-head"><span class="page-no">11</span><h2>主機離線與降級運轉</h2><span class="page-tag">P01</span></header>
-  <h3 id="sub-offline-tree">離線判斷樹</h3>
-  <figure class="diagram">{{SVG:offline_tree}}</figure>
-  <div class="grid2">
-    <div class="card"><b>判定規則</b><br>每 2.5 秒問一次（每次最多等 5 秒）；<b>連續 2 次沒回應</b>才判離線（約 5–12 秒）。Control 開機 15 秒後仍連不上的主機也會開卡。</div>
-    <div class="card"><b>恢復</b><br>連上後先<b>重送配方 / 重新預熱</b>，完成前上位機問就緒仍回「未就緒」；完成後卡片自動消失。</div>
+<section class="page" id="sec-offline" data-ch="11" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）">
+  <div class="body">
+    <div class="cols wide-l">
+      <figure class="diagram">{{SVG:offline_tree}}</figure>
+      <div class="stack">
+        <div class="card"><b>判定規則</b><br>每 2.5 秒問一次（每次最多等 5 秒）；<b>連續 2 次沒回應</b>才判離線（約 5–12 秒）。Control 開機 15 秒後仍連不上的主機也會開卡。</div>
+        <div class="card"><b>恢復</b><br>連上後先<b>重送配方 / 重新預熱</b>，完成前上位機問就緒仍回「未就緒」；完成後卡片自動消失。</div>
+      </div>
+    </div>
   </div>
-  <h3 id="sub-degrade">降級運轉：先讓機台跑起來</h3>
-  <figure class="diagram">{{SVG:degrade}}</figure>
-  {{SHOT:setup_d_degrade}}
-  <div class="grid3">
-    <div class="card"><b>A 停用相機</b><br>缺的相機每片列入「未檢 CCD」，其他照常。停用超過 3 台會提醒漏檢範圍變大。</div>
-    <div class="card"><b>B 改用一台 Grab</b><br>活著的 Grab 開接替程式取另一排；交換機要接得到那排相機。</div>
-    <div class="card"><b>C 改由一台 Spark 算</b><br><b>會變慢但不漏檢</b>（例：55 台一台算約 163%，每片 40.6 s）。</div>
+</section>
+
+<section class="page" id="sub-degrade" data-ch="11" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
+  <div class="body">
+    <figure class="diagram">{{SVG:degrade}}</figure>
   </div>
-  <div class="shot-todo"><b>實機畫面待補</b>：降級後的狀態（顯示「恢復正常配置」按鈕）</div>
-  <div class="warn">先 <span class="kbd">檢查</span>，全部 ✓ 才能 <span class="kbd">確認切換</span>；只在兩片之間切；修好後按 <span class="kbd">恢復正常配置</span>（不會自動切回）。</div>
+</section>
+
+<section class="page" id="sub-degrade-shot" data-ch="11" data-title="主機離線與降級運轉" data-sub="降級運轉畫面">
+  <div class="body">{{SHOT:setup_d_degrade}}</div>
+</section>
+
+<section class="page" id="sub-degrade-kinds" data-ch="11" data-title="主機離線與降級運轉" data-sub="三種降級與規則">
+  <div class="body">
+    <div class="cols c3">
+      <div class="card"><b>A 停用相機</b><br>缺的相機每片列入「未檢 CCD」，其他照常。停用超過 3 台會提醒漏檢範圍變大。</div>
+      <div class="card"><b>B 改用一台 Grab</b><br>活著的 Grab 開接替程式取另一排；交換機要接得到那排相機。</div>
+      <div class="card"><b>C 改由一台 Spark 算</b><br><b>會變慢但不漏檢</b>（例：55 台一台算約 163%，每片 40.6 s）。</div>
+    </div>
+    <div class="warn">先 <span class="kbd">檢查</span>，全部 ✓ 才能 <span class="kbd">確認切換</span>；只在兩片之間切；修好後按 <span class="kbd">恢復正常配置</span>（不會自動切回）。</div>
+    <div class="shot-todo"><b>實機畫面待補</b>降級後的狀態（顯示「恢復正常配置」按鈕）</div>
+  </div>
 </section>
 
 <!-- ═════════ 12 系統狀態 ═════════ -->
-<section class="page" id="sec-status" data-title="系統狀態與診斷包">
-  <header class="page-head"><span class="page-no">12</span><h2>系統狀態與診斷包</h2><span class="page-tag">系統設定 › 系統狀態</span></header>
-  {{SHOT:settings_status}}
-  <div class="grid2">
-    <div class="card"><b>重新啟動 / 停止 / 啟動</b><br>每個服務一列。停止期間這台不取像也不檢測，做完記得按「啟動」。</div>
-    <div class="card"><b>看 log</b><br>最近 300 行，給工程師看。</div>
-    <div class="card"><b>收診斷包</b><br>所有主機的 log、設定、行車紀錄打包到 Control，交給工程師。</div>
-    <div class="card"><b>一鍵健檢</b><br>相機 / 取像 / 交換機 / RDMA / GPU 全部檢查，出一份報告。</div>
+<section class="page" id="sec-status" data-ch="12" data-title="系統狀態與診斷包" data-sub="系統設定 › 系統狀態">
+  <div class="body">{{SHOT:settings_status}}</div>
+</section>
+
+<section class="page" id="sub-status-btns" data-ch="12" data-title="系統狀態與診斷包" data-sub="按鈕做什麼">
+  <div class="body">
+    <div class="cols">
+      <div class="card"><b>重新啟動 / 停止 / 啟動</b><br>每個服務一列。停止期間這台不取像也不檢測，做完記得按「啟動」。</div>
+      <div class="card"><b>看 log</b><br>最近 300 行，給工程師看。</div>
+      <div class="card"><b>收診斷包</b><br>所有主機的 log、設定、行車紀錄打包到 Control，交給工程師。</div>
+      <div class="card"><b>一鍵健檢</b><br>相機 / 取像 / 交換機 / RDMA / GPU 全部檢查，出一份報告。</div>
+    </div>
   </div>
 </section>
 
 <!-- ═════════ 13 工程師工具 ═════════ -->
-<section class="page" id="sec-tools" data-title="工程師工具">
-  <header class="page-head"><span class="page-no">13</span><h2>工程師工具</h2><span class="page-tag">相機工作台・檢測複判・缺陷分類</span></header>
-  <h3 id="sub-workbench">相機工作台：單台相機架設</h3>
-  {{SHOT:workbench}}
-  <h3 id="sub-review">檢測複判：Run 貨有疑問時重測</h3>
-  {{SHOT:step1_review}}
-  <div class="note">檢測複判改的是配方參數，<b>按「儲存配方」前先確認</b>；生產換型號請用 <a href="#sec-autotune">自動調整</a>。</div>
-  <h3 id="sub-defectsort">缺陷分類：小圖人工標註</h3>
-  {{SHOT:defect_sort}}
-  <div class="tip">標 <b>T</b>（真缺陷）/ <b>P</b>（微粒）的結果就是之後 AI 重訓的資料，每標一張即時存檔，中途離開不會遺失。</div>
+<section class="page" id="sec-tools" data-ch="13" data-title="工程師工具" data-sub="相機工作台：單台相機架設">
+  <div class="body">{{SHOT:workbench}}</div>
+</section>
+
+<section class="page" id="sub-review" data-ch="13" data-title="工程師工具" data-sub="檢測複判：Run 貨有疑問時重測">
+  <div class="body">{{SHOT:step1_review}}</div>
+</section>
+
+<section class="page" id="sub-defectsort" data-ch="13" data-title="工程師工具" data-sub="缺陷分類：小圖人工標註">
+  <div class="body">{{SHOT:defect_sort}}</div>
+</section>
+
+<section class="page" id="sub-tools-notes" data-ch="13" data-title="工程師工具" data-sub="注意事項">
+  <div class="body">
+    <div class="note">檢測複判改的是配方參數，<b>按「儲存配方」前先確認</b>；生產換型號請用 <a href="#sec-autotune">自動調整</a>。</div>
+    <div class="tip">缺陷分類標 <b>T</b>（真缺陷）/ <b>P</b>（微粒）的結果就是之後 AI 重訓的資料；每標一張即時存檔，中途離開不會遺失。</div>
+    <div class="card">相機工作台照 ① 綁定 → ② 取像 → ③ 對位 → ④ 調參 → ⑤ 套用 的順序做；沒有候選相機時先查接線與電源再按「重新列舉」。</div>
+  </div>
 </section>
 
 <!-- ═════════ 14 規格 + 改版 ═════════ -->
-<section class="page" id="sec-spec" data-title="規格與改版紀錄">
-  <header class="page-head"><span class="page-no">14</span><h2>規格與改版紀錄</h2><span class="page-tag">工程師</span></header>
-  <h3 id="sub-spec">規格</h3>
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>項目</th><th>值</th><th>說明</th></tr>
-    <tr><td>相機</td><td>55 台</td><td>上排 37（raL8192，192.168.5.nn）＋ 下排 18（L803K 經 iPORT，192.168.4.nn）</td></tr>
-    <tr><td>平台速度</td><td>102 mm/s</td><td>每張 5000 列 × 8 µm = 40 mm → 0.392 s 一張（由速度推算）</td></tr>
-    <tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm；掃描約 24.7 s；節拍 30 s</td></tr>
-    <tr><td>每張處理</td><td>約 11.6 ms</td><td>8 µm 估算；實測 12 µm 平均 8.4 ms</td></tr>
-    <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms；&gt; 100% = 掃描完要延遲出資料</td></tr>
-    <tr><td>離線判定</td><td>約 5–12 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
-    <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
-    <tr><td>缺陷上限</td><td>10000 / 張</td><td>達上限判 NG（P06）</td></tr>
-  </table></div>
-  <div class="tbl-wrap"><table class="tbl">
-    <tr><th>設定（appsettings.json）</th><th>用途</th></tr>
-    <tr><td class="mono">Nodes.GrabA / ExtraGrabNodes</td><td>上排 / 下排 Grab 的 8100 位址</td></tr>
-    <tr><td class="mono">ActiveIpNode / ExtraIpNodes</td><td>上排 / 下排 IP 的 8200 位址</td></tr>
-    <tr><td class="mono">Agents</td><td>各主機的節點代理（8300）：掃相機、網口、重啟服務、降級</td></tr>
-    <tr><td class="mono">Grab.BypassCcds</td><td>停用 / 略過的相機</td></tr>
-    <tr><td class="mono">config/machine_setup.json</td><td>Camera 1–55 綁定、運算分配、送圖位址</td></tr>
-  </table></div>
-  <h3 id="sub-changes">改版紀錄</h3>
-  {{CHANGES}}
+<section class="page" id="sec-spec" data-ch="14" data-title="規格與改版紀錄" data-sub="規格">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>項目</th><th>值</th><th>說明</th></tr>
+      <tr><td>相機</td><td>55 台</td><td>上排 37（raL8192，192.168.5.nn）＋ 下排 18（L803K 經 iPORT，192.168.4.nn）</td></tr>
+      <tr><td>平台速度</td><td>102 mm/s</td><td>每張 5000 列 × 8 µm = 40 mm → 0.392 s 一張</td></tr>
+      <tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm；掃描約 24.7 s；節拍 30 s</td></tr>
+      <tr><td>每張處理</td><td>約 11.6 ms</td><td>8 µm 估算；實測 12 µm 平均 8.4 ms</td></tr>
+      <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms</td></tr>
+      <tr><td>離線判定</td><td>約 5–12 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
+      <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
+      <tr><td>缺陷上限</td><td>10000 / 張</td><td>達上限判 NG（P06）</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-spec-cfg" data-ch="14" data-title="規格與改版紀錄" data-sub="設定檔">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>設定（appsettings.json）</th><th>用途</th></tr>
+      <tr><td class="mono">Nodes.GrabA / ExtraGrabNodes</td><td>上排 / 下排 Grab 的 8100 位址</td></tr>
+      <tr><td class="mono">ActiveIpNode / ExtraIpNodes</td><td>上排 / 下排 IP 的 8200 位址</td></tr>
+      <tr><td class="mono">Agents</td><td>各主機的節點代理（8300）：掃相機、網口、重啟服務、降級</td></tr>
+      <tr><td class="mono">Grab.BypassCcds</td><td>停用 / 略過的相機</td></tr>
+      <tr><td class="mono">config/machine_setup.json</td><td>Camera 1–55 綁定、運算分配、送圖位址</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-changes" data-ch="14" data-title="規格與改版紀錄" data-sub="改版紀錄">
+  <div class="body changes">{{CHANGES}}</div>
 </section>
 
 </main>

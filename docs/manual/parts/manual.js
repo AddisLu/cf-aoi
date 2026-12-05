@@ -138,6 +138,9 @@
     updateBack();
 
     function scrollToEl(el, center) {
+      // 16:9 投影片模式：一律捲到所在那一頁的頂端（每頁剛好一屏，對齊 scroll-snap）
+      var pg = document.documentElement.classList.contains('deck') && el.closest ? el.closest('section.page') : null;
+      if (pg) { window.scrollTo(0, pg.offsetTop); return; }
       var r = el.getBoundingClientRect();
       var y = r.top + window.pageYOffset - barH() - 12;
       if (center) y = r.top + window.pageYOffset - Math.max(barH() + 12, (window.innerHeight - r.height) / 3);

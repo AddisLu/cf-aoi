@@ -9,7 +9,8 @@
   manual_template.html   章節與文字（{{SVG:x}} {{SHOT:x}} {{CODES}} {{CHANGES}} {{VERSION}} 佔位）
   parts/svg/*.svg        流程圖 / 示意圖（顏色用 svg.css 的 s-* class → 跟著淺色 / 深色 token）
   parts/callouts.json    截圖 ①–⑧ 標註框（比例座標）與操作步驟
-  parts/manual.css       外框、token、元件、A4 列印；parts/content.css 本手冊專用元件
+  parts/manual.css       外框、token、元件；parts/content.css 本手冊專用元件；parts/deck.css 16:9 全螢幕頁面與 A4 橫式列印
+  parts/deck.js          等比縮放、翻頁（← → PageUp PageDown）、頁碼；?only=N 只顯示第 N 頁（截圖用）
   parts/toolbar.html + parts/manual.js   搜尋、代碼查詢、返回、頂端、深色、列印
 """
 import base64
@@ -167,48 +168,82 @@ def shot_html(name, src, info):
     img = (f'<img src="{src}" alt="{title}畫面" loading="lazy">' if src
            else f'<div class="shot-missing">缺截圖：{html.escape(name)}.png</div>')
     cap = f'<b>{title}</b>' + (f'　<span class="nav-path">{html.escape(nav)}</span>' if nav else "")
-    return (f'<figure class="shot" id="shot-{name}"><div class="shot-wrap">{img}{"".join(boxes)}</div>'
+    return (f'<div class="shot-grid"><figure class="shot" id="shot-{name}"><div class="shot-wrap">{img}{"".join(boxes)}</div>'
             f'<figcaption>{cap}</figcaption></figure>'
-            + (f'<div class="shot-side"><ol class="legend">{legend}</ol>{steps_html}</div>' if cos or steps_html else ""))
+            + (f'<div class="shot-side"><ol class="legend">{legend}</ol>{steps_html}</div>' if cos or steps_html else "")
+            + '</div>')
 
 
-def codes_html():
-    parts = []
-    for prefix, head, sub in GROUPS:
-        rows = []
-        for code, see, auto, todo, kind in CODES:
-            if not code.startswith(prefix):
-                continue
-            link = CODE_SEE.get(code)
-            more = f' <a class="see" href="#{link}">詳見 →</a>' if link else ""
-            rows.append(
-                f'<tr class="code-row" id="code-{code}"><td><span class="tag {kind}">{code}</span></td>'
-                f'<td><b>{html.escape(see)}</b></td><td>{html.escape(auto)}</td>'
-                f'<td>{html.escape(todo)}{more}</td></tr>')
-        parts.append(
-            f'<h3 id="sub-codes-{prefix.lower()}">{head}<small>{sub}</small></h3>'
-            f'<div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th>'
+def codes_html(spec):
+    """spec = "S" / "T" / "P01-P05"（前綴或代碼範圍）→ 一張故障排除表。"""
+    if "-" in spec:
+        lo, hi = spec.split("-")
+        pick = lambda c: lo <= c <= hi
+    else:
+        pick = lambda c: c.startswith(spec)
+    rows = []
+    for code, see, auto, todo, kind in CODES:
+        if not pick(code):
+            continue
+        link = CODE_SEE.get(code)
+        more = f' <a class="see" href="#{link}">詳見 →</a>' if link else ""
+        rows.append(
+            f'<tr class="code-row" id="code-{code}"><td><span class="tag {kind}">{code}</span></td>'
+            f'<td><b>{html.escape(see)}</b></td><td>{html.escape(auto)}</td>'
+            f'<td>{html.escape(todo)}{more}</td></tr>')
+    return (f'<div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th>'
             f'<th>系統會自動</th><th>你要做的</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
-    return "\n".join(parts)
+
+
+SEC_RE = re.compile(r'<section class="page"([^>]*)>(.*?)</section>', re.S)
+
+
+def attr(attrs, name):
+    m = re.search(rf'\s{name}="([^"]*)"', attrs)
+    return m.group(1) if m else ""
+
+
+def wrap_slides(body):
+    """每個 section.page 包成 1920×1080 的 .stage：頁首（章號 / 章名 / 小標）+ 內容 + 頁尾（頁碼）。"""
+    secs = list(SEC_RE.finditer(body))
+    total = len(secs)
+    out, last = [], 0
+    for n, m in enumerate(secs, 1):
+        attrs, inner = m.group(1), m.group(2)
+        out.append(body[last:m.start()])
+        last = m.end()
+        if attr(attrs, "data-raw") == "cover":
+            stage = f'<div class="stage cover-stage">{inner}</div>'
+        else:
+            ch, title, sub = attr(attrs, "data-ch"), attr(attrs, "data-title"), attr(attrs, "data-sub")
+            head = (f'<header class="page-head"><span class="page-no">{ch}</span><div class="ttl"><h2>{title}</h2>'
+                    + (f'<span class="page-sub">{sub}</span>' if sub else "") + '</div></header>')
+            foot = (f'<footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ {ch}. {title}</span>'
+                    f'<span class="pg">{n} / {total}</span></footer>')
+            stage = f'<div class="stage">{head}{inner}{foot}</div>'
+        out.append(f'<section class="page"{attrs}>{stage}</section>')
+    out.append(body[last:])
+    return "".join(out)
 
 
 def toc_html(body):
     out = ['<nav id="toc" aria-label="目錄"><div class="toc-title">目錄</div>']
-    for m in re.finditer(r'<section class="page[^"]*" id="([^"]+)" data-title="([^"]+)"(.*?)</section>', body, re.S):
-        sid, title, inner = m.group(1), m.group(2), m.group(3)
-        no = re.search(r'<span class="page-no">([^<]+)</span>', inner)
-        nos = f'<span class="toc-no">{no.group(1)}</span>' if no else '<span class="toc-no">·</span>'
-        out.append(f'<a href="#{sid}" class="toc-l1">{nos}{html.escape(html.unescape(title))}</a>')
-        for h in re.finditer(r'<h3 id="([^"]+)">(.*?)</h3>', inner, re.S):
-            text = re.sub(r"<small>.*?</small>", "", h.group(2))
-            text = re.sub(r"<[^>]+>", "", text).strip()
-            out.append(f'<a href="#{h.group(1)}" class="toc-l2">{html.escape(html.unescape(text))}</a>')
+    seen = set()
+    for m in SEC_RE.finditer(body):
+        attrs = m.group(1)
+        sid, ch, title, sub = attr(attrs, "id"), attr(attrs, "data-ch"), attr(attrs, "data-title"), attr(attrs, "data-sub")
+        if ch not in seen:
+            seen.add(ch)
+            no = ch or "·"
+            out.append(f'<a href="#{sid}" class="toc-l1"><span class="toc-no">{no}</span>{html.escape(html.unescape(title))}</a>')
+        elif sub:
+            out.append(f'<a href="#{sid}" class="toc-l2">{html.escape(html.unescape(sub))}</a>')
     out.append('</nav>')  # 「⤒ 回頂端」由 manual.js 自動補
     return "\n".join(out)
 
 
 def render_body(template, svgs, callouts, shot_src, missing):
-    """把 {{SVG:x}} {{SHOT:x}} {{CODES}} {{CHANGES}} {{VERSION}} 換成內容。shot_src(name) → 圖片 URL。"""
+    """把 {{SVG:x}} {{SHOT:x}} {{CODES:x}} {{CHANGES}} {{VERSION}} 換成內容，再把每頁包成 16:9 stage。"""
     def svg_sub(m):
         s = svgs.get(m.group(1))
         if s is None:
@@ -225,10 +260,10 @@ def render_body(template, svgs, callouts, shot_src, missing):
 
     t = re.sub(r"\{\{SVG:([A-Za-z0-9_]+)\}\}", svg_sub, template)
     t = re.sub(r"\{\{SHOT:([A-Za-z0-9_]+)\}\}", shot_sub, t)
-    t = t.replace("{{CODES}}", codes_html())
+    t = re.sub(r"\{\{CODES:([A-Z0-9-]+)\}\}", lambda m: codes_html(m.group(1)), t)
     t = t.replace("{{CHANGES}}", CHANGES)
     t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
-    return t
+    return wrap_slides(t)
 
 
 def dedupe_svg_ids(t):
@@ -263,10 +298,11 @@ def main():
     svgs, callouts, missing = load_svgs(), load_callouts(), []
     t = render_body(t, svgs, callouts, lambda n: img_data(shots, n), missing)
     t = dedupe_svg_ids(t)
-    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css"))
+    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css"))
     t = t.replace("{{CSS}}", css)
     t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
-    t = t.replace("{{JS}}", read(os.path.join(PARTS, "manual.js")).replace("</script", "<\\/script"))
+    js = read(os.path.join(PARTS, "manual.js")) + "\n" + read(os.path.join(PARTS, "deck.js"))
+    t = t.replace("{{JS}}", js.replace("</script", "<\\/script"))
     t = t.replace("{{TOC}}", toc_html(t))
     with open(out, "w", encoding="utf-8") as f:
         f.write(t)

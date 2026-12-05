@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""把操作手冊同一份內容排成 Claude Design 畫布（每章一張 A4 artboard）。
+"""把操作手冊同一份內容排成 Claude Design 畫布（每頁一張 1920×1080 artboard）。
 
-用法：python3 docs/manual/build_canvas.py <輸出資料夾> [高度.json]
+用法：python3 docs/manual/build_canvas.py <輸出資料夾>
   輸出 <輸出資料夾>/project/canvas.json + project/*.dc.html，再用 Artifact publish（root = 輸出資料夾）。
-  截圖用 parts/canvas_assets.json 的 /_blob/ 網址（畫布素材）；高度.json = {section_id: px}（瀏覽器量的 A4 寬度實際高度，可省略）。
+  截圖用 parts/canvas_assets.json 的 /_blob/ 網址（畫布素材）。
 內容與 build_manual.py 共用：manual_template.html、parts/svg、parts/callouts.json、CODES、CHANGES。
 """
 import datetime
+import html
 import json
 import os
 import re
@@ -14,7 +15,7 @@ import sys
 
 import build_manual as bm
 
-A4_W, A4_H = 794, 1123          # 96 dpi 的 A4
+W, H = 1920, 1080                # 16:9 全螢幕頁面（與離線 HTML 的 .stage 同尺寸）
 PER_ROW, GAP_X, GAP_Y = 4, 80, 160
 
 BOARD_NAMES = {"sec-cover": "Main"}
@@ -35,10 +36,6 @@ def main():
         print(__doc__)
         return 2
     root = sys.argv[1]
-    heights = {}
-    if len(sys.argv) > 2:
-        with open(sys.argv[2], encoding="utf-8") as f:
-            heights = json.load(f)
     proj = os.path.join(root, "project")
     os.makedirs(proj, exist_ok=True)
     assets = json.loads(bm.read(os.path.join(bm.PARTS, "canvas_assets.json"), "{}"))
@@ -46,37 +43,29 @@ def main():
     missing = []
     body = bm.render_body(t, bm.load_svgs(), bm.load_callouts(), lambda n: assets.get(n, ""), missing)
     css = "\n".join(bm.read(os.path.join(bm.PARTS, f)) for f in
-                    ("manual.css", os.path.join("svg", "svg.css"), "content.css"))
-    # 畫布上沒有工具列 / 目錄：紙張本身就是 artboard
+                    ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css"))
+    css = css.replace("html.deck ", "")   # 畫布沒有 html.deck，規則直接套到 .stage
     css += """
 body{margin:0;padding:0 !important;background:var(--card)}
-.dc-page{width:%dpx;box-sizing:border-box;background:var(--card);color:var(--ink);
-  font-family:"Microsoft JhengHei","微軟正黑體","Noto Sans TC","PingFang TC",system-ui,sans-serif}
-.dc-page section.page{max-width:none;margin:0;box-shadow:none;border:0;border-radius:0}
-.dc-foot{display:flex;justify-content:space-between;padding:10px 44px 18px;font-size:12px;color:var(--ink2);border-top:1px solid var(--line)}
-""" % A4_W
+.stage{transform:none !important}
+"""
     css = css.replace("{{", "{ {").replace("}}", "} }")
 
-    sections = list(re.finditer(r'(<section class="page[^"]*" id="([^"]+)" data-title="([^"]+)".*?</section>)', body, re.S))
+    sections = list(re.finditer(r'(<section class="page"([^>]*)>(.*?)</section>)', body, re.S))
     boards, order = {}, []
-    x = y = row_h = 0
     for i, m in enumerate(sections):
-        html_sec, sid, title = m.group(1), m.group(2), m.group(3)
+        attrs, inner = m.group(2), m.group(3)
+        sid, title, sub = bm.attr(attrs, "id"), bm.attr(attrs, "data-title"), bm.attr(attrs, "data-sub")
         fn = board_file(sid, i)
-        h = max(A4_H, int(heights.get(sid, A4_H)) + 60)
-        if i and i % PER_ROW == 0:
-            x, y, row_h = 0, y + row_h + GAP_Y, 0
-        boards[fn] = {"x": x, "y": y, "w": A4_W, "h": h, "title": f"{i:02d} {title}" if i else "封面",
-                      "paper": "a4", "print": "flow"}
+        x, y = (i % PER_ROW) * (W + GAP_X), (i // PER_ROW) * (H + GAP_Y)
+        label = "封面" if i == 0 else f"{i + 1:02d} {title}" + (f"｜{sub}" if sub else "")
+        boards[fn] = {"x": x, "y": y, "w": W, "h": H, "title": label}
         order.append(fn)
-        x += A4_W + GAP_X
-        row_h = max(row_h, h)
-        page_no = "" if i == 0 else f"{i}"
         doc = f"""<!doctype html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<title>{title}</title>
+<title>{html.escape(label)}</title>
 <script src="./support.js"></script>
 </head>
 <body>
@@ -86,12 +75,9 @@ body{margin:0;padding:0 !important;background:var(--card)}
 {css}
 </style>
 </helmet>
-<div class="dc-page" style="width: {A4_W}px; min-height: {h}px">
-{to_xhtml(html_sec)}
-<div class="dc-foot"><span>CF-AOI Control 操作手冊</span><span>{page_no}</span></div>
-</div>
+{to_xhtml(inner)}
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":{A4_W},"height":{h}}}}}'>
+<script type="text/x-dc" data-dc-script data-props='{{"$preview":{{"width":{W},"height":{H}}}}}'>
 class Component extends DCLogic {{
 renderVals() {{
 return {{}};
@@ -104,10 +90,10 @@ return {{}};
         with open(os.path.join(proj, fn), "w", encoding="utf-8") as f:
             f.write(doc)
     index = {"v": 3, "createdOnFiles": {"v": 1, "at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")},
-             "title": "CF-AOI Control 操作手冊（A4 排版）", "launch": {"view": "canvas"}, "pages": [],
+             "title": "CF-AOI Control 操作手冊（16:9 頁面）", "launch": {"view": "canvas"}, "pages": [],
              "boards": boards, "order": order,
-             "notes": {"title": {"x": 0, "y": -300, "text": "CF-AOI Control 操作手冊 — A4 版面（與離線 HTML 同一份內容）",
-                                 "kind": "title1", "maxW": PER_ROW * A4_W + (PER_ROW - 1) * GAP_X}},
+             "notes": {"title": {"x": 0, "y": -300, "text": "CF-AOI Control 操作手冊 — 16:9 全螢幕頁面（與離線 HTML 同一份內容）",
+                                 "kind": "title1", "maxW": PER_ROW * W + (PER_ROW - 1) * GAP_X}},
              "designSystems": []}
     with open(os.path.join(proj, "canvas.json"), "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False, indent=1)
