@@ -54,8 +54,14 @@ else:
 
 print('2. 合成整片玻璃（6 up = 3 欄 × 2 列，切 6 條 CCD）')
 rng = np.random.default_rng(3)
+# 參考圖不在時的替代 pattern：BM 格線（x 每 26 px 一條 4 px 暗線、y 每 18 px 一條 3 px 暗線），有高次諧波，像真實 CF。
+# 原本用純正弦（x 26 / y 18）：沒有諧波，HPS pitch 估計（pitch_hps，從 e7c84c3 就沒改過）在跨晶片邊/玻璃邊的
+# 區塊上會選到次諧波（y ≈ 55 = 3 × 18.4），pitch 錯 → split_dummy（658ed5a）把整顆晶片當 dummy 帶 → 0 個區塊。
+# 這是合成資料不像真實影像，不是引擎退化：同一張純正弦圖給正確 pitch 26×18 時 analyze_regions 分區正確；
+# 此替代路徑在 git 歷史上的任何 commit 都沒通過過（有參考圖時走真實 pattern，不受影響）。
+_yy, _xx = np.mgrid[:2400, :2400]
 pat = E.load(os.path.join(REF, 'IP04_Origin000001.tif'))[:2400, :2400] if REF else \
-    (np.add.outer(np.sin(np.arange(2400) / 18 * 2 * np.pi), np.sin(np.arange(2400) / 26 * 2 * np.pi)) * 30 + 90).astype(np.uint8)
+    np.where(((_xx % 26) < 4) | ((_yy % 18) < 3), 35, 110).astype(np.uint8)
 H, W, NC = 5000, 1600, 6                                  # 每條 CCD 1600 寬（縮小以加速）
 sheet = np.full((H, W * NC), 20, np.uint8)               # 玻璃外
 top, bot = 400, 4600
