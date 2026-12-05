@@ -335,14 +335,20 @@ try:
     check("tools_rev：非 git repo → None", A.tools_rev() is None, A.tools_rev())
     A.REPO = os.path.join(TMP, "不存在")
     check("tools_rev：REPO 不存在 → None", A.tools_rev() is None)
-    top = subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    if top.returncode == 0:
-        A.REPO = top.stdout.strip()
-        want = subprocess.run(["git", "-C", A.REPO, "log", "-1", "--format=%h", "--", "tools/"],
-                              capture_output=True, text=True).stdout.strip()
-        check("tools_rev：git repo → tools/ 最後 commit 短碼", A.tools_rev() == want and bool(want), (A.tools_rev(), want))
-    else:
-        print("  SKIP  本測試不在 git repo 內，略過 tools_rev 實測")
+    # 暫存 git repo：tools/ 與 HEAD 一致 → 最後 commit 短碼；只 checkout tools/（HEAD 不動、tools/ 不同）→ None
+    g = os.path.join(TMP, "gitrepo")
+    os.makedirs(os.path.join(g, "tools"), exist_ok=True)
+    G = lambda *a: subprocess.run(["git", "-C", g, "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                  capture_output=True, text=True)
+    G("init", "-q")
+    open(os.path.join(g, "tools", "a.py"), "w").write("1\n")
+    G("add", "-A"); G("commit", "-qm", "c1")
+    A.REPO = g
+    want = G("log", "-1", "--format=%h", "--", "tools/").stdout.strip()
+    check("tools_rev：tools/ 與 HEAD 一致 → tools/ 最後 commit 短碼", A.tools_rev() == want and bool(want), (A.tools_rev(), want))
+    open(os.path.join(g, "tools", "a.py"), "w").write("2\n")
+    G("add", "tools/")                                 # 模擬 checkout <sha> -- tools/：進 index、HEAD 不動
+    check("tools_rev：tools/ 與 HEAD 不同（只更新 tools/）→ None", A.tools_rev() is None, A.tools_rev())
     A.REPO = TMP
     st = A.status()
     check("STATUS：agent_version / agent_protocol / tools_rev / 舊欄位 version 都在",

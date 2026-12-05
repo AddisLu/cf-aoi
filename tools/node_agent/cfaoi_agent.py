@@ -37,7 +37,7 @@ Control「機況助手」→ LOOP start：啟動 Loop + 載入大模型（兩台
   改到 Control 連進來那張網卡要額外帶 allow_control_iface=true。每次 NETSET 都記錄（journal + OUTPUT_DIR/netset_audit.log）。
 
 版本（STATUS；2026-12-05）：agent_version = 本檔內容 sha256 前 12 碼（啟動時算，代表正在跑的版本）、
-  tools_rev = `git log -1 --format=%h -- tools/`（非 git repo → null）、version = repo HEAD（舊欄位保留）。
+  tools_rev = `git log -1 --format=%h -- tools/`（非 git repo、或 tools/ 與 HEAD 不同 → null）、version = repo HEAD（舊欄位保留）。
   節點常只更新 tools/，HEAD 對不上實際代理 → Control 優先顯示 agent_version。
 
 只用 Python 標準函式庫（產線機無網路，不裝 pip 套件）。
@@ -122,7 +122,12 @@ def git_version():
 
 def tools_rev():
     """REPO 裡最後一個動到 tools/ 的 commit 短碼；REPO 不是 git repo（或查不到）→ None。
-    節點常只更新 tools/，repo HEAD（version）會落後，這個才看得出 tools/ 是哪一版。"""
+    git log 只看 HEAD 歷史：節點常用 `git checkout <sha> -- tools/` 只更新 tools/（HEAD 不動），
+    這時 tools/ 與 HEAD 不同、HEAD 歷史量不到實際版本 → 回 None（不回看似合理的錯值）。
+    判斷實際跑的版本一律看 agent_version（檔案雜湊）。"""
+    rc, _, _ = run(["git", "-C", REPO, "diff", "--quiet", "HEAD", "--", "tools/"], 5)
+    if rc != 0:          # 1 = tools/ 與 HEAD 不同；其他 = 不是 git repo
+        return None
     rc, out, _ = run(["git", "-C", REPO, "log", "-1", "--format=%h", "--", "tools/"], 5)
     out = out.strip()
     return out if rc == 0 and out else None
