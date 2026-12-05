@@ -202,6 +202,39 @@ public sealed class AgentClient
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);
 }
 
+/// <summary>
+/// 代理 STATUS 的版本欄位（2026-12-05）。節點常只更新 tools/，repo HEAD（version）對不上實際跑的代理，
+/// 所以畫面優先顯示 agent_version（代理檔案 sha256 前 12 碼，啟動時算 = 正在跑的版本）。
+/// 舊版代理的 agent_version 是寫死的協定號 "1"（純數字）→ 視為「舊版代理」，退回顯示 version。
+/// </summary>
+public sealed record AgentVersionInfo(string AgentVersion, string ToolsRev, string RepoVersion)
+{
+    /// <summary>agent_version 不是雜湊（缺欄位或舊版的純數字 "1"）→ 代理還沒更新到會回報雜湊的版本。</summary>
+    public bool IsLegacy => AgentVersion == "" || AgentVersion.All(char.IsDigit);
+
+    /// <summary>畫面顯示用：優先 agent_version；舊版代理 → 「舊版代理（repo 版本）」。</summary>
+    public string Display => !IsLegacy ? AgentVersion
+                           : RepoVersion == "" ? "舊版代理" : $"舊版代理（repo {RepoVersion}）";
+
+    public static AgentVersionInfo From(JsonNode? status)
+    {
+        static string Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : "";
+        return new AgentVersionInfo(Str(status?["agent_version"]), Str(status?["tools_rev"]), Str(status?["version"]));
+    }
+
+    /// <summary>
+    /// 在線節點的代理版本是否一致；不一致回警告文字（列出每台），一致或不到兩台回 ""。
+    /// 有任何一台是舊版代理、或雜湊不只一種 → 不一致。
+    /// </summary>
+    public static string MismatchWarning(IEnumerable<(string Name, AgentVersionInfo V)> nodes)
+    {
+        var list = nodes.ToList();
+        if (list.Count < 2) return "";
+        bool mismatch = list.Any(n => n.V.IsLegacy) || list.Select(n => n.V.AgentVersion).Distinct().Count() > 1;
+        return mismatch ? $"代理版本不一致：{string.Join("、", list.Select(n => $"{n.Name} {n.V.Display}"))}。" : "";
+    }
+}
+
 public sealed class AgentException : Exception
 {
     public AgentException(string message) : base(message) { }

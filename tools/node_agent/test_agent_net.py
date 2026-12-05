@@ -7,6 +7,7 @@
   - RESOURCE：真的讀本機 /proc（唯讀）。
   - NETSET：驗證（網段重疊、遮罩、MTU、會切斷 Control）、apply / confirm / 自動回復 / 手動回復 / 代理重啟回復 /
     nmcli 不存在 / polkit 拒絕 —— 全部用「假 nmcli」（注入），**絕不動本機真的網卡**。
+  - 版本：agent_version = 代理檔案雜湊、tools_rev（git repo / 非 git repo → None）、STATUS 保留舊欄位 version。
   - 最後真的啟動代理行程（ROLE=grab、OUTPUT_DIR=暫存），經 TCP 跑 NETINFO / RESOURCE / NETTEST 錯誤 / NETSET dry run
     （只驗證；不帶 apply）。
 跑法：python3 tools/node_agent/test_agent_net.py    預期「全數通過」、exit 0
@@ -323,12 +324,40 @@ check("稽核記錄：每個請求都有、含來源", log.count("request from")
 check("nmcli 一律以 uuid 指定連線（名稱含冒號也安全）", all(c[c.index("uuid") + 1].startswith("u-")
                                                     for c in NM.calls if "uuid" in c))
 
+print("7b. 版本：agent_version / tools_rev")
+import hashlib  # noqa: E402
+with open(os.path.join(HERE, "cfaoi_agent.py"), "rb") as f:
+    want_hash = hashlib.sha256(f.read()).hexdigest()[:12]
+check("AGENT_HASH = 代理檔案 sha256 前 12 碼", A.AGENT_HASH == want_hash, A.AGENT_HASH)
+_repo0 = A.REPO
+try:
+    A.REPO = TMP                                       # 暫存目錄：不是 git repo
+    check("tools_rev：非 git repo → None", A.tools_rev() is None, A.tools_rev())
+    A.REPO = os.path.join(TMP, "不存在")
+    check("tools_rev：REPO 不存在 → None", A.tools_rev() is None)
+    top = subprocess.run(["git", "-C", HERE, "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+    if top.returncode == 0:
+        A.REPO = top.stdout.strip()
+        want = subprocess.run(["git", "-C", A.REPO, "log", "-1", "--format=%h", "--", "tools/"],
+                              capture_output=True, text=True).stdout.strip()
+        check("tools_rev：git repo → tools/ 最後 commit 短碼", A.tools_rev() == want and bool(want), (A.tools_rev(), want))
+    else:
+        print("  SKIP  本測試不在 git repo 內，略過 tools_rev 實測")
+    A.REPO = TMP
+    st = A.status()
+    check("STATUS：agent_version / agent_protocol / tools_rev / 舊欄位 version 都在",
+          st["agent_version"] == want_hash and st["agent_protocol"] == A.VERSION
+          and "tools_rev" in st and st["tools_rev"] is None and "version" in st, st)
+finally:
+    A.REPO = _repo0
+
 print("8. 真的啟動代理（TCP；只跑唯讀命令與 dry run）")
 s = socket.socket()
 s.bind(("127.0.0.1", 0))
 port = s.getsockname()[1]
 s.close()
-env = dict(os.environ, ROLE="grab", PORT=str(port), OUTPUT_DIR=os.path.join(TMP, "e2e"), ALLOW="127.0.0.0/8")
+env = dict(os.environ, ROLE="grab", PORT=str(port), OUTPUT_DIR=os.path.join(TMP, "e2e"), ALLOW="127.0.0.0/8",
+           REPO=TMP)                                   # 非 git repo → tools_rev 應為 null
 proc = subprocess.Popen([sys.executable, os.path.join(HERE, "cfaoi_agent.py")], env=env,
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 for _ in range(50):
@@ -352,6 +381,11 @@ def call(cmd, params):
 
 
 try:
+    r = call("STATUS", {})
+    d = r.get("data") or {}
+    check("STATUS（TCP）：agent_version = 檔案雜湊、tools_rev = null、version 保留", r["status"] == "OK"
+          and d.get("agent_version") == want_hash and "tools_rev" in d and d["tools_rev"] is None
+          and d.get("version") == "" and d.get("agent_protocol") == "1", d)
     r = call("NETINFO", {})
     d = r.get("data") or {}
     check("NETINFO OK、有網卡、沒有 lo", r["status"] == "OK" and r["seq"] == 7 and d["interfaces"]

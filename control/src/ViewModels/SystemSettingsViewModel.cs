@@ -60,9 +60,10 @@ public partial class SystemSettingsViewModel : ViewModelBase
     {
         Topology = topo;
         ComputeUnits.Clear();
+        var setup = MachineSetupModel.Load(_svc.Config);   // 負載估算與裝機設定 ② 同源
         foreach (var u in topo.ComputeUnits)
         {
-            var g = new ComputeUnitGroup { Unit = u };
+            var g = new ComputeUnitGroup { Unit = u, Setup = setup };
             foreach (var s in topo.Slots.Where(s => s.ComputeUnit == u.Id)) g.Slots.Add(new SlotBinding(s));
             ComputeUnits.Add(g);
         }
@@ -70,7 +71,7 @@ public partial class SystemSettingsViewModel : ViewModelBase
         var orphan = topo.Slots.Where(s => topo.ComputeUnits.All(u => u.Id != s.ComputeUnit)).ToList();
         if (orphan.Count > 0)
         {
-            var g = new ComputeUnitGroup { Unit = new ComputeUnitModel { Id = "(未指派運算單元)" } };
+            var g = new ComputeUnitGroup { Unit = new ComputeUnitModel { Id = "(未指派運算單元)" }, Setup = setup };
             foreach (var s in orphan) g.Slots.Add(new SlotBinding(s));
             ComputeUnits.Add(g);
         }
@@ -523,14 +524,21 @@ public sealed partial class ComputeUnitGroup : ObservableObject
     // ③ 負載%（估算，與連線無關；2026-12-05 改為與裝機設定 ② 同一套：SetupPlanner）：
     //    舊公式 N×30 張×7.4 ms ÷ 30 s 三處過時（每台每片實為 63 張、生產兩段式每張 ~8.4–11.6 ms、該用「掃描中即時負載」）
     //    → 37 台顯示 27%，真值約 110%，低報 ~4 倍。現在：每 0.392 s 每台到一張 → 每批 N × 每張 ms ÷ 392 ms。
-    private static readonly MachineParams Machine = new();       // 102 mm/s、8 µm、5000 列、2500 mm、30 s
-    public const double MsPerImage = 11.6;                       // L8B 8 µm 每張中位估計（與 MachineSetupModel.DefaultMsPerFrame 相同）
-    public double PeriodMs => Machine.FramePeriodS * 1000;
-    public double EstBatchMs => SlotCount * MsPerImage;
+    //    2026-12-05 二修：改走 SetupPlanner.MsOf 逐台加總（有自動調整實測就用實測，否則 DefaultMsPerFrame），
+    //    機台參數與預設值都讀 machine_setup.json → 與裝機設定 ② 同一個數字，改 JSON 也會跟著變。
+    public MachineSetupModel Setup { get; set; } = new();
+    public double PeriodMs => Setup.Machine.FramePeriodS * 1000;
+    public double MsForSlot(string ccdId)
+    {
+        var digits = new string((ccdId ?? "").Where(char.IsDigit).ToArray());
+        var cam = int.TryParse(digits, out var n) ? Setup.Slot(n) : null;
+        return cam is null ? Setup.DefaultMsPerFrame : SetupPlanner.MsOf(Setup, cam);
+    }
+    public double EstBatchMs => Slots.Sum(s => MsForSlot(s.CcdId));
     public int EstLoadPct   => PeriodMs > 0 ? (int)Math.Round(EstBatchMs / PeriodMs * 100) : 0;
     public int EstMarginPct => Math.Max(0, 100 - EstLoadPct);
     public string LoadText   => $"即時負載 ~{EstLoadPct}% · 餘裕 ~{EstMarginPct}%（估算）";
     public string LoadDetail =>
-        $"估算（非即時量測）：每 {PeriodMs / 1000:0.000} s 每台到一張，{SlotCount} 台 × {MsPerImage} ms = {EstBatchMs:0} ms / {PeriodMs:0} ms。" +
-        "詳細與實測值見裝機設定 ② 運算分配。";
+        $"估算（非即時量測）：每 {PeriodMs / 1000:0.000} s 每台到一張（{Setup.Machine.SpeedMmS:0.#} mm/s），{SlotCount} 台逐台加總 = {EstBatchMs:0} ms / {PeriodMs:0} ms" +
+        $"（沒有實測的台用預設 {Setup.DefaultMsPerFrame} ms）。詳細見裝機設定 ② 運算分配。";
 }

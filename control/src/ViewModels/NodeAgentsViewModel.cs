@@ -120,6 +120,10 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         var warn = new StringBuilder();
         if (mismatch)
             warn.Append($"版本不一致：Control {ControlVersion}、{string.Join("、", vers)}。請用同一版更新三台。");
+        // 代理本身的版本（agent_version 雜湊）：只更新 tools/ 的節點 repo HEAD 不準，這個才看得出哪台代理是舊的
+        var agentWarn = AgentVersionInfo.MismatchWarning(Nodes.Where(n => n.Online).Select(n => (n.Name, n.VersionInfo)));
+        if (agentWarn != "")
+            warn.Append((warn.Length > 0 ? "　" : "") + agentWarn);
         foreach (var n in Nodes.Where(n => n.Online && n.TimeWarn))
             warn.Append((warn.Length > 0 ? "　" : "") + $"{n.Name} 時間差 {n.TimeOffsetText}（>1 秒，結果日期/log 會對不上）。");
         Warning = warn.ToString();
@@ -417,7 +421,10 @@ public sealed partial class AgentNodeItem : ObservableObject
 
     [ObservableProperty] private bool online;
     [ObservableProperty] private string hostname = "—";
-    [ObservableProperty] private string version = "";
+    [ObservableProperty] private string version = "";                // repo HEAD（STATUS version；舊欄位）
+    [ObservableProperty] private string agentVersion = "";           // 畫面顯示的代理版本（優先 agent_version）
+    [ObservableProperty] private string toolsRev = "";               // tools/ 最後 commit（非 git repo → 空）
+    public AgentVersionInfo VersionInfo { get; private set; } = new("", "", "");
     [ObservableProperty] private string infoText = "連線中…";
     [ObservableProperty] private string timeOffsetText = "";
     [ObservableProperty] private bool timeWarn;
@@ -449,7 +456,10 @@ public sealed partial class AgentNodeItem : ObservableObject
         Online = true;
         Error = "";
         Hostname = d["hostname"]?.GetValue<string>() ?? "—";
-        Version = d["version"]?.GetValue<string>() ?? "";
+        VersionInfo = AgentVersionInfo.From(d);
+        Version = VersionInfo.RepoVersion;
+        AgentVersion = VersionInfo.Display;
+        ToolsRev = VersionInfo.ToolsRev;
         var offset = (d["time_epoch"]?.GetValue<double>() ?? recvEpoch) - recvEpoch;
         TimeOffsetText = $"{offset:+0.00;-0.00}s";
         TimeWarn = Math.Abs(offset) > 1.0;
@@ -458,7 +468,9 @@ public sealed partial class AgentNodeItem : ObservableObject
                                        + $"（{ts["source"]?.GetValue<string>()}）";
         var disk = d["disk"];
         var up = TimeSpan.FromSeconds(d["uptime_s"]?.GetValue<double>() ?? 0);
-        InfoText = $"{Hostname} · 版本 {(Version == "" ? "?" : Version)} · 時間差 {TimeOffsetText} {tsText} · " +
+        InfoText = $"{Hostname} · 代理 {(AgentVersion == "" ? "?" : AgentVersion)}" +
+                   (ToolsRev != "" ? $"（tools {ToolsRev}）" : "") +
+                   $" · repo {(Version == "" ? "?" : Version)} · 時間差 {TimeOffsetText} {tsText} · " +
                    $"磁碟 {disk?["used_pct"]?.GetValue<double>():0}%（{disk?["total_gb"]?.GetValue<double>():0}GB）· " +
                    $"開機 {(int)up.TotalDays}天{up.Hours}時";
 

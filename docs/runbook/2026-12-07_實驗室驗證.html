@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>週一實驗室驗證</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#fff; --ink:#1d2228; --ink2:#4c5561; --ink3:#7a838f; --line:#dde1e6;
+  --accent:#2f6fb3; --ok:#23834f; --okbg:#e8f5ee; --bad:#b8382a; --badbg:#fbecea; --warn:#9a6a08; --warnbg:#fdf4df;
+  --up:#2f7fc4; --down:#c97a22; --code:#eef1f4;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181c; --card:#1e2227; --ink:#e6e9ed; --ink2:#b3bac3; --ink3:#878f99; --line:#333a42;
+    --accent:#6aa8ea; --ok:#5ccf8f; --okbg:#18301f; --bad:#f07a6b; --badbg:#3a1f1c; --warn:#e8b94b; --warnbg:#3a2f14;
+    --up:#6ab2ee; --down:#eda55a; --code:#2a3038;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181c; --card:#1e2227; --ink:#e6e9ed; --ink2:#b3bac3; --ink3:#878f99; --line:#333a42;
+  --accent:#6aa8ea; --ok:#5ccf8f; --okbg:#18301f; --bad:#f07a6b; --badbg:#3a1f1c; --warn:#e8b94b; --warnbg:#3a2f14;
+  --up:#6ab2ee; --down:#eda55a; --code:#2a3038;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.65 "Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:20px 16px 80px}
+h1{font-size:24px;margin:0 0 4px}
+h2{font-size:19px;margin:34px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:22px 0 8px}
+p{margin:6px 0}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font:13px/1.5 ui-monospace,Consolas,monospace;word-break:break-all}
+pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow-x:auto;font:12.5px/1.5 ui-monospace,Consolas,monospace;margin:6px 0}
+.sub{color:var(--ink2)}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:14px 0}
+.meta label{display:flex;flex-direction:column;font-size:12px;color:var(--ink3)}
+.meta input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.prog{flex:1;min-width:160px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}
+.btn{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:14px 0}
+.toc a{color:var(--accent);text-decoration:none}
+.toc ol{margin:4px 0;padding-left:22px}
+.box{border-radius:8px;padding:10px 14px;margin:10px 0;border:1px solid var(--line);background:var(--card)}
+.box.warn{background:var(--warnbg);border-color:transparent}
+.box.bad{background:var(--badbg);border-color:transparent}
+.box.ok{background:var(--okbg);border-color:transparent}
+.box b.t{display:block;margin-bottom:2px}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px;background:var(--card)}
+th,td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600}
+.tw{overflow-x:auto}
+.step{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:10px 12px 10px 12px;display:grid;grid-template-columns:28px 1fr;gap:4px 8px;break-inside:avoid}
+.step.done{opacity:.62}
+.step.done .what{text-decoration:line-through;text-decoration-color:var(--ink3)}
+.step input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ok);cursor:pointer}
+.step .no{font-weight:700;color:var(--accent);margin-right:4px}
+.step .what{font-weight:600}
+.step .row{grid-column:2;display:grid;grid-template-columns:96px 1fr;gap:2px 8px;font-size:14px}
+.step .row span:first-child{font-size:12.5px;font-weight:700;padding-top:2px}
+.lbl-do{color:var(--accent)} .lbl-ok{color:var(--ok)} .lbl-ng{color:var(--bad)}
+.step ul{margin:2px 0;padding-left:18px}
+.step .note{grid-column:2;margin-top:4px}
+.step .note input{width:100%;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:2px 0}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:1px}
+.tag.dec{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn)}
+.tag.opt{background:var(--code);color:var(--ink2)}
+.tag.ro{background:var(--okbg);color:var(--ok)}
+.up{color:var(--up);font-weight:600} .down{color:var(--down);font-weight:600}
+svg text{font-family:inherit}
+.diagram{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;margin:10px 0;overflow-x:auto}
+.foot{margin-top:40px;color:var(--ink3);font-size:12.5px}
+@media (max-width:560px){ .step .row{grid-template-columns:1fr} .step .row span:first-child{padding-top:6px} }
+@media print{
+  :root{--bg:#fff;--card:#fff;--ink:#000;--ink2:#333;--ink3:#555;--line:#999;--code:#f1f1f1;--okbg:#fff;--badbg:#fff;--warnbg:#fff}
+  body{font-size:11.5pt}
+  .bar,.noprint{display:none!important}
+  .wrap{max-width:none;padding:0}
+  .step{border-color:#999}
+  .step.done{opacity:1}
+  .step.done .what{text-decoration:none}
+  .box.warn,.box.bad,.box.ok{border:1px solid #999}
+  h2{break-after:avoid} h3{break-after:avoid}
+  a{color:inherit;text-decoration:none}
+  @page{size:A4;margin:14mm 12mm}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>週一實驗室驗證：相機改接交換機 → 指定 Grab 送哪台 Spark</h1>
+<p class="sub">2026-12-07（一）・CF-AOI 實驗室・依 commit <code>4ccd51b</code> / <code>66722b3</code> 寫成。每一步都分「做什麼 / 看到什麼算通過 / 不通過怎麼辦」，做完就打勾；勾選與備註只存在這台電腦的瀏覽器。</p>
+
+<div class="meta">
+  <label>執行人<input data-k="m-who"></label>
+  <label>開始時間<input data-k="m-start"></label>
+  <label>Control 版本（免安裝包檔名）<input data-k="m-ver"></label>
+  <label>這次接上交換機的相機<input data-k="m-cams" placeholder="例 CCD01–06"></label>
+</div>
+
+<div class="bar noprint">
+  <span id="cnt">0 / 0</span>
+  <div class="prog"><i id="pbar"></i></div>
+  <button class="btn" onclick="window.print()">列印</button>
+  <button class="btn" id="clr">清除勾選</button>
+</div>
+
+<div class="toc">
+<b>目錄</b>
+<ol>
+  <li><a href="#s0">要先決定的事（週一前）</a></li>
+  <li><a href="#s1">前置檢查</a></li>
+  <li><a href="#s2">接線</a></li>
+  <li><a href="#s3">Control ⓪ 主機與網路</a></li>
+  <li><a href="#s4">Control ① 相機 IP 與綁定</a></li>
+  <li><a href="#s5">Control ② 運算分配</a></li>
+  <li><a href="#s6">端到端驗證：哪台 Grab 送到哪台 Spark</a></li>
+  <li><a href="#s7">降級演練（可選）</a></li>
+  <li><a href="#s8">收尾與回報</a></li>
+  <li><a href="#ref">附錄：位址表、查詢指令</a></li>
+</ol>
+</div>
+
+<div class="diagram">
+<svg viewBox="0 0 900 300" width="100%" role="img" aria-label="接線圖：相機經 HPE 5945 到兩台 Grab，再到兩台 Spark">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="var(--ink3)"/></marker></defs>
+  <g font-size="13" fill="var(--ink)">
+    <rect x="10" y="40" width="150" height="90" rx="8" fill="none" stroke="var(--up)" stroke-width="2"/>
+    <text x="85" y="66" text-anchor="middle" font-weight="700" fill="var(--up)">上排相機 1–37</text>
+    <text x="85" y="88" text-anchor="middle">raL8192（1G）</text>
+    <text x="85" y="108" text-anchor="middle">192.168.5.nn</text>
+    <rect x="10" y="170" width="150" height="90" rx="8" fill="none" stroke="var(--down)" stroke-width="2"/>
+    <text x="85" y="196" text-anchor="middle" font-weight="700" fill="var(--down)">下排相機 38–55</text>
+    <text x="85" y="218" text-anchor="middle">iPORT L803K</text>
+    <text x="85" y="238" text-anchor="middle">192.168.4.nn</text>
+
+    <rect x="230" y="60" width="170" height="180" rx="8" fill="var(--code)" stroke="var(--line)"/>
+    <text x="315" y="88" text-anchor="middle" font-weight="700">HPE 5945</text>
+    <text x="315" y="110" text-anchor="middle" font-size="12">WGE1/0/x（1G SFP）</text>
+    <text x="315" y="128" text-anchor="middle" font-size="12">目前全部 VLAN 1</text>
+    <text x="315" y="146" text-anchor="middle" font-size="12">MFL 9416（jumbo 已開）</text>
+    <text x="315" y="190" text-anchor="middle" font-size="12">HGE1/0/25 → UpGrab</text>
+    <text x="315" y="210" text-anchor="middle" font-size="12">HGE1/0/27 → DownGrab</text>
+
+    <rect x="470" y="40" width="170" height="80" rx="8" fill="none" stroke="var(--up)" stroke-width="2"/>
+    <text x="555" y="66" text-anchor="middle" font-weight="700">UpGrab</text>
+    <text x="555" y="86" text-anchor="middle" font-size="12">相機口 enp1s0f1np1</text>
+    <text x="555" y="104" text-anchor="middle" font-size="12">5.200 / 4.2</text>
+    <rect x="470" y="180" width="170" height="80" rx="8" fill="none" stroke="var(--down)" stroke-width="2"/>
+    <text x="555" y="206" text-anchor="middle" font-weight="700">DownGrab</text>
+    <text x="555" y="226" text-anchor="middle" font-size="12">相機口 enp1s0f1np1</text>
+    <text x="555" y="244" text-anchor="middle" font-size="12">4.3</text>
+
+    <rect x="710" y="40" width="180" height="80" rx="8" fill="none" stroke="var(--line)" stroke-width="2"/>
+    <text x="800" y="66" text-anchor="middle" font-weight="700">spark-02（上排 IP）</text>
+    <text x="800" y="88" text-anchor="middle" font-size="12">RDMA 192.168.3.1:18515</text>
+    <rect x="710" y="180" width="180" height="80" rx="8" fill="none" stroke="var(--line)" stroke-width="2"/>
+    <text x="800" y="206" text-anchor="middle" font-weight="700">spark-03（下排 IP）</text>
+    <text x="800" y="228" text-anchor="middle" font-size="12">RDMA 192.168.17.1:18515</text>
+  </g>
+  <g stroke="var(--ink3)" stroke-width="2" fill="none" marker-end="url(#ar)">
+    <path d="M160,85 L228,110"/><path d="M160,215 L228,190"/>
+    <path d="M400,180 L468,90"/><path d="M400,205 L468,220"/>
+    <path d="M640,80 L708,80"/><path d="M640,220 L708,220"/>
+  </g>
+  <text x="674" y="70" font-size="11" fill="var(--ink3)" text-anchor="middle">100G</text>
+  <text x="674" y="212" font-size="11" fill="var(--ink3)" text-anchor="middle">100G</text>
+  <text x="450" y="290" font-size="12" fill="var(--ink3)" text-anchor="middle">同一個 VLAN：兩台 Grab 都看得到全部相機，靠 ② 的相機白名單（SET_CAM_MAP）決定誰開哪台</text>
+</svg>
+</div>
+
+<!-- ═══════════════ 0 ═══════════════ -->
+<h2 id="s0">0. 要先決定的事（週一前，主控 session 統一問）</h2>
+<p>下面每一項都會改到主機、交換機或正式服務，<b>要 Addis 本人同意</b>才做。沒決定的項目，就照右欄「沒做的話」走。</p>
+<div class="tw"><table>
+<tr><th style="width:34%">項目</th><th>為什麼要</th><th style="width:30%">沒做的話</th></tr>
+<tr><td>A. 四台主機的節點代理更新到 <code>4ccd51b</code> 以後，重啟 <code>cfaoi-agent</code></td><td>⓪ 的 NETINFO / NETTEST / RESOURCE / NETSET、① 的 CAMNET、② 的 ROUTES 都是新命令</td><td>⓪ 卡片會寫「讀不到（代理版本較舊？）」，整份步驟單做不下去</td></tr>
+<tr><td>B. 實驗室 Grab / IP 更新到本版（目前 Grab 是手動測試行程、IP 用 spark-03 測試實例）</td><td>SET_CAM_MAP 白名單、<code>panel_report</code>、CF_GET_RESULT 只回這一片都在新版</td><td>第 6 節的端到端判定讀不到 <code>panel_report</code>，只能看結果夾</td></tr>
+<tr><td>C. 下排 Grab 的 <code>GRAB_EXTRA</code> 加 <code>--rdma-dest-map</code></td><td>② 寫的送圖路由要這個參數才會被 Grab 讀</td><td>② 套用紀錄出現「沒有帶 --rdma-dest-map」，路由不生效，照舊送單一 <code>--rdma-dest</code></td></tr>
+<tr><td>D. 節點代理 <code>ALLOW</code> 加 Control 所在網段（含 <code>192.168.17.0/24</code>，若從那段連）</td><td>預設只有 127 / 10.x / 3.x / Tailscale</td><td>Control 連代理被拒，⓪ 卡片全紅</td></tr>
+<tr><td>E. 各主機給 NetworkManager polkit 權限</td><td>⓪「設定網口 IP」要改系統網路</td><td>⓪ 不能改 IP；要改就由工程師手動（見 3-4）</td></tr>
+<tr><td>F. 上位PC 換新的免安裝包 <code>control/publish/cfaoi-control-win-x64-*.zip</code>，<b>不覆蓋</b>現有 <code>appsettings.json</code>，手動加 <code>ExtraGrabNodes</code>、<code>Agents</code>（四台）</td><td>Control 要同時認得兩台 Grab、四個代理</td><td>⓪ 只會有一台 Grab 的卡片</td></tr>
+<tr><td>G. 交換機設定建議：上下排分 VLAN、storm-control、port description <span class="tag dec">待決定</span></td><td>目前全部 VLAN 1：兩台 Grab 都看得到全部相機、GVCP 廣播互相干擾</td><td><b>可以先不套</b>，靠 ② 的相機白名單擋住開錯相機。本步驟單以「不套」為準；要套就另排時間、先備份 running-config</td></tr>
+<tr><td>H. 1G SFP 模組補貨 <span class="tag dec">待決定</span></td><td>見 1-1</td><td>週一只接 6 台</td></tr>
+</table></div>
+
+<!-- ═══════════════ 1 ═══════════════ -->
+<h2 id="s1">1. 前置檢查</h2>
+
+<div class="box warn"><b class="t">1G SFP 模組不夠</b>交換機上只有 6 顆 1G SFP（裝在 WGE1/0/33、35、37、39、41、43）。上排 37 台需要 37 顆 → 少 31 顆；下排 18 台也要 → 全部算起來少 49 顆。<b>週一最多同時接 6 台相機。</b>實驗室現有 6 台 Basler＋1 台 iPORT（CCD53），要選 6 台接，另一台留在原處或先不接。</div>
+
+<div class="step" data-id="p1"><input type="checkbox"><div class="what"><span class="no">1-1</span>決定這次接哪 6 台、插哪 6 個埠</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>在表格「附錄 A」填好：相機 → 交換機埠（只能用 33/35/37/39/41/43）。建議先接 6 台 Basler（上排 Camera 1–6，192.168.5.1–6），iPORT CCD53 留在 DownGrab 直插當對照。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>每台相機都有對應埠，填在附錄 A。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>要接超過 6 台 → 先補 SFP（決定 H），週一只驗 6 台。</span></div>
+  <div class="note"><input data-k="n-p1" placeholder="備註"></div></div>
+
+<div class="step" data-id="p2"><input type="checkbox"><div class="what"><span class="no">1-2</span>確認交換機目前狀態（只看，不改）<span class="tag ro">唯讀</span></div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>Console 登入 5945（<code>/dev/ttyUSB0</code>，9600）：<code>display interface brief</code>、<code>display vlan</code>、<code>display interface HundredGigE1/0/27</code>。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span><ul><li>全部埠在 VLAN 1。</li><li><code>Maximum frame length: 9416</code>（jumbo 已開，<b>不用再設</b>）。</li><li>HGE1/0/27 UP、100G，接的是 DownGrab <code>enp1s0f1np1</code>；HGE1/0/25 UP，接 UpGrab。</li><li>WGE33–43 速率是 <code>1000</code>，不是 <code>auto</code>。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>WGE 埠顯示 <code>auto</code> → 這台相機會連不上（2026-09-17 發生過）。同一 port-group（33–36、37–40、41–44）要下 <code>speed 1000</code>，<b>屬於改交換機，先問 Addis</b>。</li><li>HGE1/0/27 DOWN → 查 DownGrab 端 100G 線與網卡燈；先別往下做。</li><li>模組 EEPROM 顯示 <code>1000_BASE_SX_SFP</code>：正常（OEM RJ45 模組誤報），不用管。</li></ul></span></div>
+  <div class="note"><input data-k="n-p2" placeholder="備註"></div></div>
+
+<div class="step" data-id="p3"><input type="checkbox"><div class="what"><span class="no">1-3</span>確認決定 A–F 已完成</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>對照第 0 節的表，A–F 每項確認已做。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>A、D、F 一定要完成；B、C 至少完成下排 Grab；E 可有可無。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>A 或 F 沒做 → 今天只能做第 2 節接線和交換機燈號，Control 的部分改天。</span></div>
+  <div class="note"><input data-k="n-p3" placeholder="備註"></div></div>
+
+<div class="step" data-id="p4"><input type="checkbox"><div class="what"><span class="no">1-4</span>記下改接前的基準</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>Control「系統設定 › 系統狀態」截圖；在 DownGrab 看 <code>http://localhost:8310</code> 狀態畫面截圖；記下目前直插 DownGrab 的相機與網口。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>有截圖，附錄 A「原本接在」欄填好。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>不影響後續，但出問題時沒得對照，建議補。</span></div>
+  <div class="note"><input data-k="n-p4" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 2 ═══════════════ -->
+<h2 id="s2">2. 接線</h2>
+
+<div class="step" data-id="w1"><input type="checkbox"><div class="what"><span class="no">2-1</span>停下排 Grab，放開相機</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>Control「系統設定 › 系統狀態」→ 下排 Grab 按「停止」。若 SixCamTrigger（一鍵取像）或 pylon Viewer 開著，也關掉。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>系統狀態顯示下排 Grab「已停止」，30 秒內完成。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>停止超過 30 秒 → Grab 回 ERR「卡在 camN stop()」，背景仍在收尾；等 2 分鐘，systemd watchdog 會重啟它。仍卡住 → 記下訊息回報主控。</span></div>
+  <div class="note"><input data-k="n-w1" placeholder="備註"></div></div>
+
+<div class="step" data-id="w2"><input type="checkbox"><div class="what"><span class="no">2-2</span>一次換一台：相機改插交換機</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>照附錄 A，從 DownGrab 拔下一台相機的網路線，插到交換機對應的 WGE 埠。<b>一台插好、燈亮了再換下一台</b>，不要一次全拔。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>相機背面電源燈亮；交換機該埠 link 燈亮。Console <code>display interface brief</code> 該埠 UP、1G。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>交換機埠燈不亮 → 重插 SFP 與網路線 → 換一條線 → 換到另一個有 SFP 的埠。</li><li>埠 UP 但速率 <code>auto</code> → 見 1-2。</li><li>相機電源燈不亮 → 查 PoE / 電源供應（交換機不供電，原本靠 DownGrab 的 PoE 卡供電的要另接電源）。</li></ul></span></div>
+  <div class="note"><input data-k="n-w2" placeholder="備註（哪台、哪個埠）"></div></div>
+
+<div class="box warn"><b class="t">電源注意</b>DownGrab 的 1G 相機卡是 PoE（I350 4 埠）；HPE 5945 的 SFP 埠<b>不供電</b>。原本吃 PoE 的相機改插交換機前，先確認它有獨立電源。</div>
+
+<div class="step" data-id="w3"><input type="checkbox"><div class="what"><span class="no">2-3</span>確認上聯線</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>確認 HGE1/0/27 ↔ DownGrab <code>enp1s0f1np1</code>、HGE1/0/25 ↔ UpGrab 的 100G 線都在。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>兩個 HGE 埠 UP、100G。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>見 1-2。</span></div>
+  <div class="note"><input data-k="n-w3" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 3 ═══════════════ -->
+<h2 id="s3">3. Control ⓪ 主機與網路</h2>
+<p>左側選單「裝機設定」→ ⓪ 主機與網路。</p>
+
+<div class="step" data-id="h1"><input type="checkbox"><div class="what"><span class="no">3-1</span>四張主機卡都線上</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>按「重新讀取」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>上排 Grab、下排 Grab、上排 IP（spark-02）、下排 IP（spark-03）四張卡都是綠色「線上」，服務都是「● 執行中」（下排 Grab 剛停止，顯示「已停止」是正常的）。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「沒有設定節點代理」→ appsettings <code>Agents</code> 少這台（決定 F）。</li><li>「連不上」→ 代理沒跑或 <code>ALLOW</code> 沒放 Control 的網段（決定 A、D）。在該主機看 <code>systemctl status cfaoi-agent</code>。</li><li>「網口：讀不到（代理版本較舊？）」→ 代理沒更新（決定 A）。</li></ul></span></div>
+  <div class="note"><input data-k="n-h1" placeholder="備註"></div></div>
+
+<div class="step" data-id="h2"><input type="checkbox"><div class="what"><span class="no">3-2</span>DownGrab 相機網口正確</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>看「下排 Grab」卡的網口表，找 <code>enp1s0f1np1</code>。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span><ul><li>用途「相機（上排）」或「相機（下排）」，速度 100G、MTU 9000、檢查 ✓。</li><li>要接的相機是哪一排，這個網口就要有那一段的 IP：上排 <code>192.168.5.x</code>、下排 <code>192.168.4.x</code>（目前有 <code>192.168.4.3</code>）。</li><li>卡片沒有「同網段衝突」紅字。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li><b>接的是上排 Basler（192.168.5.nn）但網口只有 192.168.4.3</b> → DownGrab 看不到這幾台。用 3-4 加 <code>192.168.5.201/24</code>（<b>不要用 .200，那是 UpGrab</b>）。</li><li>MTU 不是 9000 → 3-4 改 MTU。</li><li>「同網段衝突」（同一台主機兩個網口同網段）→ 一定要修，否則封包會走錯口；回報主控決定哪個口拿掉 IP。</li></ul></span></div>
+  <div class="note"><input data-k="n-h2" placeholder="備註"></div></div>
+
+<div class="step" data-id="h3"><input type="checkbox"><div class="what"><span class="no">3-3</span>UpGrab、兩台 Spark 網口正常</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>看其他三張卡。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>UpGrab：RDMA 口 192.168.3.2、相機口 192.168.5.200 / 192.168.4.2，MTU 9000。spark-02：192.168.3.1；spark-03：192.168.17.1；兩台都有 177.x / 178.x 直連口。「未使用」的網口不用管。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>和附錄 B 不同 → 記下來回報；今天不改 UpGrab 和 Spark 的網路。</span></div>
+  <div class="note"><input data-k="n-h3" placeholder="備註"></div></div>
+
+<div class="step" data-id="h4"><input type="checkbox"><div class="what"><span class="no">3-4</span>（需要時）設定網口 IP<span class="tag opt">需要才做</span></div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>該網口列按「設定」→ 填 IP（例 <code>192.168.5.201/24</code>）/ MTU 9000 →「先檢查」→「試套用」→ 按「全部連線測試」確認沒斷 →「確認保留」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>「先檢查」顯示 ✓；試套用後 120 秒內確認保留；重新讀取後網口顯示新 IP。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「生產中，網路設定鎖住」→ 60 秒內有取像，先讓上位機停止送片。</li><li>權限不足 → 主機沒有 polkit 權限（決定 E）。改由工程師在 DownGrab 手動加（需 Addis 同意）。</li><li>出現「這是 Control 連這台的網口」→ 改錯會失聯；120 秒後會自動還原，不要慌。</li><li>試套用後連不上 → 等 120 秒自動還原，再按「重新讀取」。</li></ul></span></div>
+  <div class="note"><input data-k="n-h4" placeholder="備註（改了哪個口、什麼 IP）"></div></div>
+
+<div class="step" data-id="h5"><input type="checkbox"><div class="what"><span class="no">3-5</span>連線測試（先做一次，② 套用後再做一次）</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>按「全部連線測試」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>「Control → 每台主機」都綠點；「下排 Grab → spark-03（RDMA 192.168.17.1）」綠點、有 ms 數；上排同理到 spark-02。<br>（② 還沒套用時，Grab → Spark 這幾列可能還沒出現，這是正常的。）</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>Control → 某台 斷線 → 回 3-1。</li><li>Grab → Spark「不通」→ RDMA 線或 Spark 端口沒起來；在 DownGrab 看 <code>ip -br link</code> 的 <code>enp1s0f0np0</code>。</li><li>「沒有代理或沒設送圖位址」→ 先做 ② 填送圖位址。</li></ul></span></div>
+  <div class="note"><input data-k="n-h5" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 4 ═══════════════ -->
+<h2 id="s4">4. Control ① 相機 IP 與綁定</h2>
+<p>IP 規則：<span class="up">上排 Camera 1–37 → 192.168.5.nn</span>、<span class="down">下排 Camera 38–55 → 192.168.4.nn</span>（尾碼 = 編號，例 CCD05 → 192.168.5.5、CCD53 → 192.168.4.53）。名稱 = <code>CCDnn</code>，寫在相機裡（斷電保留）。</p>
+
+<div class="step" data-id="c1"><input type="checkbox"><div class="what"><span class="no">4-1</span>掃描相機</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>按「掃描相機」（會掃兩台 Grab 的所有網卡，依 MAC 合併）。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>摘要列「找到 N 台」= 這次接的台數（＋留在原處的）。每台都出現在表格。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「某 Grab 沒有回應」→ 該台節點代理沒回應，回 3-1。</li><li>少了幾台 → 畫面會列出編號：① 相機電源燈 ② 交換機埠燈 ③ 重插 / 換線 / 換埠 ④ 再掃。</li><li>一台都沒有 → DownGrab 相機口沒有該網段 IP（3-2）。</li></ul></span></div>
+  <div class="note"><input data-k="n-c1" placeholder="備註（找到幾台）"></div></div>
+
+<div class="step" data-id="c2"><input type="checkbox"><div class="what"><span class="no">4-2</span>每台相機「在哪裡看到」</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>看表格「在哪裡看到」欄。因為交換機是同一個 VLAN，會出現「<code>X › 網卡</code>（Y 也看得到）」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>這次接到交換機的相機，<b>主要的那一台是 DownGrab › enp1s0f1np1</b>（後面寫 UpGrab 也看得到沒關係）。留在 DownGrab 直插的相機是 DownGrab 的 I350 網卡。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><b>寫的是「UpGrab › enp1s0f1np1（DownGrab 也看得到）」</b>：Control 會把這台記成 UpGrab 的相機，② 就會叫 UpGrab 去開它。<br>處理：<ul><li>記下是哪幾台，<b>不要按 ② 套用</b>，先回報主控（這是已知的限制：兩台都看得到時取先掃到的那台）。</li><li>主控同意後的暫時做法：關 Control → 編輯 <code>config/machine_setup.json</code>，該 Camera 的 <code>"grab"</code> 改成下排 Grab 的代理名 → 開 Control 回到 ①（不要再掃描，否則會被改回）。</li></ul></span></div>
+  <div class="note"><input data-k="n-c2" placeholder="備註"></div></div>
+
+<div class="step" data-id="c3"><input type="checkbox"><div class="what"><span class="no">4-3</span>綁定與套用 IP</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span><ul><li>已命名 <code>CCDnn</code> 的相機會自動綁到 Camera nn，<b>不用動</b>。</li><li>新相機或名稱不對的：在表格選它 → 確認建議的 Camera 編號與 IP →「套用：寫名稱 + IP 並讀回驗證」。</li><li>若寫「被產線 Grab 使用中」→ 確認沒在跑片 → 按「暫停這台 Grab 並設定」（設完自動恢復）。</li></ul></span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>訊息「✓ Camera n = 型號 序號，IP 192.168.x.n（斷電重開後保留）」；下方 55 格裡這些格子變綠。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「⚠ 這台是 Basler，Camera n 在下排」或「iPORT … 在上排」→ 編號選錯排，改編號。</li><li>「名稱 CCDnn 已被…使用」/「IP … 已被…使用」→ 先把另一台改到暫時位址（例 <code>.101</code>），再換回來。</li><li>「主機沒有這個網段（只能改 IP）」→ 回 3-2 加網段，或照建議直接套用新 IP。</li><li>套用後 ping 短暫不通 → ARP 還記著舊對應，等 30 秒再掃。</li><li>格子紅色 = 衝突（同名或同 IP），一定要先解掉。</li></ul></span></div>
+  <div class="note"><input data-k="n-c3" placeholder="備註"></div></div>
+
+<div class="step" data-id="c4"><input type="checkbox"><div class="what"><span class="no">4-4</span>再掃一次確認</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>按「掃描相機」再掃一次，對照附錄 A 填 IP 與名稱。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>每台的名稱 / IP 都符合規則；總覽 ① 顯示「n / 55 已綁定」，n = 實際接的台數；灰格（已綁定但沒掃到）只出現在這次沒接的相機。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>名稱或 IP 沒保留 → 相機寫入失敗，回 4-3 重做；兩次都不行換相機試。</span></div>
+  <div class="note"><input data-k="n-c4" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 5 ═══════════════ -->
+<h2 id="s5">5. Control ② 運算分配</h2>
+<p>決定每台相機給哪台 Spark 算，並產生「每台 Grab 的送圖路由」和「每台 Grab 的相機白名單」。</p>
+
+<div class="step" data-id="a1"><input type="checkbox"><div class="what"><span class="no">5-1</span>選分配方式</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>今天只有幾台相機，建議：<b>先全部給 spark-03</b>（格子點一下可換 Spark），跑通後再試「平分 27 / 28」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>每個已綁定的相機格都有指定 Spark；Spark 卡的預估負載綠色（&lt; 85%）。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>黃 / 紅 → 今天台數少不會發生；若發生代表每張 ms 設錯，回報主控。</span></div>
+  <div class="note"><input data-k="n-a1" placeholder="備註（選了哪種）"></div></div>
+
+<div class="step" data-id="a2"><input type="checkbox"><div class="what"><span class="no">5-2</span>填送圖位址</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>每張 Spark 卡填「Grab 送圖位址」：spark-03 = <code>192.168.17.1:18515</code>；spark-02 = <code>192.168.3.1:18515</code>。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>沒有「應為 IP:PORT」紅字。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>格式錯 → 改成 <code>IP:PORT</code>。</span></div>
+  <div class="note"><input data-k="n-a2" placeholder="備註"></div></div>
+
+<div class="step" data-id="a3"><input type="checkbox"><div class="what"><span class="no">5-3</span>看「注意」欄</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>看是否出現「某 Spark 同時收兩台 Grab 的圖」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>沒有這行（例：DownGrab 的相機全給 spark-03）。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>有這行 → 那台 Spark 要有第二接收埠、兩台 Grab 到它的網路也要通，<b>實驗室目前沒有</b>。改回「一台 Grab 只送一台 Spark」。</span></div>
+  <div class="note"><input data-k="n-a3" placeholder="備註"></div></div>
+
+<div class="step" data-id="a4"><input type="checkbox"><div class="what"><span class="no">5-4</span>套用分配</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>先到「系統設定 › 系統狀態」把下排 Grab「啟動」（白名單要送給執行中的 Grab）→ 回 ② 按「套用分配」→ 看下方套用紀錄。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>紀錄要有這幾行：
+    <ul>
+      <li><code>✓ DownGrab代理名：n 台路由寫入 …/rdma_dest_map.json</code></li>
+      <li><code>✓ DownGrab代理名：只開自己的 n 台相機（Camera …）</code> ← 相機白名單（SET_CAM_MAP），編號要和附錄 A 一致</li>
+      <li><code>✓ Control 運算節點：…</code></li>
+    </ul>
+    UpGrab 若今天沒分到相機，不會出現它的行，這是正常的。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>「⚠ 沒有帶 --rdma-dest-map」→ 決定 C 沒做，路由不生效。</li><li>「⚠ Control 沒連上它的取像程式，相機白名單沒送」→ 該 Grab 沒在跑；啟動後再按一次套用。</li><li>「✗ 相機白名單：…」→ 照錯誤訊息處理（常見：MAC 或名稱重複）；回 ①。</li><li>白名單的 Camera 編號出現在<b>錯的 Grab</b>（例：Camera 1–6 出現在 UpGrab）→ 4-2 的問題，先不要取像，回 4-2。</li></ul></span></div>
+  <div class="note"><input data-k="n-a4" placeholder="備註（貼套用紀錄）"></div></div>
+
+<div class="step" data-id="a5"><input type="checkbox"><div class="what"><span class="no">5-5</span>重啟 Grab 讓路由生效，再做連線測試</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>系統狀態 → 下排 Grab「重新啟動」→ 回 ⓪ 按「全部連線測試」。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>「下排 Grab → spark-03（RDMA 192.168.17.1）」綠點；DownGrab 狀態畫面 :8310 顯示已開的相機正是白名單那幾台。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>Grab 起不來 → 看 Control 異常中心卡片（S / P 開頭）照卡處理；或 DownGrab <code>journalctl -u cfaoi-grab -n 50</code>。</span></div>
+  <div class="note"><input data-k="n-a5" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 6 ═══════════════ -->
+<h2 id="s6">6. 端到端驗證：哪台 Grab 送到哪台 Spark</h2>
+<p>用三個地方互相對帳：<b>Grab 說它送了哪幾台</b>、<b>Spark 說它收到哪幾台</b>、<b>上位機拿到的結果只算這一片</b>。查詢指令在附錄 C，全部唯讀。</p>
+
+<div class="step" data-id="e1"><input type="checkbox"><div class="what"><span class="no">6-1</span>載入配方</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>主控台按 LOAD_RECIPE（或上位機送 <code>CF_LOAD_RECIPE</code> 到 Control 8787）。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>回 OK；異常中心沒有新卡。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>回失敗會附原因：「台數不足」→ Grab 要求的台數比接上的多（例要 6 台只有 1 台 → P02）；「被佔用」→ 關 SixCamTrigger / pylon Viewer；「連不上 Spark」→ 回 3-5。</span></div>
+  <div class="note"><input data-k="n-e1" placeholder="備註"></div></div>
+
+<div class="step" data-id="e2"><input type="checkbox"><div class="what"><span class="no">6-2</span>跑一片，記下 panel_id</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>上位機（TcpIpClientSide → Control 8787）送 <code>CF_GRAB_START</code>，panel_id 用好認的，例 <code>LAB1207-01</code>；觸發相機取完一片。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>回 OK，主控台開始收圖。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>ERR 會附 <code>detail.kind</code>：<code>cam_count</code> 台數不足、<code>cam_open</code> 開不起來、<code>cam_identity</code> 名稱錯、<code>rdma</code> 連不上 Spark（附 <code>dest</code>）、<code>busy</code> 上一個停止還沒完成。照 kind 回對應步驟（4-3 / 3-5 / 2-1）。</span></div>
+  <div class="note"><input data-k="n-e2" placeholder="panel_id"></div></div>
+
+<div class="step" data-id="e3"><input type="checkbox"><div class="what"><span class="no">6-3</span>Grab 端：CHECK_HEALTH 的 panel_report</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>查 DownGrab 8100 的 <code>CHECK_HEALTH</code>（附錄 C-1），看 <code>data.panel_report</code>。也可看 DownGrab :8310 狀態畫面。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span><ul><li><code>panel_id</code> = 剛才的 panel_id、<code>done=true</code>、<code>complete=true</code>。</li><li><code>cams[]</code> 只列白名單那幾台；每台 <code>sent</code> = <code>grabbed</code> = 每片張數，<code>stitch_dropped=0</code>、<code>send_failed=0</code>、<code>faulted=false</code>。</li><li>這就是「這幾台由 DownGrab 取像並送出」的證據。若有分給 UpGrab 的相機，對 UpGrab 做一次，兩邊 <code>cam_id</code> 不能重複。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li><code>complete=false</code> = 這片不可信：看哪台 <code>sent</code> 不足 / <code>send_failed</code> &gt; 0（RDMA）/ <code>stitch_dropped</code> &gt; 0（相機掉幀，查交換機埠速率與線）。</li><li>出現白名單以外的 cam_id → 白名單沒生效，回 5-4，<b>停止往下做</b>。</li></ul></span></div>
+  <div class="note"><input data-k="n-e3" placeholder="備註（每台 sent 數）"></div></div>
+
+<div class="step" data-id="e4"><input type="checkbox"><div class="what"><span class="no">6-4</span>Spark 端：GET_STATUS 的 panel_report</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>查 spark-03 8200 的 <code>GET_STATUS</code>（附錄 C-2），看 <code>panel_report</code>；另查 spark-02，確認它<b>沒有</b>收到這片。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span><ul><li>spark-03 的 <code>panel_report</code> 有這幾台 camId，每台 <code>received</code> = <code>total_slice</code> = Grab 的 <code>sent</code>，<code>lost_frames=0</code>、<code>flood_skipped=0</code>。</li><li>spark-02 的 <code>panel_report</code> 沒有這片的 panel（或沒有這些 camId）。</li><li>→ 確認「DownGrab → spark-03」這條路對了。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>spark-02 收到了 → 路由沒生效（決定 C / 5-5 沒重啟）。</li><li><code>received</code> &lt; <code>sent</code> 或 <code>lost_frames</code> &gt; 0 → RDMA 遺失，記下數字回報。</li><li><code>started_at</code> 比今天早上晚很多 → IP 中途重啟過，Control 會自動重送配方；記下時間。</li></ul></span></div>
+  <div class="note"><input data-k="n-e4" placeholder="備註（每台 received 數）"></div></div>
+
+<div class="step" data-id="e5"><input type="checkbox"><div class="what"><span class="no">6-5</span>上位機：CF_GET_RESULT 只回這一片</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>上位機送 <code>CF_GET_RESULT</code>（同一個 panel_id）。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span><ul><li>回 OK，結果數量只算這一片（不會混入前幾片；12-05 實機每輪只回 3 張）。</li><li>第 3 參數「未檢 CCD」是空的。</li><li>異常中心沒有 P03 / P04 / P05 卡。</li></ul></span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span><ul><li>回 ERR「result unavailable」＋ P08 卡 → 主 Spark 離線或查不到，回 3-1。</li><li>第 3 參數有 CCD → 那幾台缺張 / 遺失 / 對位失敗，照 P03 / P04 / P05 卡處理；對照 6-3、6-4 的數字。</li></ul></span></div>
+  <div class="note"><input data-k="n-e5" placeholder="備註（回傳內容）"></div></div>
+
+<div class="step" data-id="e6"><input type="checkbox"><div class="what"><span class="no">6-6</span>再跑兩片</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>panel_id 改 <code>LAB1207-02</code>、<code>-03</code>，重複 6-2 ～ 6-5。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>三片都通過，且每片結果數不會累加。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>第 2 片以後才出錯 → 多半是停止 / 重新預熱的問題，記下哪一步、哪個 detail.kind。</span></div>
+  <div class="note"><input data-k="n-e6" placeholder="備註"></div></div>
+
+<div class="step" data-id="e7"><input type="checkbox"><div class="what"><span class="no">6-7</span>（選做）改送 spark-02 再驗一次<span class="tag opt">可選</span></div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>② 把這幾台改給 spark-02 → 套用 → 重啟 Grab → 跑一片。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>spark-02 的 <code>panel_report</code> 收到、spark-03 沒收到。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>3-5 連線測試 DownGrab → spark-02（192.168.3.1）不通是<b>預期的</b>：目前 DownGrab 沒有到 spark-02 的實體路徑（網路選項 A / B / D 還沒定）。這步就略過，記「無路徑」。</span></div>
+  <div class="note"><input data-k="n-e7" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 7 ═══════════════ -->
+<h2 id="s7">7. 降級演練（可選）<span class="tag opt">可選</span></h2>
+<p>只演練「A 停用相機」。單 Spark（C）、單 Grab（B）需要第二接收服務 / 接替程式，實驗室還沒裝，<b>今天不做</b>。</p>
+
+<div class="step" data-id="d1"><input type="checkbox"><div class="what"><span class="no">7-1</span>拔一台相機</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>兩片之間，拔掉一台相機的網路線 → 主控台按 LOAD_RECIPE 或送 CF_GRAB_START。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>拒絕取像，異常中心出 P02 卡，寫明「少了 Camera n」；上位機收到 ERR，<b>不是 OK</b>。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>回 OK 或 0 台照樣取像 → 嚴重，停止演練並回報（舊版的假 PASS）。</span></div>
+  <div class="note"><input data-k="n-d1" placeholder="備註"></div></div>
+
+<div class="step" data-id="d2"><input type="checkbox"><div class="what"><span class="no">7-2</span>停用它、繼續跑</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>P02 卡按「降級運轉」（或裝機設定 › 降級運轉）→ 看檢查清單 → 「停用」→ 再跑一片。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>檢查全過才允許切換；這片成功，CF_GET_RESULT 第 3 參數列出被停用的 CCD；Grab <code>CHECK_HEALTH</code> 有 <code>disabled_cams</code>。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>檢查沒過 → 照檢查項目的說明；「沒有 CCD 身分不可停用」→ 那台名稱不是 CCDnn，回 4-3。</span></div>
+  <div class="note"><input data-k="n-d2" placeholder="備註"></div></div>
+
+<div class="step" data-id="d3"><input type="checkbox"><div class="what"><span class="no">7-3</span>恢復</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>插回網路線 → 降級頁「恢復」→ 再跑一片。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>降級頁顯示「正常配置」；這片第 3 參數空的、全部台數都有。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>恢復後仍少一台 → 回 4-1 掃描，確認相機回來了。</span></div>
+  <div class="note"><input data-k="n-d3" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 8 ═══════════════ -->
+<h2 id="s8">8. 收尾與回報</h2>
+
+<div class="step" data-id="f1"><input type="checkbox"><div class="what"><span class="no">8-1</span>決定接線要留著還是改回</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>和 Addis 確認：相機留在交換機，或改回 DownGrab 直插。改回的話：Grab 停止 → 換回線 → ① 再掃 → ② 再套用。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>最後狀態 ① 掃描與 ② 套用紀錄一致。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>—</span></div>
+  <div class="note"><input data-k="n-f1" placeholder="最後接法"></div></div>
+
+<div class="step" data-id="f2"><input type="checkbox"><div class="what"><span class="no">8-2</span>收資料回報主控（DownGrab session）</div>
+  <div class="row"><span class="lbl-do">做什麼</span><span>列印或存成 PDF（本頁「列印」）；附上：⓪ 卡片截圖、① 表格截圖、② 套用紀錄、6-3 / 6-4 的 JSON、異常中心有開過的卡。</span></div>
+  <div class="row"><span class="lbl-ok">通過</span><span>主控收到，更新第二大腦「CF-AOI 架構與測試現況」。</span></div>
+  <div class="row"><span class="lbl-ng">不通過</span><span>—</span></div>
+  <div class="note"><input data-k="n-f2" placeholder="備註"></div></div>
+
+<!-- ═══════════════ 附錄 ═══════════════ -->
+<h2 id="ref">附錄</h2>
+
+<h3>A. 這次接線表（現場填）</h3>
+<div class="tw"><table>
+<tr><th>交換機埠</th><th>原本接在</th><th>相機序號</th><th>名稱</th><th>IP</th><th>由哪台 Grab</th><th>送哪台 Spark</th></tr>
+<tr><td>WGE1/0/33</td><td><input data-k="a33a" style="width:100%"></td><td><input data-k="a33b" style="width:100%"></td><td><input data-k="a33c" style="width:100%"></td><td><input data-k="a33d" style="width:100%"></td><td><input data-k="a33e" style="width:100%"></td><td><input data-k="a33f" style="width:100%"></td></tr>
+<tr><td>WGE1/0/35</td><td><input data-k="a35a" style="width:100%"></td><td><input data-k="a35b" style="width:100%"></td><td><input data-k="a35c" style="width:100%"></td><td><input data-k="a35d" style="width:100%"></td><td><input data-k="a35e" style="width:100%"></td><td><input data-k="a35f" style="width:100%"></td></tr>
+<tr><td>WGE1/0/37</td><td><input data-k="a37a" style="width:100%"></td><td><input data-k="a37b" style="width:100%"></td><td><input data-k="a37c" style="width:100%"></td><td><input data-k="a37d" style="width:100%"></td><td><input data-k="a37e" style="width:100%"></td><td><input data-k="a37f" style="width:100%"></td></tr>
+<tr><td>WGE1/0/39</td><td><input data-k="a39a" style="width:100%"></td><td><input data-k="a39b" style="width:100%"></td><td><input data-k="a39c" style="width:100%"></td><td><input data-k="a39d" style="width:100%"></td><td><input data-k="a39e" style="width:100%"></td><td><input data-k="a39f" style="width:100%"></td></tr>
+<tr><td>WGE1/0/41</td><td><input data-k="a41a" style="width:100%"></td><td><input data-k="a41b" style="width:100%"></td><td><input data-k="a41c" style="width:100%"></td><td><input data-k="a41d" style="width:100%"></td><td><input data-k="a41e" style="width:100%"></td><td><input data-k="a41f" style="width:100%"></td></tr>
+<tr><td>WGE1/0/43</td><td><input data-k="a43a" style="width:100%"></td><td><input data-k="a43b" style="width:100%"></td><td><input data-k="a43c" style="width:100%"></td><td><input data-k="a43d" style="width:100%"></td><td><input data-k="a43e" style="width:100%"></td><td><input data-k="a43f" style="width:100%"></td></tr>
+</table></div>
+<p class="sub">參考：2026-09-17 曾經的配置 WGE33=CCD06、35=CCD05、37=CCD04、39=CCD03、41=CCD02、43=CCD01（埠序和編號相反，以相機裡的名稱為準）。</p>
+
+<h3>B. 位址表</h3>
+<div class="tw"><table>
+<tr><th>主機</th><th>控制網</th><th>相機網口</th><th>RDMA</th><th>服務埠</th></tr>
+<tr><td>上位PC（Control）</td><td>192.168.10.1</td><td>—</td><td>—</td><td>Control 8787（上位機 CF_ 命令）</td></tr>
+<tr><td class="up">UpGrab</td><td>192.168.10.21</td><td>enp1s0f1np1：192.168.5.200、192.168.4.2（↔ HGE1/0/25）</td><td>enp1s0f0np0 192.168.3.2 ↔ spark-02</td><td>Grab 8100、代理 8300</td></tr>
+<tr><td class="down">DownGrab</td><td>192.168.10.22（enp13s0）</td><td>enp1s0f1np1：192.168.4.3（↔ HGE1/0/27）；I350 PoE 卡 192.168.6.200 / 7.200…</td><td>enp1s0f0np0 192.168.17.2 ↔ spark-03</td><td>Grab 8100、代理 8300、狀態畫面 8310</td></tr>
+<tr><td>spark-02</td><td>—</td><td>—</td><td>192.168.3.1，RDMA 18515</td><td>IP 8200、代理 8300</td></tr>
+<tr><td>spark-03</td><td>—</td><td>—</td><td>192.168.17.1，RDMA 18515</td><td>IP 8200、代理 8300</td></tr>
+</table></div>
+<p class="sub">兩台 Spark 之間直連 192.168.177.12↔.13、192.168.178.12↔.13（不跑貨）。若 Control 連 IP 用的位址與上表不同，以 <code>appsettings.json</code> 的 <code>Nodes</code> 為準。</p>
+
+<h3>C. 唯讀查詢指令（在 DownGrab 終端機貼上）</h3>
+<p>協定是一行 JSON：<code>{"cmd":…,"seq":1,"params":{}}</code>，回一行 JSON。下面只查狀態，不改任何東西。</p>
+<p><b>C-1 Grab 的 panel_report</b>（把 IP 換成要查的 Grab；UpGrab 用 192.168.10.21）</p>
+<pre>python3 -c 'import socket,json;s=socket.create_connection(("192.168.10.22",8100),5);s.sendall(b"{\"cmd\":\"CHECK_HEALTH\",\"seq\":1,\"params\":{}}\n");f=s.makefile();print(json.dumps(json.loads(f.readline())["data"].get("panel_report"),ensure_ascii=False,indent=1))'</pre>
+<p><b>C-2 Spark 的 panel_report</b>（spark-03 用 192.168.17.1；spark-02 用 192.168.3.1 或 Control appsettings 裡的位址）</p>
+<pre>python3 -c 'import socket,json;s=socket.create_connection(("192.168.17.1",8200),5);s.sendall(b"{\"cmd\":\"GET_STATUS\",\"seq\":1,\"params\":{}}\n");f=s.makefile();d=json.loads(f.readline()).get("data",{});print(json.dumps({k:d.get(k) for k in ("panel_id","started_at","recipe","panel_report","cam_align")},ensure_ascii=False,indent=1))'</pre>
+<p class="sub">若回應不是一整行或格式不同，改看 Control「系統設定 › 系統狀態」與 DownGrab <code>http://localhost:8310</code>，內容相同。</p>
+
+<h3>D. 判定欄位速查</h3>
+<div class="tw"><table>
+<tr><th>來源</th><th>欄位</th><th>通過</th></tr>
+<tr><td>Grab CHECK_HEALTH <code>panel_report</code></td><td><code>panel_id</code>、<code>done</code>、<code>complete</code>、<code>cams[].{cam_id,sent,grabbed,stitch_dropped,send_failed,faulted}</code></td><td>complete=true；cam_id 只有白名單；sent=grabbed=每片張數；其他 0 / false</td></tr>
+<tr><td>IP GET_STATUS <code>panel_report</code></td><td><code>{camId: {panel,total_slice,received,lost_frames,flood_skipped}}</code></td><td>received=total_slice=Grab sent；lost / flood = 0；只出現在指定的 Spark</td></tr>
+<tr><td>CF_GET_RESULT</td><td>結果數、第 3 參數未檢 CCD</td><td>只算這一片；未檢空白；沒有 P03/P04/P05/P08 卡</td></tr>
+<tr><td>② 套用紀錄</td><td>「只開自己的 n 台相機（Camera …）」</td><td>每台 Grab 的編號清單互不重疊</td></tr>
+</table></div>
+
+<p class="foot">資料來源：<code>control/src/ViewModels/SetupViewModel*.cs</code>、<code>control/src/Services/SetupPlanner.cs</code>、<code>grab/CLAUDE.md</code> §14–16、<code>ip/CLAUDE.md</code> §30–31、<code>tools/node_agent/cfaoi_agent.py</code>、<code>tools/plant/plant.json</code>、<code>docs/6cam_setup_runbook.md</code>、第二大腦「CF-AOI 2026-12-05 修改彙整」。2026-12-05 製作。</p>
+</div>
+
+<script>
+(function(){
+  var KEY='cfaoi-runbook-20261207';
+  var st={};
+  try{ st=JSON.parse(localStorage.getItem(KEY)||'{}')||{}; }catch(e){ st={}; }
+  function save(){ try{ localStorage.setItem(KEY,JSON.stringify(st)); }catch(e){} }
+  var steps=[].slice.call(document.querySelectorAll('.step'));
+  function update(){
+    var n=0;
+    steps.forEach(function(s){ var c=s.querySelector('input[type=checkbox]'); s.classList.toggle('done',c.checked); if(c.checked) n++; });
+    document.getElementById('cnt').textContent=n+' / '+steps.length;
+    document.getElementById('pbar').style.width=(steps.length? n*100/steps.length:0)+'%';
+  }
+  steps.forEach(function(s){
+    var c=s.querySelector('input[type=checkbox]'), id='c-'+s.dataset.id;
+    c.checked=!!st[id];
+    c.addEventListener('change',function(){ st[id]=c.checked; save(); update(); });
+  });
+  [].slice.call(document.querySelectorAll('input[data-k]')).forEach(function(i){
+    var k='t-'+i.dataset.k; if(st[k]) i.value=st[k];
+    i.addEventListener('input',function(){ st[k]=i.value; save(); });
+  });
+  document.getElementById('clr').addEventListener('click',function(){
+    if(!confirm('清除所有勾選與備註？')) return;
+    st={}; save();
+    steps.forEach(function(s){ s.querySelector('input[type=checkbox]').checked=false; });
+    [].slice.call(document.querySelectorAll('input[data-k]')).forEach(function(i){ i.value=''; });
+    update();
+  });
+  update();
+})();
+</script>
+</body>
+</html>

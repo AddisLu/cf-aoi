@@ -62,6 +62,7 @@ public static class SelfTest
                 case "issues":    return await IssuesTest();
                 case "issues-live": return await IssuesLiveTest(rest);
                 case "hosts":     return await HostsTest();
+                case "agentver":  return await AgentVersionTest();
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
@@ -356,6 +357,25 @@ public static class SelfTest
         bool loadCalc = sp1.EstLoadPct == expect1 && sp2.EstLoadPct == expect2
                         && sp1.EstMarginPct == 100 - expect1
                         && sp1.LoadText.Contains("估算") && sp1.LoadDetail.Contains("非即時量測");
+        // (b2) 逐台實測優先（與裝機設定 ② SetupPlanner 同源）：第一台填 20 ms → 每批 = 20 + 其餘×預設
+        {
+            // 拓樸槽可能是 CCD00（無對應 Camera n，走預設）→ 挑第一個對得到裝機槽的
+            string first = ""; CameraSlot? cam = null;
+            foreach (var sb in sp1.Slots)
+            {
+                var d = new string(sb.CcdId.Where(char.IsDigit).ToArray());
+                if (int.TryParse(d, out var n) && sp1.Setup.Slot(n) is { } c) { first = sb.CcdId; cam = c; break; }
+            }
+            if (cam is not null)
+            {
+                double old = cam.MsPerFrame; cam.MsPerFrame = 20;
+                double want = 20 + (sp1.SlotCount - 1) * sp1.Setup.DefaultMsPerFrame;
+                loadCalc &= System.Math.Abs(sp1.EstBatchMs - want) < 1e-6;
+                Console.WriteLine($"  塊2-b2 逐台實測優先: batch={sp1.EstBatchMs} 期望={want} ({first})");
+                cam.MsPerFrame = old;
+            }
+            else { loadCalc = false; Console.WriteLine($"  塊2-b2 找不到 {first} 的裝機槽"); }
+        }
         // (c) 連線(真)：ApplyTopology 後（home IP 未連）兩單元皆 false（不假綠）
         bool connDefault = !sp1.IsConnected && !sp2.IsConnected;
         // 連線規則（純函式，deterministic，不依賴 heartbeat）：active node 連上才綠、非 active 仍灰、未連皆灰
@@ -1157,6 +1177,62 @@ public static class SelfTest
     }
 
     // ── 主機與網路 / 離線即時處理 / 降級運轉（2026-12-05）──
+    // ---- 代理版本（STATUS agent_version / tools_rev；2026-12-05）----
+    // 純解析 + 假代理 TCP round-trip；不連任何真機。
+    private static async Task<int> AgentVersionTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+        JsonNode J(string q) => JsonNode.Parse(q.Replace('\'', '"'))!;
+
+        var nw = AgentVersionInfo.From(J("{'agent_version':'e1122a620320','agent_protocol':'1','tools_rev':'4ccd51b','version':'9f00aa1'}"));
+        Check(!nw.IsLegacy && nw.Display == "e1122a620320" && nw.ToolsRev == "4ccd51b" && nw.RepoVersion == "9f00aa1",
+              $"新版代理：優先顯示 agent_version（{nw.Display}）");
+        var old = AgentVersionInfo.From(J("{'agent_version':'1','version':'9f00aa1'}"));
+        Check(old.IsLegacy && old.Display.Contains("舊版代理") && old.Display.Contains("9f00aa1") && old.ToolsRev == "",
+              $"舊版代理（agent_version=\"1\"）→ 標舊版、退回 repo 版本（{old.Display}）");
+        var bare = AgentVersionInfo.From(J("{'version':''}"));
+        Check(bare.IsLegacy && bare.Display == "舊版代理", "沒有任何版本欄位 → 舊版代理");
+        var nul = AgentVersionInfo.From(J("{'agent_version':'abc123def456','tools_rev':null,'version':123}"));
+        Check(nul.ToolsRev == "" && nul.RepoVersion == "" && nul.Display == "abc123def456", "tools_rev=null、version 型別不對 → 不丟例外、視為空");
+        Check(AgentVersionInfo.From(null).Display == "舊版代理", "STATUS 空白 → 不丟例外");
+
+        Check(AgentVersionInfo.MismatchWarning(new[] { ("UpGrab", nw), ("DownGrab", nw) }) == "", "兩台同雜湊 → 無警告");
+        var w1 = AgentVersionInfo.MismatchWarning(new[] { ("UpGrab", nw), ("DownGrab", old) });
+        Check(w1.Contains("代理版本不一致") && w1.Contains("UpGrab e1122a620320") && w1.Contains("DownGrab 舊版代理"),
+              $"一台新一台舊 → 警告點名（{w1}）");
+        var other = AgentVersionInfo.From(J("{'agent_version':'0123456789ab'}"));
+        Check(AgentVersionInfo.MismatchWarning(new[] { ("A", nw), ("B", other) }) != "", "雜湊不同 → 警告");
+        Check(AgentVersionInfo.MismatchWarning(new[] { ("A", old) }) == "", "只有一台 → 不比");
+
+        // 假代理 TCP round-trip：AgentClient.StatusAsync → AgentVersionInfo
+        var l = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        l.Start();
+        var port = ((System.Net.IPEndPoint)l.LocalEndpoint).Port;
+        var srv = Task.Run(async () =>
+        {
+            using var c = await l.AcceptTcpClientAsync();
+            using var ns = c.GetStream();
+            var rd = new StreamReader(ns, System.Text.Encoding.UTF8);
+            var req = JsonNode.Parse((await rd.ReadLineAsync())!)!;
+            var resp = new JsonObject { ["seq"] = (int?)req["seq"] ?? 0, ["status"] = "OK",
+                ["data"] = J("{'hostname':'UpGrab','agent_version':'e1122a620320','agent_protocol':'1','tools_rev':'4ccd51b','version':'9f00aa1'}") };
+            await ns.WriteAsync(System.Text.Encoding.UTF8.GetBytes(resp.ToJsonString() + "\n"));
+        });
+        try
+        {
+            var st = await new AgentClient("127.0.0.1", port).StatusAsync();
+            var v = AgentVersionInfo.From(st);
+            Check(v.Display == "e1122a620320" && v.ToolsRev == "4ccd51b" && v.RepoVersion == "9f00aa1",
+                  "假代理 STATUS（TCP）→ agent_version / tools_rev / version 正確");
+            await srv;
+        }
+        finally { l.Stop(); }
+
+        Console.WriteLine(fail == 0 ? "✓ agentver 全數通過" : $"✗ agentver 失敗 {fail} 項");
+        return fail == 0 ? 0 : 1;
+    }
+
     private static async Task<int> HostsTest()
     {
         int fail = 0;
@@ -1475,7 +1551,7 @@ public static class SelfTest
                 var st = await c.StatusAsync();
                 var svcs = st?["services"]?.AsArray().Select(x => $"{x?["unit"]}={x?["active"]}/{x?["enabled"]}").ToList() ?? new();
                 bool okStatus = st?["role"]?.GetValue<string>() == a.Role && svcs.Count > 0;
-                Console.WriteLine($"  STATUS: {(okStatus ? "PASS" : "FAIL")} host={st?["hostname"]} ver={st?["version"]} " +
+                Console.WriteLine($"  STATUS: {(okStatus ? "PASS" : "FAIL")} host={st?["hostname"]} 代理={AgentVersionInfo.From(st).Display} tools={st?["tools_rev"]} repo={st?["version"]} " +
                                   $"校時={st?["timesync"]?["source"]} 服務=[{string.Join(", ", svcs)}]");
                 var unit = st!["services"]![0]!["unit"]!.GetValue<string>();
                 var logs = await c.LogsAsync(unit, 5);

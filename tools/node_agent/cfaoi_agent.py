@@ -36,9 +36,14 @@ Control「機況助手」→ LOOP start：啟動 Loop + 載入大模型（兩台
   套用後倒數自動回復（預設 120 s），Control 用新位址送 confirm 才保留；代理重啟時有未確認的變更 → 直接回復。
   改到 Control 連進來那張網卡要額外帶 allow_control_iface=true。每次 NETSET 都記錄（journal + OUTPUT_DIR/netset_audit.log）。
 
+版本（STATUS；2026-12-05）：agent_version = 本檔內容 sha256 前 12 碼（啟動時算，代表正在跑的版本）、
+  tools_rev = `git log -1 --format=%h -- tools/`（非 git repo → null）、version = repo HEAD（舊欄位保留）。
+  節點常只更新 tools/，HEAD 對不上實際代理 → Control 優先顯示 agent_version。
+
 只用 Python 標準函式庫（產線機無網路，不裝 pip 套件）。
 """
 import base64
+import hashlib
 import io
 import ipaddress
 import json
@@ -79,7 +84,20 @@ LOOP_ENV_FILE = os.path.expanduser(os.environ.get("LOOP_ENV_FILE", "~/Addis/Loop
 LOOP_PROXY_LISTEN = os.environ.get("LOOP_PROXY_LISTEN", "")
 MAX_LINE = 64 * 1024
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
-VERSION = "1"
+VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
+
+
+def _agent_hash():
+    """代理檔案本身的內容雜湊（sha256 前 12 碼）。在啟動（import）時算 → 代表「正在跑的」程式碼，
+    之後檔案被換掉、代理沒重啟，STATUS 仍回舊雜湊 → Control 看得出哪台還沒重啟到新版。"""
+    try:
+        with open(os.path.abspath(__file__), "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()[:12]
+    except OSError:
+        return ""
+
+
+AGENT_HASH = _agent_hash()
 
 
 def run(args, timeout=30):
@@ -100,6 +118,14 @@ def git_version():
     ver = out.strip()
     rc, _, _ = run(["git", "-C", REPO, "diff", "--quiet", "HEAD"], 5)
     return ver + ("-dirty" if rc == 1 else "")
+
+
+def tools_rev():
+    """REPO 裡最後一個動到 tools/ 的 commit 短碼；REPO 不是 git repo（或查不到）→ None。
+    節點常只更新 tools/，repo HEAD（version）會落後，這個才看得出 tools/ 是哪一版。"""
+    rc, out, _ = run(["git", "-C", REPO, "log", "-1", "--format=%h", "--", "tools/"], 5)
+    out = out.strip()
+    return out if rc == 0 and out else None
 
 
 def service_info(unit):
@@ -488,7 +514,11 @@ def status():
     with open("/proc/uptime") as f:
         uptime = float(f.read().split()[0])
     return {
-        "agent_version": VERSION,
+        # 版本：agent_version = 正在跑的代理檔案雜湊（Control 優先顯示）；tools_rev = tools/ 最後 commit；
+        # version = repo HEAD（舊欄位，保留相容）；agent_protocol = 協定版本（原本 agent_version 的 "1"）
+        "agent_version": AGENT_HASH or VERSION,
+        "agent_protocol": VERSION,
+        "tools_rev": tools_rev(),
         "hostname": socket.gethostname(),
         "role": ROLE,
         "version": git_version(),
