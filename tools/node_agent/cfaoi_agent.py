@@ -70,7 +70,8 @@ ALLOW = [ipaddress.ip_network(n.strip()) for n in
 UNITS = {
     "grab": {"cfaoi-grab": "Grab 取像"},
     "ip":   {"cfaoi-ip-production": "IP 生產（rdma-process）",
-             "cfaoi-ip-offline":    "IP 調參（offline-tcp）"},
+             "cfaoi-ip-offline":    "IP 調參（offline-tcp）",
+             "cfaoi-ip-manual":     "IP 手動 / 實驗（使用者層服務）"},
 }.get(ROLE, {})
 SERVICE_ACTIONS = ("start", "stop", "restart")
 
@@ -133,13 +134,29 @@ def tools_rev():
     return out if rc == 0 and out else None
 
 
+_PROPS = ["ActiveState", "SubState", "UnitFileState", "NRestarts", "MainPID",
+          "ActiveEnterTimestamp", "LoadState"]
+
+
+def _show(unit, user):
+    args = ["show", unit, "-p", ",".join(_PROPS)]
+    rc, out, _ = _user_systemctl(*args, timeout=5) if user else run(["systemctl", *args], 5)
+    return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+
+
+def unit_is_user(unit):
+    """服務在系統層沒有、使用者層有（spark-03 的 cfaoi-ip-* 是 systemctl --user）→ True。"""
+    if _show(unit, False).get("LoadState") == "loaded":
+        return False
+    return _show(unit, True).get("LoadState") == "loaded"
+
+
 def service_info(unit):
-    props = ["ActiveState", "SubState", "UnitFileState", "NRestarts", "MainPID",
-             "ActiveEnterTimestamp", "LoadState"]
-    rc, out, _ = run(["systemctl", "show", unit, "-p", ",".join(props)], 5)
-    d = dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+    user = unit_is_user(unit)
+    d = _show(unit, user)
     return {
         "unit": unit,
+        "scope": "user" if user else "system",
         "label": UNITS.get(unit, unit),
         "installed": d.get("LoadState") == "loaded",
         "active": d.get("ActiveState", "unknown"),
@@ -547,7 +564,10 @@ def cmd_service(p):
     if action not in SERVICE_ACTIONS:
         raise ValueError(f"不允許的動作：{action}（{'/'.join(SERVICE_ACTIONS)}）")
     # --no-ask-password：沒有 polkit 規則時直接失敗，不會卡在等密碼
-    rc, out, err = run(["systemctl", "--no-ask-password", action, unit], 60)
+    if unit_is_user(unit):
+        rc, out, err = _user_systemctl(action, unit, timeout=60)
+    else:
+        rc, out, err = run(["systemctl", "--no-ask-password", action, unit], 60)
     if rc != 0:
         raise RuntimeError(f"systemctl {action} {unit} 失敗：{(err or out).strip()}")
     time.sleep(1)
@@ -559,7 +579,8 @@ def cmd_logs(p):
     if unit not in UNITS and unit not in ("cfaoi-agent", "cfaoi-cleanup"):
         raise ValueError(f"不允許的服務：{unit}")
     lines = max(1, min(int(p.get("lines", 300)), 5000))
-    rc, out, err = run(["journalctl", "-u", unit, "-n", str(lines), "--no-pager", "-o", "short-iso"], 20)
+    sel = ["--user-unit", unit] if unit_is_user(unit) else ["-u", unit]
+    rc, out, err = run(["journalctl", *sel, "-n", str(lines), "--no-pager", "-o", "short-iso"], 20)
     if rc != 0:
         raise RuntimeError(err.strip() or "journalctl 失敗")
     return {"unit": unit, "text": out}
@@ -581,7 +602,8 @@ def cmd_diag(_p):
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         add_text(tar, "status.json", json.dumps(status(), ensure_ascii=False, indent=2))
         for unit in list(UNITS) + ["cfaoi-agent", "cfaoi-cleanup"]:
-            _, out, _ = run(["journalctl", "-u", unit, "-n", "5000", "--no-pager", "-o", "short-iso"], 30)
+            sel = ["--user-unit", unit] if unit_is_user(unit) else ["-u", unit]
+            _, out, _ = run(["journalctl", *sel, "-n", "5000", "--no-pager", "-o", "short-iso"], 30)
             add_text(tar, f"journal_{unit}.log", out)
         sysinfo = [
             ["ip", "-br", "addr"], ["ip", "route"], ["df", "-h"], ["free", "-m"], ["uptime"],
