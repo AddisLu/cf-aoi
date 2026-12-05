@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" class="s-fig" role="img" aria-label="生產時一片玻璃的流程：上位機 CF_LOAD_RECIPE 載配方並讓相機預熱，CF_GRAB_START 讓 55 台相機同時取像（每台 63 張、每張 0.392 秒），Grab 以 RDMA 把影像送到 Spark，Spark 先對位 Mark 再檢測，最後上位機用 CF_GET_RESULT 取回缺陷數與未檢或待確認的 CCD。" font-family="inherit">
+<title id="pf-title">生產時一片玻璃的流程：上位機 CF_LOAD_RECIPE 載配方並讓相機預熱，CF_GRAB_START 讓 55 台相機同時取像（每台 63 張、每張 0.392 秒），Grab 以 RDMA 把影像送到 Spark，Spark 先對位 Mark 再檢測，最後上位機用 CF_GET_RESULT 取回缺陷數與未檢或待確認的 CCD。</title>
+<defs><marker id="pf-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="pf-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="pf-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="pf-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="pf-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="pf-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="pf-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="pf-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="191.0" y="40.0" class="s-txt s-md s-b s-mid">① 載配方</text>
+<text x="319.0" y="40.0" class="s-txt s-md s-b s-mid">② 取像</text>
+<text x="447.0" y="40.0" class="s-txt s-md s-b s-mid">③ 送圖</text>
+<text x="575.0" y="40.0" class="s-txt s-md s-b s-mid">④ 對位</text>
+<text x="703.0" y="40.0" class="s-txt s-md s-b s-mid">⑤ 檢測</text>
+<text x="831.0" y="40.0" class="s-txt s-md s-b s-mid">⑥ 取結果</text>
+<rect x="10.0" y="64.0" width="880.0" height="102.0" rx="8" class="s-lane"/>
+<rect x="10.0" y="64.0" width="96.0" height="102.0" rx="8" class="s-box2"/>
+<text x="58.0" y="120.0" class="s-txt s-md s-b s-mid">上位機</text>
+<rect x="10.0" y="172.0" width="880.0" height="102.0" rx="8" class="s-lane2"/>
+<rect x="10.0" y="172.0" width="96.0" height="102.0" rx="8" class="s-s-acc"/>
+<text x="58.0" y="228.0" class="s-txt s-md s-b s-mid">Control</text>
+<rect x="10.0" y="280.0" width="880.0" height="102.0" rx="8" class="s-lane"/>
+<rect x="10.0" y="280.0" width="96.0" height="102.0" rx="8" class="s-s-upper"/>
+<text x="58.0" y="336.0" class="s-txt s-md s-b s-mid">Grab ×2</text>
+<rect x="10.0" y="388.0" width="880.0" height="102.0" rx="8" class="s-lane2"/>
+<rect x="10.0" y="388.0" width="96.0" height="102.0" rx="8" class="s-s-lower"/>
+<text x="58.0" y="444.0" class="s-txt s-md s-b s-mid">Spark ×2</text>
+<rect x="134.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
+<text x="191.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_LOAD_RECIPE</text>
+<text x="191.0" y="122.0" class="s-txt2 s-sm s-mid">配方名 + 片號</text>
+<rect x="262.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
+<text x="319.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_GRAB_START</text>
+<text x="319.0" y="122.0" class="s-txt2 s-sm s-mid">開始掃描</text>
+<rect x="774.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
+<text x="831.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_GET_RESULT</text>
+<text x="831.0" y="122.0" class="s-txt2 s-sm s-mid">缺陷數</text>
+<rect x="134.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
+<text x="191.0" y="210.0" class="s-txt s-md s-b s-mid">轉送</text>
+<text x="191.0" y="230.0" class="s-txt2 s-sm s-mid">配方全送</text>
+<rect x="262.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
+<text x="319.0" y="210.0" class="s-txt s-md s-b s-mid">轉送</text>
+<text x="319.0" y="230.0" class="s-txt2 s-sm s-mid">取像命令</text>
+<rect x="774.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
+<text x="831.0" y="210.0" class="s-txt s-md s-b s-mid">合併結果</text>
+<text x="831.0" y="230.0" class="s-txt2 s-sm s-mid">未檢 / 待確認</text>
+<text x="831.0" y="247.0" class="s-txt2 s-sm s-mid">CCD 清單</text>
+<rect x="134.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
+<text x="191.0" y="318.0" class="s-txt s-md s-b s-mid">相機預熱</text>
+<text x="191.0" y="338.0" class="s-txt2 s-sm s-mid">55 台待命</text>
+<rect x="262.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
+<text x="319.0" y="318.0" class="s-txt s-md s-b s-mid">55 台同時</text>
+<text x="319.0" y="338.0" class="s-txt2 s-sm s-mid">63 張 / 台</text>
+<text x="319.0" y="355.0" class="s-txt2 s-sm s-mid">0.392 s / 張</text>
+<rect x="390.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
+<text x="447.0" y="318.0" class="s-txt s-md s-b s-mid">RDMA</text>
+<text x="447.0" y="338.0" class="s-txt2 s-sm s-mid">每張即送</text>
+<rect x="134.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
+<text x="191.0" y="426.0" class="s-txt s-md s-b s-mid">載配方</text>
+<text x="191.0" y="446.0" class="s-txt2 s-sm s-mid">每台 CCD</text>
+<rect x="518.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
+<text x="575.0" y="426.0" class="s-txt s-md s-b s-mid">找 Mark</text>
+<text x="575.0" y="446.0" class="s-txt2 s-sm s-mid">算平移</text>
+<rect x="646.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
+<text x="703.0" y="426.0" class="s-txt s-md s-b s-mid">檢測</text>
+<text x="703.0" y="446.0" class="s-txt2 s-sm s-mid">缺陷數</text>
+<path d="M191.0,154.0 L191.0,184.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M171.0,262 L171.0,292" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M254,222 L256,222 L256,440 L250,440" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M319.0,154.0 L319.0,184.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M319.0,262.0 L319.0,292.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M376.0,331.0 L390.0,331.0" class="s-k-upper" marker-end="url(#pf-ah-upper)"/>
+<path d="M447.0,370 L447.0,439 L518,439" class="s-k-upper s-thick" marker-end="url(#pf-ah-upper)"/>
+<path d="M632.0,439.0 L646.0,439.0" class="s-k-lower" marker-end="url(#pf-ah-lower)"/>
+<path d="M760,439 L766,439 L766,223 L774,223" class="s-k-lower" marker-end="url(#pf-ah-lower)"/>
+<path d="M831.0,184.0 L831.0,154.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M262.0,500.0 L760.0,500.0" class="s-thin" marker-end="url(#pf-ah-ink)"/>
+<text x="262.0" y="494.0" class="s-txt2 s-sm">掃描約 24.7 s</text>
+<text x="760.0" y="494.0" class="s-txt2 s-sm s-end">節拍 30 s / 片</text>
+</svg>

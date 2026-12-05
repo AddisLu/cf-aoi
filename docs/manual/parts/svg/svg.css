@@ -1,0 +1,80 @@
+/* CF-AOI 手冊內嵌 SVG 樣式：只用頁面 token，淺色 / 深色 / 列印共用。class 一律 s- 開頭。 */
+svg.s-fig{display:block;width:100%;height:auto;font-family:inherit;max-width:100%}
+svg.s-fig text{font-family:inherit}
+
+/* 文字 */
+.s-txt{fill:var(--ink)}
+.s-txt2{fill:var(--ink2)}
+.s-on{fill:var(--card)}                       /* 深色實心塊上的字 */
+.s-sm{font-size:13px}
+.s-md{font-size:15px}
+.s-lg{font-size:18px}
+.s-xl{font-size:22px}
+.s-xxl{font-size:30px}
+.s-b{font-weight:700}
+.s-mid{text-anchor:middle}
+.s-end{text-anchor:end}
+.s-mono{font-family:Consolas,"JetBrains Mono",monospace}
+
+/* 中性方塊 */
+.s-box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.s-box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+.s-boxd{fill:var(--card);stroke:var(--ink2);stroke-width:1.5}
+.s-plain{fill:var(--card2);stroke:none}
+.s-lane{fill:var(--card2);stroke:none}
+.s-lane2{fill:var(--card);stroke:none}
+.s-ghost{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 3}
+.s-bar{fill:var(--line)}
+
+/* 線 */
+.s-line{fill:none;stroke:var(--ink2);stroke-width:2}
+.s-thin{fill:none;stroke:var(--ink2);stroke-width:1.2}
+.s-hair{fill:none;stroke:var(--line);stroke-width:1.2}
+.s-dash{stroke-dasharray:6 4}
+.s-dot{stroke-dasharray:2 4;stroke-linecap:round}
+.s-thick{stroke-width:4}
+
+/* 箭頭頭（marker 內的 path） */
+.s-ah-ink{fill:var(--ink2)}
+.s-ah-acc{fill:var(--acc)}
+.s-ah-ok{fill:var(--ok)}
+.s-ah-warn{fill:var(--warn)}
+.s-ah-bad{fill:var(--bad)}
+.s-ah-info{fill:var(--info)}
+.s-ah-upper{fill:var(--upper)}
+.s-ah-lower{fill:var(--lower)}
+
+/* 色系：f = 實心、s = 淡底 + 色框、k = 只有色線、t = 色字 */
+.s-f-acc{fill:var(--acc)}     .s-s-acc{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1.5}     .s-k-acc{fill:none;stroke:var(--acc);stroke-width:2}     .s-t-acc{fill:var(--acc)}
+.s-f-ok{fill:var(--ok)}       .s-s-ok{fill:var(--ok-soft);stroke:var(--ok);stroke-width:1.5}        .s-k-ok{fill:none;stroke:var(--ok);stroke-width:2}       .s-t-ok{fill:var(--ok)}
+.s-f-warn{fill:var(--warn)}   .s-s-warn{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}  .s-k-warn{fill:none;stroke:var(--warn);stroke-width:2}   .s-t-warn{fill:var(--warn)}
+.s-f-bad{fill:var(--bad)}     .s-s-bad{fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.5}     .s-k-bad{fill:none;stroke:var(--bad);stroke-width:2}     .s-t-bad{fill:var(--bad)}
+.s-f-info{fill:var(--info)}   .s-s-info{fill:var(--info-soft);stroke:var(--info);stroke-width:1.5}  .s-k-info{fill:none;stroke:var(--info);stroke-width:2}   .s-t-info{fill:var(--info)}
+.s-f-upper{fill:var(--upper)} .s-s-upper{fill:var(--upper-soft);stroke:var(--upper);stroke-width:1.5} .s-k-upper{fill:none;stroke:var(--upper);stroke-width:2} .s-t-upper{fill:var(--upper)}
+.s-f-lower{fill:var(--lower)} .s-s-lower{fill:var(--lower-soft);stroke:var(--lower);stroke-width:1.5} .s-k-lower{fill:none;stroke:var(--lower);stroke-width:2} .s-t-lower{fill:var(--lower)}
+.s-f-ink2{fill:var(--ink2)}   .s-f-line{fill:var(--line)}  .s-f-card{fill:var(--card)}  .s-f-card2{fill:var(--card2)}
+
+/* 等角盒子三面明暗：頂 = 淡、左 = 實、右 = 實 + 透明（暗一階） */
+.s-iso-top{fill:var(--card);stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.s-iso-l{fill:var(--card2);stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.s-iso-r{fill:var(--line);stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.s-iso-top-upper{fill:var(--upper-soft);stroke:var(--upper);stroke-width:1;stroke-linejoin:round}
+.s-iso-l-upper{fill:var(--upper);stroke:var(--upper);stroke-width:1;stroke-linejoin:round}
+.s-iso-r-upper{fill:var(--upper);fill-opacity:.72;stroke:var(--upper);stroke-width:1;stroke-linejoin:round}
+.s-iso-top-lower{fill:var(--lower-soft);stroke:var(--lower);stroke-width:1;stroke-linejoin:round}
+.s-iso-l-lower{fill:var(--lower);stroke:var(--lower);stroke-width:1;stroke-linejoin:round}
+.s-iso-r-lower{fill:var(--lower);fill-opacity:.72;stroke:var(--lower);stroke-width:1;stroke-linejoin:round}
+.s-iso-top-acc{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1;stroke-linejoin:round}
+.s-iso-l-acc{fill:var(--acc);stroke:var(--acc);stroke-width:1;stroke-linejoin:round}
+.s-iso-r-acc{fill:var(--acc);fill-opacity:.72;stroke:var(--acc);stroke-width:1;stroke-linejoin:round}
+.s-floor{fill:var(--card2);stroke:var(--line);stroke-width:1}
+.s-shine{fill:var(--card);fill-opacity:.35}
+
+@media print{
+  svg.s-fig{break-inside:avoid}
+  .s-iso-r-upper,.s-iso-r-lower,.s-iso-r-acc{fill-opacity:.8}
+}
+
+/* 實心圓上的白勾 / 白叉 */
+.s-on-stroke{fill:none;stroke:var(--card);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.s-x{fill:none;stroke:var(--card);stroke-width:2.5;stroke-linecap:round}

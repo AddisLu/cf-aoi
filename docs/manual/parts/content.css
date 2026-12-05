@@ -1,0 +1,62 @@
+/* ===== 本手冊專用元件（manual.css 之後載入；只用 token，淺色 / 深色 / 列印自動跟著換） ===== */
+.mono{font-family:Consolas,"JetBrains Mono",monospace}
+.center{text-align:center}
+.lead{font-size:1.05em;color:var(--ink);margin:10px 0 14px}
+
+/* 封面 */
+.page.cover{display:flex;flex-direction:column;gap:18px}
+.cover-band{background:var(--acc);color:var(--card);border-radius:10px;padding:28px 30px 24px}
+.cover-band h1{margin:4px 0 6px;font-size:40px;line-height:1.2;color:inherit}
+.cover-kicker{font-size:14px;letter-spacing:.08em;opacity:.95}
+.cover-sub{font-size:16px;opacity:.95}
+.cover-art{margin:0}
+.cover-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px;border-top:2px solid var(--line);padding-top:12px}
+.cover-meta .k{display:inline-block;min-width:3.2em;font-weight:700;color:var(--ink2);margin-right:8px}
+.cover-meta .v{color:var(--ink)}
+
+/* 目錄卡 */
+.toc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:8px 0 18px}
+.toc-card{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);text-decoration:none;font-weight:600}
+.toc-card b{flex:0 0 34px;height:34px;border-radius:8px;background:var(--acc-soft);color:var(--acc);display:flex;align-items:center;justify-content:center;font-size:16px}
+.toc-card:hover{border-color:var(--acc)}
+.toc-card.hot b{background:var(--warn-soft);color:var(--ink)}
+.toc-card.hot{border-color:var(--warn)}
+
+/* 截圖 + 標註說明並排 */
+.shot-side{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin:6px 0 18px}
+.shot-side:has(> :only-child){grid-template-columns:1fr}
+.shot-side .legend{margin:0}
+.shot-side .legend li span{display:block;color:var(--ink2);font-size:.93em}
+.mini-h{font-weight:700;color:var(--ink2);font-size:13px;letter-spacing:.06em;margin:0 0 6px}
+.nav-path{color:var(--ink2);font-size:.92em}
+a.ref{display:inline-flex;align-items:center;justify-content:center;min-width:1.4em;text-decoration:none;color:var(--acc);font-weight:700}
+.shot-missing{padding:30px;border:2px dashed var(--bad);color:var(--bad);border-radius:10px;text-align:center;font-weight:700}
+
+.shot-todo{margin:10px 0 16px;padding:22px 18px;border:2px dashed var(--warn);border-radius:10px;background:var(--warn-soft);color:var(--ink);text-align:center}
+.shot-todo b{display:block;font-size:1.05em;margin-bottom:2px}
+
+/* 狀態燈 / 小色塊 */
+.lamp{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--line)}
+.lamp.ok{background:var(--ok)}.lamp.bad{background:var(--bad)}.lamp.warn{background:var(--warn)}
+.pill{display:inline-block;padding:1px 10px;border-radius:999px;font-weight:700;font-size:.9em;border:1.5px solid currentColor;white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft)}
+.pill.info{color:var(--info);background:var(--info-soft)}
+.pill.warn{color:var(--ink);background:var(--warn-soft);border-color:var(--warn)}
+.pill.bad{color:var(--bad);background:var(--bad-soft)}
+.pill.mute{color:var(--ink2);background:var(--card2)}
+
+/* 故障排除表 */
+h3 small{font-weight:400;color:var(--ink2);font-size:.75em;margin-left:10px}
+table.codes td:first-child{width:64px}
+table.codes td:nth-child(2){width:26%}
+a.see{white-space:nowrap;font-weight:700}
+
+@media (max-width:820px){
+  .toc-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shot-side,.cover-meta{grid-template-columns:1fr}
+}
+@media print{
+  .cover-band{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .shot-side .legend li,.shot-side .steps li{break-inside:avoid}
+  .toc-card{break-inside:avoid}
+}

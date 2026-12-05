@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手冊工具展示</title>
+<!-- 驗證用：toolbar.html 已內嵌；manual.css / manual.js 以相對路徑引用（同資料夾） -->
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<!-- CF-AOI Control 操作手冊：頂部工具列（列印時隱藏）。行為見 manual.js -->
+<header id="bar" role="banner">
+  <button id="btn-menu" type="button" title="開合目錄" aria-label="開合目錄" aria-controls="toc" aria-expanded="false">&#9776;</button>
+  <div class="brand"><b>CF-AOI</b><span class="full">Control 操作手冊</span></div>
+
+  <div class="fld" id="q-fld">
+    <input id="q" type="search" placeholder="搜尋手冊…" autocomplete="off" spellcheck="false"
+           title="全文搜尋（快捷鍵 / 或 Ctrl+K）&#10;Enter / ↓ 下一筆　Shift+Enter / ↑ 上一筆　Esc 清除"
+           aria-label="全文搜尋" aria-controls="q-pop">
+    <span id="q-count" aria-live="polite"></span>
+    <div id="q-pop" class="pop" role="listbox" hidden></div>
+  </div>
+
+  <div class="fld" id="code-fld">
+    <input id="code" type="text" placeholder="代碼 P02" autocomplete="off" spellcheck="false" maxlength="6"
+           title="異常代碼查詢：輸入 S01 / T05 / P02（可只打 p2），按 Enter 跳到說明" aria-label="異常代碼查詢">
+    <div id="code-msg" class="pop" role="alert" hidden></div>
+  </div>
+  <button id="btn-codes" type="button" title="開啟代碼快查面板（全部異常代碼）" aria-controls="code-panel">代碼表</button>
+
+  <span class="spacer"></span>
+
+  <button id="btn-back" type="button" title="返回上一次跳轉前的位置（Alt+←）" disabled>&#8630; 返回<span class="badge" id="back-n"></span></button>
+  <button id="btn-top" type="button" title="回到頂端（Home）">&#10514; 頂端</button>
+  <button id="btn-font" class="opt" type="button" title="字級：標準 / 大 / 特大（循環切換）">A<small>-</small>/A<small>+</small></button>
+  <button id="btn-theme" class="opt" type="button" title="切換淺色 / 深色">&#9681; 深色</button>
+  <button id="btn-print" class="opt" type="button" title="列印（A4）">列印</button>
+</header>
+
+<div id="code-panel" class="pop" role="dialog" aria-label="代碼快查面板" hidden></div>
+<div id="toc-mask"></div>
+<button id="fab-top" type="button" title="回到頂端（Home）" aria-label="回到頂端">&#10514;</button>
+<div id="lightbox" role="dialog" aria-label="圖片放大檢視" hidden>
+  <button class="lb-close" type="button" title="關閉（Esc）" aria-label="關閉">&#10005;</button>
+  <div class="lb-inner"></div>
+  <div class="lb-cap"></div>
+</div>
+
+<div id="layout">
+<nav id="toc">
+  <div class="toc-title">目錄</div>
+  <a href="#sec-cover" class="toc-l1"><span class="toc-no">0</span>封面</a>
+  <a href="#sec-safety" class="toc-l1"><span class="toc-no">1</span>安全注意事項</a>
+  <a href="#sub-safety-power" class="toc-l2">電源與緊急停止</a>
+  <a href="#sub-safety-light" class="toc-l2">光源注意</a>
+  <a href="#sec-start" class="toc-l1"><span class="toc-no">2</span>開機與連線</a>
+  <a href="#sub-start-steps" class="toc-l2">開機步驟</a>
+  <a href="#sub-start-screen" class="toc-l2">主畫面說明</a>
+  <a href="#sec-prod" class="toc-l1"><span class="toc-no">3</span>生產作業</a>
+  <a href="#sec-codes" class="toc-l1"><span class="toc-no">4</span>異常代碼與故障排除</a>
+</nav>
+<main id="content">
+<section class="page cover" id="sec-cover" data-title="封面">
+  <header class="page-head"><span class="page-no">0</span><h2>封面</h2></header>
+  <div class="sub">彩色濾光片自動光學檢查系統</div>
+  <h1>CF-AOI Control<br>操作手冊</h1>
+  <figure class="diagram"><svg viewBox="0 0 400 140" role="img" aria-label="機台示意">
+    <rect x="20" y="30" width="360" height="80" rx="6" fill="var(--card2)" stroke="var(--ink)" stroke-width="2"/>
+    <rect x="40" y="20" width="320" height="14" fill="var(--upper-soft)" stroke="var(--upper)"/>
+    <text x="200" y="31" text-anchor="middle" font-size="10" fill="var(--upper)">上排 37 CCD</text>
+    <rect x="40" y="106" width="320" height="14" fill="var(--lower-soft)" stroke="var(--lower)"/>
+    <text x="200" y="117" text-anchor="middle" font-size="10" fill="var(--lower)">下排 18 CCD</text>
+    <text x="200" y="76" text-anchor="middle" font-size="16" fill="var(--ink)">面板輸送方向 →</text>
+  </svg></figure>
+  <dl class="meta"><dt>版本</dt><dd>v1.0（2026-12）</dd><dt>適用對象</dt><dd>產線操作人員、設備工程師</dd></dl>
+</section>
+
+<section class="page" id="sec-safety" data-title="安全注意事項">
+  <header class="page-head"><span class="page-no">1</span><h2>安全注意事項</h2><span class="page-tag">必讀</span></header>
+  <p class="lead">操作本機台前，請先閱讀本章所有警示。</p>
+  <h3 id="sub-safety-power">電源與緊急停止</h3>
+  <div class="danger"><span class="box-title">危險</span>機台運轉中禁止將手伸入輸送區。</div>
+  <div class="warn"><span class="box-title">警告</span>關機前務必先按 <span class="kbd">停止</span> 再關閉電源。</div>
+  <div class="note"><span class="box-title">注意</span>相機排線不可彎折超過 90°。</div>
+  <div class="tip"><span class="box-title">提示</span>可按工具列「代碼表」快速查詢異常代碼。</div>
+  <h3 id="sub-safety-light">光源注意</h3>
+  <div class="grid2"><div class="card">上排光源屬 <span class="upper">上排</span> 系統。</div><div class="card">下排光源屬 <span class="lower">下排</span> 系統。</div></div>
+  <p>相關代碼請見 <a href="#code-P02">P02</a> 與 <a href="#sub-start-screen">主畫面說明</a>。</p>
+</section>
+
+<section class="page" id="sec-start" data-title="開機與連線">
+  <header class="page-head"><span class="page-no">2</span><h2>開機與連線</h2></header>
+  <h3 id="sub-start-steps">開機步驟</h3>
+  <ol class="steps">
+    <li><div class="step-text">開啟 Grab 與 Spark 主機電源，等待約 2 分鐘。</div></li>
+    <li><div class="step-text">在 Control 主畫面按 <span class="kbd">連線</span>，確認三顆燈號轉綠。</div>
+      <figure class="shot"><div class="shot-wrap"><img alt="主畫面示意" src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='450'%3E%3Crect width='800' height='450' fill='%23f0f2f5'/%3E%3Crect width='800' height='40' fill='%231e2a3a'/%3E%3Ctext x='16' y='26' fill='white' font-size='18' font-family='sans-serif'%3ECF-AOI Control%3C/text%3E%3Crect x='20' y='60' width='180' height='40' rx='4' fill='%230a58a8'/%3E%3Ctext x='70' y='86' fill='white' font-size='16' font-family='sans-serif'%3EConnect%3C/text%3E%3Ccircle cx='600' cy='80' r='12' fill='%231b7436'/%3E%3Ccircle cx='640' cy='80' r='12' fill='%231b7436'/%3E%3Ccircle cx='680' cy='80' r='12' fill='%23b3261e'/%3E%3Crect x='20' y='130' width='760' height='300' fill='white' stroke='%23c3cbd6'/%3E%3C/svg%3E">
+        <a class="co" style="left:2%;top:12%;width:24%;height:11%"><b>1</b></a>
+        <a class="co" style="left:72%;top:13%;width:15%;height:9%"><b>2</b></a>
+      </div><figcaption>圖 2-1　主畫面連線區</figcaption></figure>
+      <ol class="legend"><li>連線按鈕</li><li>Grab / IP / 上位機 燈號</li></ol>
+    </li>
+    <li><div class="step-text">燈號若為紅色，請查 <span class="tag eng">S01</span>。</div></li>
+  </ol>
+  <h3 id="sub-start-screen">主畫面說明</h3>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>區域</th><th>說明</th></tr></thead>
+  <tbody><tr><td>連線區</td><td>連線 / 斷線按鈕與燈號</td></tr><tr><td>配方區</td><td>目前配方與面板編號</td></tr><tr><td>結果區</td><td>缺陷數、OK/NG 判定</td></tr></tbody></table></div>
+</section>
+
+<section class="page" id="sec-prod" data-title="生產作業">
+  <header class="page-head"><span class="page-no">3</span><h2>生產作業</h2></header>
+  <p class="lead">上位機下達 CF_LOAD_RECIPE 後即自動取像。</p>
+  <div class="grid3"><div class="card"><b>自動</b><br><span class="tag auto">T05</span> 系統自動處理</div><div class="card"><b>人員</b><br><span class="tag op">P02</span> 需人員處理</div><div class="card"><b>工程</b><br><span class="tag eng">S01</span> 通知工程師</div></div>
+  <pre>CF_GRAB_START|40000</pre>
+  <p>重複文字供搜尋測試：缺陷 缺陷 缺陷 Defect defect DEFECT。</p>
+</section>
+
+<section class="page" id="sec-codes" data-title="異常代碼與故障排除">
+  <header class="page-head"><span class="page-no">4</span><h2>異常代碼與故障排除</h2></header>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>代碼</th><th>現象</th><th>處置</th></tr></thead><tbody>
+    <tr class="code-row" id="code-S01"><td><span class="tag eng">S01</span></td><td>Grab 連線失敗</td><td>確認 Grab 主機電源與網路線。</td></tr>
+    <tr class="code-row" id="code-S02"><td><span class="tag op">S02</span></td><td>相機數量不足</td><td>檢查交換機燈號。</td></tr>
+    <tr class="code-row" id="code-T05"><td><span class="tag auto">T05</span></td><td>自動調整亮度中</td><td>等待完成，無需處理。</td></tr>
+    <tr class="code-row" id="code-P01"><td><span class="tag op">P01</span></td><td>配方載入失敗</td><td>重新選擇配方。</td></tr>
+    <tr class="code-row" id="code-P02"><td><span class="tag op">P02</span></td><td>收圖不完整</td><td>重新取像；連續發生通知工程師。</td></tr>
+    <tr class="code-row" id="code-P10"><td><span class="tag eng">P10</span></td><td>缺陷數爆量</td><td>停機檢查光源。</td></tr>
+  </tbody></table></div>
+  <div style="height:60vh"></div>
+</section>
+</main>
+</div>
+
+<script src="manual.js"></script>
+</body>
+</html>

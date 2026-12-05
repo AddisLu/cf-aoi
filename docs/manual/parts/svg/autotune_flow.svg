@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。" font-family="inherit">
+<title id="at-title">自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。</title>
+<defs><marker id="at-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="at-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="at-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="at-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="at-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="at-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="at-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="at-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="20.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="40.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="40.0" y="51.0" class="s-on s-md s-b s-mid">1</text>
+<text x="60.0" y="51.0" class="s-txt s-md s-b">開存原圖</text>
+<text x="60.0" y="74.0" class="s-txt2 s-sm">存圖開關</text>
+<path d="M222.0,66.0 L244.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<rect x="246.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="266.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="266.0" y="51.0" class="s-on s-md s-b s-mid">2</text>
+<text x="286.0" y="51.0" class="s-txt s-md s-b">送一片</text>
+<text x="286.0" y="74.0" class="s-txt2 s-sm">上位機送新型號</text>
+<path d="M448.0,66.0 L470.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<rect x="472.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="492.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="492.0" y="51.0" class="s-on s-md s-b s-mid">3</text>
+<text x="512.0" y="51.0" class="s-txt s-md s-b">使用最新原圖</text>
+<text x="512.0" y="74.0" class="s-txt2 s-sm">Spark 轉檔</text>
+<path d="M674.0,66.0 L696.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<rect x="698.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="718.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="718.0" y="51.0" class="s-on s-md s-b s-mid">4</text>
+<text x="738.0" y="51.0" class="s-txt s-md s-b">開始自動調整</text>
+<text x="738.0" y="74.0" class="s-txt2 s-sm">兩台 Spark 平分</text>
+<text x="738.0" y="93.0" class="s-txt2 s-sm">約 3–5 分鐘</text>
+<path d="M798.0,108 L798.0,158 L99.0,158" class="s-line"/>
+<path d="M99.0,158.0 L819.0,158.0" class="s-line"/>
+<path d="M99.0,158.0 L99.0,194.0" class="s-k-ok" marker-end="url(#at-ah-ok)"/>
+<rect x="20.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-ok"/>
+<rect x="20.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-ok"/>
+<rect x="20.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-ok"/>
+<text x="99.0" y="220.0" class="s-on s-md s-b s-mid">可用</text>
+<text x="99.0" y="256.0" class="s-txt s-sm s-mid">參數已調好</text>
+<path d="M279.0,158.0 L279.0,194.0" class="s-k-warn" marker-end="url(#at-ah-warn)"/>
+<rect x="200.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-warn"/>
+<rect x="200.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-warn"/>
+<rect x="200.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-warn"/>
+<text x="279.0" y="220.0" class="s-on s-md s-b s-mid">重調</text>
+<text x="279.0" y="256.0" class="s-txt s-sm s-mid">下一片再調</text>
+<text x="279.0" y="275.0" class="s-txt s-sm s-mid">最多 3 次</text>
+<path d="M459.0,158.0 L459.0,194.0" class="s-k-bad" marker-end="url(#at-ah-bad)"/>
+<rect x="380.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-bad"/>
+<rect x="380.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-bad"/>
+<rect x="380.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-bad"/>
+<text x="459.0" y="220.0" class="s-on s-md s-b s-mid">要人看</text>
+<text x="459.0" y="256.0" class="s-txt s-sm s-mid">連續 3 次不 OK</text>
+<text x="459.0" y="275.0" class="s-txt s-sm s-mid">（人員確認）</text>
+<path d="M639.0,158.0 L639.0,194.0" class="s-k-info" marker-end="url(#at-ah-info)"/>
+<rect x="560.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-info"/>
+<rect x="560.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-info"/>
+<rect x="560.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-info"/>
+<text x="639.0" y="220.0" class="s-on s-md s-b s-mid">略過</text>
+<text x="639.0" y="256.0" class="s-txt s-sm s-mid">太暗 / 找不到</text>
+<text x="639.0" y="275.0" class="s-txt s-sm s-mid">晶片</text>
+<path d="M819.0,158.0 L819.0,194.0" class="s-k-bad" marker-end="url(#at-ah-bad)"/>
+<rect x="740.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-bad"/>
+<rect x="740.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-bad"/>
+<rect x="740.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-bad"/>
+<text x="819.0" y="220.0" class="s-on s-md s-b s-mid">沒結果</text>
+<text x="819.0" y="256.0" class="s-txt s-sm s-mid">Spark 中途斷線</text>
+<rect x="290.0" y="380.0" width="230.0" height="80.0" rx="10" class="s-s-warn"/>
+<circle cx="310.0" cy="402.0" r="13" class="s-f-warn"/>
+<text x="310.0" y="407.0" class="s-on s-md s-b s-mid">5</text>
+<text x="330.0" y="407.0" class="s-txt s-md s-b">檢查修正</text>
+<text x="330.0" y="430.0" class="s-txt2 s-sm">拉門檻看檢出數</text>
+<text x="330.0" y="449.0" class="s-txt2 s-sm">改晶片框 / 選 Mark</text>
+<rect x="610.0" y="380.0" width="270.0" height="80.0" rx="10" class="s-s-ok"/>
+<circle cx="630.0" cy="402.0" r="13" class="s-f-ok"/>
+<text x="630.0" y="407.0" class="s-on s-md s-b s-mid">6</text>
+<text x="650.0" y="407.0" class="s-txt s-md s-b">套用</text>
+<text x="650.0" y="430.0" class="s-txt2 s-sm">寫入每台配方</text>
+<text x="650.0" y="449.0" class="s-txt2 s-sm">舊版自動備份，可還原</text>
+<path d="M522.0,420.0 L608.0,420.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<path d="M459.0,300 L459.0,378" class="s-k-bad" marker-end="url(#at-ah-bad)"/>
+<path d="M99.0,300 L99.0,490 L725.0,490 L725.0,462" class="s-k-ok" marker-end="url(#at-ah-ok)"/>
+<path d="M639.0,300 L639.0,350 L650,350 L650,378" class="s-k-info s-dash" marker-end="url(#at-ah-info)"/>
+<text x="647.0" y="344.0" class="s-t-info s-sm">寫入略過清單</text>
+<path d="M338,196 L338,176 L416,176 L416,110" class="s-k-warn s-dash" marker-end="url(#at-ah-warn)"/>
+<text x="422.0" y="140.0" class="s-t-warn s-sm">下一片</text>
+<path d="M876,196 L876,112" class="s-k-bad s-dash" marker-end="url(#at-ah-bad)"/>
+<text x="748.0" y="322.0" class="s-t-bad s-sm">恢復後「重調未完成的台」</text>
+<circle cx="34.0" cy="528.0" r="12" class="s-f-info"/>
+<circle cx="34.0" cy="522.6" r="1.56" class="s-on"/>
+<rect x="32.8" y="525.6" width="2.4" height="8.2" rx="1" class="s-on"/>
+<text x="54.0" y="533.0" class="s-txt s-sm">套用後存原圖自動關閉；下一次 CF_LOAD_RECIPE 生效。</text>
+</svg>

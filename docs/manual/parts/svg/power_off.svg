@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" class="s-fig" role="img" aria-label="關機順序：① 上位機在兩片之間停止送料 ② 關閉 Control ③ Grab 與 Spark 由系統狀態關機或按電源 ④ 最後關交換機與相機。取像中不要斷電。" font-family="inherit">
+<title id="poff-title">關機順序：① 上位機在兩片之間停止送料 ② 關閉 Control ③ Grab 與 Spark 由系統狀態關機或按電源 ④ 最後關交換機與相機。取像中不要斷電。</title>
+<defs><marker id="poff-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="poff-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="poff-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="poff-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="poff-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="poff-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="poff-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="poff-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="20.0" y="30.0" class="s-txt s-lg s-b">關機（與開機相反）</text>
+<rect x="20.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="44.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="44.0" y="77.0" class="s-on s-md s-b s-mid">1</text>
+<text x="66.0" y="78.0" class="s-txt s-md s-b">上位機停止送料</text>
+<text x="66.0" y="98.0" class="s-txt2 s-sm">在兩片之間</text>
+<rect x="77.8" y="129.0" width="40.0" height="30.0" rx="4" class="s-box2"/>
+<rect x="93.8" y="159.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="123.8" y="127.0" width="16.0" height="44.0" rx="3" class="s-box2"/>
+<circle cx="131.8" cy="137.0" r="2.4" class="s-f-ink2"/>
+<rect x="147.8" y="147.0" width="26.0" height="26.0" rx="4" class="s-f-warn"/>
+<rect x="153.8" y="153.0" width="5.0" height="14.0" rx="1" class="s-on"/>
+<rect x="162.8" y="153.0" width="5.0" height="14.0" rx="1" class="s-on"/>
+<rect x="30.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="41.0,214.0 55.0,214.0 48.0,225.0 55.0,236.0 41.0,236.0 48.0,225.0" class="s-f-warn"/>
+<text x="64.0" y="221.0" class="s-txt s-sm">這片結果</text>
+<text x="64.0" y="238.0" class="s-txt s-sm">已取完</text>
+<path d="M217.5,151.0 L239.5,151.0" class="s-line" marker-end="url(#poff-ah-ink)"/>
+<rect x="241.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="265.5" cy="72.0" r="15" class="s-f-acc"/>
+<text x="265.5" y="77.0" class="s-on s-md s-b s-mid">2</text>
+<text x="287.5" y="78.0" class="s-txt s-md s-b">關閉 Control</text>
+<rect x="313.2" y="129.0" width="52.0" height="34.0" rx="4" class="s-s-acc"/>
+<rect x="335.2" y="163.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="325.2" y="171.0" width="28.0" height="4.0" rx="2" class="s-f-ink2"/>
+<rect x="251.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="262.5,214.0 276.5,214.0 269.5,225.0 276.5,236.0 262.5,236.0 269.5,225.0" class="s-f-warn"/>
+<text x="285.5" y="230.0" class="s-txt s-sm">視窗關閉</text>
+<path d="M439.0,151.0 L461.0,151.0" class="s-line" marker-end="url(#poff-ah-ink)"/>
+<rect x="463.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="487.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="487.0" y="77.0" class="s-on s-md s-b s-mid">3</text>
+<text x="509.0" y="78.0" class="s-txt s-md s-b">Grab / Spark</text>
+<text x="509.0" y="98.0" class="s-txt2 s-sm">系統狀態關機或按電源</text>
+<rect x="508.8" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="544.8" cy="135.0" r="2.4" class="s-f-upper"/>
+<rect x="508.8" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="544.8" cy="150.0" r="2.4" class="s-f-upper"/>
+<rect x="508.8" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="544.8" cy="165.0" r="2.4" class="s-f-upper"/>
+<rect x="568.8" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="604.8" cy="135.0" r="2.4" class="s-f-lower"/>
+<rect x="568.8" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="604.8" cy="150.0" r="2.4" class="s-f-lower"/>
+<rect x="568.8" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="604.8" cy="165.0" r="2.4" class="s-f-lower"/>
+<rect x="473.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="484.0,214.0 498.0,214.0 491.0,225.0 498.0,236.0 484.0,236.0 491.0,225.0" class="s-f-warn"/>
+<text x="507.0" y="230.0" class="s-txt s-sm">電源燈熄</text>
+<path d="M660.5,151.0 L682.5,151.0" class="s-line" marker-end="url(#poff-ah-ink)"/>
+<rect x="684.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="708.5" cy="72.0" r="15" class="s-f-acc"/>
+<text x="708.5" y="77.0" class="s-on s-md s-b s-mid">4</text>
+<text x="730.5" y="78.0" class="s-txt s-md s-b">交換機 + 相機</text>
+<text x="730.5" y="98.0" class="s-txt2 s-sm">最後斷電</text>
+<rect x="748.2" y="159.0" width="68.0" height="20.0" rx="4" class="s-box2"/>
+<rect x="754.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="764.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="774.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="784.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="794.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="804.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="746.2" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-upper"/>
+<circle cx="760.2" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="760.2" cy="135.0" r="3.5" class="s-f-upper"/>
+<rect x="790.2" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-lower"/>
+<circle cx="804.2" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="804.2" cy="135.0" r="3.5" class="s-f-lower"/>
+<rect x="694.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="705.5,214.0 719.5,214.0 712.5,225.0 719.5,236.0 705.5,236.0 712.5,225.0" class="s-f-warn"/>
+<text x="728.5" y="230.0" class="s-txt s-sm">全部燈熄</text>
+<circle cx="34.0" cy="296.0" r="13" class="s-f-bad"/>
+<rect x="25.9" y="293.8" width="16.1" height="4.4" rx="2" class="s-on"/>
+<text x="56.0" y="302.0" class="s-txt s-sm">取像中（上位機送出 CF_GRAB_START 後）不要關機或斷電。</text>
+</svg>

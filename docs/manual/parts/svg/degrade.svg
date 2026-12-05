@@ -1,0 +1,137 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" class="s-fig" role="img" aria-label="降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。" font-family="inherit">
+<title id="dg-title">降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。</title>
+<defs><marker id="dg-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="dg-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="dg-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="dg-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="dg-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="dg-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="dg-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="dg-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="10.0" y="16.0" width="880.0" height="156.0" rx="12" class="s-box"/>
+<rect x="10.0" y="16.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
+<rect x="28.0" y="34.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
+<text x="47.0" y="61.0" class="s-on s-lg s-b s-mid">A</text>
+<text x="28.0" y="98.0" class="s-txt s-md s-b">停用相機</text>
+<text x="28.0" y="122.0" class="s-txt2 s-sm">相機找不到</text>
+<text x="250.0" y="40.0" class="s-txt2 s-sm s-b s-mid">正常</text>
+<text x="560.0" y="40.0" class="s-t-info s-sm s-b s-mid">降級後</text>
+<path d="M395.0,96.0 L425.0,96.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>
+<rect x="180.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="196.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="212.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="228.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="244.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="260.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<path d="M186.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M202.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M218.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M234.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M250.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M266.0,76.0 L230.0,116.0" class="s-hair"/>
+<rect x="194.0" y="118.0" width="74.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="231.0" y="138.0" class="s-txt s-sm s-b s-mid">Grab</text>
+<rect x="470.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="486.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="502.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-ghost"/>
+<rect x="518.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="534.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="550.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<circle cx="508.0" cy="58.0" r="8" class="s-f-bad"/>
+<path d="M504.6,54.6 L511.4,61.4 M511.4,54.6 L504.6,61.4" class="s-x"/>
+<path d="M476.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M492.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M524.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M540.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M556.0,76.0 L520.0,116.0" class="s-hair"/>
+<rect x="484.0" y="118.0" width="74.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="521.0" y="138.0" class="s-txt s-sm s-b s-mid">Grab</text>
+<text x="680.0" y="86.0" class="s-txt s-sm">其他相機照常</text>
+<text x="680.0" y="108.0" class="s-txt s-sm">這台每片回報</text>
+<text x="680.0" y="128.0" class="s-txt s-sm s-b">「未檢 CCD」</text>
+<text x="680.0" y="154.0" class="s-txt2 s-sm">超過 3 台會提醒</text>
+<rect x="10.0" y="186.0" width="880.0" height="156.0" rx="12" class="s-box"/>
+<rect x="10.0" y="186.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
+<rect x="28.0" y="204.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
+<text x="47.0" y="231.0" class="s-on s-lg s-b s-mid">B</text>
+<text x="28.0" y="268.0" class="s-txt s-md s-b">改用一台 Grab</text>
+<text x="28.0" y="292.0" class="s-txt2 s-sm">Grab 離線</text>
+<text x="250.0" y="210.0" class="s-txt2 s-sm s-b s-mid">正常</text>
+<text x="560.0" y="210.0" class="s-t-info s-sm s-b s-mid">降級後</text>
+<path d="M395.0,266.0 L425.0,266.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>
+<rect x="180.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="196.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="212.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="228.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="280.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="296.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="312.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="328.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="180.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="224.0" y="312.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="280.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="324.0" y="312.0" class="s-txt s-sm s-b s-mid">下排 Grab</text>
+<path d="M210.0,246.0 L220.0,290.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M310.0,246.0 L320.0,290.0" class="s-k-lower" marker-end="url(#dg-ah-lower)"/>
+<rect x="470.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="486.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="502.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="518.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="570.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="586.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="602.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="618.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="470.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="514.0" y="312.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="570.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-ghost"/>
+<text x="614.0" y="312.0" class="s-txt2 s-sm s-b s-mid">下排 Grab</text>
+<circle cx="654.0" cy="294.0" r="9" class="s-f-bad"/>
+<path d="M650.2,290.2 L657.8,297.8 M657.8,290.2 L650.2,297.8" class="s-x"/>
+<path d="M500.0,246.0 L510.0,290.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M590,246 L530,290" class="s-k-lower s-dash" marker-end="url(#dg-ah-lower)"/>
+<text x="700.0" y="256.0" class="s-txt s-sm">接替程式取兩排</text>
+<text x="700.0" y="278.0" class="s-txt2 s-sm">需：交換機接到</text>
+<text x="700.0" y="298.0" class="s-txt2 s-sm">這台、頻寬夠</text>
+<rect x="10.0" y="356.0" width="880.0" height="156.0" rx="12" class="s-box"/>
+<rect x="10.0" y="356.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
+<rect x="28.0" y="374.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
+<text x="47.0" y="401.0" class="s-on s-lg s-b s-mid">C</text>
+<text x="28.0" y="438.0" class="s-txt s-md s-b">改由一台 Spark 算</text>
+<text x="28.0" y="462.0" class="s-txt2 s-sm">Spark 離線</text>
+<text x="250.0" y="380.0" class="s-txt2 s-sm s-b s-mid">正常</text>
+<text x="560.0" y="380.0" class="s-t-info s-sm s-b s-mid">降級後</text>
+<path d="M395.0,436.0 L425.0,436.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>
+<rect x="180.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="224.0" y="420.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="280.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="324.0" y="420.0" class="s-txt s-sm s-b s-mid">下排 Grab</text>
+<rect x="180.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="224.0" y="490.0" class="s-txt s-sm s-b s-mid">spark-02</text>
+<rect x="280.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="324.0" y="490.0" class="s-txt s-sm s-b s-mid">spark-03</text>
+<path d="M224.0,432.0 L224.0,468.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M324.0,432.0 L324.0,468.0" class="s-k-lower" marker-end="url(#dg-ah-lower)"/>
+<rect x="470.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="514.0" y="420.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="570.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="614.0" y="420.0" class="s-txt s-sm s-b s-mid">下排 Grab</text>
+<rect x="470.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="514.0" y="490.0" class="s-txt s-sm s-b s-mid">spark-02</text>
+<rect x="570.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-ghost"/>
+<text x="614.0" y="490.0" class="s-txt2 s-sm s-b s-mid">spark-03</text>
+<circle cx="654.0" cy="472.0" r="9" class="s-f-bad"/>
+<path d="M650.2,468.2 L657.8,475.8 M657.8,468.2 L650.2,475.8" class="s-x"/>
+<path d="M514.0,432.0 L514.0,468.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M604,432 L540,468" class="s-k-lower s-dash" marker-end="url(#dg-ah-lower)"/>
+<text x="700.0" y="426.0" class="s-txt s-sm">第二接收埠收圖</text>
+<text x="700.0" y="448.0" class="s-t-warn s-sm s-b">會變慢</text>
+<text x="700.0" y="468.0" class="s-t-ok s-sm s-b">但不漏檢</text>
+<rect x="10.0" y="534.0" width="880.0" height="94.0" rx="12" class="s-s-info"/>
+<circle cx="54.0" cy="580.0" r="16" class="s-f-info"/>
+<text x="54.0" y="585.0" class="s-on s-md s-b s-mid">1</text>
+<text x="80.0" y="576.0" class="s-txt s-md s-b">先檢查</text>
+<text x="80.0" y="598.0" class="s-txt2 s-sm">全部 ✓ 才能切</text>
+<path d="M270.0,580.0 L310.0,580.0" class="s-k-info" marker-end="url(#dg-ah-info)"/>
+<circle cx="344.0" cy="580.0" r="16" class="s-f-info"/>
+<text x="344.0" y="585.0" class="s-on s-md s-b s-mid">2</text>
+<text x="370.0" y="576.0" class="s-txt s-md s-b">兩片之間切換</text>
+<text x="370.0" y="598.0" class="s-txt2 s-sm">下一片生效</text>
+<path d="M560.0,580.0 L600.0,580.0" class="s-k-info" marker-end="url(#dg-ah-info)"/>
+<circle cx="634.0" cy="580.0" r="16" class="s-f-info"/>
+<text x="634.0" y="585.0" class="s-on s-md s-b s-mid">3</text>
+<text x="660.0" y="576.0" class="s-txt s-md s-b">恢復要人按</text>
+<text x="660.0" y="598.0" class="s-txt2 s-sm">「恢復正常配置」</text>
+</svg>

@@ -1,19 +1,28 @@
 #!/usr/bin/env python3
-"""產生 CF-AOI Control 操作手冊（單一 HTML，離線可看：截圖內嵌、不連外網）。
+"""產生 CF-AOI Control 操作手冊（單一 HTML，離線可看：截圖 base64 內嵌、SVG 內嵌、不連外網）。
 
 用法：python3 docs/manual/build_manual.py <截圖資料夾> [輸出檔]
   截圖資料夾 = Control `--snapshot <資料夾>` 產生的 PNG（dash_issues、setup_*、autotune_overview、settings_status）
   輸出預設 docs/manual/CF-AOI_Manual.html；Control 建置時複製到程式目錄 docs/CF-AOI_Manual.html（左側選單「操作手冊」開啟）
+
+內容來源（同一份內容也給 Claude Design 畫布用，見 build_canvas.py）：
+  manual_template.html   章節與文字（{{SVG:x}} {{SHOT:x}} {{CODES}} {{CHANGES}} {{VERSION}} 佔位）
+  parts/svg/*.svg        流程圖 / 示意圖（顏色用 svg.css 的 s-* class → 跟著淺色 / 深色 token）
+  parts/callouts.json    截圖 ①–⑧ 標註框（比例座標）與操作步驟
+  parts/manual.css       外框、token、元件、A4 列印；parts/content.css 本手冊專用元件
+  parts/toolbar.html + parts/manual.js   搜尋、代碼查詢、返回、頂端、深色、列印
 """
 import base64
 import datetime
 import html
 import io
+import json
 import os
 import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+PARTS = os.path.join(HERE, "parts")
 
 CODES = [
     # 代碼, 你看到, 系統會自動, 你要做的, 類別(auto/op/eng)
@@ -44,7 +53,20 @@ CODES = [
     ("P10", "Spark 重新啟動過", "自動重送目前配方", "不用處理；一天多次 → 收診斷包", "auto"),
 ]
 
+# 代碼 → 相關章節（故障排除表「詳見」欄）
+CODE_SEE = {"P01": "sec-offline", "P02": "sec-safety", "S06": "sub-setup-2", "S08": "sub-setup-2",
+            "S01": "sub-setup-1", "S02": "sub-setup-1", "S03": "sub-setup-1", "S04": "sub-setup-1", "S05": "sub-setup-1",
+            "T07": "sec-autotune", "T08": "sec-autotune", "T05": "sub-autotune-state", "T06": "sub-autotune-state",
+            "P09": "sec-power"}
+GROUPS = [("S", "S　裝機設定", "掃描相機、綁定 IP、運算分配時"),
+          ("T", "T　換型號（自動調整）", "存原圖、自動調整、檢查修正時"),
+          ("P", "P　生產", "上位機送料、取像、檢測時")]
+
 CHANGES = """
+<div class="card"><b>2026-12-05（手冊改版）</b>
+<ul>
+<li>手冊改為設備手冊格式：A4 章節、系統總覽立體圖、流程圖、截圖 ①–⑧ 標註；加入全文搜尋、代碼查詢、返回、深色切換、A4 列印。</li>
+</ul></div>
 <div class="card"><b>2026-12-05</b>
 <ul>
 <li><b>不會再把可疑的片回報成 PASS</b>：Spark 取不到結果 → 回「結果取得失敗」；缺張 / 對位失敗 / 取像中斷線的台列入「未檢 CCD」；預熱失敗不會再假裝開始取像；相機開不起來時載入配方就回失敗並寫明原因。</li>
@@ -57,23 +79,178 @@ CHANGES = """
 <li><b>Grab</b>：預熱失敗不留殘狀態、錯誤附原因（台數不足 / 開啟失敗 / 被佔用 / 連不上 Spark）、每片取像報告；eBUS 模式停止時卡住的問題修正（實機連跑 5 輪正常）。</li>
 <li><b>自動調整</b>：原因改白話、「連續 3 次轉人員確認」正常觸發、單台出錯不影響整輪、缺張不再算轉檔失敗、可選舊的一片。</li>
 <li>系統狀態頁加「停止 / 啟動」；相機工作台「去檢查接線」修正；左側選單加「操作手冊」。</li>
+<li>Control UI 對比度提升、負載改即時估算、各 Grab 只送自己相機白名單。</li>
 </ul></div>
 """
 
+CIRCLED = "⓪①②③④⑤⑥⑦⑧⑨⑩"
 
-def img_data(folder, name):
+
+def read(path, default=""):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return default
+
+
+def img_bytes(folder, name, quality=80, max_w=1600):
+    """回傳 (mime, bytes)；找不到回 None。PNG 轉 JPEG 縮小檔案（有 PIL 時）。"""
     p = os.path.join(folder, name + ".png")
     if not os.path.isfile(p):
-        return ""
+        return None
     try:
         from PIL import Image
         im = Image.open(p).convert("RGB")
+        if im.width > max_w:
+            im = im.resize((max_w, round(im.height * max_w / im.width)), Image.LANCZOS)
         buf = io.BytesIO()
-        im.save(buf, "JPEG", quality=82, optimize=True)
-        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+        im.save(buf, "JPEG", quality=quality, optimize=True, progressive=True)
+        return "image/jpeg", buf.getvalue()
     except Exception:
         with open(p, "rb") as f:
-            return "data:image/png;base64," + base64.b64encode(f.read()).decode()
+            return "image/png", f.read()
+
+
+def img_data(folder, name):
+    r = img_bytes(folder, name)
+    return "" if r is None else f"data:{r[0]};base64," + base64.b64encode(r[1]).decode()
+
+
+def load_svgs():
+    d = os.path.join(PARTS, "svg")
+    out = {}
+    if os.path.isdir(d):
+        for fn in os.listdir(d):
+            if fn.endswith(".svg"):
+                s = read(os.path.join(d, fn))
+                s = re.sub(r"<\?xml[^>]*\?>\s*", "", s)
+                s = re.sub(r"<!DOCTYPE[^>]*>\s*", "", s)
+                out[fn[:-4]] = s.strip()
+    return out
+
+
+def load_callouts():
+    try:
+        return json.loads(read(os.path.join(PARTS, "callouts.json"), "{}"))
+    except json.JSONDecodeError as e:
+        print(f"警告：callouts.json 格式錯誤（{e}），截圖不加標註")
+        return {}
+
+
+def circ(n):
+    return CIRCLED[n] if 0 <= n < len(CIRCLED) else str(n)
+
+
+def shot_html(name, src, info):
+    """截圖 + ①–⑧ 標註框 + 標註說明 + 操作步驟。src = 圖片 URL（data: 或 /_blob/）。"""
+    title = html.escape(info.get("title", name))
+    nav = info.get("nav", "")
+    cos = info.get("callouts", [])
+    boxes = []
+    for c in cos:
+        style = (f"left:{c['x'] * 100:.2f}%;top:{c['y'] * 100:.2f}%;"
+                 f"width:{c['w'] * 100:.2f}%;height:{c['h'] * 100:.2f}%")
+        boxes.append(f'<a class="co" style="{style}" href="#co-{name}-{c["n"]}" '
+                     f'title="{html.escape(c["label"])}"><b>{c["n"]}</b></a>')
+    legend = "".join(
+        f'<li id="co-{name}-{c["n"]}" data-n="{c["n"]}"><b>{html.escape(c["label"])}</b>'
+        f'<span>{html.escape(c.get("desc", ""))}</span></li>' for c in cos)
+    steps = info.get("steps", [])
+    steps_html = ""
+    if steps:
+        lis = []
+        for s in steps:
+            refs = "".join(f'<a class="ref" href="#co-{name}-{r}">{circ(r)}</a>' for r in s.get("ref", []))
+            lis.append(f'<li><div class="step-text">{html.escape(s["text"])} {refs}</div></li>')
+        steps_html = f'<div class="shot-steps"><div class="mini-h">操作步驟</div><ol class="steps compact">{"".join(lis)}</ol></div>'
+    img = (f'<img src="{src}" alt="{title}畫面" loading="lazy">' if src
+           else f'<div class="shot-missing">缺截圖：{html.escape(name)}.png</div>')
+    cap = f'<b>{title}</b>' + (f'　<span class="nav-path">{html.escape(nav)}</span>' if nav else "")
+    return (f'<figure class="shot" id="shot-{name}"><div class="shot-wrap">{img}{"".join(boxes)}</div>'
+            f'<figcaption>{cap}</figcaption></figure>'
+            + (f'<div class="shot-side"><ol class="legend">{legend}</ol>{steps_html}</div>' if cos or steps_html else ""))
+
+
+def codes_html():
+    parts = []
+    for prefix, head, sub in GROUPS:
+        rows = []
+        for code, see, auto, todo, kind in CODES:
+            if not code.startswith(prefix):
+                continue
+            link = CODE_SEE.get(code)
+            more = f' <a class="see" href="#{link}">詳見 →</a>' if link else ""
+            rows.append(
+                f'<tr class="code-row" id="code-{code}"><td><span class="tag {kind}">{code}</span></td>'
+                f'<td><b>{html.escape(see)}</b></td><td>{html.escape(auto)}</td>'
+                f'<td>{html.escape(todo)}{more}</td></tr>')
+        parts.append(
+            f'<h3 id="sub-codes-{prefix.lower()}">{head}<small>{sub}</small></h3>'
+            f'<div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th>'
+            f'<th>系統會自動</th><th>你要做的</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+    return "\n".join(parts)
+
+
+def toc_html(body):
+    out = ['<nav id="toc" aria-label="目錄"><div class="toc-title">目錄</div>']
+    for m in re.finditer(r'<section class="page[^"]*" id="([^"]+)" data-title="([^"]+)"(.*?)</section>', body, re.S):
+        sid, title, inner = m.group(1), m.group(2), m.group(3)
+        no = re.search(r'<span class="page-no">([^<]+)</span>', inner)
+        nos = f'<span class="toc-no">{no.group(1)}</span>' if no else '<span class="toc-no">·</span>'
+        out.append(f'<a href="#{sid}" class="toc-l1">{nos}{html.escape(html.unescape(title))}</a>')
+        for h in re.finditer(r'<h3 id="([^"]+)">(.*?)</h3>', inner, re.S):
+            text = re.sub(r"<small>.*?</small>", "", h.group(2))
+            text = re.sub(r"<[^>]+>", "", text).strip()
+            out.append(f'<a href="#{h.group(1)}" class="toc-l2">{html.escape(html.unescape(text))}</a>')
+    out.append('</nav>')  # 「⤒ 回頂端」由 manual.js 自動補
+    return "\n".join(out)
+
+
+def render_body(template, svgs, callouts, shot_src, missing):
+    """把 {{SVG:x}} {{SHOT:x}} {{CODES}} {{CHANGES}} {{VERSION}} 換成內容。shot_src(name) → 圖片 URL。"""
+    def svg_sub(m):
+        s = svgs.get(m.group(1))
+        if s is None:
+            missing.append(m.group(1) + ".svg")
+            return f'<div class="shot-missing">缺圖：{m.group(1)}.svg</div>'
+        return s
+
+    def shot_sub(m):
+        name = m.group(1)
+        src = shot_src(name)
+        if not src:
+            missing.append(name + ".png")
+        return shot_html(name, src, callouts.get(name, {}))
+
+    t = re.sub(r"\{\{SVG:([A-Za-z0-9_]+)\}\}", svg_sub, template)
+    t = re.sub(r"\{\{SHOT:([A-Za-z0-9_]+)\}\}", shot_sub, t)
+    t = t.replace("{{CODES}}", codes_html())
+    t = t.replace("{{CHANGES}}", CHANGES)
+    t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
+    return t
+
+
+def dedupe_svg_ids(t):
+    """同一張 SVG 內嵌兩次（封面 + 第 3 章）時 id 會重複 → 第二次起的 id / url(#) / href 加尾碼。"""
+    seen = {}
+
+    def fix(m):
+        svg = m.group(0)
+        ids = re.findall(r'\sid="([^"]+)"', svg)
+        key = tuple(ids)
+        if not ids:
+            return svg
+        k = seen.get(key, 0)
+        seen[key] = k + 1
+        if k == 0:
+            return svg
+        for i in ids:
+            svg = re.sub(rf'(\sid="){re.escape(i)}"', rf'\g<1>{i}-{k}"', svg)
+            svg = svg.replace(f"url(#{i})", f"url(#{i}-{k})").replace(f'href="#{i}"', f'href="#{i}-{k}"')
+        return svg
+
+    return re.sub(r"<svg\b.*?</svg>", fix, t, flags=re.S)
 
 
 def main():
@@ -82,26 +259,18 @@ def main():
         return 2
     shots = sys.argv[1]
     out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "CF-AOI_Manual.html")
-    with open(os.path.join(HERE, "manual_template.html"), encoding="utf-8") as f:
-        t = f.read()
-    rows = []
-    for code, see, auto, todo, kind in CODES:
-        cls = {"auto": " auto", "eng": " eng"}.get(kind, "")
-        rows.append(f'<tr><td><span class="tag{cls}">{code}</span></td><td><b>{html.escape(see)}</b></td>'
-                    f'<td>{html.escape(auto)}</td><td>{html.escape(todo)}</td></tr>')
-    t = t.replace("{{CODES}}", "\n".join(rows))
-    t = t.replace("{{CHANGES}}", CHANGES)
-    t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
-    missing = []
-    def sub(m):
-        d = img_data(shots, m.group(1))
-        if not d:
-            missing.append(m.group(1))
-        return d
-    t = re.sub(r"\{\{IMG:([A-Za-z0-9_]+)\}\}", sub, t)
+    t = read(os.path.join(HERE, "manual_template.html"))
+    svgs, callouts, missing = load_svgs(), load_callouts(), []
+    t = render_body(t, svgs, callouts, lambda n: img_data(shots, n), missing)
+    t = dedupe_svg_ids(t)
+    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css"))
+    t = t.replace("{{CSS}}", css)
+    t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
+    t = t.replace("{{JS}}", read(os.path.join(PARTS, "manual.js")).replace("</script", "<\\/script"))
+    t = t.replace("{{TOC}}", toc_html(t))
     with open(out, "w", encoding="utf-8") as f:
         f.write(t)
-    print(f"完成 → {out}（{os.path.getsize(out) / 1e6:.1f} MB）" + (f"；缺截圖：{', '.join(missing)}" if missing else ""))
+    print(f"完成 → {out}（{os.path.getsize(out) / 1e6:.2f} MB）" + (f"；缺：{', '.join(missing)}" if missing else ""))
     return 0
 
 

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" class="s-fig" role="img" aria-label="符號說明：警告、危險或禁止、提示、標註編號、按鈕；異常代碼 S 裝機、T 換型號、P 生產與藍橘紅三色；相機格子狀態燈綠、青、灰、紅與未綁定。" font-family="inherit">
+<title id="sy-title">符號說明：警告、危險或禁止、提示、標註編號、按鈕；異常代碼 S 裝機、T 換型號、P 生產與藍橘紅三色；相機格子狀態燈綠、青、灰、紅與未綁定。</title>
+<defs><marker id="sy-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="sy-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="sy-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="sy-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="sy-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="sy-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="sy-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="sy-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="20.0" y="30.0" class="s-txt s-md s-b">圖示</text>
+<rect x="20.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<polygon points="102.0,69.8 120.0,100.4 84.0,100.4" class="s-f-warn"/>
+<rect x="100.2" y="80.6" width="3.6" height="10.8" rx="1" class="s-on"/>
+<circle cx="102.0" cy="95.0" r="2.16" class="s-on"/>
+<text x="102.0" y="132.0" class="s-txt s-md s-b s-mid">警告</text>
+<text x="102.0" y="152.0" class="s-txt2 s-sm s-mid">照做可避免出錯</text>
+<rect x="194.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<circle cx="276.0" cy="86.0" r="18" class="s-f-bad"/>
+<rect x="264.8" y="82.9" width="22.3" height="6.1" rx="2" class="s-on"/>
+<text x="276.0" y="132.0" class="s-txt s-md s-b s-mid">危險 / 禁止</text>
+<text x="276.0" y="152.0" class="s-txt2 s-sm s-mid">不可以這樣做</text>
+<rect x="368.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<circle cx="450.0" cy="86.0" r="18" class="s-f-info"/>
+<circle cx="450.0" cy="77.9" r="2.34" class="s-on"/>
+<rect x="448.2" y="82.4" width="3.6" height="12.2" rx="1" class="s-on"/>
+<text x="450.0" y="132.0" class="s-txt s-md s-b s-mid">提示</text>
+<text x="450.0" y="152.0" class="s-txt2 s-sm s-mid">知道就好</text>
+<rect x="542.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<circle cx="604.0" cy="86.0" r="15" class="s-f-acc"/>
+<text x="604.0" y="91.0" class="s-on s-md s-b s-mid">1</text>
+<circle cx="644.0" cy="86.0" r="15" class="s-f-acc"/>
+<text x="644.0" y="91.0" class="s-on s-md s-b s-mid">2</text>
+<text x="624.0" y="132.0" class="s-txt s-md s-b s-mid">標註編號</text>
+<text x="624.0" y="152.0" class="s-txt2 s-sm s-mid">對照圖上位置</text>
+<rect x="716.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<rect x="758.0" y="72.0" width="80.0" height="28.0" rx="14" class="s-f-acc"/>
+<polygon points="770.0,80.0 770.0,92.0 780.0,86.0" class="s-on"/>
+<text x="786.0" y="91.0" class="s-on s-sm s-b">按鈕</text>
+<text x="798.0" y="132.0" class="s-txt s-md s-b s-mid">按鈕</text>
+<text x="798.0" y="152.0" class="s-txt2 s-sm s-mid">畫面上按這個</text>
+<text x="20.0" y="196.0" class="s-txt s-md s-b">異常代碼</text>
+<rect x="20.0" y="210.0" width="34.0" height="30.0" rx="6" class="s-boxd"/>
+<text x="37.0" y="231.0" class="s-txt s-md s-b s-mid s-mono">S</text>
+<text x="62.0" y="231.0" class="s-txt s-sm">裝機</text>
+<rect x="120.0" y="210.0" width="34.0" height="30.0" rx="6" class="s-boxd"/>
+<text x="137.0" y="231.0" class="s-txt s-md s-b s-mid s-mono">T</text>
+<text x="162.0" y="231.0" class="s-txt s-sm">換型號</text>
+<rect x="220.0" y="210.0" width="34.0" height="30.0" rx="6" class="s-boxd"/>
+<text x="237.0" y="231.0" class="s-txt s-md s-b s-mid s-mono">P</text>
+<text x="262.0" y="231.0" class="s-txt s-sm">生產</text>
+<rect x="330.0" y="210.0" width="56.0" height="30.0" rx="6" class="s-f-info"/>
+<text x="358.0" y="231.0" class="s-on s-sm s-b s-mid s-mono">P10</text>
+<text x="396.0" y="231.0" class="s-txt s-sm">藍 自動處理</text>
+<rect x="516.0" y="210.0" width="56.0" height="30.0" rx="6" class="s-f-warn"/>
+<text x="544.0" y="231.0" class="s-on s-sm s-b s-mid s-mono">P04</text>
+<text x="582.0" y="231.0" class="s-txt s-sm">橘 操作員</text>
+<rect x="702.0" y="210.0" width="56.0" height="30.0" rx="6" class="s-f-bad"/>
+<text x="730.0" y="231.0" class="s-on s-sm s-b s-mid s-mono">P07</text>
+<text x="768.0" y="231.0" class="s-txt s-sm">紅 工程師</text>
+<text x="20.0" y="290.0" class="s-txt s-md s-b">相機格子（裝機設定 ①）</text>
+<rect x="20.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-ok"/>
+<text x="37.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="64.0" y="329.0" class="s-txt s-sm">在線且相符</text>
+<rect x="198.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-acc"/>
+<text x="215.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="242.0" y="329.0" class="s-txt s-sm">已綁定（未掃描）</text>
+<rect x="376.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-ink2"/>
+<text x="393.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="420.0" y="329.0" class="s-txt s-sm">已綁定但沒掃到</text>
+<rect x="554.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-bad"/>
+<text x="571.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="598.0" y="329.0" class="s-txt s-sm">衝突</text>
+<rect x="732.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-box2"/>
+<text x="749.0" y="329.0" class="s-txt2 s-sm s-b s-mid">12</text>
+<text x="776.0" y="329.0" class="s-txt s-sm">未綁定</text>
+<text x="20.0" y="380.0" class="s-txt s-md s-b">主機燈號 / 負載</text>
+<circle cx="30.0" cy="408.0" r="9" class="s-f-ok"/>
+<text x="48.0" y="413.0" class="s-txt s-sm">線上 / 正常</text>
+<circle cx="270.0" cy="408.0" r="9" class="s-f-warn"/>
+<text x="288.0" y="413.0" class="s-txt s-sm">注意（負載 ≥ 85%）</text>
+<circle cx="510.0" cy="408.0" r="9" class="s-f-bad"/>
+<text x="528.0" y="413.0" class="s-txt s-sm">離線 / 超過 100%</text>
+</svg>

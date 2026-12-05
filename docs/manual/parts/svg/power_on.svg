@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" class="s-fig" role="img" aria-label="開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機送 CF_READY 回就緒。順序錯也會自動重連，只是要等。" font-family="inherit">
+<title id="pon-title">開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機送 CF_READY 回就緒。順序錯也會自動重連，只是要等。</title>
+<defs><marker id="pon-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="pon-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="pon-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="pon-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="pon-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="pon-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="pon-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="pon-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="20.0" y="30.0" class="s-txt s-lg s-b">開機（建議順序）</text>
+<rect x="20.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="44.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="44.0" y="77.0" class="s-on s-md s-b s-mid">1</text>
+<text x="66.0" y="78.0" class="s-txt s-md s-b">交換機 + 相機</text>
+<text x="66.0" y="98.0" class="s-txt2 s-sm">上電</text>
+<rect x="83.8" y="159.0" width="68.0" height="20.0" rx="4" class="s-box2"/>
+<rect x="89.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="99.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="109.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="119.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="129.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="139.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="81.8" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-upper"/>
+<circle cx="95.8" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="95.8" cy="135.0" r="3.5" class="s-f-upper"/>
+<rect x="125.8" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-lower"/>
+<circle cx="139.8" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="139.8" cy="135.0" r="3.5" class="s-f-lower"/>
+<rect x="30.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="41.0,214.0 55.0,214.0 48.0,225.0 55.0,236.0 41.0,236.0 48.0,225.0" class="s-f-warn"/>
+<text x="64.0" y="221.0" class="s-txt s-sm">相機開機約 30 秒</text>
+<text x="64.0" y="238.0" class="s-txt s-sm">埠燈亮</text>
+<path d="M217.5,151.0 L239.5,151.0" class="s-line" marker-end="url(#pon-ah-ink)"/>
+<rect x="241.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="265.5" cy="72.0" r="15" class="s-f-acc"/>
+<text x="265.5" y="77.0" class="s-on s-md s-b s-mid">2</text>
+<text x="287.5" y="78.0" class="s-txt s-md s-b">Spark ×2 + Grab ×2</text>
+<text x="287.5" y="98.0" class="s-txt2 s-sm">開機，服務自動起</text>
+<rect x="287.2" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="323.2" cy="135.0" r="2.4" class="s-f-upper"/>
+<rect x="287.2" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="323.2" cy="150.0" r="2.4" class="s-f-upper"/>
+<rect x="287.2" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="323.2" cy="165.0" r="2.4" class="s-f-upper"/>
+<rect x="347.2" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="383.2" cy="135.0" r="2.4" class="s-f-lower"/>
+<rect x="347.2" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="383.2" cy="150.0" r="2.4" class="s-f-lower"/>
+<rect x="347.2" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="383.2" cy="165.0" r="2.4" class="s-f-lower"/>
+<rect x="251.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="262.5,214.0 276.5,214.0 269.5,225.0 276.5,236.0 262.5,236.0 269.5,225.0" class="s-f-warn"/>
+<text x="285.5" y="221.0" class="s-txt s-sm">電源燈亮</text>
+<text x="285.5" y="238.0" class="s-txt s-sm">開機完成</text>
+<path d="M439.0,151.0 L461.0,151.0" class="s-line" marker-end="url(#pon-ah-ink)"/>
+<rect x="463.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="487.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="487.0" y="77.0" class="s-on s-md s-b s-mid">3</text>
+<text x="509.0" y="78.0" class="s-txt s-md s-b">Control</text>
+<text x="509.0" y="98.0" class="s-txt2 s-sm">開啟，自動連線</text>
+<rect x="534.8" y="129.0" width="52.0" height="34.0" rx="4" class="s-s-acc"/>
+<rect x="556.8" y="163.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="546.8" y="171.0" width="28.0" height="4.0" rx="2" class="s-f-ink2"/>
+<circle cx="542.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<circle cx="558.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<circle cx="574.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<circle cx="590.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<rect x="473.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="484.0,214.0 498.0,214.0 491.0,225.0 498.0,236.0 484.0,236.0 491.0,225.0" class="s-f-warn"/>
+<text x="507.0" y="221.0" class="s-txt s-sm">上方燈號</text>
+<text x="507.0" y="238.0" class="s-txt s-sm">全部變綠</text>
+<path d="M660.5,151.0 L682.5,151.0" class="s-line" marker-end="url(#pon-ah-ink)"/>
+<rect x="684.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="708.5" cy="72.0" r="15" class="s-f-ok"/>
+<text x="708.5" y="77.0" class="s-on s-md s-b s-mid">4</text>
+<text x="730.5" y="78.0" class="s-txt s-md s-b">上位機</text>
+<text x="730.5" y="98.0" class="s-txt2 s-sm">CF_READY</text>
+<rect x="746.2" y="129.0" width="40.0" height="30.0" rx="4" class="s-box2"/>
+<rect x="762.2" y="159.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="792.2" y="127.0" width="16.0" height="44.0" rx="3" class="s-box2"/>
+<circle cx="800.2" cy="137.0" r="2.4" class="s-f-ink2"/>
+<circle cx="816.2" cy="169.0" r="11" class="s-f-ok"/>
+<path d="M811.3,169.0 L815.1,173.4 L821.8,164.6" class="s-on-stroke"/>
+<rect x="694.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="705.5,214.0 719.5,214.0 712.5,225.0 719.5,236.0 705.5,236.0 712.5,225.0" class="s-f-warn"/>
+<text x="728.5" y="221.0" class="s-txt s-sm">回「就緒」</text>
+<text x="728.5" y="238.0" class="s-txt s-sm">才開始送片</text>
+<circle cx="34.0" cy="296.0" r="13" class="s-f-info"/>
+<circle cx="34.0" cy="290.1" r="1.69" class="s-on"/>
+<rect x="32.7" y="293.4" width="2.6" height="8.8" rx="1" class="s-on"/>
+<text x="56.0" y="302.0" class="s-txt s-sm">順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。BIOS 設復電自動開機：機櫃上電＝全系統自己起來。</text>
+</svg>

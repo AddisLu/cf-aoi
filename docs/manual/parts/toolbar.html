@@ -1,0 +1,37 @@
+<!-- CF-AOI Control 操作手冊：頂部工具列（列印時隱藏）。行為見 manual.js -->
+<header id="bar" role="banner">
+  <button id="btn-menu" type="button" title="開合目錄" aria-label="開合目錄" aria-controls="toc" aria-expanded="false">&#9776;</button>
+  <div class="brand"><b>CF-AOI</b><span class="full">Control 操作手冊</span></div>
+
+  <div class="fld" id="q-fld">
+    <input id="q" type="search" placeholder="搜尋手冊…" autocomplete="off" spellcheck="false"
+           title="全文搜尋（快捷鍵 / 或 Ctrl+K）&#10;Enter / ↓ 下一筆　Shift+Enter / ↑ 上一筆　Esc 清除"
+           aria-label="全文搜尋" aria-controls="q-pop">
+    <span id="q-count" aria-live="polite"></span>
+    <div id="q-pop" class="pop" role="listbox" hidden></div>
+  </div>
+
+  <div class="fld" id="code-fld">
+    <input id="code" type="text" placeholder="代碼 P02" autocomplete="off" spellcheck="false" maxlength="6"
+           title="異常代碼查詢：輸入 S01 / T05 / P02（可只打 p2），按 Enter 跳到說明" aria-label="異常代碼查詢">
+    <div id="code-msg" class="pop" role="alert" hidden></div>
+  </div>
+  <button id="btn-codes" type="button" title="開啟代碼快查面板（全部異常代碼）" aria-controls="code-panel">代碼表</button>
+
+  <span class="spacer"></span>
+
+  <button id="btn-back" type="button" title="返回上一次跳轉前的位置（Alt+←）" disabled>&#8630; 返回<span class="badge" id="back-n"></span></button>
+  <button id="btn-top" type="button" title="回到頂端（Home）">&#10514; 頂端</button>
+  <button id="btn-font" class="opt" type="button" title="字級：標準 / 大 / 特大（循環切換）">A<small>-</small>/A<small>+</small></button>
+  <button id="btn-theme" class="opt" type="button" title="切換淺色 / 深色">&#9681; 深色</button>
+  <button id="btn-print" class="opt" type="button" title="列印（A4）">列印</button>
+</header>
+
+<div id="code-panel" class="pop" role="dialog" aria-label="代碼快查面板" hidden></div>
+<div id="toc-mask"></div>
+<button id="fab-top" type="button" title="回到頂端（Home）" aria-label="回到頂端">&#10514;</button>
+<div id="lightbox" role="dialog" aria-label="圖片放大檢視" hidden>
+  <button class="lb-close" type="button" title="關閉（Esc）" aria-label="關閉">&#10005;</button>
+  <div class="lb-inner"></div>
+  <div class="lb-cap"></div>
+</div>

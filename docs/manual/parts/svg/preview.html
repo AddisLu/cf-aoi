@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>手冊 SVG 預覽</title>
+<style>
+:root{--bg:#f6f7f9;--card:#ffffff;--card2:#eef1f4;--ink:#1c2128;--ink2:#4a525d;--line:#cfd5dc;--acc:#0e7f8c;--acc-soft:#e3f4f6;
+--ok:#1d7f4a;--ok-soft:#e5f5ec;--warn:#9a6200;--warn-soft:#fff3dc;--bad:#b3261e;--bad-soft:#fdecea;--info:#2d6fb0;--info-soft:#e6f0fa;
+--upper:#2f6fc4;--upper-soft:#e4eefb;--lower:#8a4fc0;--lower-soft:#f1e8fa}
+:root[data-theme="dark"]{--bg:#14161a;--card:#1e2126;--card2:#272b31;--ink:#e9eaec;--ink2:#b9bdc3;--line:#3d434b;--acc:#3cc7d6;--acc-soft:#1e3a41;
+--ok:#6fd49a;--ok-soft:#1b3326;--warn:#f2c88a;--warn-soft:#3a2d18;--bad:#f7b2a6;--bad-soft:#3a1f1c;--info:#8cc0f2;--info-soft:#1c2c3d;
+--upper:#8ab4f2;--upper-soft:#1d2b40;--lower:#c9a3ee;--lower-soft:#2d2240}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","微軟正黑體","Noto Sans TC","PingFang TC",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:16px}
+figure{margin:18px 0;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+figcaption{color:var(--ink2);font-size:13px;margin-bottom:6px;font-family:monospace}
+button{font:inherit;padding:6px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+@media print{button{display:none}figure{break-inside:avoid}}
+/* CF-AOI 手冊內嵌 SVG 樣式：只用頁面 token，淺色 / 深色 / 列印共用。class 一律 s- 開頭。 */
+svg.s-fig{display:block;width:100%;height:auto;font-family:inherit;max-width:100%}
+svg.s-fig text{font-family:inherit}
+
+/* 文字 */
+.s-txt{fill:var(--ink)}
+.s-txt2{fill:var(--ink2)}
+.s-on{fill:var(--card)}                       /* 深色實心塊上的字 */
+.s-sm{font-size:13px}
+.s-md{font-size:15px}
+.s-lg{font-size:18px}
+.s-xl{font-size:22px}
+.s-xxl{font-size:30px}
+.s-b{font-weight:700}
+.s-mid{text-anchor:middle}
+.s-end{text-anchor:end}
+.s-mono{font-family:Consolas,"JetBrains Mono",monospace}
+
+/* 中性方塊 */
+.s-box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.s-box2{fill:var(--card2);stroke:var(--line);stroke-width:1.5}
+.s-boxd{fill:var(--card);stroke:var(--ink2);stroke-width:1.5}
+.s-plain{fill:var(--card2);stroke:none}
+.s-lane{fill:var(--card2);stroke:none}
+.s-lane2{fill:var(--card);stroke:none}
+.s-ghost{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:4 3}
+.s-bar{fill:var(--line)}
+
+/* 線 */
+.s-line{fill:none;stroke:var(--ink2);stroke-width:2}
+.s-thin{fill:none;stroke:var(--ink2);stroke-width:1.2}
+.s-hair{fill:none;stroke:var(--line);stroke-width:1.2}
+.s-dash{stroke-dasharray:6 4}
+.s-dot{stroke-dasharray:2 4;stroke-linecap:round}
+.s-thick{stroke-width:4}
+
+/* 箭頭頭（marker 內的 path） */
+.s-ah-ink{fill:var(--ink2)}
+.s-ah-acc{fill:var(--acc)}
+.s-ah-ok{fill:var(--ok)}
+.s-ah-warn{fill:var(--warn)}
+.s-ah-bad{fill:var(--bad)}
+.s-ah-info{fill:var(--info)}
+.s-ah-upper{fill:var(--upper)}
+.s-ah-lower{fill:var(--lower)}
+
+/* 色系：f = 實心、s = 淡底 + 色框、k = 只有色線、t = 色字 */
+.s-f-acc{fill:var(--acc)}     .s-s-acc{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1.5}     .s-k-acc{fill:none;stroke:var(--acc);stroke-width:2}     .s-t-acc{fill:var(--acc)}
+.s-f-ok{fill:var(--ok)}       .s-s-ok{fill:var(--ok-soft);stroke:var(--ok);stroke-width:1.5}        .s-k-ok{fill:none;stroke:var(--ok);stroke-width:2}       .s-t-ok{fill:var(--ok)}
+.s-f-warn{fill:var(--warn)}   .s-s-warn{fill:var(--warn-soft);stroke:var(--warn);stroke-width:1.5}  .s-k-warn{fill:none;stroke:var(--warn);stroke-width:2}   .s-t-warn{fill:var(--warn)}
+.s-f-bad{fill:var(--bad)}     .s-s-bad{fill:var(--bad-soft);stroke:var(--bad);stroke-width:1.5}     .s-k-bad{fill:none;stroke:var(--bad);stroke-width:2}     .s-t-bad{fill:var(--bad)}
+.s-f-info{fill:var(--info)}   .s-s-info{fill:var(--info-soft);stroke:var(--info);stroke-width:1.5}  .s-k-info{fill:none;stroke:var(--info);stroke-width:2}   .s-t-info{fill:var(--info)}
+.s-f-upper{fill:var(--upper)} .s-s-upper{fill:var(--upper-soft);stroke:var(--upper);stroke-width:1.5} .s-k-upper{fill:none;stroke:var(--upper);stroke-width:2} .s-t-upper{fill:var(--upper)}
+.s-f-lower{fill:var(--lower)} .s-s-lower{fill:var(--lower-soft);stroke:var(--lower);stroke-width:1.5} .s-k-lower{fill:none;stroke:var(--lower);stroke-width:2} .s-t-lower{fill:var(--lower)}
+.s-f-ink2{fill:var(--ink2)}   .s-f-line{fill:var(--line)}  .s-f-card{fill:var(--card)}  .s-f-card2{fill:var(--card2)}
+
+/* 等角盒子三面明暗：頂 = 淡、左 = 實、右 = 實 + 透明（暗一階） */
+.s-iso-top{fill:var(--card);stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.s-iso-l{fill:var(--card2);stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.s-iso-r{fill:var(--line);stroke:var(--ink2);stroke-width:1;stroke-linejoin:round}
+.s-iso-top-upper{fill:var(--upper-soft);stroke:var(--upper);stroke-width:1;stroke-linejoin:round}
+.s-iso-l-upper{fill:var(--upper);stroke:var(--upper);stroke-width:1;stroke-linejoin:round}
+.s-iso-r-upper{fill:var(--upper);fill-opacity:.72;stroke:var(--upper);stroke-width:1;stroke-linejoin:round}
+.s-iso-top-lower{fill:var(--lower-soft);stroke:var(--lower);stroke-width:1;stroke-linejoin:round}
+.s-iso-l-lower{fill:var(--lower);stroke:var(--lower);stroke-width:1;stroke-linejoin:round}
+.s-iso-r-lower{fill:var(--lower);fill-opacity:.72;stroke:var(--lower);stroke-width:1;stroke-linejoin:round}
+.s-iso-top-acc{fill:var(--acc-soft);stroke:var(--acc);stroke-width:1;stroke-linejoin:round}
+.s-iso-l-acc{fill:var(--acc);stroke:var(--acc);stroke-width:1;stroke-linejoin:round}
+.s-iso-r-acc{fill:var(--acc);fill-opacity:.72;stroke:var(--acc);stroke-width:1;stroke-linejoin:round}
+.s-floor{fill:var(--card2);stroke:var(--line);stroke-width:1}
+.s-shine{fill:var(--card);fill-opacity:.35}
+
+@media print{
+  svg.s-fig{break-inside:avoid}
+  .s-iso-r-upper,.s-iso-r-lower,.s-iso-r-acc{fill-opacity:.8}
+}
+
+/* 實心圓上的白勾 / 白叉 */
+.s-on-stroke{fill:none;stroke:var(--card);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+.s-x{fill:none;stroke:var(--card);stroke-width:2.5;stroke-linecap:round}
+
+</style></head><body><main>
+<h1 style="font-size:22px">CF-AOI 手冊 SVG 預覽</h1>
+<p><button onclick="var r=document.documentElement;r.dataset.theme=r.dataset.theme==='dark'?'light':'dark'">切換淺色 / 深色</button>
+　token 只是示範值，正式值由主頁定義。</p>
+<figure id="fig-overview_iso"><figcaption>overview_iso.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 70 900 630" class="s-fig" role="img" aria-label="系統總覽：上位機以 TCP 8787 送命令給 Control；Control 以 8100 控制上排與下排 Grab、以 8200 控制 spark-02 與 spark-03；上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 以 RDMA 直連 Spark 送圖。" font-family="inherit">
+<title id="ov-title">系統總覽：上位機以 TCP 8787 送命令給 Control；Control 以 8100 控制上排與下排 Grab、以 8200 控制 spark-02 與 spark-03；上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 以 RDMA 直連 Spark 送圖。</title>
+<defs><marker id="ov-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ov-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ov-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ov-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ov-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ov-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ov-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ov-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<polygon points="450.0,92.0 880.0,340.0 450.0,590.0 20.0,340.0" class="s-floor"/>
+<path d="M200.0,196.0 L318.0,196.0" class="s-line s-thick" marker-end="url(#ov-ah-ink)"/>
+<path d="M392,214 L392,262 L470,262" class="s-line" marker-end="url(#ov-ah-ink)"/>
+<path d="M392,214 L392,392 L470,392" class="s-line" marker-end="url(#ov-ah-ink)"/>
+<path d="M412,172 L440,172 L440,138 L880,138 L880,384 L812,384" class="s-line s-dash" marker-end="url(#ov-ah-ink)"/>
+<path d="M760,138 L760,206" class="s-line s-dash" marker-end="url(#ov-ah-ink)"/>
+<path d="M566.0,262.0 L700.0,262.0" class="s-k-upper s-thick" marker-end="url(#ov-ah-upper)"/>
+<path d="M566.0,392.0 L700.0,392.0" class="s-k-lower s-thick" marker-end="url(#ov-ah-lower)"/>
+<path d="M760.0,300.0 L760.0,340.0" class="s-k-acc s-dot" marker-end="url(#ov-ah-acc)" marker-start="url(#ov-ah-acc)"/>
+<path d="M410,540 L410,482 L508,482 L508,422" class="s-k-lower s-thick" marker-end="url(#ov-ah-lower)"/>
+<path d="M362,530 L362,440 L452,440 L452,300 L494,300" class="s-k-upper s-thick" marker-end="url(#ov-ah-upper)"/>
+<polygon points="101.5,200.0 150.0,228.0 150.0,170.0 101.5,142.0" class="s-iso-l"/>
+<polygon points="189.8,205.0 150.0,228.0 150.0,170.0 189.8,147.0" class="s-iso-r"/>
+<polygon points="141.3,119.0 189.8,147.0 150.0,170.0 101.5,142.0" class="s-iso-top"/>
+<polygon points="106.7,153.0 144.8,175.0 144.8,209.0 106.7,187.0" class="s-f-ink2"/>
+<text x="100.0" y="262.0" class="s-txt s-md s-b s-mid">上位機</text>
+<text x="100.0" y="280.0" class="s-txt2 s-sm s-mid">另一台 PC</text>
+<polygon points="309.4,195.0 370.0,230.0 370.0,176.0 309.4,141.0" class="s-iso-l-acc"/>
+<polygon points="416.8,203.0 370.0,230.0 370.0,176.0 416.8,149.0" class="s-iso-r-acc"/>
+<polygon points="356.1,114.0 416.8,149.0 370.0,176.0 309.4,141.0" class="s-iso-top-acc"/>
+<text x="300.0" y="248.0" class="s-txt s-md s-b s-end">Control</text>
+<text x="300.0" y="266.0" class="s-txt2 s-sm s-end s-mono">192.168.10.1</text>
+<text x="300.0" y="283.0" class="s-txt2 s-sm s-end">Windows</text>
+<rect x="222.0" y="172.0" width="74.0" height="22.0" rx="11" class="s-box"/>
+<text x="259.0" y="188.0" class="s-txt s-sm s-b s-mid s-mono">8787</text>
+<rect x="330.0" y="300.0" width="58.0" height="22.0" rx="11" class="s-box"/>
+<text x="359.0" y="316.0" class="s-txt s-sm s-b s-mid s-mono">8100</text>
+<rect x="560.0" y="127.0" width="58.0" height="22.0" rx="11" class="s-box"/>
+<text x="589.0" y="143.0" class="s-txt s-sm s-b s-mid s-mono">8200</text>
+<polygon points="472.8,267.0 530.0,300.0 530.0,250.0 472.8,217.0" class="s-iso-l-upper"/>
+<polygon points="568.1,278.0 530.0,300.0 530.0,250.0 568.1,228.0" class="s-iso-r-upper"/>
+<polygon points="510.9,195.0 568.1,228.0 530.0,250.0 472.8,217.0" class="s-iso-top-upper"/>
+<text x="470.0" y="230.0" class="s-t-upper s-md s-b s-end">上排 Grab</text>
+<text x="470.0" y="247.0" class="s-txt2 s-sm s-end s-mono">192.168.10.21</text>
+<polygon points="472.8,397.0 530.0,430.0 530.0,380.0 472.8,347.0" class="s-iso-l-lower"/>
+<polygon points="568.1,408.0 530.0,430.0 530.0,380.0 568.1,358.0" class="s-iso-r-lower"/>
+<polygon points="510.9,325.0 568.1,358.0 530.0,380.0 472.8,347.0" class="s-iso-top-lower"/>
+<text x="560.0" y="458.0" class="s-t-lower s-md s-b">下排 Grab</text>
+<text x="560.0" y="475.0" class="s-txt2 s-sm s-mono">192.168.10.22</text>
+<rect x="604.0" y="236.0" width="60.0" height="22.0" rx="11" class="s-s-upper"/>
+<text x="634.0" y="252.0" class="s-txt s-sm s-b s-mid">RDMA</text>
+<text x="634.0" y="282.0" class="s-txt2 s-sm s-mid s-mono">192.168.3.x</text>
+<rect x="604.0" y="366.0" width="60.0" height="22.0" rx="11" class="s-s-lower"/>
+<text x="634.0" y="382.0" class="s-txt s-sm s-b s-mid">RDMA</text>
+<text x="634.0" y="412.0" class="s-txt2 s-sm s-mid s-mono">192.168.17.x</text>
+<polygon points="716.7,271.0 760.0,296.0 760.0,262.0 716.7,237.0" class="s-iso-l-upper"/>
+<polygon points="803.3,271.0 760.0,296.0 760.0,262.0 803.3,237.0" class="s-iso-r-upper"/>
+<polygon points="760.0,212.0 803.3,237.0 760.0,262.0 716.7,237.0" class="s-iso-top-upper"/>
+<text x="748.0" y="190.0" class="s-t-upper s-md s-b s-end">spark-02</text>
+<text x="748.0" y="207.0" class="s-txt2 s-sm s-end">上排檢測</text>
+<polygon points="716.7,401.0 760.0,426.0 760.0,392.0 716.7,367.0" class="s-iso-l-lower"/>
+<polygon points="803.3,401.0 760.0,426.0 760.0,392.0 803.3,367.0" class="s-iso-r-lower"/>
+<polygon points="760.0,342.0 803.3,367.0 760.0,392.0 716.7,367.0" class="s-iso-top-lower"/>
+<text x="760.0" y="452.0" class="s-t-lower s-md s-b s-mid">spark-03</text>
+<text x="760.0" y="469.0" class="s-txt2 s-sm s-mid">下排檢測</text>
+<polygon points="290.1,535.0 420.0,610.0 420.0,592.0 290.1,517.0" class="s-iso-l"/>
+<polygon points="454.6,590.0 420.0,610.0 420.0,592.0 454.6,572.0" class="s-iso-r"/>
+<polygon points="324.7,497.0 454.6,572.0 420.0,592.0 290.1,517.0" class="s-iso-top"/>
+<polygon points="298.8,528.0 304.8,531.5 304.8,538.5 298.8,535.0" class="s-f-ink2"/>
+<polygon points="308.3,533.5 314.3,537.0 314.3,544.0 308.3,540.5" class="s-f-ink2"/>
+<polygon points="317.8,539.0 323.9,542.5 323.9,549.5 317.8,546.0" class="s-f-ink2"/>
+<polygon points="327.3,544.5 333.4,548.0 333.4,555.0 327.3,551.5" class="s-f-ink2"/>
+<polygon points="336.9,550.0 342.9,553.5 342.9,560.5 336.9,557.0" class="s-f-ink2"/>
+<polygon points="346.4,555.5 352.5,559.0 352.5,566.0 346.4,562.5" class="s-f-ink2"/>
+<polygon points="355.9,561.0 362.0,564.5 362.0,571.5 355.9,568.0" class="s-f-ink2"/>
+<polygon points="365.4,566.5 371.5,570.0 371.5,577.0 365.4,573.5" class="s-f-ink2"/>
+<polygon points="375.0,572.0 381.0,575.5 381.0,582.5 375.0,579.0" class="s-f-ink2"/>
+<polygon points="384.5,577.5 390.6,581.0 390.6,588.0 384.5,584.5" class="s-f-ink2"/>
+<polygon points="394.0,583.0 400.1,586.5 400.1,593.5 394.0,590.0" class="s-f-ink2"/>
+<polygon points="403.5,588.5 409.6,592.0 409.6,599.0 403.5,595.5" class="s-f-ink2"/>
+<text x="420.0" y="640.0" class="s-txt s-md s-b s-mid">HPE 5945 交換機</text>
+<text x="420.0" y="658.0" class="s-txt2 s-sm s-mid">相機網路</text>
+<polygon points="22.8,313.0 28.0,316.0 28.0,307.0 22.8,304.0" class="s-iso-l-upper"/>
+<polygon points="33.2,313.0 28.0,316.0 28.0,307.0 33.2,304.0" class="s-iso-r-upper"/>
+<polygon points="28.0,301.0 33.2,304.0 28.0,307.0 22.8,304.0" class="s-iso-top-upper"/>
+<polygon points="29.7,317.0 34.9,320.0 34.9,311.0 29.7,308.0" class="s-iso-l-upper"/>
+<polygon points="40.1,317.0 34.9,320.0 34.9,311.0 40.1,308.0" class="s-iso-r-upper"/>
+<polygon points="34.9,305.0 40.1,308.0 34.9,311.0 29.7,308.0" class="s-iso-top-upper"/>
+<polygon points="36.6,321.0 41.8,324.0 41.8,315.0 36.6,312.0" class="s-iso-l-upper"/>
+<polygon points="47.0,321.0 41.8,324.0 41.8,315.0 47.0,312.0" class="s-iso-r-upper"/>
+<polygon points="41.8,309.0 47.0,312.0 41.8,315.0 36.6,312.0" class="s-iso-top-upper"/>
+<polygon points="43.5,325.0 48.7,328.0 48.7,319.0 43.5,316.0" class="s-iso-l-upper"/>
+<polygon points="53.9,325.0 48.7,328.0 48.7,319.0 53.9,316.0" class="s-iso-r-upper"/>
+<polygon points="48.7,313.0 53.9,316.0 48.7,319.0 43.5,316.0" class="s-iso-top-upper"/>
+<polygon points="50.4,329.0 55.6,332.0 55.6,323.0 50.4,320.0" class="s-iso-l-upper"/>
+<polygon points="60.8,329.0 55.6,332.0 55.6,323.0 60.8,320.0" class="s-iso-r-upper"/>
+<polygon points="55.6,317.0 60.8,320.0 55.6,323.0 50.4,320.0" class="s-iso-top-upper"/>
+<polygon points="57.3,333.0 62.5,336.0 62.5,327.0 57.3,324.0" class="s-iso-l-upper"/>
+<polygon points="67.7,333.0 62.5,336.0 62.5,327.0 67.7,324.0" class="s-iso-r-upper"/>
+<polygon points="62.5,321.0 67.7,324.0 62.5,327.0 57.3,324.0" class="s-iso-top-upper"/>
+<polygon points="64.2,337.0 69.4,340.0 69.4,331.0 64.2,328.0" class="s-iso-l-upper"/>
+<polygon points="74.6,337.0 69.4,340.0 69.4,331.0 74.6,328.0" class="s-iso-r-upper"/>
+<polygon points="69.4,325.0 74.6,328.0 69.4,331.0 64.2,328.0" class="s-iso-top-upper"/>
+<polygon points="71.1,341.0 76.3,344.0 76.3,335.0 71.1,332.0" class="s-iso-l-upper"/>
+<polygon points="81.5,341.0 76.3,344.0 76.3,335.0 81.5,332.0" class="s-iso-r-upper"/>
+<polygon points="76.3,329.0 81.5,332.0 76.3,335.0 71.1,332.0" class="s-iso-top-upper"/>
+<polygon points="78.0,345.0 83.2,348.0 83.2,339.0 78.0,336.0" class="s-iso-l-upper"/>
+<polygon points="88.4,345.0 83.2,348.0 83.2,339.0 88.4,336.0" class="s-iso-r-upper"/>
+<polygon points="83.2,333.0 88.4,336.0 83.2,339.0 78.0,336.0" class="s-iso-top-upper"/>
+<polygon points="84.9,349.0 90.1,352.0 90.1,343.0 84.9,340.0" class="s-iso-l-upper"/>
+<polygon points="95.3,349.0 90.1,352.0 90.1,343.0 95.3,340.0" class="s-iso-r-upper"/>
+<polygon points="90.1,337.0 95.3,340.0 90.1,343.0 84.9,340.0" class="s-iso-top-upper"/>
+<polygon points="91.8,353.0 97.0,356.0 97.0,347.0 91.8,344.0" class="s-iso-l-upper"/>
+<polygon points="102.2,353.0 97.0,356.0 97.0,347.0 102.2,344.0" class="s-iso-r-upper"/>
+<polygon points="97.0,341.0 102.2,344.0 97.0,347.0 91.8,344.0" class="s-iso-top-upper"/>
+<polygon points="98.7,357.0 103.9,360.0 103.9,351.0 98.7,348.0" class="s-iso-l-upper"/>
+<polygon points="109.1,357.0 103.9,360.0 103.9,351.0 109.1,348.0" class="s-iso-r-upper"/>
+<polygon points="103.9,345.0 109.1,348.0 103.9,351.0 98.7,348.0" class="s-iso-top-upper"/>
+<polygon points="105.6,361.0 110.8,364.0 110.8,355.0 105.6,352.0" class="s-iso-l-upper"/>
+<polygon points="116.0,361.0 110.8,364.0 110.8,355.0 116.0,352.0" class="s-iso-r-upper"/>
+<polygon points="110.8,349.0 116.0,352.0 110.8,355.0 105.6,352.0" class="s-iso-top-upper"/>
+<polygon points="112.5,365.0 117.7,368.0 117.7,359.0 112.5,356.0" class="s-iso-l-upper"/>
+<polygon points="122.9,365.0 117.7,368.0 117.7,359.0 122.9,356.0" class="s-iso-r-upper"/>
+<polygon points="117.7,353.0 122.9,356.0 117.7,359.0 112.5,356.0" class="s-iso-top-upper"/>
+<polygon points="119.4,369.0 124.6,372.0 124.6,363.0 119.4,360.0" class="s-iso-l-upper"/>
+<polygon points="129.8,369.0 124.6,372.0 124.6,363.0 129.8,360.0" class="s-iso-r-upper"/>
+<polygon points="124.6,357.0 129.8,360.0 124.6,363.0 119.4,360.0" class="s-iso-top-upper"/>
+<polygon points="126.3,373.0 131.5,376.0 131.5,367.0 126.3,364.0" class="s-iso-l-upper"/>
+<polygon points="136.7,373.0 131.5,376.0 131.5,367.0 136.7,364.0" class="s-iso-r-upper"/>
+<polygon points="131.5,361.0 136.7,364.0 131.5,367.0 126.3,364.0" class="s-iso-top-upper"/>
+<polygon points="133.2,377.0 138.4,380.0 138.4,371.0 133.2,368.0" class="s-iso-l-upper"/>
+<polygon points="143.6,377.0 138.4,380.0 138.4,371.0 143.6,368.0" class="s-iso-r-upper"/>
+<polygon points="138.4,365.0 143.6,368.0 138.4,371.0 133.2,368.0" class="s-iso-top-upper"/>
+<polygon points="140.1,381.0 145.3,384.0 145.3,375.0 140.1,372.0" class="s-iso-l-upper"/>
+<polygon points="150.5,381.0 145.3,384.0 145.3,375.0 150.5,372.0" class="s-iso-r-upper"/>
+<polygon points="145.3,369.0 150.5,372.0 145.3,375.0 140.1,372.0" class="s-iso-top-upper"/>
+<polygon points="147.0,385.0 152.2,388.0 152.2,379.0 147.0,376.0" class="s-iso-l-upper"/>
+<polygon points="157.4,385.0 152.2,388.0 152.2,379.0 157.4,376.0" class="s-iso-r-upper"/>
+<polygon points="152.2,373.0 157.4,376.0 152.2,379.0 147.0,376.0" class="s-iso-top-upper"/>
+<polygon points="153.9,389.0 159.1,392.0 159.1,383.0 153.9,380.0" class="s-iso-l-upper"/>
+<polygon points="164.3,389.0 159.1,392.0 159.1,383.0 164.3,380.0" class="s-iso-r-upper"/>
+<polygon points="159.1,377.0 164.3,380.0 159.1,383.0 153.9,380.0" class="s-iso-top-upper"/>
+<polygon points="160.8,393.0 166.0,396.0 166.0,387.0 160.8,384.0" class="s-iso-l-upper"/>
+<polygon points="171.2,393.0 166.0,396.0 166.0,387.0 171.2,384.0" class="s-iso-r-upper"/>
+<polygon points="166.0,381.0 171.2,384.0 166.0,387.0 160.8,384.0" class="s-iso-top-upper"/>
+<polygon points="167.7,397.0 172.9,400.0 172.9,391.0 167.7,388.0" class="s-iso-l-upper"/>
+<polygon points="178.1,397.0 172.9,400.0 172.9,391.0 178.1,388.0" class="s-iso-r-upper"/>
+<polygon points="172.9,385.0 178.1,388.0 172.9,391.0 167.7,388.0" class="s-iso-top-upper"/>
+<polygon points="174.6,401.0 179.8,404.0 179.8,395.0 174.6,392.0" class="s-iso-l-upper"/>
+<polygon points="185.0,401.0 179.8,404.0 179.8,395.0 185.0,392.0" class="s-iso-r-upper"/>
+<polygon points="179.8,389.0 185.0,392.0 179.8,395.0 174.6,392.0" class="s-iso-top-upper"/>
+<polygon points="181.5,405.0 186.7,408.0 186.7,399.0 181.5,396.0" class="s-iso-l-upper"/>
+<polygon points="191.9,405.0 186.7,408.0 186.7,399.0 191.9,396.0" class="s-iso-r-upper"/>
+<polygon points="186.7,393.0 191.9,396.0 186.7,399.0 181.5,396.0" class="s-iso-top-upper"/>
+<polygon points="188.4,409.0 193.6,412.0 193.6,403.0 188.4,400.0" class="s-iso-l-upper"/>
+<polygon points="198.8,409.0 193.6,412.0 193.6,403.0 198.8,400.0" class="s-iso-r-upper"/>
+<polygon points="193.6,397.0 198.8,400.0 193.6,403.0 188.4,400.0" class="s-iso-top-upper"/>
+<polygon points="195.3,413.0 200.5,416.0 200.5,407.0 195.3,404.0" class="s-iso-l-upper"/>
+<polygon points="205.7,413.0 200.5,416.0 200.5,407.0 205.7,404.0" class="s-iso-r-upper"/>
+<polygon points="200.5,401.0 205.7,404.0 200.5,407.0 195.3,404.0" class="s-iso-top-upper"/>
+<polygon points="202.2,417.0 207.4,420.0 207.4,411.0 202.2,408.0" class="s-iso-l-upper"/>
+<polygon points="212.6,417.0 207.4,420.0 207.4,411.0 212.6,408.0" class="s-iso-r-upper"/>
+<polygon points="207.4,405.0 212.6,408.0 207.4,411.0 202.2,408.0" class="s-iso-top-upper"/>
+<polygon points="209.1,421.0 214.3,424.0 214.3,415.0 209.1,412.0" class="s-iso-l-upper"/>
+<polygon points="219.5,421.0 214.3,424.0 214.3,415.0 219.5,412.0" class="s-iso-r-upper"/>
+<polygon points="214.3,409.0 219.5,412.0 214.3,415.0 209.1,412.0" class="s-iso-top-upper"/>
+<polygon points="216.0,425.0 221.2,428.0 221.2,419.0 216.0,416.0" class="s-iso-l-upper"/>
+<polygon points="226.4,425.0 221.2,428.0 221.2,419.0 226.4,416.0" class="s-iso-r-upper"/>
+<polygon points="221.2,413.0 226.4,416.0 221.2,419.0 216.0,416.0" class="s-iso-top-upper"/>
+<polygon points="222.9,429.0 228.1,432.0 228.1,423.0 222.9,420.0" class="s-iso-l-upper"/>
+<polygon points="233.3,429.0 228.1,432.0 228.1,423.0 233.3,420.0" class="s-iso-r-upper"/>
+<polygon points="228.1,417.0 233.3,420.0 228.1,423.0 222.9,420.0" class="s-iso-top-upper"/>
+<polygon points="229.8,433.0 235.0,436.0 235.0,427.0 229.8,424.0" class="s-iso-l-upper"/>
+<polygon points="240.2,433.0 235.0,436.0 235.0,427.0 240.2,424.0" class="s-iso-r-upper"/>
+<polygon points="235.0,421.0 240.2,424.0 235.0,427.0 229.8,424.0" class="s-iso-top-upper"/>
+<polygon points="236.7,437.0 241.9,440.0 241.9,431.0 236.7,428.0" class="s-iso-l-upper"/>
+<polygon points="247.1,437.0 241.9,440.0 241.9,431.0 247.1,428.0" class="s-iso-r-upper"/>
+<polygon points="241.9,425.0 247.1,428.0 241.9,431.0 236.7,428.0" class="s-iso-top-upper"/>
+<polygon points="243.6,441.0 248.8,444.0 248.8,435.0 243.6,432.0" class="s-iso-l-upper"/>
+<polygon points="254.0,441.0 248.8,444.0 248.8,435.0 254.0,432.0" class="s-iso-r-upper"/>
+<polygon points="248.8,429.0 254.0,432.0 248.8,435.0 243.6,432.0" class="s-iso-top-upper"/>
+<polygon points="250.5,445.0 255.7,448.0 255.7,439.0 250.5,436.0" class="s-iso-l-upper"/>
+<polygon points="260.9,445.0 255.7,448.0 255.7,439.0 260.9,436.0" class="s-iso-r-upper"/>
+<polygon points="255.7,433.0 260.9,436.0 255.7,439.0 250.5,436.0" class="s-iso-top-upper"/>
+<polygon points="257.4,449.0 262.6,452.0 262.6,443.0 257.4,440.0" class="s-iso-l-upper"/>
+<polygon points="267.8,449.0 262.6,452.0 262.6,443.0 267.8,440.0" class="s-iso-r-upper"/>
+<polygon points="262.6,437.0 267.8,440.0 262.6,443.0 257.4,440.0" class="s-iso-top-upper"/>
+<polygon points="264.3,453.0 269.5,456.0 269.5,447.0 264.3,444.0" class="s-iso-l-upper"/>
+<polygon points="274.7,453.0 269.5,456.0 269.5,447.0 274.7,444.0" class="s-iso-r-upper"/>
+<polygon points="269.5,441.0 274.7,444.0 269.5,447.0 264.3,444.0" class="s-iso-top-upper"/>
+<polygon points="271.2,457.0 276.4,460.0 276.4,451.0 271.2,448.0" class="s-iso-l-upper"/>
+<polygon points="281.6,457.0 276.4,460.0 276.4,451.0 281.6,448.0" class="s-iso-r-upper"/>
+<polygon points="276.4,445.0 281.6,448.0 276.4,451.0 271.2,448.0" class="s-iso-top-upper"/>
+<polygon points="14.8,397.0 20.0,400.0 20.0,391.0 14.8,388.0" class="s-iso-l-lower"/>
+<polygon points="25.2,397.0 20.0,400.0 20.0,391.0 25.2,388.0" class="s-iso-r-lower"/>
+<polygon points="20.0,385.0 25.2,388.0 20.0,391.0 14.8,388.0" class="s-iso-top-lower"/>
+<polygon points="21.7,401.0 26.9,404.0 26.9,395.0 21.7,392.0" class="s-iso-l-lower"/>
+<polygon points="32.1,401.0 26.9,404.0 26.9,395.0 32.1,392.0" class="s-iso-r-lower"/>
+<polygon points="26.9,389.0 32.1,392.0 26.9,395.0 21.7,392.0" class="s-iso-top-lower"/>
+<polygon points="28.6,405.0 33.8,408.0 33.8,399.0 28.6,396.0" class="s-iso-l-lower"/>
+<polygon points="39.0,405.0 33.8,408.0 33.8,399.0 39.0,396.0" class="s-iso-r-lower"/>
+<polygon points="33.8,393.0 39.0,396.0 33.8,399.0 28.6,396.0" class="s-iso-top-lower"/>
+<polygon points="35.5,409.0 40.7,412.0 40.7,403.0 35.5,400.0" class="s-iso-l-lower"/>
+<polygon points="45.9,409.0 40.7,412.0 40.7,403.0 45.9,400.0" class="s-iso-r-lower"/>
+<polygon points="40.7,397.0 45.9,400.0 40.7,403.0 35.5,400.0" class="s-iso-top-lower"/>
+<polygon points="42.4,413.0 47.6,416.0 47.6,407.0 42.4,404.0" class="s-iso-l-lower"/>
+<polygon points="52.8,413.0 47.6,416.0 47.6,407.0 52.8,404.0" class="s-iso-r-lower"/>
+<polygon points="47.6,401.0 52.8,404.0 47.6,407.0 42.4,404.0" class="s-iso-top-lower"/>
+<polygon points="49.3,417.0 54.5,420.0 54.5,411.0 49.3,408.0" class="s-iso-l-lower"/>
+<polygon points="59.7,417.0 54.5,420.0 54.5,411.0 59.7,408.0" class="s-iso-r-lower"/>
+<polygon points="54.5,405.0 59.7,408.0 54.5,411.0 49.3,408.0" class="s-iso-top-lower"/>
+<polygon points="56.2,421.0 61.4,424.0 61.4,415.0 56.2,412.0" class="s-iso-l-lower"/>
+<polygon points="66.6,421.0 61.4,424.0 61.4,415.0 66.6,412.0" class="s-iso-r-lower"/>
+<polygon points="61.4,409.0 66.6,412.0 61.4,415.0 56.2,412.0" class="s-iso-top-lower"/>
+<polygon points="63.1,425.0 68.3,428.0 68.3,419.0 63.1,416.0" class="s-iso-l-lower"/>
+<polygon points="73.5,425.0 68.3,428.0 68.3,419.0 73.5,416.0" class="s-iso-r-lower"/>
+<polygon points="68.3,413.0 73.5,416.0 68.3,419.0 63.1,416.0" class="s-iso-top-lower"/>
+<polygon points="70.0,429.0 75.2,432.0 75.2,423.0 70.0,420.0" class="s-iso-l-lower"/>
+<polygon points="80.4,429.0 75.2,432.0 75.2,423.0 80.4,420.0" class="s-iso-r-lower"/>
+<polygon points="75.2,417.0 80.4,420.0 75.2,423.0 70.0,420.0" class="s-iso-top-lower"/>
+<polygon points="76.9,433.0 82.1,436.0 82.1,427.0 76.9,424.0" class="s-iso-l-lower"/>
+<polygon points="87.3,433.0 82.1,436.0 82.1,427.0 87.3,424.0" class="s-iso-r-lower"/>
+<polygon points="82.1,421.0 87.3,424.0 82.1,427.0 76.9,424.0" class="s-iso-top-lower"/>
+<polygon points="83.8,437.0 89.0,440.0 89.0,431.0 83.8,428.0" class="s-iso-l-lower"/>
+<polygon points="94.2,437.0 89.0,440.0 89.0,431.0 94.2,428.0" class="s-iso-r-lower"/>
+<polygon points="89.0,425.0 94.2,428.0 89.0,431.0 83.8,428.0" class="s-iso-top-lower"/>
+<polygon points="90.7,441.0 95.9,444.0 95.9,435.0 90.7,432.0" class="s-iso-l-lower"/>
+<polygon points="101.1,441.0 95.9,444.0 95.9,435.0 101.1,432.0" class="s-iso-r-lower"/>
+<polygon points="95.9,429.0 101.1,432.0 95.9,435.0 90.7,432.0" class="s-iso-top-lower"/>
+<polygon points="97.6,445.0 102.8,448.0 102.8,439.0 97.6,436.0" class="s-iso-l-lower"/>
+<polygon points="108.0,445.0 102.8,448.0 102.8,439.0 108.0,436.0" class="s-iso-r-lower"/>
+<polygon points="102.8,433.0 108.0,436.0 102.8,439.0 97.6,436.0" class="s-iso-top-lower"/>
+<polygon points="104.5,449.0 109.7,452.0 109.7,443.0 104.5,440.0" class="s-iso-l-lower"/>
+<polygon points="114.9,449.0 109.7,452.0 109.7,443.0 114.9,440.0" class="s-iso-r-lower"/>
+<polygon points="109.7,437.0 114.9,440.0 109.7,443.0 104.5,440.0" class="s-iso-top-lower"/>
+<polygon points="111.4,453.0 116.6,456.0 116.6,447.0 111.4,444.0" class="s-iso-l-lower"/>
+<polygon points="121.8,453.0 116.6,456.0 116.6,447.0 121.8,444.0" class="s-iso-r-lower"/>
+<polygon points="116.6,441.0 121.8,444.0 116.6,447.0 111.4,444.0" class="s-iso-top-lower"/>
+<polygon points="118.3,457.0 123.5,460.0 123.5,451.0 118.3,448.0" class="s-iso-l-lower"/>
+<polygon points="128.7,457.0 123.5,460.0 123.5,451.0 128.7,448.0" class="s-iso-r-lower"/>
+<polygon points="123.5,445.0 128.7,448.0 123.5,451.0 118.3,448.0" class="s-iso-top-lower"/>
+<polygon points="125.2,461.0 130.4,464.0 130.4,455.0 125.2,452.0" class="s-iso-l-lower"/>
+<polygon points="135.6,461.0 130.4,464.0 130.4,455.0 135.6,452.0" class="s-iso-r-lower"/>
+<polygon points="130.4,449.0 135.6,452.0 130.4,455.0 125.2,452.0" class="s-iso-top-lower"/>
+<polygon points="132.1,465.0 137.3,468.0 137.3,459.0 132.1,456.0" class="s-iso-l-lower"/>
+<polygon points="142.5,465.0 137.3,468.0 137.3,459.0 142.5,456.0" class="s-iso-r-lower"/>
+<polygon points="137.3,453.0 142.5,456.0 137.3,459.0 132.1,456.0" class="s-iso-top-lower"/>
+<path d="M278,462 L330,522" class="s-k-upper s-dash"/>
+<path d="M152,390 L318,528" class="s-k-upper s-dash"/>
+<path d="M139,470 L304,536" class="s-k-lower s-dash"/>
+<path d="M75,434 L296,540" class="s-k-lower s-dash"/>
+<text x="150.0" y="344.0" class="s-t-upper s-md s-b">上排 CCD01–37</text>
+<text x="150.0" y="361.0" class="s-txt2 s-sm">raL8192 ・ 192.168.5.nn</text>
+<text x="24.0" y="498.0" class="s-t-lower s-md s-b">下排 CCD38–55</text>
+<text x="24.0" y="516.0" class="s-txt2 s-sm">L803K + iPORT ・ 192.168.4.nn</text>
+<rect x="560.0" y="560.0" width="320.0" height="124.0" rx="10" class="s-box"/>
+<path d="M576.0,584.0 L620.0,584.0" class="s-line s-thick"/>
+<text x="630.0" y="589.0" class="s-txt s-sm">控制網（命令）</text>
+<path d="M576.0,610.0 L620.0,610.0" class="s-line s-dash"/>
+<text x="630.0" y="615.0" class="s-txt s-sm">控制網 → Spark</text>
+<path d="M576.0,636.0 L598.0,636.0" class="s-k-upper s-thick"/>
+<path d="M600.0,636.0 L620.0,636.0" class="s-k-lower s-thick"/>
+<text x="630.0" y="641.0" class="s-txt s-sm">RDMA 送圖 / 相機網路</text>
+<rect x="576.0" y="654.0" width="16.0" height="16.0" rx="3" class="s-f-upper"/>
+<text x="598.0" y="667.0" class="s-txt s-sm">上排</text>
+<rect x="650.0" y="654.0" width="16.0" height="16.0" rx="3" class="s-f-lower"/>
+<text x="672.0" y="667.0" class="s-txt s-sm">下排</text>
+<text x="724.0" y="667.0" class="s-txt2 s-sm">每台主機：代理 8300</text>
+<text x="770.0" y="326.0" class="s-t-acc s-sm">互連</text>
+</svg>
+</figure><figure id="fig-power_on"><figcaption>power_on.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" class="s-fig" role="img" aria-label="開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機送 CF_READY 回就緒。順序錯也會自動重連，只是要等。" font-family="inherit">
+<title id="pon-title">開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機送 CF_READY 回就緒。順序錯也會自動重連，只是要等。</title>
+<defs><marker id="pon-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="pon-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="pon-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="pon-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="pon-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="pon-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="pon-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="pon-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="20.0" y="30.0" class="s-txt s-lg s-b">開機（建議順序）</text>
+<rect x="20.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="44.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="44.0" y="77.0" class="s-on s-md s-b s-mid">1</text>
+<text x="66.0" y="78.0" class="s-txt s-md s-b">交換機 + 相機</text>
+<text x="66.0" y="98.0" class="s-txt2 s-sm">上電</text>
+<rect x="83.8" y="159.0" width="68.0" height="20.0" rx="4" class="s-box2"/>
+<rect x="89.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="99.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="109.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="119.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="129.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="139.8" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="81.8" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-upper"/>
+<circle cx="95.8" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="95.8" cy="135.0" r="3.5" class="s-f-upper"/>
+<rect x="125.8" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-lower"/>
+<circle cx="139.8" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="139.8" cy="135.0" r="3.5" class="s-f-lower"/>
+<rect x="30.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="41.0,214.0 55.0,214.0 48.0,225.0 55.0,236.0 41.0,236.0 48.0,225.0" class="s-f-warn"/>
+<text x="64.0" y="221.0" class="s-txt s-sm">相機開機約 30 秒</text>
+<text x="64.0" y="238.0" class="s-txt s-sm">埠燈亮</text>
+<path d="M217.5,151.0 L239.5,151.0" class="s-line" marker-end="url(#pon-ah-ink)"/>
+<rect x="241.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="265.5" cy="72.0" r="15" class="s-f-acc"/>
+<text x="265.5" y="77.0" class="s-on s-md s-b s-mid">2</text>
+<text x="287.5" y="78.0" class="s-txt s-md s-b">Spark ×2 + Grab ×2</text>
+<text x="287.5" y="98.0" class="s-txt2 s-sm">開機，服務自動起</text>
+<rect x="287.2" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="323.2" cy="135.0" r="2.4" class="s-f-upper"/>
+<rect x="287.2" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="323.2" cy="150.0" r="2.4" class="s-f-upper"/>
+<rect x="287.2" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="323.2" cy="165.0" r="2.4" class="s-f-upper"/>
+<rect x="347.2" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="383.2" cy="135.0" r="2.4" class="s-f-lower"/>
+<rect x="347.2" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="383.2" cy="150.0" r="2.4" class="s-f-lower"/>
+<rect x="347.2" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="383.2" cy="165.0" r="2.4" class="s-f-lower"/>
+<rect x="251.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="262.5,214.0 276.5,214.0 269.5,225.0 276.5,236.0 262.5,236.0 269.5,225.0" class="s-f-warn"/>
+<text x="285.5" y="221.0" class="s-txt s-sm">電源燈亮</text>
+<text x="285.5" y="238.0" class="s-txt s-sm">開機完成</text>
+<path d="M439.0,151.0 L461.0,151.0" class="s-line" marker-end="url(#pon-ah-ink)"/>
+<rect x="463.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="487.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="487.0" y="77.0" class="s-on s-md s-b s-mid">3</text>
+<text x="509.0" y="78.0" class="s-txt s-md s-b">Control</text>
+<text x="509.0" y="98.0" class="s-txt2 s-sm">開啟，自動連線</text>
+<rect x="534.8" y="129.0" width="52.0" height="34.0" rx="4" class="s-s-acc"/>
+<rect x="556.8" y="163.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="546.8" y="171.0" width="28.0" height="4.0" rx="2" class="s-f-ink2"/>
+<circle cx="542.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<circle cx="558.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<circle cx="574.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<circle cx="590.8" cy="146.0" r="5.5" class="s-f-ok"/>
+<rect x="473.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="484.0,214.0 498.0,214.0 491.0,225.0 498.0,236.0 484.0,236.0 491.0,225.0" class="s-f-warn"/>
+<text x="507.0" y="221.0" class="s-txt s-sm">上方燈號</text>
+<text x="507.0" y="238.0" class="s-txt s-sm">全部變綠</text>
+<path d="M660.5,151.0 L682.5,151.0" class="s-line" marker-end="url(#pon-ah-ink)"/>
+<rect x="684.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="708.5" cy="72.0" r="15" class="s-f-ok"/>
+<text x="708.5" y="77.0" class="s-on s-md s-b s-mid">4</text>
+<text x="730.5" y="78.0" class="s-txt s-md s-b">上位機</text>
+<text x="730.5" y="98.0" class="s-txt2 s-sm">CF_READY</text>
+<rect x="746.2" y="129.0" width="40.0" height="30.0" rx="4" class="s-box2"/>
+<rect x="762.2" y="159.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="792.2" y="127.0" width="16.0" height="44.0" rx="3" class="s-box2"/>
+<circle cx="800.2" cy="137.0" r="2.4" class="s-f-ink2"/>
+<circle cx="816.2" cy="169.0" r="11" class="s-f-ok"/>
+<path d="M811.3,169.0 L815.1,173.4 L821.8,164.6" class="s-on-stroke"/>
+<rect x="694.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="705.5,214.0 719.5,214.0 712.5,225.0 719.5,236.0 705.5,236.0 712.5,225.0" class="s-f-warn"/>
+<text x="728.5" y="221.0" class="s-txt s-sm">回「就緒」</text>
+<text x="728.5" y="238.0" class="s-txt s-sm">才開始送片</text>
+<circle cx="34.0" cy="296.0" r="13" class="s-f-info"/>
+<circle cx="34.0" cy="290.1" r="1.69" class="s-on"/>
+<rect x="32.7" y="293.4" width="2.6" height="8.8" rx="1" class="s-on"/>
+<text x="56.0" y="302.0" class="s-txt s-sm">順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。BIOS 設復電自動開機：機櫃上電＝全系統自己起來。</text>
+</svg>
+</figure><figure id="fig-power_off"><figcaption>power_off.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 330" class="s-fig" role="img" aria-label="關機順序：① 上位機在兩片之間停止送料 ② 關閉 Control ③ Grab 與 Spark 由系統狀態關機或按電源 ④ 最後關交換機與相機。取像中不要斷電。" font-family="inherit">
+<title id="poff-title">關機順序：① 上位機在兩片之間停止送料 ② 關閉 Control ③ Grab 與 Spark 由系統狀態關機或按電源 ④ 最後關交換機與相機。取像中不要斷電。</title>
+<defs><marker id="poff-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="poff-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="poff-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="poff-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="poff-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="poff-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="poff-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="poff-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="20.0" y="30.0" class="s-txt s-lg s-b">關機（與開機相反）</text>
+<rect x="20.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="44.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="44.0" y="77.0" class="s-on s-md s-b s-mid">1</text>
+<text x="66.0" y="78.0" class="s-txt s-md s-b">上位機停止送料</text>
+<text x="66.0" y="98.0" class="s-txt2 s-sm">在兩片之間</text>
+<rect x="77.8" y="129.0" width="40.0" height="30.0" rx="4" class="s-box2"/>
+<rect x="93.8" y="159.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="123.8" y="127.0" width="16.0" height="44.0" rx="3" class="s-box2"/>
+<circle cx="131.8" cy="137.0" r="2.4" class="s-f-ink2"/>
+<rect x="147.8" y="147.0" width="26.0" height="26.0" rx="4" class="s-f-warn"/>
+<rect x="153.8" y="153.0" width="5.0" height="14.0" rx="1" class="s-on"/>
+<rect x="162.8" y="153.0" width="5.0" height="14.0" rx="1" class="s-on"/>
+<rect x="30.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="41.0,214.0 55.0,214.0 48.0,225.0 55.0,236.0 41.0,236.0 48.0,225.0" class="s-f-warn"/>
+<text x="64.0" y="221.0" class="s-txt s-sm">這片結果</text>
+<text x="64.0" y="238.0" class="s-txt s-sm">已取完</text>
+<path d="M217.5,151.0 L239.5,151.0" class="s-line" marker-end="url(#poff-ah-ink)"/>
+<rect x="241.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="265.5" cy="72.0" r="15" class="s-f-acc"/>
+<text x="265.5" y="77.0" class="s-on s-md s-b s-mid">2</text>
+<text x="287.5" y="78.0" class="s-txt s-md s-b">關閉 Control</text>
+<rect x="313.2" y="129.0" width="52.0" height="34.0" rx="4" class="s-s-acc"/>
+<rect x="335.2" y="163.0" width="8.0" height="8.0" rx="0" class="s-f-ink2"/>
+<rect x="325.2" y="171.0" width="28.0" height="4.0" rx="2" class="s-f-ink2"/>
+<rect x="251.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="262.5,214.0 276.5,214.0 269.5,225.0 276.5,236.0 262.5,236.0 269.5,225.0" class="s-f-warn"/>
+<text x="285.5" y="230.0" class="s-txt s-sm">視窗關閉</text>
+<path d="M439.0,151.0 L461.0,151.0" class="s-line" marker-end="url(#poff-ah-ink)"/>
+<rect x="463.0" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="487.0" cy="72.0" r="15" class="s-f-acc"/>
+<text x="487.0" y="77.0" class="s-on s-md s-b s-mid">3</text>
+<text x="509.0" y="78.0" class="s-txt s-md s-b">Grab / Spark</text>
+<text x="509.0" y="98.0" class="s-txt2 s-sm">系統狀態關機或按電源</text>
+<rect x="508.8" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="544.8" cy="135.0" r="2.4" class="s-f-upper"/>
+<rect x="508.8" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="544.8" cy="150.0" r="2.4" class="s-f-upper"/>
+<rect x="508.8" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-upper"/>
+<circle cx="544.8" cy="165.0" r="2.4" class="s-f-upper"/>
+<rect x="568.8" y="129.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="604.8" cy="135.0" r="2.4" class="s-f-lower"/>
+<rect x="568.8" y="144.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="604.8" cy="150.0" r="2.4" class="s-f-lower"/>
+<rect x="568.8" y="159.0" width="44.0" height="12.0" rx="3" class="s-s-lower"/>
+<circle cx="604.8" cy="165.0" r="2.4" class="s-f-lower"/>
+<rect x="473.0" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="484.0,214.0 498.0,214.0 491.0,225.0 498.0,236.0 484.0,236.0 491.0,225.0" class="s-f-warn"/>
+<text x="507.0" y="230.0" class="s-txt s-sm">電源燈熄</text>
+<path d="M660.5,151.0 L682.5,151.0" class="s-line" marker-end="url(#poff-ah-ink)"/>
+<rect x="684.5" y="46.0" width="195.5" height="210.0" rx="12" class="s-box"/>
+<circle cx="708.5" cy="72.0" r="15" class="s-f-acc"/>
+<text x="708.5" y="77.0" class="s-on s-md s-b s-mid">4</text>
+<text x="730.5" y="78.0" class="s-txt s-md s-b">交換機 + 相機</text>
+<text x="730.5" y="98.0" class="s-txt2 s-sm">最後斷電</text>
+<rect x="748.2" y="159.0" width="68.0" height="20.0" rx="4" class="s-box2"/>
+<rect x="754.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="764.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="774.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="784.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="794.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="804.2" y="165.0" width="6.0" height="8.0" rx="1" class="s-f-ink2"/>
+<rect x="746.2" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-upper"/>
+<circle cx="760.2" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="760.2" cy="135.0" r="3.5" class="s-f-upper"/>
+<rect x="790.2" y="123.0" width="28.0" height="24.0" rx="4" class="s-f-lower"/>
+<circle cx="804.2" cy="135.0" r="7" class="s-f-card"/>
+<circle cx="804.2" cy="135.0" r="3.5" class="s-f-lower"/>
+<rect x="694.5" y="204.0" width="175.5" height="42.0" rx="8" class="s-s-warn"/>
+<polygon points="705.5,214.0 719.5,214.0 712.5,225.0 719.5,236.0 705.5,236.0 712.5,225.0" class="s-f-warn"/>
+<text x="728.5" y="230.0" class="s-txt s-sm">全部燈熄</text>
+<circle cx="34.0" cy="296.0" r="13" class="s-f-bad"/>
+<rect x="25.9" y="293.8" width="16.1" height="4.4" rx="2" class="s-on"/>
+<text x="56.0" y="302.0" class="s-txt s-sm">取像中（上位機送出 CF_GRAB_START 後）不要關機或斷電。</text>
+</svg>
+</figure><figure id="fig-panel_flow"><figcaption>panel_flow.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" class="s-fig" role="img" aria-label="生產時一片玻璃的流程：上位機 CF_LOAD_RECIPE 載配方並讓相機預熱，CF_GRAB_START 讓 55 台相機同時取像（每台 63 張、每張 0.392 秒），Grab 以 RDMA 把影像送到 Spark，Spark 先對位 Mark 再檢測，最後上位機用 CF_GET_RESULT 取回缺陷數與未檢或待確認的 CCD。" font-family="inherit">
+<title id="pf-title">生產時一片玻璃的流程：上位機 CF_LOAD_RECIPE 載配方並讓相機預熱，CF_GRAB_START 讓 55 台相機同時取像（每台 63 張、每張 0.392 秒），Grab 以 RDMA 把影像送到 Spark，Spark 先對位 Mark 再檢測，最後上位機用 CF_GET_RESULT 取回缺陷數與未檢或待確認的 CCD。</title>
+<defs><marker id="pf-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="pf-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="pf-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="pf-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="pf-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="pf-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="pf-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="pf-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="191.0" y="40.0" class="s-txt s-md s-b s-mid">① 載配方</text>
+<text x="319.0" y="40.0" class="s-txt s-md s-b s-mid">② 取像</text>
+<text x="447.0" y="40.0" class="s-txt s-md s-b s-mid">③ 送圖</text>
+<text x="575.0" y="40.0" class="s-txt s-md s-b s-mid">④ 對位</text>
+<text x="703.0" y="40.0" class="s-txt s-md s-b s-mid">⑤ 檢測</text>
+<text x="831.0" y="40.0" class="s-txt s-md s-b s-mid">⑥ 取結果</text>
+<rect x="10.0" y="64.0" width="880.0" height="102.0" rx="8" class="s-lane"/>
+<rect x="10.0" y="64.0" width="96.0" height="102.0" rx="8" class="s-box2"/>
+<text x="58.0" y="120.0" class="s-txt s-md s-b s-mid">上位機</text>
+<rect x="10.0" y="172.0" width="880.0" height="102.0" rx="8" class="s-lane2"/>
+<rect x="10.0" y="172.0" width="96.0" height="102.0" rx="8" class="s-s-acc"/>
+<text x="58.0" y="228.0" class="s-txt s-md s-b s-mid">Control</text>
+<rect x="10.0" y="280.0" width="880.0" height="102.0" rx="8" class="s-lane"/>
+<rect x="10.0" y="280.0" width="96.0" height="102.0" rx="8" class="s-s-upper"/>
+<text x="58.0" y="336.0" class="s-txt s-md s-b s-mid">Grab ×2</text>
+<rect x="10.0" y="388.0" width="880.0" height="102.0" rx="8" class="s-lane2"/>
+<rect x="10.0" y="388.0" width="96.0" height="102.0" rx="8" class="s-s-lower"/>
+<text x="58.0" y="444.0" class="s-txt s-md s-b s-mid">Spark ×2</text>
+<rect x="134.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
+<text x="191.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_LOAD_RECIPE</text>
+<text x="191.0" y="122.0" class="s-txt2 s-sm s-mid">配方名 + 片號</text>
+<rect x="262.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
+<text x="319.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_GRAB_START</text>
+<text x="319.0" y="122.0" class="s-txt2 s-sm s-mid">開始掃描</text>
+<rect x="774.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
+<text x="831.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_GET_RESULT</text>
+<text x="831.0" y="122.0" class="s-txt2 s-sm s-mid">缺陷數</text>
+<rect x="134.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
+<text x="191.0" y="210.0" class="s-txt s-md s-b s-mid">轉送</text>
+<text x="191.0" y="230.0" class="s-txt2 s-sm s-mid">配方全送</text>
+<rect x="262.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
+<text x="319.0" y="210.0" class="s-txt s-md s-b s-mid">轉送</text>
+<text x="319.0" y="230.0" class="s-txt2 s-sm s-mid">取像命令</text>
+<rect x="774.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
+<text x="831.0" y="210.0" class="s-txt s-md s-b s-mid">合併結果</text>
+<text x="831.0" y="230.0" class="s-txt2 s-sm s-mid">未檢 / 待確認</text>
+<text x="831.0" y="247.0" class="s-txt2 s-sm s-mid">CCD 清單</text>
+<rect x="134.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
+<text x="191.0" y="318.0" class="s-txt s-md s-b s-mid">相機預熱</text>
+<text x="191.0" y="338.0" class="s-txt2 s-sm s-mid">55 台待命</text>
+<rect x="262.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
+<text x="319.0" y="318.0" class="s-txt s-md s-b s-mid">55 台同時</text>
+<text x="319.0" y="338.0" class="s-txt2 s-sm s-mid">63 張 / 台</text>
+<text x="319.0" y="355.0" class="s-txt2 s-sm s-mid">0.392 s / 張</text>
+<rect x="390.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
+<text x="447.0" y="318.0" class="s-txt s-md s-b s-mid">RDMA</text>
+<text x="447.0" y="338.0" class="s-txt2 s-sm s-mid">每張即送</text>
+<rect x="134.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
+<text x="191.0" y="426.0" class="s-txt s-md s-b s-mid">載配方</text>
+<text x="191.0" y="446.0" class="s-txt2 s-sm s-mid">每台 CCD</text>
+<rect x="518.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
+<text x="575.0" y="426.0" class="s-txt s-md s-b s-mid">找 Mark</text>
+<text x="575.0" y="446.0" class="s-txt2 s-sm s-mid">算平移</text>
+<rect x="646.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
+<text x="703.0" y="426.0" class="s-txt s-md s-b s-mid">檢測</text>
+<text x="703.0" y="446.0" class="s-txt2 s-sm s-mid">缺陷數</text>
+<path d="M191.0,154.0 L191.0,184.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M171.0,262 L171.0,292" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M254,222 L256,222 L256,440 L250,440" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M319.0,154.0 L319.0,184.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M319.0,262.0 L319.0,292.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M376.0,331.0 L390.0,331.0" class="s-k-upper" marker-end="url(#pf-ah-upper)"/>
+<path d="M447.0,370 L447.0,439 L518,439" class="s-k-upper s-thick" marker-end="url(#pf-ah-upper)"/>
+<path d="M632.0,439.0 L646.0,439.0" class="s-k-lower" marker-end="url(#pf-ah-lower)"/>
+<path d="M760,439 L766,439 L766,223 L774,223" class="s-k-lower" marker-end="url(#pf-ah-lower)"/>
+<path d="M831.0,184.0 L831.0,154.0" class="s-line" marker-end="url(#pf-ah-ink)"/>
+<path d="M262.0,500.0 L760.0,500.0" class="s-thin" marker-end="url(#pf-ah-ink)"/>
+<text x="262.0" y="494.0" class="s-txt2 s-sm">掃描約 24.7 s</text>
+<text x="760.0" y="494.0" class="s-txt2 s-sm s-end">節拍 30 s / 片</text>
+</svg>
+</figure><figure id="fig-issue_card"><figcaption>issue_card.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、橘色操作員照步驟、紅色需要工程師。" font-family="inherit">
+<title id="ic-title">異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、橘色操作員照步驟、紅色需要工程師。</title>
+<defs><marker id="ic-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ic-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ic-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ic-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ic-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ic-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ic-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ic-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="20.0" y="20.0" width="620.0" height="520.0" rx="14" class="s-box"/>
+<rect x="20.0" y="20.0" width="8.0" height="520.0" rx="4" class="s-f-warn"/>
+<rect x="44.0" y="38.0" width="56.0" height="28.0" rx="6" class="s-f-warn"/>
+<text x="72.0" y="58.0" class="s-on s-md s-b s-mid s-mono">P04</text>
+<text x="112.0" y="59.0" class="s-txt s-lg s-b">CCD12 對位找不到 Mark</text>
+<text x="622.0" y="58.0" class="s-txt2 s-sm s-end">×2 ・ 10:21</text>
+<circle cx="60.0" cy="102.0" r="13" class="s-f-acc"/>
+<text x="60.0" y="107.0" class="s-on s-md s-b s-mid">1</text>
+<text x="82.0" y="108.0" class="s-txt s-md s-b">發生什麼</text>
+<text x="82.0" y="128.0" class="s-txt2 s-md">這片 CCD12 找不到對位 Mark。</text>
+<circle cx="60.0" cy="168.0" r="13" class="s-f-acc"/>
+<text x="60.0" y="173.0" class="s-on s-md s-b s-mid">2</text>
+<text x="82.0" y="174.0" class="s-txt s-md s-b">這片會怎樣</text>
+<rect x="82.0" y="182.0" width="150.0" height="26.0" rx="13" class="s-s-warn"/>
+<text x="157.0" y="200.0" class="s-txt s-sm s-b s-mid">回報「待確認」</text>
+<text x="244.0" y="200.0" class="s-txt2 s-sm">用沒平移的位置照常檢測</text>
+<circle cx="60.0" cy="244.0" r="13" class="s-f-acc"/>
+<text x="60.0" y="249.0" class="s-on s-md s-b s-mid">3</text>
+<text x="82.0" y="250.0" class="s-txt s-md s-b">你要做的</text>
+<rect x="82.0" y="270.0" width="538.0" height="34.0" rx="8" class="s-box2"/>
+<text x="96.0" y="293.0" class="s-t-acc s-md s-b">1</text>
+<text x="116.0" y="293.0" class="s-txt s-sm">偶爾一片 → 重新定位 / 清潔後重跑</text>
+<rect x="82.0" y="310.0" width="538.0" height="34.0" rx="8" class="s-box2"/>
+<text x="96.0" y="333.0" class="s-t-acc s-md s-b">2</text>
+<text x="116.0" y="333.0" class="s-txt s-sm">每片都失敗 → 重新選這台的 Mark</text>
+<rect x="491.0" y="313.0" width="115.0" height="28.0" rx="14" class="s-f-acc"/>
+<polygon points="503.0,321.0 503.0,333.0 513.0,327.0" class="s-on"/>
+<text x="519.0" y="332.0" class="s-on s-sm s-b">開自動調整</text>
+<rect x="82.0" y="350.0" width="538.0" height="34.0" rx="8" class="s-box2"/>
+<text x="96.0" y="373.0" class="s-t-acc s-md s-b">3</text>
+<text x="116.0" y="373.0" class="s-txt s-sm">很多台同時失敗 → 叫工程師</text>
+<rect x="506.0" y="353.0" width="100.0" height="28.0" rx="14" class="s-f-acc"/>
+<polygon points="518.0,361.0 518.0,373.0 528.0,367.0" class="s-on"/>
+<text x="534.0" y="372.0" class="s-on s-sm s-b">收診斷包</text>
+<circle cx="60.0" cy="412.0" r="13" class="s-f-acc"/>
+<text x="60.0" y="417.0" class="s-on s-md s-b s-mid">4</text>
+<text x="82.0" y="418.0" class="s-txt s-md s-b">即時紀錄</text>
+<circle cx="90.0" cy="435.0" r="4" class="s-f-ink2"/>
+<text x="104.0" y="440.0" class="s-txt2 s-sm s-mono">10:21:05</text>
+<text x="180.0" y="440.0" class="s-txt s-sm">第 1 次發生</text>
+<circle cx="90.0" cy="457.0" r="4" class="s-f-ink2"/>
+<text x="104.0" y="462.0" class="s-txt2 s-sm s-mono">10:21:41</text>
+<text x="180.0" y="462.0" class="s-txt s-sm">再次發生（×2）</text>
+<path d="M90.0,435.0 L90.0,457.0" class="s-thin"/>
+<rect x="410.0" y="490.0" width="210.0" height="34.0" rx="17" class="s-boxd"/>
+<text x="515.0" y="512.0" class="s-txt s-sm s-b s-mid">我已處理，關閉這張</text>
+<text x="670.0" y="52.0" class="s-txt s-md s-b">代碼顏色</text>
+<rect x="670.0" y="74.0" width="210.0" height="60.0" rx="10" class="s-s-info"/>
+<rect x="682.0" y="88.0" width="34.0" height="32.0" rx="6" class="s-f-info"/>
+<text x="699.0" y="110.0" class="s-on s-md s-b s-mid">藍</text>
+<text x="728.0" y="102.0" class="s-txt s-md s-b">系統已自動處理</text>
+<text x="728.0" y="122.0" class="s-txt2 s-sm">只通知</text>
+<rect x="670.0" y="146.0" width="210.0" height="60.0" rx="10" class="s-s-warn"/>
+<rect x="682.0" y="160.0" width="34.0" height="32.0" rx="6" class="s-f-warn"/>
+<text x="699.0" y="182.0" class="s-on s-md s-b s-mid">橘</text>
+<text x="728.0" y="174.0" class="s-txt s-md s-b">操作員</text>
+<text x="728.0" y="194.0" class="s-txt2 s-sm">照步驟排除</text>
+<rect x="670.0" y="218.0" width="210.0" height="60.0" rx="10" class="s-s-bad"/>
+<rect x="682.0" y="232.0" width="34.0" height="32.0" rx="6" class="s-f-bad"/>
+<text x="699.0" y="254.0" class="s-on s-md s-b s-mid">紅</text>
+<text x="728.0" y="246.0" class="s-txt s-md s-b">工程師</text>
+<text x="728.0" y="266.0" class="s-txt2 s-sm">收診斷包交給他</text>
+<text x="670.0" y="316.0" class="s-txt s-md s-b">代碼開頭</text>
+<rect x="670.0" y="334.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
+<text x="687.0" y="354.0" class="s-txt s-md s-b s-mid s-mono">S</text>
+<text x="716.0" y="354.0" class="s-txt s-md">裝機</text>
+<rect x="670.0" y="372.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
+<text x="687.0" y="392.0" class="s-txt s-md s-b s-mid s-mono">T</text>
+<text x="716.0" y="392.0" class="s-txt s-md">換型號</text>
+<rect x="670.0" y="410.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
+<text x="687.0" y="430.0" class="s-txt s-md s-b s-mid s-mono">P</text>
+<text x="716.0" y="430.0" class="s-txt s-md">生產</text>
+<circle cx="684.0" cy="470.0" r="12" class="s-f-info"/>
+<circle cx="684.0" cy="464.6" r="1.56" class="s-on"/>
+<rect x="682.8" y="467.6" width="2.4" height="8.2" rx="1" class="s-on"/>
+<text x="704.0" y="466.0" class="s-txt2 s-sm">不確定的結果</text>
+<text x="704.0" y="484.0" class="s-txt2 s-sm">不會回報成 PASS</text>
+</svg>
+</figure><figure id="fig-autotune_flow"><figcaption>autotune_flow.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。" font-family="inherit">
+<title id="at-title">自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。</title>
+<defs><marker id="at-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="at-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="at-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="at-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="at-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="at-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="at-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="at-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="20.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="40.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="40.0" y="51.0" class="s-on s-md s-b s-mid">1</text>
+<text x="60.0" y="51.0" class="s-txt s-md s-b">開存原圖</text>
+<text x="60.0" y="74.0" class="s-txt2 s-sm">存圖開關</text>
+<path d="M222.0,66.0 L244.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<rect x="246.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="266.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="266.0" y="51.0" class="s-on s-md s-b s-mid">2</text>
+<text x="286.0" y="51.0" class="s-txt s-md s-b">送一片</text>
+<text x="286.0" y="74.0" class="s-txt2 s-sm">上位機送新型號</text>
+<path d="M448.0,66.0 L470.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<rect x="472.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="492.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="492.0" y="51.0" class="s-on s-md s-b s-mid">3</text>
+<text x="512.0" y="51.0" class="s-txt s-md s-b">使用最新原圖</text>
+<text x="512.0" y="74.0" class="s-txt2 s-sm">Spark 轉檔</text>
+<path d="M674.0,66.0 L696.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<rect x="698.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
+<circle cx="718.0" cy="46.0" r="13" class="s-f-acc"/>
+<text x="718.0" y="51.0" class="s-on s-md s-b s-mid">4</text>
+<text x="738.0" y="51.0" class="s-txt s-md s-b">開始自動調整</text>
+<text x="738.0" y="74.0" class="s-txt2 s-sm">兩台 Spark 平分</text>
+<text x="738.0" y="93.0" class="s-txt2 s-sm">約 3–5 分鐘</text>
+<path d="M798.0,108 L798.0,158 L99.0,158" class="s-line"/>
+<path d="M99.0,158.0 L819.0,158.0" class="s-line"/>
+<path d="M99.0,158.0 L99.0,194.0" class="s-k-ok" marker-end="url(#at-ah-ok)"/>
+<rect x="20.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-ok"/>
+<rect x="20.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-ok"/>
+<rect x="20.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-ok"/>
+<text x="99.0" y="220.0" class="s-on s-md s-b s-mid">可用</text>
+<text x="99.0" y="256.0" class="s-txt s-sm s-mid">參數已調好</text>
+<path d="M279.0,158.0 L279.0,194.0" class="s-k-warn" marker-end="url(#at-ah-warn)"/>
+<rect x="200.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-warn"/>
+<rect x="200.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-warn"/>
+<rect x="200.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-warn"/>
+<text x="279.0" y="220.0" class="s-on s-md s-b s-mid">重調</text>
+<text x="279.0" y="256.0" class="s-txt s-sm s-mid">下一片再調</text>
+<text x="279.0" y="275.0" class="s-txt s-sm s-mid">最多 3 次</text>
+<path d="M459.0,158.0 L459.0,194.0" class="s-k-bad" marker-end="url(#at-ah-bad)"/>
+<rect x="380.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-bad"/>
+<rect x="380.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-bad"/>
+<rect x="380.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-bad"/>
+<text x="459.0" y="220.0" class="s-on s-md s-b s-mid">要人看</text>
+<text x="459.0" y="256.0" class="s-txt s-sm s-mid">連續 3 次不 OK</text>
+<text x="459.0" y="275.0" class="s-txt s-sm s-mid">（人員確認）</text>
+<path d="M639.0,158.0 L639.0,194.0" class="s-k-info" marker-end="url(#at-ah-info)"/>
+<rect x="560.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-info"/>
+<rect x="560.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-info"/>
+<rect x="560.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-info"/>
+<text x="639.0" y="220.0" class="s-on s-md s-b s-mid">略過</text>
+<text x="639.0" y="256.0" class="s-txt s-sm s-mid">太暗 / 找不到</text>
+<text x="639.0" y="275.0" class="s-txt s-sm s-mid">晶片</text>
+<path d="M819.0,158.0 L819.0,194.0" class="s-k-bad" marker-end="url(#at-ah-bad)"/>
+<rect x="740.0" y="196.0" width="158.0" height="104.0" rx="10" class="s-s-bad"/>
+<rect x="740.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-bad"/>
+<rect x="740.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-bad"/>
+<text x="819.0" y="220.0" class="s-on s-md s-b s-mid">沒結果</text>
+<text x="819.0" y="256.0" class="s-txt s-sm s-mid">Spark 中途斷線</text>
+<rect x="290.0" y="380.0" width="230.0" height="80.0" rx="10" class="s-s-warn"/>
+<circle cx="310.0" cy="402.0" r="13" class="s-f-warn"/>
+<text x="310.0" y="407.0" class="s-on s-md s-b s-mid">5</text>
+<text x="330.0" y="407.0" class="s-txt s-md s-b">檢查修正</text>
+<text x="330.0" y="430.0" class="s-txt2 s-sm">拉門檻看檢出數</text>
+<text x="330.0" y="449.0" class="s-txt2 s-sm">改晶片框 / 選 Mark</text>
+<rect x="610.0" y="380.0" width="270.0" height="80.0" rx="10" class="s-s-ok"/>
+<circle cx="630.0" cy="402.0" r="13" class="s-f-ok"/>
+<text x="630.0" y="407.0" class="s-on s-md s-b s-mid">6</text>
+<text x="650.0" y="407.0" class="s-txt s-md s-b">套用</text>
+<text x="650.0" y="430.0" class="s-txt2 s-sm">寫入每台配方</text>
+<text x="650.0" y="449.0" class="s-txt2 s-sm">舊版自動備份，可還原</text>
+<path d="M522.0,420.0 L608.0,420.0" class="s-line" marker-end="url(#at-ah-ink)"/>
+<path d="M459.0,300 L459.0,378" class="s-k-bad" marker-end="url(#at-ah-bad)"/>
+<path d="M99.0,300 L99.0,490 L725.0,490 L725.0,462" class="s-k-ok" marker-end="url(#at-ah-ok)"/>
+<path d="M639.0,300 L639.0,350 L650,350 L650,378" class="s-k-info s-dash" marker-end="url(#at-ah-info)"/>
+<text x="647.0" y="344.0" class="s-t-info s-sm">寫入略過清單</text>
+<path d="M338,196 L338,176 L416,176 L416,110" class="s-k-warn s-dash" marker-end="url(#at-ah-warn)"/>
+<text x="422.0" y="140.0" class="s-t-warn s-sm">下一片</text>
+<path d="M876,196 L876,112" class="s-k-bad s-dash" marker-end="url(#at-ah-bad)"/>
+<text x="748.0" y="322.0" class="s-t-bad s-sm">恢復後「重調未完成的台」</text>
+<circle cx="34.0" cy="528.0" r="12" class="s-f-info"/>
+<circle cx="34.0" cy="522.6" r="1.56" class="s-on"/>
+<rect x="32.8" y="525.6" width="2.4" height="8.2" rx="1" class="s-on"/>
+<text x="54.0" y="533.0" class="s-txt s-sm">套用後存原圖自動關閉；下一次 CF_LOAD_RECIPE 生效。</text>
+</svg>
+</figure><figure id="fig-setup_flow"><figcaption>setup_flow.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" class="s-fig" role="img" aria-label="裝機設定四步：⓪ 主機與網路、① 相機 IP 與綁定、② 運算分配、③ 自動調整，每步列出 2 到 3 個關鍵動作。" font-family="inherit">
+<title id="su-title">裝機設定四步：⓪ 主機與網路、① 相機 IP 與綁定、② 運算分配、③ 自動調整，每步列出 2 到 3 個關鍵動作。</title>
+<defs><marker id="su-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="su-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="su-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="su-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="su-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="su-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="su-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="su-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="20.0" y="20.0" width="200.0" height="330.0" rx="12" class="s-box"/>
+<rect x="20.0" y="20.0" width="200.0" height="60.0" rx="12" class="s-f-acc"/>
+<rect x="20.0" y="68.0" width="200.0" height="12.0" rx="0" class="s-f-acc"/>
+<text x="38.0" y="60.0" class="s-on s-xl s-b">⓪</text>
+<text x="70.0" y="58.0" class="s-on s-md s-b">主機與網路</text>
+<rect x="32.0" y="100.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
+<polygon points="44.0,115.0 44.0,129.0 55.0,122.0" class="s-f-acc"/>
+<text x="62.0" y="127.0" class="s-txt s-md s-b">重新讀取</text>
+<text x="44.0" y="152.0" class="s-txt2 s-sm">4 台都「線上」</text>
+<rect x="32.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
+<polygon points="44.0,197.0 44.0,211.0 55.0,204.0" class="s-f-acc"/>
+<text x="62.0" y="209.0" class="s-txt s-md s-b">看網口檢查</text>
+<text x="44.0" y="234.0" class="s-txt2 s-sm">MTU 9000・無衝突</text>
+<rect x="32.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
+<polygon points="44.0,279.0 44.0,293.0 55.0,286.0" class="s-f-acc"/>
+<text x="62.0" y="291.0" class="s-txt s-md s-b">全部連線測試</text>
+<text x="44.0" y="316.0" class="s-txt2 s-sm">全部綠點</text>
+<path d="M222.0,50.0 L244.0,50.0" class="s-line" marker-end="url(#su-ah-ink)"/>
+<rect x="246.0" y="20.0" width="200.0" height="330.0" rx="12" class="s-box"/>
+<rect x="246.0" y="20.0" width="200.0" height="60.0" rx="12" class="s-f-upper"/>
+<rect x="246.0" y="68.0" width="200.0" height="12.0" rx="0" class="s-f-upper"/>
+<text x="264.0" y="60.0" class="s-on s-xl s-b">①</text>
+<text x="296.0" y="58.0" class="s-on s-md s-b">相機 IP 與綁定</text>
+<rect x="258.0" y="100.0" width="176.0" height="68.0" rx="8" class="s-s-upper"/>
+<polygon points="270.0,115.0 270.0,129.0 281.0,122.0" class="s-f-upper"/>
+<text x="288.0" y="127.0" class="s-txt s-md s-b">掃描相機</text>
+<text x="270.0" y="152.0" class="s-txt2 s-sm">依 MAC 合併</text>
+<rect x="258.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-upper"/>
+<polygon points="270.0,197.0 270.0,211.0 281.0,204.0" class="s-f-upper"/>
+<text x="288.0" y="209.0" class="s-txt s-md s-b">新相機套用</text>
+<text x="270.0" y="234.0" class="s-txt2 s-sm">寫名稱 + IP 讀回</text>
+<rect x="258.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-upper"/>
+<polygon points="270.0,279.0 270.0,293.0 281.0,286.0" class="s-f-upper"/>
+<text x="288.0" y="291.0" class="s-txt s-md s-b">看 55 格</text>
+<text x="270.0" y="316.0" class="s-txt2 s-sm">綠＝在線相符</text>
+<path d="M448.0,50.0 L470.0,50.0" class="s-line" marker-end="url(#su-ah-ink)"/>
+<rect x="472.0" y="20.0" width="200.0" height="330.0" rx="12" class="s-box"/>
+<rect x="472.0" y="20.0" width="200.0" height="60.0" rx="12" class="s-f-lower"/>
+<rect x="472.0" y="68.0" width="200.0" height="12.0" rx="0" class="s-f-lower"/>
+<text x="490.0" y="60.0" class="s-on s-xl s-b">②</text>
+<text x="522.0" y="58.0" class="s-on s-md s-b">運算分配</text>
+<rect x="484.0" y="100.0" width="176.0" height="68.0" rx="8" class="s-s-lower"/>
+<polygon points="496.0,115.0 496.0,129.0 507.0,122.0" class="s-f-lower"/>
+<text x="514.0" y="127.0" class="s-txt s-md s-b">平分</text>
+<text x="496.0" y="152.0" class="s-txt2 s-sm">依編號平分</text>
+<rect x="484.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-lower"/>
+<polygon points="496.0,197.0 496.0,211.0 507.0,204.0" class="s-f-lower"/>
+<text x="514.0" y="209.0" class="s-txt s-md s-b">填送圖位址</text>
+<text x="496.0" y="234.0" class="s-txt2 s-sm">例 …17.1:18515</text>
+<rect x="484.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-lower"/>
+<polygon points="496.0,279.0 496.0,293.0 507.0,286.0" class="s-f-lower"/>
+<text x="514.0" y="291.0" class="s-txt s-md s-b">套用分配</text>
+<text x="496.0" y="316.0" class="s-txt2 s-sm">Grab 重啟後生效</text>
+<path d="M674.0,50.0 L696.0,50.0" class="s-line" marker-end="url(#su-ah-ink)"/>
+<rect x="698.0" y="20.0" width="200.0" height="330.0" rx="12" class="s-box"/>
+<rect x="698.0" y="20.0" width="200.0" height="60.0" rx="12" class="s-f-ok"/>
+<rect x="698.0" y="68.0" width="200.0" height="12.0" rx="0" class="s-f-ok"/>
+<text x="716.0" y="60.0" class="s-on s-xl s-b">③</text>
+<text x="748.0" y="58.0" class="s-on s-md s-b">自動調整</text>
+<rect x="710.0" y="100.0" width="176.0" height="68.0" rx="8" class="s-s-ok"/>
+<polygon points="722.0,115.0 722.0,129.0 733.0,122.0" class="s-f-ok"/>
+<text x="740.0" y="127.0" class="s-txt s-md s-b">開存原圖</text>
+<text x="722.0" y="152.0" class="s-txt2 s-sm">送一片新型號</text>
+<rect x="710.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-ok"/>
+<polygon points="722.0,197.0 722.0,211.0 733.0,204.0" class="s-f-ok"/>
+<text x="740.0" y="209.0" class="s-txt s-md s-b">開始自動調整</text>
+<text x="722.0" y="234.0" class="s-txt2 s-sm">看結果分類</text>
+<rect x="710.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-ok"/>
+<polygon points="722.0,279.0 722.0,293.0 733.0,286.0" class="s-f-ok"/>
+<text x="740.0" y="291.0" class="s-txt s-md s-b">套用</text>
+<text x="722.0" y="316.0" class="s-txt2 s-sm">自動備份</text>
+<polygon points="36.0,364.2 48.0,384.6 24.0,384.6" class="s-f-warn"/>
+<rect x="34.8" y="371.4" width="2.4" height="7.2" rx="1" class="s-on"/>
+<circle cx="36.0" cy="381.0" r="1.44" class="s-on"/>
+<text x="56.0" y="382.0" class="s-txt s-sm">改網口 IP：120 秒內按「確認保留」否則自動還原；生產中（60 秒內有取像）不能改。</text>
+</svg>
+</figure><figure id="fig-offline_tree"><figcaption>offline_tree.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" class="s-fig" role="img" aria-label="離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機 ping、② 節點代理、③ 程式埠，分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉；恢復時先重送配方再回就緒。" font-family="inherit">
+<title id="ol-title">離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機 ping、② 節點代理、③ 程式埠，分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉；恢復時先重送配方再回就緒。</title>
+<defs><marker id="ol-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ol-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ol-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ol-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ol-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ol-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ol-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ol-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="250.0" y="16.0" width="400.0" height="54.0" rx="10" class="s-box2"/>
+<text x="450.0" y="40.0" class="s-txt s-md s-b s-mid">每 2.5 s 問一次</text>
+<text x="450.0" y="60.0" class="s-txt2 s-sm s-mid">第 1 次沒回應：只記錄</text>
+<path d="M450.0,70.0 L450.0,92.0" class="s-line" marker-end="url(#ol-ah-ink)"/>
+<rect x="250.0" y="94.0" width="400.0" height="48.0" rx="10" class="s-s-warn"/>
+<text x="450.0" y="124.0" class="s-txt s-md s-b s-mid">連續 2 次沒回應 → 判離線（P01 卡）</text>
+<path d="M450.0,142.0 L450.0,166.0" class="s-line" marker-end="url(#ol-ah-ink)"/>
+<polygon points="450.0,170.0 542.0,204.0 450.0,238.0 358.0,204.0" class="s-s-acc"/>
+<circle cx="398.0" cy="204.0" r="12" class="s-f-acc"/>
+<text x="398.0" y="209.0" class="s-on s-md s-b s-mid">1</text>
+<text x="458.0" y="210.0" class="s-txt s-md s-b s-mid">ping？</text>
+<path d="M542.0,204.0 L588.0,204.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
+<text x="540.0" y="196.0" class="s-t-bad s-md s-b s-mid">✕</text>
+<rect x="592.0" y="160.0" width="290.0" height="88.0" rx="10" class="s-s-bad"/>
+<text x="606.0" y="182.0" class="s-txt s-md s-b">主機關機 / 斷線</text>
+<text x="606.0" y="204.0" class="s-txt s-sm">1 看電源燈 → 開機</text>
+<text x="606.0" y="221.0" class="s-txt s-sm">2 查網路線兩端燈號</text>
+<text x="606.0" y="238.0" class="s-txt s-sm">3 當機 → 長按電源重開</text>
+<path d="M450.0,238.0 L450.0,268.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
+<text x="460.0" y="258.0" class="s-t-ok s-sm s-b">✓ 通</text>
+<polygon points="450.0,270.0 542.0,304.0 450.0,338.0 358.0,304.0" class="s-s-acc"/>
+<circle cx="398.0" cy="304.0" r="12" class="s-f-acc"/>
+<text x="398.0" y="309.0" class="s-on s-md s-b s-mid">2</text>
+<text x="458.0" y="310.0" class="s-txt s-md s-b s-mid">節點代理？</text>
+<path d="M542.0,304.0 L588.0,304.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
+<text x="540.0" y="296.0" class="s-t-bad s-md s-b s-mid">✕</text>
+<rect x="592.0" y="260.0" width="290.0" height="88.0" rx="10" class="s-s-warn"/>
+<text x="606.0" y="282.0" class="s-txt s-md s-b">主機卡住</text>
+<text x="606.0" y="304.0" class="s-txt s-sm">1 等 1 分鐘</text>
+<text x="606.0" y="321.0" class="s-txt s-sm">2 系統狀態「重新開機」</text>
+<text x="606.0" y="338.0" class="s-txt s-sm">3 不行 → 按主機電源</text>
+<path d="M450.0,338.0 L450.0,368.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
+<text x="460.0" y="358.0" class="s-t-ok s-sm s-b">✓ 通</text>
+<polygon points="450.0,370.0 542.0,404.0 450.0,438.0 358.0,404.0" class="s-s-acc"/>
+<circle cx="398.0" cy="404.0" r="12" class="s-f-acc"/>
+<text x="398.0" y="409.0" class="s-on s-md s-b s-mid">3</text>
+<text x="458.0" y="410.0" class="s-txt s-md s-b s-mid">程式埠？</text>
+<path d="M542.0,404.0 L588.0,404.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
+<text x="540.0" y="396.0" class="s-t-bad s-md s-b s-mid">✕</text>
+<rect x="592.0" y="360.0" width="290.0" height="88.0" rx="10" class="s-s-warn"/>
+<text x="606.0" y="382.0" class="s-txt s-md s-b">程式停了</text>
+<text x="606.0" y="404.0" class="s-txt s-sm">1 自動重啟，等 30 秒</text>
+<text x="606.0" y="421.0" class="s-txt s-sm">2 按「重新啟動服務」</text>
+<text x="606.0" y="438.0" class="s-txt s-sm">3 常發生 → 收診斷包</text>
+<path d="M450.0,438.0 L450.0,470.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
+<text x="460.0" y="460.0" class="s-t-ok s-sm s-b">✓</text>
+<rect x="330.0" y="472.0" width="240.0" height="44.0" rx="10" class="s-box2"/>
+<text x="450.0" y="499.0" class="s-txt2 s-sm s-mid">判斷不出（剛恢復 / 網路抖動）</text>
+<rect x="18.0" y="180.0" width="214.0" height="160.0" rx="10" class="s-s-ok"/>
+<text x="32.0" y="206.0" class="s-txt s-md s-b">恢復時</text>
+<text x="32.0" y="232.0" class="s-txt s-sm">① 先重送配方 /</text>
+<text x="32.0" y="254.0" class="s-txt s-sm">    重新預熱</text>
+<text x="32.0" y="276.0" class="s-txt s-sm">② 完成前回「未就緒」</text>
+<text x="32.0" y="298.0" class="s-txt s-sm">③ 卡片自動消失</text>
+<rect x="18.0" y="360.0" width="214.0" height="110.0" rx="10" class="s-box2"/>
+<text x="32.0" y="386.0" class="s-txt s-md s-b">離線期間</text>
+<text x="32.0" y="410.0" class="s-txt2 s-sm">上位機問「就緒」</text>
+<text x="32.0" y="430.0" class="s-txt2 s-sm">→ 回未就緒（附原因）</text>
+<text x="32.0" y="450.0" class="s-txt2 s-sm">不送新片</text>
+<rect x="18.0" y="540.0" width="864.0" height="60.0" rx="12" class="s-s-info"/>
+<path d="M450,516 L450,538" class="s-k-info" marker-end="url(#ol-ah-info)"/>
+<text x="40.0" y="576.0" class="s-txt s-md s-b">等不及修好？</text>
+<text x="160.0" y="576.0" class="s-txt2 s-sm">卡片最後一步</text>
+<rect x="260.0" y="556.0" width="130.0" height="28.0" rx="14" class="s-f-info"/>
+<polygon points="272.0,564.0 272.0,576.0 282.0,570.0" class="s-on"/>
+<text x="288.0" y="575.0" class="s-on s-sm s-b">降級運轉</text>
+<text x="410.0" y="576.0" class="s-txt s-sm">Grab 離線 → 改用一台 Grab ・ Spark 離線 → 改由一台 Spark 算</text>
+</svg>
+</figure><figure id="fig-degrade"><figcaption>degrade.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" class="s-fig" role="img" aria-label="降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。" font-family="inherit">
+<title id="dg-title">降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。</title>
+<defs><marker id="dg-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="dg-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="dg-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="dg-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="dg-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="dg-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="dg-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="dg-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="10.0" y="16.0" width="880.0" height="156.0" rx="12" class="s-box"/>
+<rect x="10.0" y="16.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
+<rect x="28.0" y="34.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
+<text x="47.0" y="61.0" class="s-on s-lg s-b s-mid">A</text>
+<text x="28.0" y="98.0" class="s-txt s-md s-b">停用相機</text>
+<text x="28.0" y="122.0" class="s-txt2 s-sm">相機找不到</text>
+<text x="250.0" y="40.0" class="s-txt2 s-sm s-b s-mid">正常</text>
+<text x="560.0" y="40.0" class="s-t-info s-sm s-b s-mid">降級後</text>
+<path d="M395.0,96.0 L425.0,96.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>
+<rect x="180.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="196.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="212.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="228.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="244.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="260.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<path d="M186.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M202.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M218.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M234.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M250.0,76.0 L230.0,116.0" class="s-hair"/>
+<path d="M266.0,76.0 L230.0,116.0" class="s-hair"/>
+<rect x="194.0" y="118.0" width="74.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="231.0" y="138.0" class="s-txt s-sm s-b s-mid">Grab</text>
+<rect x="470.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="486.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="502.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-ghost"/>
+<rect x="518.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="534.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="550.0" y="62.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<circle cx="508.0" cy="58.0" r="8" class="s-f-bad"/>
+<path d="M504.6,54.6 L511.4,61.4 M511.4,54.6 L504.6,61.4" class="s-x"/>
+<path d="M476.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M492.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M524.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M540.0,76.0 L520.0,116.0" class="s-hair"/>
+<path d="M556.0,76.0 L520.0,116.0" class="s-hair"/>
+<rect x="484.0" y="118.0" width="74.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="521.0" y="138.0" class="s-txt s-sm s-b s-mid">Grab</text>
+<text x="680.0" y="86.0" class="s-txt s-sm">其他相機照常</text>
+<text x="680.0" y="108.0" class="s-txt s-sm">這台每片回報</text>
+<text x="680.0" y="128.0" class="s-txt s-sm s-b">「未檢 CCD」</text>
+<text x="680.0" y="154.0" class="s-txt2 s-sm">超過 3 台會提醒</text>
+<rect x="10.0" y="186.0" width="880.0" height="156.0" rx="12" class="s-box"/>
+<rect x="10.0" y="186.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
+<rect x="28.0" y="204.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
+<text x="47.0" y="231.0" class="s-on s-lg s-b s-mid">B</text>
+<text x="28.0" y="268.0" class="s-txt s-md s-b">改用一台 Grab</text>
+<text x="28.0" y="292.0" class="s-txt2 s-sm">Grab 離線</text>
+<text x="250.0" y="210.0" class="s-txt2 s-sm s-b s-mid">正常</text>
+<text x="560.0" y="210.0" class="s-t-info s-sm s-b s-mid">降級後</text>
+<path d="M395.0,266.0 L425.0,266.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>
+<rect x="180.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="196.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="212.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="228.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="280.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="296.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="312.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="328.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="180.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="224.0" y="312.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="280.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="324.0" y="312.0" class="s-txt s-sm s-b s-mid">下排 Grab</text>
+<path d="M210.0,246.0 L220.0,290.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M310.0,246.0 L320.0,290.0" class="s-k-lower" marker-end="url(#dg-ah-lower)"/>
+<rect x="470.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="486.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="502.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="518.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-upper"/>
+<rect x="570.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="586.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="602.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="618.0" y="232.0" width="12.0" height="12.0" rx="2" class="s-f-lower"/>
+<rect x="470.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="514.0" y="312.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="570.0" y="292.0" width="88.0" height="30.0" rx="6" class="s-ghost"/>
+<text x="614.0" y="312.0" class="s-txt2 s-sm s-b s-mid">下排 Grab</text>
+<circle cx="654.0" cy="294.0" r="9" class="s-f-bad"/>
+<path d="M650.2,290.2 L657.8,297.8 M657.8,290.2 L650.2,297.8" class="s-x"/>
+<path d="M500.0,246.0 L510.0,290.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M590,246 L530,290" class="s-k-lower s-dash" marker-end="url(#dg-ah-lower)"/>
+<text x="700.0" y="256.0" class="s-txt s-sm">接替程式取兩排</text>
+<text x="700.0" y="278.0" class="s-txt2 s-sm">需：交換機接到</text>
+<text x="700.0" y="298.0" class="s-txt2 s-sm">這台、頻寬夠</text>
+<rect x="10.0" y="356.0" width="880.0" height="156.0" rx="12" class="s-box"/>
+<rect x="10.0" y="356.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
+<rect x="28.0" y="374.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
+<text x="47.0" y="401.0" class="s-on s-lg s-b s-mid">C</text>
+<text x="28.0" y="438.0" class="s-txt s-md s-b">改由一台 Spark 算</text>
+<text x="28.0" y="462.0" class="s-txt2 s-sm">Spark 離線</text>
+<text x="250.0" y="380.0" class="s-txt2 s-sm s-b s-mid">正常</text>
+<text x="560.0" y="380.0" class="s-t-info s-sm s-b s-mid">降級後</text>
+<path d="M395.0,436.0 L425.0,436.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>
+<rect x="180.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="224.0" y="420.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="280.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="324.0" y="420.0" class="s-txt s-sm s-b s-mid">下排 Grab</text>
+<rect x="180.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="224.0" y="490.0" class="s-txt s-sm s-b s-mid">spark-02</text>
+<rect x="280.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="324.0" y="490.0" class="s-txt s-sm s-b s-mid">spark-03</text>
+<path d="M224.0,432.0 L224.0,468.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M324.0,432.0 L324.0,468.0" class="s-k-lower" marker-end="url(#dg-ah-lower)"/>
+<rect x="470.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="514.0" y="420.0" class="s-txt s-sm s-b s-mid">上排 Grab</text>
+<rect x="570.0" y="400.0" width="88.0" height="30.0" rx="6" class="s-s-lower"/>
+<text x="614.0" y="420.0" class="s-txt s-sm s-b s-mid">下排 Grab</text>
+<rect x="470.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-s-upper"/>
+<text x="514.0" y="490.0" class="s-txt s-sm s-b s-mid">spark-02</text>
+<rect x="570.0" y="470.0" width="88.0" height="30.0" rx="6" class="s-ghost"/>
+<text x="614.0" y="490.0" class="s-txt2 s-sm s-b s-mid">spark-03</text>
+<circle cx="654.0" cy="472.0" r="9" class="s-f-bad"/>
+<path d="M650.2,468.2 L657.8,475.8 M657.8,468.2 L650.2,475.8" class="s-x"/>
+<path d="M514.0,432.0 L514.0,468.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
+<path d="M604,432 L540,468" class="s-k-lower s-dash" marker-end="url(#dg-ah-lower)"/>
+<text x="700.0" y="426.0" class="s-txt s-sm">第二接收埠收圖</text>
+<text x="700.0" y="448.0" class="s-t-warn s-sm s-b">會變慢</text>
+<text x="700.0" y="468.0" class="s-t-ok s-sm s-b">但不漏檢</text>
+<rect x="10.0" y="534.0" width="880.0" height="94.0" rx="12" class="s-s-info"/>
+<circle cx="54.0" cy="580.0" r="16" class="s-f-info"/>
+<text x="54.0" y="585.0" class="s-on s-md s-b s-mid">1</text>
+<text x="80.0" y="576.0" class="s-txt s-md s-b">先檢查</text>
+<text x="80.0" y="598.0" class="s-txt2 s-sm">全部 ✓ 才能切</text>
+<path d="M270.0,580.0 L310.0,580.0" class="s-k-info" marker-end="url(#dg-ah-info)"/>
+<circle cx="344.0" cy="580.0" r="16" class="s-f-info"/>
+<text x="344.0" y="585.0" class="s-on s-md s-b s-mid">2</text>
+<text x="370.0" y="576.0" class="s-txt s-md s-b">兩片之間切換</text>
+<text x="370.0" y="598.0" class="s-txt2 s-sm">下一片生效</text>
+<path d="M560.0,580.0 L600.0,580.0" class="s-k-info" marker-end="url(#dg-ah-info)"/>
+<circle cx="634.0" cy="580.0" r="16" class="s-f-info"/>
+<text x="634.0" y="585.0" class="s-on s-md s-b s-mid">3</text>
+<text x="660.0" y="576.0" class="s-txt s-md s-b">恢復要人按</text>
+<text x="660.0" y="598.0" class="s-txt2 s-sm">「恢復正常配置」</text>
+</svg>
+</figure><figure id="fig-symbols"><figcaption>symbols.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 430" class="s-fig" role="img" aria-label="符號說明：警告、危險或禁止、提示、標註編號、按鈕；異常代碼 S 裝機、T 換型號、P 生產與藍橘紅三色；相機格子狀態燈綠、青、灰、紅與未綁定。" font-family="inherit">
+<title id="sy-title">符號說明：警告、危險或禁止、提示、標註編號、按鈕；異常代碼 S 裝機、T 換型號、P 生產與藍橘紅三色；相機格子狀態燈綠、青、灰、紅與未綁定。</title>
+<defs><marker id="sy-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="sy-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="sy-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="sy-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="sy-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="sy-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="sy-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="sy-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="20.0" y="30.0" class="s-txt s-md s-b">圖示</text>
+<rect x="20.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<polygon points="102.0,69.8 120.0,100.4 84.0,100.4" class="s-f-warn"/>
+<rect x="100.2" y="80.6" width="3.6" height="10.8" rx="1" class="s-on"/>
+<circle cx="102.0" cy="95.0" r="2.16" class="s-on"/>
+<text x="102.0" y="132.0" class="s-txt s-md s-b s-mid">警告</text>
+<text x="102.0" y="152.0" class="s-txt2 s-sm s-mid">照做可避免出錯</text>
+<rect x="194.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<circle cx="276.0" cy="86.0" r="18" class="s-f-bad"/>
+<rect x="264.8" y="82.9" width="22.3" height="6.1" rx="2" class="s-on"/>
+<text x="276.0" y="132.0" class="s-txt s-md s-b s-mid">危險 / 禁止</text>
+<text x="276.0" y="152.0" class="s-txt2 s-sm s-mid">不可以這樣做</text>
+<rect x="368.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<circle cx="450.0" cy="86.0" r="18" class="s-f-info"/>
+<circle cx="450.0" cy="77.9" r="2.34" class="s-on"/>
+<rect x="448.2" y="82.4" width="3.6" height="12.2" rx="1" class="s-on"/>
+<text x="450.0" y="132.0" class="s-txt s-md s-b s-mid">提示</text>
+<text x="450.0" y="152.0" class="s-txt2 s-sm s-mid">知道就好</text>
+<rect x="542.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<circle cx="604.0" cy="86.0" r="15" class="s-f-acc"/>
+<text x="604.0" y="91.0" class="s-on s-md s-b s-mid">1</text>
+<circle cx="644.0" cy="86.0" r="15" class="s-f-acc"/>
+<text x="644.0" y="91.0" class="s-on s-md s-b s-mid">2</text>
+<text x="624.0" y="132.0" class="s-txt s-md s-b s-mid">標註編號</text>
+<text x="624.0" y="152.0" class="s-txt2 s-sm s-mid">對照圖上位置</text>
+<rect x="716.0" y="44.0" width="164.0" height="120.0" rx="10" class="s-box"/>
+<rect x="758.0" y="72.0" width="80.0" height="28.0" rx="14" class="s-f-acc"/>
+<polygon points="770.0,80.0 770.0,92.0 780.0,86.0" class="s-on"/>
+<text x="786.0" y="91.0" class="s-on s-sm s-b">按鈕</text>
+<text x="798.0" y="132.0" class="s-txt s-md s-b s-mid">按鈕</text>
+<text x="798.0" y="152.0" class="s-txt2 s-sm s-mid">畫面上按這個</text>
+<text x="20.0" y="196.0" class="s-txt s-md s-b">異常代碼</text>
+<rect x="20.0" y="210.0" width="34.0" height="30.0" rx="6" class="s-boxd"/>
+<text x="37.0" y="231.0" class="s-txt s-md s-b s-mid s-mono">S</text>
+<text x="62.0" y="231.0" class="s-txt s-sm">裝機</text>
+<rect x="120.0" y="210.0" width="34.0" height="30.0" rx="6" class="s-boxd"/>
+<text x="137.0" y="231.0" class="s-txt s-md s-b s-mid s-mono">T</text>
+<text x="162.0" y="231.0" class="s-txt s-sm">換型號</text>
+<rect x="220.0" y="210.0" width="34.0" height="30.0" rx="6" class="s-boxd"/>
+<text x="237.0" y="231.0" class="s-txt s-md s-b s-mid s-mono">P</text>
+<text x="262.0" y="231.0" class="s-txt s-sm">生產</text>
+<rect x="330.0" y="210.0" width="56.0" height="30.0" rx="6" class="s-f-info"/>
+<text x="358.0" y="231.0" class="s-on s-sm s-b s-mid s-mono">P10</text>
+<text x="396.0" y="231.0" class="s-txt s-sm">藍 自動處理</text>
+<rect x="516.0" y="210.0" width="56.0" height="30.0" rx="6" class="s-f-warn"/>
+<text x="544.0" y="231.0" class="s-on s-sm s-b s-mid s-mono">P04</text>
+<text x="582.0" y="231.0" class="s-txt s-sm">橘 操作員</text>
+<rect x="702.0" y="210.0" width="56.0" height="30.0" rx="6" class="s-f-bad"/>
+<text x="730.0" y="231.0" class="s-on s-sm s-b s-mid s-mono">P07</text>
+<text x="768.0" y="231.0" class="s-txt s-sm">紅 工程師</text>
+<text x="20.0" y="290.0" class="s-txt s-md s-b">相機格子（裝機設定 ①）</text>
+<rect x="20.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-ok"/>
+<text x="37.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="64.0" y="329.0" class="s-txt s-sm">在線且相符</text>
+<rect x="198.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-acc"/>
+<text x="215.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="242.0" y="329.0" class="s-txt s-sm">已綁定（未掃描）</text>
+<rect x="376.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-ink2"/>
+<text x="393.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="420.0" y="329.0" class="s-txt s-sm">已綁定但沒掃到</text>
+<rect x="554.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-f-bad"/>
+<text x="571.0" y="329.0" class="s-on s-sm s-b s-mid">12</text>
+<text x="598.0" y="329.0" class="s-txt s-sm">衝突</text>
+<rect x="732.0" y="306.0" width="34.0" height="34.0" rx="6" class="s-box2"/>
+<text x="749.0" y="329.0" class="s-txt2 s-sm s-b s-mid">12</text>
+<text x="776.0" y="329.0" class="s-txt s-sm">未綁定</text>
+<text x="20.0" y="380.0" class="s-txt s-md s-b">主機燈號 / 負載</text>
+<circle cx="30.0" cy="408.0" r="9" class="s-f-ok"/>
+<text x="48.0" y="413.0" class="s-txt s-sm">線上 / 正常</text>
+<circle cx="270.0" cy="408.0" r="9" class="s-f-warn"/>
+<text x="288.0" y="413.0" class="s-txt s-sm">注意（負載 ≥ 85%）</text>
+<circle cx="510.0" cy="408.0" r="9" class="s-f-bad"/>
+<text x="528.0" y="413.0" class="s-txt s-sm">離線 / 超過 100%</text>
+</svg>
+</figure><figure id="fig-safety"><figcaption>safety.svg</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" class="s-fig" role="img" aria-label="安全注意：取像中不要拔相機線或斷電；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。" font-family="inherit">
+<title id="sf-title">安全注意：取像中不要拔相機線或斷電；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。</title>
+<defs><marker id="sf-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="sf-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="sf-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="sf-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="sf-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="sf-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="sf-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="sf-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="20.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-bad"/>
+<circle cx="122.0" cy="108.0" r="58" class="s-f-card"/>
+<rect x="94.0" y="90.0" width="28.0" height="24.0" rx="4" class="s-f-upper"/>
+<circle cx="108.0" cy="102.0" r="7" class="s-f-card"/>
+<circle cx="108.0" cy="102.0" r="3.5" class="s-f-upper"/>
+<path d="M122.0,102 C142.0,102 136.0,132 152.0,132" class="s-line s-thick"/>
+<circle cx="152.0" cy="134.0" r="16" class="s-f-bad"/>
+<rect x="142.1" y="131.3" width="19.8" height="5.4" rx="2" class="s-on"/>
+<text x="122.0" y="202.0" class="s-txt s-md s-b s-mid">取像中勿拔線</text>
+<text x="122.0" y="230.0" class="s-txt2 s-sm s-mid">相機線、電源</text>
+<text x="122.0" y="250.0" class="s-txt2 s-sm s-mid">都不要動</text>
+<rect x="238.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-bad"/>
+<circle cx="340.0" cy="108.0" r="58" class="s-f-card"/>
+<rect x="304.0" y="82.0" width="60.0" height="40.0" rx="4" class="s-box2"/>
+<text x="334.0" y="107.0" class="s-txt s-md s-b s-mid s-mono">IP</text>
+<circle cx="366.0" cy="128.0" r="16" class="s-f-bad"/>
+<rect x="356.1" y="125.3" width="19.8" height="5.4" rx="2" class="s-on"/>
+<text x="340.0" y="202.0" class="s-txt s-md s-b s-mid">跑片中不改 IP</text>
+<text x="340.0" y="230.0" class="s-txt2 s-sm s-mid">先請上位機</text>
+<text x="340.0" y="250.0" class="s-txt2 s-sm s-mid">暫停送片</text>
+<rect x="456.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-warn"/>
+<circle cx="558.0" cy="108.0" r="58" class="s-f-card"/>
+<circle cx="522.0" cy="102.0" r="11" class="s-f-warn"/>
+<text x="522.0" y="107.0" class="s-on s-md s-b s-mid">1</text>
+<circle cx="546.0" cy="120.0" r="11" class="s-f-warn"/>
+<text x="546.0" y="125.0" class="s-on s-md s-b s-mid">2</text>
+<circle cx="570.0" cy="102.0" r="11" class="s-f-warn"/>
+<text x="570.0" y="107.0" class="s-on s-md s-b s-mid">3</text>
+<circle cx="594.0" cy="120.0" r="11" class="s-f-warn"/>
+<text x="594.0" y="125.0" class="s-on s-md s-b s-mid">4</text>
+<text x="558.0" y="202.0" class="s-txt s-md s-b s-mid">關機照順序</text>
+<text x="558.0" y="230.0" class="s-txt2 s-sm s-mid">上位機 → Control</text>
+<text x="558.0" y="250.0" class="s-txt2 s-sm s-mid">→ 主機 → 交換機</text>
+<rect x="674.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-warn"/>
+<circle cx="776.0" cy="108.0" r="58" class="s-f-card"/>
+<rect x="742.0" y="76.0" width="60.0" height="56.0" rx="6" class="s-box"/>
+<rect x="742.0" y="76.0" width="7.0" height="56.0" rx="3" class="s-f-warn"/>
+<rect x="756.0" y="88.0" width="36.0" height="5.0" rx="2" class="s-bar"/>
+<rect x="756.0" y="102.0" width="36.0" height="5.0" rx="2" class="s-bar"/>
+<rect x="756.0" y="116.0" width="36.0" height="5.0" rx="2" class="s-bar"/>
+<polygon points="806.0,117.4 820.0,141.2 792.0,141.2" class="s-f-warn"/>
+<rect x="804.6" y="125.8" width="2.8" height="8.4" rx="1" class="s-on"/>
+<circle cx="806.0" cy="137.0" r="1.68" class="s-on"/>
+<text x="776.0" y="202.0" class="s-txt s-md s-b s-mid">處理完才關卡</text>
+<text x="776.0" y="230.0" class="s-txt2 s-sm s-mid">不確定就按</text>
+<text x="776.0" y="250.0" class="s-txt2 s-sm s-mid">「收診斷包」</text>
+</svg>
+</figure>
+</main></body></html>
