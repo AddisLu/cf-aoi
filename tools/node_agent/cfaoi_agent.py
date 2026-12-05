@@ -1599,7 +1599,10 @@ def cmd_netset(p):
         raise ValueError("action 須為 set / confirm / rollback / status")
 
 
-# ── VERIFY（驗收「使用者回 OK 是否真的完成」；只讀，不改任何東西；2026-12-05）─────────────────
+# ── VERIFY（驗收「使用者回 OK 是否真的完成」；2026-12-05）─────────────────
+#   ⚠ 不全是唯讀：service / cameras / ip_status 唯讀；testall 會起子行程（最長 900 s、寫報告檔、吃 CPU）、
+#     golden_replay 會經 RDMA 送圖到測試 instance（產生流量與運算）→ 這兩個只限測試目標。
+#     VERIFY 走網路（只靠 ALLOW 擋），不可因為「驗證」就放寬 ALLOW。
 #   {"cmd":"VERIFY","params":{"action":"service|cameras|ip_status|testall|golden_replay", ...}}
 #   每個 action 回 {"pass": bool, "checks": [{"name", "pass", "detail"}], "evidence": {...}}。
 #   參數不足 / 被拒（例：golden_replay 指到正式服務）→ 丟 ValueError → 代理回 ERR（訊息寫明缺什麼 / 為什麼拒絕）。
@@ -1614,6 +1617,9 @@ def cmd_netset(p):
 #                 slices、wait_s（預設 120）。正式服務（cfaoi-ip-production / VERIFY_PROD_HOSTS / 本機正式服務的埠）一律拒絕。
 VERIFY_PROD_HOSTS = [h.strip() for h in os.environ.get("VERIFY_PROD_HOSTS", "192.168.3.1").split(",") if h.strip()]
 VERIFY_TEST_TARGETS = [h.strip() for h in os.environ.get("VERIFY_TEST_TARGETS", "").split(",") if h.strip()]
+# 正式埠：任何主機上的 8200（IP 控制）/ 18515（RDMA）一律視為正式或 cfaoi-ip-manual，golden_replay 拒絕。
+# 下排 spark-03 的正式與測試在同一個位址（192.168.17.1），只能用埠區分；測試 instance 用 8201 / 18516。
+VERIFY_PROD_PORTS = {int(x) for x in os.environ.get("VERIFY_PROD_PORTS", "8200,18515").split(",") if x.strip().isdigit()}
 VERIFY_DEFAULT_PORT = {"cfaoi-grab": 8100, "cfaoi-ip-production": 8200, "cfaoi-ip-offline": 8200, "cfaoi-ip-manual": 8200}
 VERIFY_PROD_UNIT = "cfaoi-ip-production"
 TESTALL_PATH = os.path.join(REPO, "tools", "testall", "cfaoi_test_all.py")
@@ -1962,8 +1968,12 @@ def _local_host(h):
 def _refuse_production(inst, dest, ip):
     """測試 instance 守門：任何一條像正式服務就丟 ValueError（不送任何圖）。"""
     if "production" in inst or inst == VERIFY_PROD_UNIT:
-        raise ValueError(f"拒絕：{inst} 是正式服務，golden_replay 只能對測試 instance（例 cfaoi-ip-manual）")
-    for (h, _p), what in ((dest, "dest"), (ip, "ip")):
+        raise ValueError(f"拒絕：{inst} 是正式服務，golden_replay 只能對測試 instance（例 cfaoi-ip-prof，8201 / 18516）")
+    if "manual" in inst:
+        raise ValueError(f"拒絕：{inst} 是現場在用的服務（cfaoi-ip-manual 不可碰），golden_replay 只能對測試 instance")
+    for (h, prt), what in ((dest, "dest"), (ip, "ip")):
+        if prt in VERIFY_PROD_PORTS:
+            raise ValueError(f"拒絕：{what} {h}:{prt} 是正式埠（VERIFY_PROD_PORTS；測試 instance 用 8201 / 18516）")
         if h in VERIFY_PROD_HOSTS:
             raise ValueError(f"拒絕：{what} {h} 是正式 Spark（VERIFY_PROD_HOSTS）")
         if VERIFY_TEST_TARGETS and h not in VERIFY_TEST_TARGETS:

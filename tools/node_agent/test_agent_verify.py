@@ -302,12 +302,15 @@ A._production_ports = lambda: (8200, 18515, False)
 OUT["after"] = [{"folder_name": "CCD01_000002_DEFAULT", "defect_count": 12}, {"folder_name": "CCD01_000003_DEFAULT", "defect_count": 3},
                 {"folder_name": "CCD02_000002_DEFAULT", "defect_count": 7}]
 base = {"glass": glass, "ccds": "IP01,IP02", "dest": "127.0.0.1:18516", "ip": f"127.0.0.1:{gr.port}",
-        "instance": "cfaoi-ip-manual", "baseline": {"1": 15, "IP02": 7}, "wait_s": 5, "poll_s": 0}
+        "instance": "cfaoi-ip-prof", "baseline": {"1": 15, "IP02": 7}, "wait_s": 5, "poll_s": 0}
 ok, msg = raises(A.verify_golden_replay, {"glass": glass}, contains="參數不足")
 check("參數不足 → 錯誤列出缺哪些", ok and all(k in msg for k in ("dest", "ip", "instance", "baseline", "ccds 或 cams")), msg)
 for label, over, want in [("instance=production", {"instance": "cfaoi-ip-production"}, "正式服務"),
-                          ("dest 是正式 Spark", {"dest": "192.168.3.1:18515"}, "正式 Spark"),
-                          ("ip 是正式 Spark", {"ip": "192.168.3.1:8200"}, "正式 Spark")]:
+                          ("instance=manual（現場在用）", {"instance": "cfaoi-ip-manual"}, "不可碰"),
+                          ("dest 是正式 Spark", {"dest": "192.168.3.1:18516"}, "正式 Spark"),
+                          ("ip 是正式 Spark", {"ip": "192.168.3.1:8201"}, "正式 Spark"),
+                          ("dest 是正式埠 18515（任何主機，含 spark-03 同址的正式 / manual）", {"dest": "192.168.17.1:18515"}, "正式埠"),
+                          ("ip 是正式埠 8200（任何主機）", {"ip": "192.168.17.1:8200"}, "正式埠")]:
     n0 = len(REPLAYS)
     ok, msg = raises(A.verify_golden_replay, dict(base, **over), contains=want)
     check(f"拒絕：{label}（且沒有送圖）", ok and len(REPLAYS) == n0, msg)
