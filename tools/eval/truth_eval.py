@@ -77,6 +77,7 @@ def main():
     ap.add_argument('--ip', required=True)
     ap.add_argument('--configs', required=True)
     ap.add_argument('--out', required=True)
+    ap.add_argument('--recipes', default='', help='底下有 IPnn/RecipeInfo.xml（用實際晶片 ROI；沒有的台用整張）')
     ap.add_argument('--tol', type=int, default=4)
     ap.add_argument('--jobs', type=int, default=6)
     ap.add_argument('--budget-sec', type=float, default=300)
@@ -109,6 +110,11 @@ def main():
         in_dirs[ccd] = d
     H, W = shape[:2]
     base = BASE.format(ex=W - 1, ey=H - 1, px=px, py=py)
+    bases = {}
+    for ccd in in_dirs:
+        rp0 = os.path.join(os.path.expanduser(a.recipes), ccd, 'RecipeInfo.xml') if a.recipes else ''
+        bases[ccd] = open(rp0, encoding='utf-8').read() if rp0 and os.path.exists(rp0) else base
+    print('用實際配方 ROI 的台：%s' % ','.join(sorted(c for c in in_dirs if bases[c] is not base)) or '無', flush=True)
 
     def near(t, dets):
         return any(d[0] - a.tol <= t['x'] <= d[2] + a.tol and d[1] - a.tol <= t['y'] <= d[3] + a.tol for d in dets)
@@ -117,12 +123,11 @@ def main():
         sets = dict(c.get('set', {}))
         if th is not None:
             sets.update(BrightThreshold=th[0], DarkThreshold=th[1])
-        xml = set_tags(base, sets)
         tag = c['name'] + ('_%s_%s' % tuple(th) if th else '')
-        rp = os.path.join(work, 'r_%s.xml' % tag)
-        open(rp, 'w').write(xml)
         out = {}
         for ccd, d in in_dirs.items():
+            rp = os.path.join(work, 'r_%s_%s.xml' % (tag, ccd))
+            open(rp, 'w').write(set_tags(bases[ccd], sets))
             out[ccd] = run_ip(a.ip, d, rp, os.path.join(work, 'o_%s_%s' % (tag, ccd)), c.get('args', []), a.budget_sec)
         miss, fhit, tot, ms = [], 0, [], []
         for t in truth:
@@ -137,7 +142,8 @@ def main():
         for ccd, rr in out.items():
             for s, r in rr.items():
                 tot.append(r['cnt']); ms.append(r['ms'])
-        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), ms=sum(ms) / max(len(ms), 1), th=th)
+        flood = any(x >= 10000 for x in tot)
+        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), ms=sum(ms) / max(len(ms), 1), th=th, flood=flood)
 
     results = {}
 
@@ -153,10 +159,20 @@ def main():
             def ev(k):
                 if k not in cache: cache[k] = evaluate(c, calib[k])
                 return cache[k]
-            last = ev(len(calib) - 1)          # 最鬆都抓不齊 → 淘汰
-            if last['miss']:
-                results[c['name']] = dict(status='淘汰：最鬆門檻 %s 仍漏 %d 顆' % (calib[-1], len(last['miss'])), **last); return
-            lo, hi = 0, len(calib) - 1         # 找第一個（最嚴）抓齊的
+            # 1) 找最鬆而且不爆量（每張 < 10000）的門檻：爆量會被判 NG 並截斷，再鬆沒有意義
+            lo, hi = 0, len(calib) - 1
+            if ev(0)['flood']:
+                results[c['name']] = dict(status='淘汰：最嚴門檻 %s 就爆量' % (calib[0],), **ev(0)); return
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if not ev(mid)['flood']: lo = mid
+                else: hi = mid - 1
+            loose = lo
+            if ev(loose)['miss']:
+                r = ev(loose)
+                results[c['name']] = dict(status='淘汰：不爆量的最鬆門檻 %s 仍漏 %d 顆' % (calib[loose], len(r['miss'])), **r); return
+            # 2) 在 0..loose 裡找抓齊全部真缺陷的最嚴門檻（誤報最少）
+            lo, hi = 0, loose
             while lo < hi:
                 mid = (lo + hi) // 2
                 if not ev(mid)['miss']: hi = mid
@@ -172,9 +188,11 @@ def main():
 
     nt = sum(1 for t in truth if t['label']); nf = len(truth) - nt
     lines = ['# 標準答案比對（%s）' % os.path.basename(a.truth), '',
-             '真缺陷 %d 顆、已知誤判 %d 顆；每台整張一個 ROI（pitch %s）；門檻 = 抓齊全部真缺陷的最嚴門檻' % (nt, nf, a.pitch), '',
+             '真缺陷 %d 顆、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻：可行者 = 抓齊全部真缺陷的最嚴門檻；淘汰者 = 不爆量的最鬆門檻' % (nt, nf, a.recipes or '整張', a.pitch), '',
              '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張 | TT |', '|---|---|---|---|---|---|---|']
-    for c in configs:
+    order = sorted(configs, key=lambda c: (len(results.get(c['name'], {}).get('miss', [])) if 'miss' in results.get(c['name'], {}) else 999,
+                                           results.get(c['name'], {}).get('ms', 1e9)))
+    for c in order:
         r = results.get(c['name'], {})
         ms = r.get('ms', 0)
         lines.append('| %s | %s | %s | %s | %s | %s | %s |' % (
