@@ -1324,16 +1324,39 @@ __global__ void kernelRemapStretch(uint8_t* __restrict__ d_img, int n, int vmin,
     d_img[i] = (uint8_t)(o < 0 ? 0 : (o > 255 ? 255 : o));
 }
 
+// 2026-12-06：Remap 只需要 min / max。原本 kernelHistogram256 每個像素對 256 格全域 atomicAdd（同值像素搶同一格），
+// spark-02 nsys：每個 zone 1.7 ms、佔 GPU 時間 53%（比 SUB 投票還重）。改成每個 block 先在 shared memory 歸約出
+// 自己的 min / max，每個 block 只做一次全域 atomic → 結果相同（同一組 min / max），快一個量級以上。
+__global__ void kernelMinMax8(const uint8_t* __restrict__ d_img, int n, int* __restrict__ d_mm) {
+    __shared__ int smin[256], smax[256];
+    int lo = 255, hi = 0;
+    for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < n; i += gridDim.x * blockDim.x) {
+        const int v = d_img[i];
+        lo = v < lo ? v : lo;
+        hi = v > hi ? v : hi;
+    }
+    smin[threadIdx.x] = lo; smax[threadIdx.x] = hi;
+    __syncthreads();
+    for (int k = blockDim.x / 2; k > 0; k >>= 1) {
+        if (threadIdx.x < k) {
+            smin[threadIdx.x] = min(smin[threadIdx.x], smin[threadIdx.x + k]);
+            smax[threadIdx.x] = max(smax[threadIdx.x], smax[threadIdx.x + k]);
+        }
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) { atomicMin(&d_mm[0], smin[0]); atomicMax(&d_mm[1], smax[0]); }
+}
+
 void launchRemapFitSrc(uint8_t* d_img, int width, int height, int* d_hist, int* h_hist,
                        cudaStream_t stream) {
     int n = width * height;
-    CUDA_CHECK(cudaMemsetAsync(d_hist, 0, 256 * sizeof(int), stream));
-    int threads = 256, blocks = 1024;
-    kernelHistogram256<<<blocks, threads, 0, stream>>>(d_img, n, d_hist);
-    CUDA_CHECK(cudaMemcpyAsync(h_hist, d_hist, 256 * sizeof(int), cudaMemcpyDeviceToHost, stream));
+    const int init[2] = {255, 0};
+    CUDA_CHECK(cudaMemcpyAsync(d_hist, init, 2 * sizeof(int), cudaMemcpyHostToDevice, stream));
+    int threads = 256, blocks = 512;
+    kernelMinMax8<<<blocks, threads, 0, stream>>>(d_img, n, d_hist);
+    CUDA_CHECK(cudaMemcpyAsync(h_hist, d_hist, 2 * sizeof(int), cudaMemcpyDeviceToHost, stream));
     CUDA_CHECK(cudaStreamSynchronize(stream));   // 需 host 取 min/max
-    int vmin = 0; while (vmin < 256 && h_hist[vmin] == 0) ++vmin;
-    int vmax = 255; while (vmax >= 0 && h_hist[vmax] == 0) --vmax;
+    int vmin = h_hist[0], vmax = h_hist[1];
     if (vmin >= vmax) return;                     // 全黑/平坦：不拉伸
     int sblocks = (n + threads - 1) / threads;
     kernelRemapStretch<<<sblocks, threads, 0, stream>>>(d_img, n, vmin, vmax);

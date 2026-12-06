@@ -141,10 +141,14 @@ def main():
             if not t['label'] and hit:
                 fhit += 1
         for ccd, rr in out.items():
-            for s, r in rr.items():
-                tot.append(r['cnt']); ms.append(r['ms'])
+            ordered = [rr[k] for k in sorted(rr)]
+            for i, r in enumerate(ordered):
+                tot.append(r['cnt'])
+                if i > 0 or len(ordered) == 1:    # 每個行程第一張含 CUDA 暖機（spark-02 實測約 40 ms）→ 不算進速度
+                    ms.append(r['ms'])
+        ms.sort()
         flood = any(x >= 10000 for x in tot)
-        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), ms=sum(ms) / max(len(ms), 1), th=th, flood=flood)
+        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), ms=(ms[len(ms) // 2] if ms else 0.0), th=th, flood=flood)
 
     results = {}
 
@@ -192,7 +196,7 @@ def main():
     nt = sum(1 for t in truth if t['label']); nf = len(truth) - nt
     lines = ['# 標準答案比對（%s）' % os.path.basename(a.truth), '',
              '真缺陷 %d 顆、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻：可行者 = 抓齊全部真缺陷的最嚴門檻；淘汰者 = 不爆量的最鬆門檻' % (nt, nf, a.recipes or '整張', a.pitch), '',
-             '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張 | TT |', '|---|---|---|---|---|---|---|']
+             '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張（中位數、去暖機；平行跑會偏高）| TT |', '|---|---|---|---|---|---|---|']
     order = sorted(configs, key=lambda c: (len(results.get(c['name'], {}).get('miss', [])) if 'miss' in results.get(c['name'], {}) else 999,
                                            results.get(c['name'], {}).get('ms', 1e9)))
     for c in order:
