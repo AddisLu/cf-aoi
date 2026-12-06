@@ -614,5 +614,165 @@ with tempfile.TemporaryDirectory() as td:
           == {'default': '192.168.17.1:18515', 'cams': {'5': '192.168.3.1:18516'},
               'dests': {'192.168.17.1:18515': [1, 2]}})
 
+import hwchange                                      # noqa: E402
+
+print('\n換硬體（detect-changes / apply --fix new_camera）')
+
+p, o, rep = run_sc('healthy')
+check('照宣告 → 沒有換過的硬體', hwchange.detect(p, o, include_missing=True) == [] and rep['changes'] == [])
+
+p, o, rep = run_sc('new_camera', cam='CCD12')
+hw = hwchange.detect(p, o)
+check('同一埠出現新相機 → CCD12 serial_changed（舊 / 新序號）',
+      len(hw) == 1 and hw[0]['id'] == 'CCD12' and hw[0]['change'] == 'serial_changed'
+      and hw[0]['old_serial'] == '2556012' and hw[0]['new_serial'] == 'NEWCCD12', str(hw))
+check('check wiring：不報「相機不見」，changes[] 照 Control 格式',
+      'cam_missing' not in kinds(rep) and rep['changes'] == [{'ccd': 'CCD12', 'kind': 'serial_changed',
+                                                              'old_serial': '2556012', 'new_serial': 'NEWCCD12'}],
+      str(rep['changes']) + str(kinds(rep)))
+pl = hwchange.plans(p, o)
+acts = [s['action']['type'] for s in pl[0]['fix_b']['steps']]
+check('新相機 plan：停取像 → 寫名稱 / IP → 開取像 → cam_config → cam_map → 宣告檔',
+      acts == ['service', 'cam_provision', 'service', 'cam_params_restore', 'cam_map_update', 'plant_set_many'],
+      str(acts))
+pv = pl[0]['fix_b']['steps'][1]['action']
+check('新相機用 cam_provision set <新序號> CCD12 192.168.5.12',
+      (pv['tool'], pv['target'], pv['ccd'], pv['ip']) == ('cam_provision', 'NEWCCD12', 'CCD12', '192.168.5.12'), str(pv))
+
+p, o, rep = run_sc('new_camera', cam='CCD38')
+pl = hwchange.plans(p, o)
+pv = pl[0]['fix_b']['steps'][1]['action']
+check('新 iPORT → kind iport、iport_provision 以 MAC 設 192.168.4.38',
+      pl[0]['hardware']['kind'] == 'iport' and pv['tool'] == 'iport_provision' and pv['target'] == pl[0]['hardware']['new_mac']
+      and pv['ip'] == '192.168.4.38', str(pv))
+
+p, o, rep = run_sc('new_camera', cam='CCD12')
+pl = hwchange.plans(p, o)
+with tempfile.TemporaryDirectory() as td:
+    pf = Path(td) / 'plant.json'
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+
+    class CamEx(FakeEx):
+        def __init__(self, plant):
+            super().__init__(plant, cams={'UpGrab': [{'user_id': 'CCD12', 'ip': '192.168.5.12',
+                                                      'iface': 'enp1s0f1np1'}]})
+            self.grab_calls = []
+
+        def run(self, host, cmd, timeout=60):
+            self.cmds.append((host, cmd))
+            if cmd.endswith('cam_config.json'):
+                return 0, json.dumps({'cameras': [{'cam_id': 12, 'exposure_us': 85.0, 'gain_raw': 300}]})
+            if cmd.endswith('cam_map.json'):
+                return 0, json.dumps({'cameras': [{'mac': '00:30:53:00:00:12', 'cam_id': 12, 'ccd_id': 'CCD12'}]})
+            return 0, 'ok'
+
+        def grab(self, host, cmd, params=None, timeout=60):
+            self.grab_calls.append((host, cmd, params))
+            return {'status': 'OK'}
+
+    ex = CamEx(p)
+    r = applier.apply_plans(p, pl, ex, yes=True, allow_production=True, log_path=Path(td) / 'l', plant_path=pf)
+    newc = [c for c in json.loads(pf.read_text(encoding='utf-8'))['cameras']['production'] if c['id'] == 'CCD12'][0]
+    check('套用新相機：cam_provision 指令、SET_CAM_PARAMS 寫回 85 µs / 300',
+          r['ok'] and any('grab/build/cam_provision set NEWCCD12 CCD12 192.168.5.12' in c for _, c in ex.cmds)
+          and ('UpGrab', 'SET_CAM_PARAMS', {'cam_id': 12, 'exposure_us': 85.0, 'gain_raw': 300}) in ex.grab_calls,
+          r['message'] + str(ex.grab_calls))
+    sm = [x for x in ex.grab_calls if x[1] == 'SET_CAM_MAP']
+    check('套用新相機：SET_CAM_MAP 整表送出、CCD12 換新 MAC',
+          sm and sm[0][2]['entries'][0]['mac'] == pl[0]['hardware']['new_mac'], str(sm))
+    check('套用新相機：宣告檔 MAC / 序號換新',
+          newc['mac'] == pl[0]['hardware']['new_mac'] and newc['serial'] == 'NEWCCD12', str(newc))
+
+
+def _unplaced(o):
+    """新相機不在宣告的埠（插到別的埠）、同排還缺兩台 → 認不出是誰 → 'new'。"""
+    for c in o['cameras']:
+        if c['id'] == '':
+            c['host'] = 'DownGrab'
+
+
+p, o, rep = run_sc('new_camera', cam='CCD12', obs_mut=lambda o: (o['switches']['SW1']['macs'].update(
+    {m: 'WGE1/0/30' for m, pt in list(o['switches']['SW1']['macs'].items()) if pt == 'WGE1/0/35'}), _unplaced(o)))
+hw = hwchange.detect(p, o, include_missing=True)
+check('位置對不上的新相機 → new；宣告的那台 → missing',
+      sorted(h['change'] for h in hw if h['kind'] == 'camera') == ['missing', 'new'], str(hw))
+pl = hwchange.plans(p, o, ccd='CCD12')
+check('apply --fix new_camera --ccd CCD12：指定後就有 plan',
+      pl and pl[0]['id'] == 'new_camera:CCD12' and pl[0]['fix_b']['available'], str([x['id'] for x in pl]))
+
+p, o, rep = run_sc('new_camera', profile='bench-module', cam='M6_1')
+pl = hwchange.plans(p, o)
+check('調機站換新相機 → gvcp_setip 寫回 192.168.9.6、名稱列人工',
+      pl[0]['fix_b']['steps'][0]['action']['tool'] == 'gvcp_setip' and pl[0]['fix_b']['steps'][0]['action']['ip']
+      == '192.168.9.6' and pl[0]['fix_b']['steps'][1]['manual'], str(pl[0]['fix_b']['steps'][0]['action']))
+
+
+def _with_mac(d):
+    for h in d['hosts']:
+        if h['name'] == 'UpGrab':
+            h['nics'][0]['mac'] = 'b8:ce:f6:00:cc:18'
+
+
+p, o, rep = run_sc('new_nic', mutate=_with_mac, host='UpGrab', iface='enp1s0f0np0')
+hw = [h for h in hwchange.detect(p, o) if h['kind'] == 'nic']
+check('同名新網卡（MAC 變了）→ nic 變更、還沒設定',
+      len(hw) == 1 and hw[0]['old_serial'] == 'b8:ce:f6:00:cc:18' and hw[0]['new_iface'] == 'enp1s0f0np0'
+      and hw[0]['configured'] is False, str(hw))
+pl = hwchange.plans(p, o)
+ns = pl[0]['fix_b']['steps'][0]['action']
+check('新網卡 plan：依 plant.json 重建（NETSET 192.168.3.2/24 MTU 9000，備 nmcli con add）',
+      ns['type'] == 'netset' and ns['ipv4'] == ['192.168.3.2/24'] and ns['mtu'] == 9000
+      and 'nmcli con add type ethernet ifname enp1s0f0np0' in ns['fallback_manual'], str(ns))
+
+with tempfile.TemporaryDirectory() as td:
+    pf = Path(td) / 'plant.json'
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    ex = FakeEx(p, fail=lambda k, h, x: k == 'agent' and x[0] == 'NETSET')
+    r = applier.apply_plans(p, pl, ex, yes=True, allow_production=True, log_path=Path(td) / 'l', plant_path=pf)
+    check('新網卡沒有 NM 連線（NETSET 被拒）→ 列 nmcli 指令給工程師、宣告檔換 MAC',
+          any('nmcli con add' in m for m in r['manual_pending'])
+          and Plant(json.loads(pf.read_text(encoding='utf-8'))).nic('UpGrab', 'enp1s0f0np0')['mac'] != 'b8:ce:f6:00:cc:18',
+          r['message'])
+
+p, o, rep = run_sc('new_nic', host='UpGrab', iface='enp1s0f0np0', new_iface='enp2s0f0np0')
+hw = [h for h in hwchange.detect(p, o) if h['kind'] == 'nic']
+check('新網卡介面名稱變了 → 認出 enp1s0f0np0 → enp2s0f0np0', hw and hw[0]['new_iface'] == 'enp2s0f0np0', str(hw))
+pl = [x for x in hwchange.plans(p, o) if x['kind'] == 'new_nic']
+with tempfile.TemporaryDirectory() as td:
+    pf = Path(td) / 'plant.json'
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    r = applier.apply_plans(p, pl, FakeEx(p), yes=True, log_path=Path(td) / 'l', plant_path=pf)
+    np_ = Plant(json.loads(pf.read_text(encoding='utf-8')))
+    check('套用改名：宣告檔網卡改名、spark-02 的對端引用跟著改、仍過 lint',
+          r['ok'] and np_.nic('UpGrab', 'enp2s0f0np0') and
+          np_.nic('spark-02', 'enp1s0f0np0')['peer']['iface'] == 'enp2s0f0np0' and np_.problems == [],
+          r['message'] + str(np_.problems))
+
+p, o, rep = run_sc('new_switch')
+hw = [h for h in hwchange.detect(p, o) if h['kind'] == 'switch']
+pl = [x for x in hwchange.plans(p, o) if x['kind'] == 'new_switch']
+check('新交換機（序號變了）→ 只產生「從備份還原」步驟，全部人工、標影響生產',
+      hw and hw[0]['new_serial'] == 'NEWSERIAL0001' and pl[0]['fix_b']['level'] == 'production'
+      and all(s['manual'] for s in pl[0]['fix_b']['steps'])
+      and any('備份' in s['desc'] for s in pl[0]['fix_b']['steps']), str(pl[0]['fix_b']['steps'][:1]))
+ex = FakeEx(p)
+r = applier.apply_plans(p, pl, ex, yes=True, allow_production=True, log_path=None, plant_path=None)
+check('新交換機 apply：不自動下任何指令、全部列人工', not ex.calls and not ex.cmds and len(r['manual_pending']) == 4)
+check('新交換機 → check wiring 的 hardware[] 有、changes[]（相機）沒有',
+      any(h['kind'] == 'switch' for h in rep['hardware']) and rep['changes'] == [])
+
+
+def _blank_macs(d):
+    for h in d['hosts']:
+        for n in h.get('nics', []):
+            n.pop('mac', None)
+
+
+p, o, rep = run_sc('healthy', mutate=_blank_macs)
+ln = hwchange.learn(p, o)
+check('--learn：宣告檔空白的 MAC / 序號從現場補（只補空的）',
+      any(path[-1] == 'mac' and path[1] == {'name': 'UpGrab'} for path, _ in ln) and
+      not any(path[0] == 'switches' for path, _ in ln), str(ln[:2]))
+
 print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)

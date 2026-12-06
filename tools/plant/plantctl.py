@@ -340,7 +340,7 @@ def cmd_apply(args, plant):
     if args.fix == 'new_camera':
         import hwchange
         obs = _observe(args, plant)
-        plans = hwchange.plans(plant, obs, only_cameras=True)
+        plans = hwchange.plans(plant, obs, only_cameras=True, ccd=args.ccd)
     else:
         _, _, plans = wiring_report(args, plant)
     only = list(args.finding or []) + ([args.ccd] if args.ccd else [])
@@ -361,6 +361,40 @@ def cmd_apply(args, plant):
                 print(f'      - [{s["level"]}] {s["desc"]}：{s["status"]} {s.get("detail", "")}')
         print(f'\n{res["message"]}\n驗證：{res["verify"]["note"]}')
     return 0 if res['ok'] else 1
+
+
+def cmd_detect(args, plant):
+    """換硬體偵測：比對 MAC / 序號，列出換過的相機 / iPORT / 網卡 / 交換機與復原步驟。"""
+    import applier
+    import hwchange
+    obs = _observe(args, plant)
+    hws = hwchange.detect(plant, obs, include_missing=True)
+    pl = hwchange.plans(plant, obs)
+    changes = [{'ccd': h['id'] or h.get('new_mac', ''), 'kind': h['change'], 'old_serial': h.get('old_serial') or '',
+                'new_serial': h.get('new_serial') or ''} for h in hws if h['kind'] in ('camera', 'iport')]
+    learned = hwchange.learn(plant, obs) if args.learn else []
+    written = False
+    if learned and args.yes:
+        new = applier.apply_plant_ops(plant.data, [{'type': 'plant_set_many', 'sets': learned}])
+        applier.write_plant(args.file, new)
+        written = True
+    if args.json:
+        print(json.dumps({'changes': changes, 'hardware': hws, 'plans': pl,
+                          'learn': [{'path': p, 'value': v} for p, v in learned], 'learn_written': written},
+                         ensure_ascii=False, indent=1))
+    else:
+        section('換硬體偵測')
+        if not hws:
+            print('  沒有換過的硬體（宣告檔沒填 MAC / 序號的偵測不到，可用 --learn 補）')
+        print(fixplan.plan_text(pl) if pl else '')
+        for h in hws:
+            if h['change'] == 'missing':
+                print(f'  {h["id"]} 不見了（現場找不到，也沒有新相機在它的位置）')
+        if learned:
+            print(f'\n可從現場補進宣告檔的基準 {len(learned)} 筆' + ('（已寫入）' if written else '（加 --yes 寫入）'))
+            for path, v in learned:
+                print(f'  {"/".join(str(list(x.values())[0]) if isinstance(x, dict) else str(x) for x in path)} = {v}')
+    return 1 if hws else 0
 
 
 def cmd_plan(args, plant):
@@ -432,6 +466,12 @@ def main(argv=None):
     p.add_argument('--log', default=None, help='紀錄檔（預設 ~/cfaoi_output/plant_apply_log.jsonl）')
     _obs_args(p)
     p.set_defaults(func=cmd_apply)
+
+    p = sub.add_parser('detect-changes', help='換硬體偵測（相機 / iPORT / 網卡 / 交換機）')
+    p.add_argument('--learn', action='store_true', help='把現場 MAC / 序號補進宣告檔空白欄位（要 --yes 才寫）')
+    p.add_argument('--yes', action='store_true')
+    _obs_args(p)
+    p.set_defaults(func=cmd_detect)
 
     p = sub.add_parser('import-csv')
     p.add_argument('--host', required=True, help='這些相機接在哪台主機（例 DownGrab）')

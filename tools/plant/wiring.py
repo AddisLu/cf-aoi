@@ -192,8 +192,8 @@ def parse_probe(out):
     return parse_ip_addr(a.strip()), parse_neigh(b.strip() or '[]')
 
 
-def agent_call(hostport, cmd, params=None, timeout=30.0):
-    """節點代理（cfaoi_agent，TCP 一行一個 JSON）。回 data；ERR → RuntimeError。"""
+def line_json_call(hostport, cmd, params=None, timeout=30.0):
+    """TCP 一行一個 JSON（節點代理 8300 / Grab 8100 同一種協定）。回整個回應；ERR → RuntimeError。"""
     host, _, port = hostport.rpartition(':')
     req = json.dumps({'cmd': cmd, 'seq': 1, 'params': params or {}}, ensure_ascii=False) + '\n'
     with socket.create_connection((host, int(port)), timeout=timeout) as s:
@@ -207,7 +207,12 @@ def agent_call(hostport, cmd, params=None, timeout=30.0):
     r = json.loads(buf.decode('utf-8', 'replace') or '{}')
     if r.get('status') != 'OK':
         raise RuntimeError(r.get('error') or f'{cmd} 失敗')
-    return r.get('data') or {}
+    return r
+
+
+def agent_call(hostport, cmd, params=None, timeout=30.0):
+    """節點代理（cfaoi_agent）。回 data。"""
+    return line_json_call(hostport, cmd, params, timeout).get('data') or {}
 
 
 def _netinfo_to_ifaces(data):

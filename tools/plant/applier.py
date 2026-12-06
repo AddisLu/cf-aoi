@@ -53,6 +53,14 @@ class Executor:
             raise RuntimeError(f'{host} 沒有節點代理位址（宣告檔 agent 欄位）')
         return self._agent(ap, cmd, params or {}, timeout=timeout)
 
+    def grab(self, host, cmd, params=None, timeout=60):
+        """Grab 控制埠（8100）：SET_CAM_PARAMS / SET_CAM_MAP。回整個回應。"""
+        import wiring
+        gp = (self.plant.host(host) or {}).get('grab')
+        if not gp:
+            raise RuntimeError(f'{host} 沒有 Grab 控制埠位址（宣告檔 grab 欄位）')
+        return wiring.line_json_call(gp, cmd, params or {}, timeout=timeout)
+
 
 # ── 驗證 ──────────────────────────────────────────────────────────────────
 def _q(s):
@@ -158,6 +166,33 @@ def _do(ex, a):
     if t == 'service':
         ex.agent(a['host'], 'SERVICE', {'unit': a['unit'], 'action': a['op']})
         return True, f'{a["host"]} {a["unit"]} {a["op"]}'
+    if t == 'cam_params_restore':
+        # Grab 開相機後，把 cam_config.json 裡這台的曝光 / 增益寫回相機（SET_CAM_PARAMS 本身也會存回 cam_config）
+        rc, out = ex.run(a['host'], f'cat {ex.host_repo(a["host"])}/grab/cam_config.json', timeout=10)
+        try:
+            cfg = json.loads(out) if rc == 0 else {}
+        except ValueError:
+            cfg = {}
+        e = next((c for c in cfg.get('cameras', []) if c.get('cam_id') == a['cam_id']), None)
+        if e is None:
+            return True, f'cam_config 沒有 cam_id {a["cam_id"]} 的條目 → 用相機預設值'
+        ex.grab(a['host'], 'SET_CAM_PARAMS', {'cam_id': a['cam_id'], 'exposure_us': e['exposure_us'],
+                                              'gain_raw': e['gain_raw']})
+        return True, f'cam_id {a["cam_id"]} 曝光 {e["exposure_us"]} µs、增益 {e["gain_raw"]} 已寫回'
+    if t == 'cam_map_update':
+        rc, out = ex.run(a['host'], f'cat {ex.host_repo(a["host"])}/grab/cam_map.json', timeout=10)
+        try:
+            entries = (json.loads(out) if rc == 0 else {}).get('cameras', [])
+        except ValueError:
+            entries = []
+        hit = [e for e in entries if e.get('cam_id') == a['cam_id']
+               or str(e.get('mac', '')).lower().replace('-', ':') == a['old_mac']]
+        if not hit:
+            return True, 'cam_map 沒有這台（身分靠相機名稱 CCDnn）→ 不用改'
+        for e in hit:
+            e['mac'] = a['new_mac']
+        ex.grab(a['host'], 'SET_CAM_MAP', {'entries': entries})
+        return True, f'cam_map cam_id {a["cam_id"]} → {a["new_mac"]}'
     if t == 'service_many':
         for h in a['hosts']:
             ex.agent(h, 'SERVICE', {'unit': a['unit'], 'action': a['op']})
@@ -219,6 +254,8 @@ def apply_plant_ops(data, ops):
             _swap_nic_names(d, a['host'], a['a'], a['b'])
         elif t == 'plant_rdma_swap':
             _rdma_swap(d, a['a'], a['b'])
+        elif t == 'plant_rename_nic':
+            _rename_nic(d, a['host'], a['old'], a['new'], a.get('mac'))
         else:
             raise ValueError(f'不認得的宣告檔動作：{t}')
     return d
@@ -242,6 +279,25 @@ def _swap_nic_names(d, host, x, y):
             l = c.get('link') or {}
             if l.get('host') == host and l.get('iface') in ren:
                 l['iface'] = ren[l['iface']]
+
+
+def _rename_nic(d, host, old, new, mac=None):
+    """換卡後介面名稱變了：宣告檔那張卡改名（含相機、對端引用），MAC 換新。"""
+    n = _select(_select(d['hosts'], {'name': host})['nics'], {'iface': old})
+    n['iface'] = new
+    if mac:
+        n['mac'] = mac
+    for hh in d['hosts']:
+        for x in hh.get('nics', []):
+            p = x.get('peer')
+            if isinstance(p, dict) and p.get('host') == host and p.get('iface') == old:
+                p['iface'] = new
+    for cams in d.get('cameras', {}).values():
+        if isinstance(cams, list):
+            for c in cams:
+                l = c.get('link') or {}
+                if l.get('host') == host and l.get('iface') == old:
+                    l['iface'] = new
 
 
 def _rdma_swap(d, a, b):
@@ -320,7 +376,15 @@ def apply_plans(plant, plans, ex, yes=False, allow_production=False, only=None, 
                 rec['status'] = 'skipped'
                 continue
             try:
-                if a['type'] == 'netset':
+                if a['type'] == 'netset' and a.get('fallback_manual'):
+                    # 新網卡：卡上可能還沒有 NetworkManager 連線 → NETSET 會拒絕，改列 nmcli 指令給工程師
+                    try:
+                        ok, detail, vres = _netset(ex, a, s['verify'])
+                    except Exception as e:                 # noqa: BLE001
+                        rec.update(status='manual', detail=f'NETSET 不能套用（{e}）→ 改由工程師執行 nmcli')
+                        it['manual_pending'].append(a['fallback_manual'])
+                        continue
+                elif a['type'] == 'netset':
                     ok, detail, vres = _netset(ex, a, s['verify'])
                 else:
                     ok, detail = _do(ex, a)
