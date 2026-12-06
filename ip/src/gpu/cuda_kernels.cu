@@ -1721,7 +1721,9 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
     v[1] = rsSample(row, xq, p, lim, 1, ok);
     uint8_t res = 0;
     const bool quiet = v[0] < c + floor256 && v[1] < c + floor256 && v[0] > c - floor256 && v[1] > c - floor256;
-    if (ok && !quiet) {
+    // zone 最左 / 最右 2 欄不判（感測器邊緣欄常是暗欄；實測 TGT_G IP04 的誤報 95% 在 x = 8158–8159）
+    const bool border = x < 2 || x >= width - 2;
+    if (ok && !quiet && !border) {
         v[2] = rsSample(row, xq, p, lim, 2, ok);
         v[3] = rsSample(row, xq, p, lim, 3, ok);
         v[4] = rsSample(row, xq, p, lim, 4, ok);
