@@ -13,8 +13,8 @@ def pt(c):
     if os.environ.get('RS_PT') == 'meas':                    # 直接用各欄帶量到的值（量不到的才用擬合）
         return dict(vals=[(m / d if m is not None else f) for m, f in zip(e['pitch'], fit)], w=W)
     return dict(vals=fit, w=W)
-CFG = {'f8': dict(r=0.10, k=2.0, floor=8, v=True, sigma_k=0), 'f5': dict(r=0.10, k=2.0, floor=5, v=True, sigma_k=0),
-       'f3': dict(r=0.10, k=2.0, floor=3, v=True, sigma_k=0), 'f3s5': dict(r=0.10, k=2.0, floor=3, v=True, sigma_k=5.0)}
+CFG = {'f8': dict(r=0.10, k=float(os.environ.get('RS_K', '2.0')), floor=8, v=True, sigma_k=0), 'f5': dict(r=0.10, k=float(os.environ.get('RS_K', '2.0')), floor=5, v=True, sigma_k=0),
+       'f3': dict(r=0.10, k=float(os.environ.get('RS_K', '2.0')), floor=3, v=True, sigma_k=0), 'f3s5': dict(r=0.10, k=2.0, floor=3, v=True, sigma_k=5.0)}
 cams = sys.argv[2].split(',') if len(sys.argv) > 2 else sorted(Z)
 names = sys.argv[3].split(',') if len(sys.argv) > 3 else list(CFG)
 import os, numpy as np

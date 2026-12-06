@@ -99,7 +99,8 @@ def _runs(hi, gap):
     return runs
 
 def find_from_E(Ein_i, Eout_i, Cm_i, x0, pn, side):
-    """與 ip/src/gpu/rowstat_edge.h::find_side 相同。回傳每段 (t0, t1) 的清單，或 None。"""
+    """與 ip/src/gpu/rowstat_edge.h::find_side 相同。回傳 (每段 (t0, t1) 的清單, 每段的上下比外緣 vb)，或 None。
+    vb：轉換區裡最內層的邊界（例：細紋帶 | 亮線＋dummy 欄）；上下比只做 vb 到圖樣之間（dummy 欄），更外面的層不檢。"""
     nb = Ein_i.shape[0]
     out = [None] * nb
     for b in range(nb):
@@ -108,37 +109,52 @@ def find_from_E(Ein_i, Eout_i, Cm_i, x0, pn, side):
         lvl = float(np.median(Cm_i[b] / 4096.0))
         thr_hi = max(4.0 * base, base + 1.5, 0.12 * (lvl + 8.0))   # 有沒有邊：週期中斷的幅度要達亮度的 12%
         thr_lo = max(2.0 * base, base + 0.5)                       # 邊的範圍：延伸到回到背景為止
-        ri = [r for r in _runs(Ein > thr_lo, pn // 2) if (Ein[r[0]:r[1] + 1] > thr_hi).any()]
+        runs_i = _runs(Ein > thr_lo, pn // 2)
+        ri = [r for r in runs_i if (Ein[r[0]:r[1] + 1] > thr_hi).any()]
         ro = [r for r in _runs(Eout > thr_lo, pn // 2) if (Eout[r[0]:r[1] + 1] > thr_hi).any()]
         if not ri or not ro:
             continue
         ai, zi = max(ri, key=lambda r: r[1] - r[0]); ao, zo = max(ro, key=lambda r: r[1] - r[0])
         if zi - ai + 1 < 0.9 * pn or zo - ao + 1 < 0.9 * pn:
             continue
-        if WIDE:
-            # 晶片邊外可能有好幾層（暗帶、細紋帶、亮線、dummy 欄）：層與層之間各有一段高 E、層內是均勻的低 E。
-            # 轉換區 = 最外那段強片段的外端 … 最內那段強片段的內端。
-            if side == 'L':
-                ao = min(r[0] for r in ro); zi = max(r[1] for r in ri)
-            else:
-                ai = min(r[0] for r in ri); zo = max(r[1] for r in ro)
+        # 晶片邊外可能有好幾層（暗帶、細紋帶、亮線、dummy 欄）：層與層之間各有一段高 E、層內是均勻的低 E。
+        # 轉換區 = 最外那段強片段的外端 … 最內那段強片段的內端。
+        if side == 'L':
+            ao = min(r[0] for r in ro); inner = max(ri, key=lambda r: r[1])
+        else:
+            zo = max(r[1] for r in ro); inner = min(ri, key=lambda r: r[0])
+        # 緊鄰內側（2 個週期內）還有「中等」的片段（最大值達高門檻的一半、至少半個週期長）→ 也併進轉換區
+        # （TGT_PS IP08：圖樣和暗區之間有一條點狀帶，圖樣 | 點狀帶 的邊界比 點狀帶 | 暗區 弱）。只併一次，不連鎖。
+        mid = [r for r in runs_i if r not in ri and r[1] - r[0] + 1 >= pn // 2 and float(Ein[r[0]:r[1] + 1].max()) > 0.5 * thr_hi]
+        if side == 'L':
+            cand = [r for r in mid if r[0] > inner[1] and r[0] - inner[1] <= 2 * pn]
+            if cand:
+                inner = min(cand, key=lambda r: r[0])
+            zi = inner[1]; vb = inner[0] + pn
+        else:
+            cand = [r for r in mid if r[1] < inner[0] and inner[0] - r[1] <= 2 * pn]
+            if cand:
+                inner = max(cand, key=lambda r: r[1])
+            ai = inner[0]; vb = inner[1] - pn
         t0, t1 = (ao + x0, zi + x0) if side == 'L' else (ai + x0, zo + x0)
         if t0 > t1:
             t0 = t1 = (t0 + t1) // 2
-        out[b] = (t0, t1)
+        vb = min(max(vb + x0, t0), t1)
+        out[b] = (t0, t1, vb)
     found = [o for o in out if o]
     if len(found) < 0.5 * nb:
         return None
-    arr = np.array([o if o else (np.nan, np.nan) for o in out], np.float64)
+    arr = np.array([o if o else (np.nan, np.nan, np.nan) for o in out], np.float64)
     sm = np.empty_like(arr)
     for b in range(nb):
         win = arr[max(0, b - 2):b + 3]
         ok = ~np.isnan(win[:, 0])
         sm[b] = np.median(win[ok], axis=0) if ok.any() else np.nanmedian(arr, axis=0)
-    dev = np.abs(arr[:, 1] - sm[:, 1]); dev = dev[~np.isnan(dev)]
+    k1 = 1 if side == 'L' else 0                                 # 連續性看圖樣那一側的邊界
+    dev = np.abs(arr[:, k1] - sm[:, k1]); dev = dev[~np.isnan(dev)]
     if (dev <= max(4, pn // 2)).sum() < 0.8 * len(found):      # 容許半個週期（低門檻延伸的端點會差幾 px；亂跳的假邊差 50 px 以上）
         return None
-    return [(int(np.rint(a)), int(np.rint(b))) for a, b in sm]
+    return [(int(np.rint(a)), int(np.rint(b))) for a, b, _ in sm], [int(np.rint(v)) for _, _, v in sm]
 
 DUMP = None      # 設成 list → 每次找邊把 E 與結果記下來（給 C++ 對照測試用）
 
@@ -153,7 +169,7 @@ def find_side(s16, p, bx, side, m=89):
     res = find_from_E(Ein, Eout, Cm, x0, pn, side)
     if DUMP is not None:
         DUMP.append(dict(side=side, x0=x0, pn=pn, Ein=Ein, Eout=Eout, Cm=Cm, res=res, h=h))
-    return (res, 1.0) if res else None
+    return (res[0], 1.0, res[1], side) if res else None
 
 def band_ranges(L, R, b, w, xs):
     """與 CUDA rsRange 相同：這一段每一欄可取鄰點的範圍 [lo, hi] 與是否在轉換區。"""
@@ -313,56 +329,172 @@ def est_py(strip, nominal=18.0):
             best = (e, float(py))
     return best[1]
 
-def detect_v(s16, edges, P, res, act_x0, act_x1, vinfo=None):
-    """dummy / 轉換區 [t0, t1]：水平方向沒有同類鄰點 → 和同一欄的上下 1、2、3 個週期比（先依追到的邊把蛇行拉直）。
-    參考值 = 三組「上下成對平均」的中位數（成對平均會抵銷線性的蛇行與亮度漂移）。"""
+# ───────────────────────── 晶片邊轉換區：每欄自己的上下重複距離（與 CUDA 相同的整數算法）─────────────────────────
+TRK_ROWS = 32          # 蛇行軌跡：每 32 列對位一次
+TRK_HALF = 6           # 對位搜尋 ±6 px
+VLAG_MIN_Q8, VLAG_MAX_Q8, VLAG_STEP_Q8 = 6 * 256, 26 * 256, 128      # 上下重複距離 6–26 px、步距 0.5
+V_ROWSTEP = 8          # 找距離時每 8 列取 1 列
+V_CHUNKS = 16          # 取樣列分 16 組，各組平均後取中位數（缺陷只佔少數幾組）
+V_KD_Q4 = int(round(float(os.environ.get('RS_VKD', '3')) * 16))      # 上下比的下限 = max(固定下限, K × 該欄的上下差)
+V_MAXD_PCT = int(os.environ.get('RS_VMAXD', '6'))                    # 最佳距離的上下差仍超過亮度的 6% → 這一欄不檢
+V_MAXW_P = 16          # 轉換區最多處理 16 個週期寬
+
+def coarse_traj_q8(inner, h):
+    """粗軌跡（同 rowstat_edge.h::trajectory_q8）：各段內緣做 5 段移動平均，段中心之間線性內插，兩端持平。回傳每列 Q8。"""
+    nb = len(inner)
+    sm = [sum(inner[min(nb - 1, max(0, k))] for k in range(b - 2, b + 3)) / 5.0 for b in range(nb)]
+    out = np.empty(h, np.int64)
+    for y in range(h):
+        t = (y - 0.5 * BAND) / BAND
+        b0 = int(np.floor(t)); f = t - b0
+        if b0 < 0: b0, f = 0, 0.0
+        if b0 >= nb - 1: b0, f = nb - 1, 0.0
+        b1 = min(nb - 1, b0 + 1)
+        v = (sm[b0] * (1.0 - f) + sm[b1] * f) * 256.0
+        out[y] = int(np.floor(v + 0.5))
+    return out
+
+def _lin(P, t):
+    """P 在小數索引 t 的線性內插（索引夾在範圍內）"""
+    n = len(P)
+    t = np.clip(t, 0.0, n - 1.0)
+    i = np.minimum(np.floor(t).astype(np.int64), n - 2)
+    a = t - i
+    return P[i] * (1.0 - a) + P[i + 1] * a
+
+def fine_track_q8(s16, xa, xb, ec_q8):
+    """蛇行軌跡的次像素追蹤（同 rowstat_edge.h::fine_track）：每 32 列把轉換區的橫向輪廓和參考輪廓對位
+    （粗軌跡 ±6 px 內 SAD 最小、拋物線內插）。回傳每列 Q8。"""
+    h, w = s16.shape
+    ng = (h + TRK_ROWS - 1) // TRK_ROWS
+    eref = int(ec_q8[h // 2])
+    cs = np.array([(int(ec_q8[min(h - 1, g * TRK_ROWS + TRK_ROWS // 2)]) - eref) / 256.0 for g in range(ng)])
+    m = TRK_HALF + 2 + int(np.ceil(np.abs(cs).max()))
+    ca, cb = max(1, xa - m), min(w - 2, xb + m)
+    prof = np.stack([s16[g * TRK_ROWS:min(h, (g + 1) * TRK_ROWS), ca:cb + 1].astype(np.int64).sum(axis=0) / float(min(h, (g + 1) * TRK_ROWS) - g * TRK_ROWS) for g in range(ng)])
+    xc = np.arange(xa, xb + 1, dtype=np.float64) - ca
+    gref = 0; best = 1e300
+    med = float(np.median(cs))
+    for g in range(ng):
+        if abs(cs[g] - med) < best: best = abs(cs[g] - med); gref = g
+    Rf = _lin(prof[gref], xc + cs[gref])
+    fine = np.empty(ng)
+    for g in range(ng):
+        sad = [float(np.abs(_lin(prof[g], xc + cs[g] + d) - Rf).sum()) for d in range(-TRK_HALF, TRK_HALF + 1)]
+        j = 0
+        for q in range(1, len(sad)):
+            if sad[q] < sad[j]: j = q
+        off = 0.0
+        if 0 < j < len(sad) - 1:
+            den = sad[j - 1] - 2 * sad[j] + sad[j + 1]
+            if den > 1e-9:
+                off = min(0.5, max(-0.5, 0.5 * (sad[j - 1] - sad[j + 1]) / den))
+        fine[g] = cs[g] + (j - TRK_HALF) + off
+    fm = np.empty(ng)
+    for g in range(ng):
+        v = sorted(fine[max(0, g - 1):g + 2])
+        fm[g] = v[1] if len(v) == 3 else 0.5 * (v[0] + v[-1])
+    out = np.empty(h, np.int64)
+    for y in range(h):
+        t = (y - 0.5 * TRK_ROWS) / TRK_ROWS
+        g0 = int(np.floor(t)); f = t - g0
+        if g0 < 0: g0, f = 0, 0.0
+        if g0 >= ng - 1: g0, f = ng - 1, 0.0
+        g1 = min(ng - 1, g0 + 1)
+        out[y] = eref + int(np.floor((fm[g0] * (1.0 - f) + fm[g1] * f) * 256.0 + 0.5))
+    return out, eref
+
+def detect_v(s16, edges, P, res, act_x0, act_x1, vinfo=None, vbs=None, side='L', pn=27):
+    """晶片邊的轉換區（暗帶、細紋帶、亮線、dummy 欄、點狀帶…）：每一層沿掃描方向都有自己的重複距離（實測暗帶 7.0、細紋帶 9.0、
+    dummy 欄 18.25 px；均勻的層任何距離都可以）。每一欄自己找「上下最像」的距離 L，和同欄上下 1、2、3 個 L 比
+    （先依次像素追蹤的蛇行軌跡拉直；三組上下成對平均取中位數）。下限隨該欄的上下差調整。找不到像樣距離的欄不檢。"""
     h, w = s16.shape
     nb = len(edges)
-    t0s = np.array([e[0] for e in edges], np.float64); t1s = np.array([e[1] for e in edges], np.float64)
-    k = np.ones(5) / 5.0
-    e_sm = np.convolve(np.pad(t1s, 2, mode='edge'), k, mode='valid')          # 蛇行軌跡（每段一個值，平滑成小數）
-    yc = (np.arange(nb) + 0.5) * BAND
-    e_row = np.interp(np.arange(h), yc, e_sm)
-    e_ref = float(np.median(e_sm))
-    wd = float(np.median(t1s - t0s))
-    wd = min(wd, VP * PN_V)                                   # 轉換區很寬（BM 邊框）時只檢最內側 VP 個週期（dummy 欄）
-    xa = int(np.floor(e_ref - wd)) - GUARD - 1; xb = int(np.ceil(e_ref)) + GUARD + 1
-    xs = np.arange(xa, xb + 1, dtype=np.float64)
-    # 拉直：每列取 x + (e(y) − e_ref)
-    pos = xs[None, :] + (e_row - e_ref)[:, None]
-    pos = np.clip(pos, 0, w - 2)
-    i0 = np.floor(pos).astype(np.int64); a = pos - i0
+    t0s = [e[0] for e in edges]; t1s = [e[1] for e in edges]
+    inner = t1s if side == 'L' else t0s
+    lagmax = VLAG_MAX_Q8 >> 8
+    if h < 8 * lagmax:
+        return
+    ec = coarse_traj_q8(inner, h)
+    wd = min(max(t1s[b] - t0s[b] for b in range(nb)), V_MAXW_P * pn)
+    er0 = int(ec[h // 2]) >> 8
+    if side == 'L':
+        xa, xb = er0 - wd - GUARD - 1, er0 + GUARD + 2
+    else:
+        xa, xb = er0 - GUARD - 1, er0 + wd + GUARD + 2
+    xa = max(xa, 1); xb = min(xb, w - 3)
+    if xb - xa < 4:
+        return
+    eq, eref = fine_track_q8(s16, xa, xb, ec)
+    nc = xb - xa + 1
+    # 拉直後的欄帶（整數，灰階 ×4096）：每列取 x + (e(y) − e_ref)，Q8 小數、線性內插
+    posq = (np.arange(xa, xb + 1, dtype=np.int64)[None, :] << 8) + (eq - eref)[:, None]
+    posq = np.clip(posq, 0, (w - 2) << 8)
+    i0 = posq >> 8; a8 = posq & 255
     rr = np.arange(h)[:, None]
-    st = (s16[rr, i0] * (1 - a) + s16[rr, i0 + 1] * a) * 256.0               # 灰階 ×4096
-    py = est_py(st)
+    st = s16[rr, i0].astype(np.int64) * (256 - a8) + s16[rr, i0 + 1].astype(np.int64) * a8
+    xo = (posq + 128) >> 8                                       # 寫回的原圖欄（最近像素）
+    def at(lag_q8, k, cols):
+        yq = (np.arange(h, dtype=np.int64) << 8) + k * lag_q8
+        bad = (yq < 0) | (yq > ((h - 2) << 8))
+        yq = np.clip(yq, 0, (h - 2) << 8)
+        j0 = yq >> 8; b8 = (yq & 255)[:, None]
+        return (st[j0][:, cols] * (256 - b8) + st[j0 + 1][:, cols] * b8) >> 8, bad
+    # ① 每欄找上下重複距離
+    nr = (h - lagmax - 2 + V_ROWSTEP - 1) // V_ROWSTEP
+    rows = np.arange(nr, dtype=np.int64) * V_ROWSTEP
+    chunk = (np.arange(nr, dtype=np.int64) * V_CHUNKS) // nr
+    cnt = np.bincount(chunk, minlength=V_CHUNKS).astype(np.int64)
+    lags = np.arange(VLAG_MIN_Q8, VLAG_MAX_Q8 + 1, VLAG_STEP_Q8, dtype=np.int64)
+    D = np.empty((len(lags), nc), np.int64)
+    for li, lq in enumerate(lags):
+        yq = (rows << 8) + lq
+        j0 = yq >> 8; b8 = (yq & 255)[:, None]
+        v = (st[j0] * (256 - b8) + st[j0 + 1] * b8) >> 8
+        df = np.abs(st[rows] - v)
+        cm = np.stack([df[chunk == c].sum(axis=0) // max(int(cnt[c]), 1) for c in range(V_CHUNKS)])
+        cm.sort(axis=0)
+        D[li] = (cm[V_CHUNKS // 2 - 1] + cm[V_CHUNKS // 2]) // 2
+    lvl = st[rows].sum(axis=0) // nr + 8 * 4096
+    dmin = D.min(axis=0)
+    okl = D * 100 <= dmin[None, :] * 115
+    li_best = (len(lags) - 1) - np.argmax(okl[::-1], axis=0)      # 差不多的裡面取最大的距離（大缺陷才不會自己跟自己比）
+    lag_c = lags[li_best]; d_c = D[li_best, np.arange(nc)]
+    valid = d_c * 100 <= V_MAXD_PCT * lvl
     if vinfo is not None:
-        vinfo['py'] = py; vinfo['strip'] = (xa, xb)
-    ys = np.arange(h, dtype=np.float64)
-    def at(dy):
-        yb = ys + dy
-        bad = (yb < 0) | (yb > h - 2)
-        yb = np.clip(yb, 0, h - 2)
-        j0 = np.floor(yb).astype(np.int64); b = (yb - j0)[:, None]
-        return st[j0] * (1 - b) + st[j0 + 1] * b, bad
-    ms, okr = [], np.ones(h, bool)
-    for kk in (1, 2, 3):
-        u, b1 = at(-kk * py); d, b2 = at(kk * py)
-        # 靠上下邊界：缺一邊就用另一邊（單側）
-        m = np.where(b1[:, None], d, np.where(b2[:, None], u, 0.5 * (u + d)))
-        okr &= ~(b1 & b2)
-        ms.append(m)
-    srt = np.sort(np.stack(ms, 0), axis=0)
-    ref = srt[1]; sp = srt[2] - srt[0] + 4096.0
-    fl = P['floor'] * 4096.0; base = ref + 8 * 4096.0
-    dd = ref - st; db = st - ref
-    dark = (dd >= fl) & (dd >= P['r'] * base) & (dd >= P['k'] * sp) & okr[:, None]
-    bright = (db >= fl) & (db >= P['r'] * base) & (db >= P['k'] * sp) & okr[:, None]
-    # 寫回原座標（最近像素），只寫 dummy 區、而且在 zone 輸出範圍內
-    xo = np.rint(pos).astype(np.int64)
-    inz = (xo >= max(act_x0, 2)) & (xo < min(act_x1, w - 2))
+        vinfo['py'] = float(np.median(lag_c)) / 256.0; vinfo['strip'] = (xa, xb)
+        vinfo['lags'] = [(xa + i, float(lag_c[i]) / 256.0, round(float(100.0 * d_c[i] / lvl[i]), 1)) for i in range(0, nc, 8)]
+        vinfo['nvalid'] = int(valid.sum()); vinfo['ncol'] = nc
+    # ② 用各欄自己的距離做上下比
+    dark = np.zeros(st.shape, bool); bright = np.zeros(st.shape, bool)
+    rq = int(round(P['r'] * 1024)); kq = int(round(P['k'] * 16))
+    fl_c = np.maximum(P['floor'] * 4096, (V_KD_Q4 * d_c) >> 4)
+    for lq in np.unique(lag_c[valid]):
+        cols = np.nonzero(valid & (lag_c == lq))[0]
+        ms, av = [], []
+        for kk in (1, 2, 3):
+            u, b1 = at(int(lq), -kk, cols); d, b2 = at(int(lq), kk, cols)
+            av.append(~(b1 | b2)); ms.append((u + d) >> 1)
+        m1, m2, m3 = ms
+        mx = np.maximum(m1, np.maximum(m2, m3)); mn = np.minimum(m1, np.minimum(m2, m3))
+        ref = m1 + m2 + m3 - mx - mn
+        sp = mx - mn + 4096
+        # 影像最上 / 最下：第 3 組取不到（離邊界 2–3 個距離）→ 用前兩組的平均；連第 2 組都取不到 → 不檢
+        two = (av[0] & av[1] & ~av[2])[:, None]
+        ref = np.where(two, (m1 + m2) >> 1, ref)
+        sp = np.where(two, np.abs(m1 - m2) + 4096, sp)
+        okr = (av[0] & av[1])[:, None]
+        c = st[:, cols]
+        dd = ref - c; db = c - ref
+        base = ref + 8 * 4096
+        fl = fl_c[cols][None, :]
+        dk = (dd >= fl) & (dd * 1024 >= rq * base) & (dd * 16 >= kq * sp) & okr
+        dark[:, cols] = dk
+        bright[:, cols] = (db >= fl) & (db * 1024 >= rq * base) & (db * 16 >= kq * sp) & okr & ~dk
+    # 寫回原座標：只寫該段的轉換區 [t0 − G, t1 + G]、而且在 zone 輸出範圍內
     bidx = np.minimum(np.arange(h) // BAND, nb - 1)
-    lo_b = np.maximum(t0s, t1s - VP * PN_V)[bidx] - GUARD; hi_b = t1s[bidx] + GUARD
-    inz &= (xo >= lo_b[:, None]) & (xo <= hi_b[:, None])
+    lo_b = np.array(t0s)[bidx] - GUARD; hi_b = np.array(t1s)[bidx] + GUARD
+    inz = (xo >= max(act_x0, 2)) & (xo < min(act_x1, w - 2)) & (xo >= lo_b[:, None]) & (xo <= hi_b[:, None])
     for mask, val in ((dark, 128), (bright, 255)):
         yy, xx = np.nonzero(mask & inz)
         res[yy, xo[yy, xx]] = val
@@ -403,7 +535,8 @@ def detect_dyn(s16, p, act_x0, act_x1, P, info=None):
         for E in (L, R):
             if E:
                 vi = {}
-                detect_v(s16, E[0], P, res, act_x0, act_x1, vi)
+                bxe = act_x0 if E[3] == 'L' else act_x1
+                detect_v(s16, E[0], P, res, act_x0, act_x1, vi, E[2], E[3], int(p[min(max(bxe, 0), w - 1)] >> 16) + 1)
                 if info is not None:
                     info[-1].setdefault('v', []).append(vi)
     return res, L, R
