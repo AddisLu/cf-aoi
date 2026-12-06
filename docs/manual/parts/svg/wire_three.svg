@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="人員只做三件事：1 接線；2 看 Power 燈亮；3 按「自動設定」。IP、名稱、相機參數、送圖路由由小助手自動完成，完成後自動取一張影像確認。Power 燈不亮 → 查電源線、插座、開關。" font-family="inherit">
+<title id="w3-title">人員只做三件事：1 接線；2 看 Power 燈亮；3 按「自動設定」。IP、名稱、相機參數、送圖路由由小助手自動完成，完成後自動取一張影像確認。Power 燈不亮 → 查電源線、插座、開關。</title>
+<defs><marker id="w3-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="w3-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="w3-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="w3-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="w3-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="w3-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="w3-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="w3-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="30.0" width="470.0" height="430.0" rx="18" class="s-s-acc"/>
+<circle cx="86.0" cy="76.0" r="30" class="s-f-acc"/>
+<text x="86.0" y="88.2" class="s-on s-z34 s-b s-mid">1</text>
+<text x="275.0" y="360.0" class="s-txt s-z40 s-b s-mid">接線</text>
+<text x="275.0" y="410.0" class="s-txt2 s-z26 s-mid">插到底、卡榫要扣上</text>
+<path d="M514.0,245.0 L559.0,245.0" class="s-line s-w5" marker-end="url(#w3-ah-ink)"/>
+<rect x="565.0" y="30.0" width="470.0" height="430.0" rx="18" class="s-s-acc"/>
+<circle cx="611.0" cy="76.0" r="30" class="s-f-acc"/>
+<text x="611.0" y="88.2" class="s-on s-z34 s-b s-mid">2</text>
+<text x="800.0" y="360.0" class="s-txt s-z40 s-b s-mid">看 Power 燈</text>
+<text x="800.0" y="410.0" class="s-txt2 s-z26 s-mid">亮 = 有電</text>
+<path d="M1039.0,245.0 L1084.0,245.0" class="s-line s-w5" marker-end="url(#w3-ah-ink)"/>
+<rect x="1090.0" y="30.0" width="470.0" height="430.0" rx="18" class="s-s-ok"/>
+<circle cx="1136.0" cy="76.0" r="30" class="s-f-ok"/>
+<text x="1136.0" y="88.2" class="s-on s-z34 s-b s-mid">3</text>
+<text x="1325.0" y="360.0" class="s-txt s-z40 s-b s-mid">按「自動設定」</text>
+<text x="1325.0" y="410.0" class="s-txt2 s-z26 s-mid">其他交給小助手</text>
+<rect x="302.0" y="152.0" width="108.0" height="96.0" rx="8" class="s-box2"/>
+<rect x="318.8" y="173.6" width="74.4" height="52.8" rx="4" class="s-f-ink2"/>
+<circle cx="398.0" cy="161.6" r="6.0" class="s-f-ok"/>
+<rect x="206.0" y="180.8" width="84.0" height="38.4" rx="4" class="s-f-acc"/>
+<rect x="285.2" y="185.6" width="36.0" height="28.8" rx="2" class="s-f-acc"/>
+<path d="M206.0,200 C146.0,200 146.0,284.0 86.0,284.0" class="s-cable s-c-acc"/>
+<path d="M230.0,159.2 L297.2,159.2" class="s-line s-w3" marker-end="url(#w3-ah-ink)"/>
+<rect x="660.0" y="120.0" width="280.0" height="160.0" rx="14" class="s-f-ink2"/>
+<rect x="680.0" y="140.0" width="140.0" height="14.0" rx="4" class="s-f-line"/>
+<rect x="680.0" y="164.0" width="140.0" height="14.0" rx="4" class="s-f-line"/>
+<circle cx="885.0" cy="200.0" r="49.4" class="s-glow-ok"/>
+<circle cx="885.0" cy="200.0" r="26" class="s-f-ok"/>
+<text x="885.0" y="260.0" class="s-on s-z20 s-b s-mono s-mid">POWER</text>
+<rect x="1160.0" y="170.0" width="330.0" height="90.0" rx="45.0" class="s-f-ok"/>
+<text x="1325.0" y="229.4" class="s-on s-z40 s-b s-mid">自動設定</text>
+<polygon points="1430.0,230.0 1430.0,286.0 1444.0,273.4 1453.8,294.4 1463.6,290.2 1453.8,269.2 1472.0,269.2" class="s-f-ink"/>
+<text x="40.0" y="530.0" class="s-txt s-z30 s-b">小助手自動完成</text>
+<rect x="300.0" y="495.0" width="146.0" height="56.0" rx="28" class="s-s-ok"/>
+<circle cx="330.0" cy="523.0" r="15" class="s-f-ok"/>
+<path d="M323.2,523.0 L328.5,529.0 L337.5,517.0" class="s-on-stroke"/>
+<text x="356.0" y="533.0" class="s-txt s-z26 s-b">IP</text>
+<rect x="464.0" y="495.0" width="146.0" height="56.0" rx="28" class="s-s-ok"/>
+<circle cx="494.0" cy="523.0" r="15" class="s-f-ok"/>
+<path d="M487.2,523.0 L492.5,529.0 L501.5,517.0" class="s-on-stroke"/>
+<text x="520.0" y="533.0" class="s-txt s-z26 s-b">名稱</text>
+<rect x="628.0" y="495.0" width="202.0" height="56.0" rx="28" class="s-s-ok"/>
+<circle cx="658.0" cy="523.0" r="15" class="s-f-ok"/>
+<path d="M651.2,523.0 L656.5,529.0 L665.5,517.0" class="s-on-stroke"/>
+<text x="684.0" y="533.0" class="s-txt s-z26 s-b">相機參數</text>
+<rect x="848.0" y="495.0" width="202.0" height="56.0" rx="28" class="s-s-ok"/>
+<circle cx="878.0" cy="523.0" r="15" class="s-f-ok"/>
+<path d="M871.2,523.0 L876.5,529.0 L885.5,517.0" class="s-on-stroke"/>
+<text x="904.0" y="533.0" class="s-txt s-z26 s-b">送圖路由</text>
+<rect x="1068.0" y="495.0" width="286.0" height="56.0" rx="28" class="s-s-ok"/>
+<circle cx="1098.0" cy="523.0" r="15" class="s-f-ok"/>
+<path d="M1091.2,523.0 L1096.5,529.0 L1105.5,517.0" class="s-on-stroke"/>
+<text x="1124.0" y="533.0" class="s-txt s-z26 s-b">取一張影像確認</text>
+<rect x="40.0" y="600.0" width="1520.0" height="90.0" rx="12" class="s-s-warn"/>
+<circle cx="74.0" cy="645.0" r="18" class="s-f-warn"/>
+<text x="74.0" y="654.0" class="s-on s-z26 s-b s-mid">!</text>
+<text x="106.0" y="655.1" class="s-txt s-z28">Power 燈不亮 → 查電源線、插座、開關；還是不亮 → 找工程師</text>
+</svg>

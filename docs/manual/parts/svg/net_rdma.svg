@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 730" class="s-fig" role="img" aria-label="RDMA 直連 MTU 9000：上 Grab 網卡 f0 192.168.3.2 接 spark-02 port0 192.168.3.1；下 Grab 網卡 f0 192.168.17.2 接 spark-03 port0 192.168.17.1；f1 接相機交換機；兩台 Spark 的 port1 互接（177 / 178），只給小助手用。f0 與 port0 的線不能插錯。" font-family="inherit">
+<title id="nr-title">RDMA 直連 MTU 9000：上 Grab 網卡 f0 192.168.3.2 接 spark-02 port0 192.168.3.1；下 Grab 網卡 f0 192.168.17.2 接 spark-03 port0 192.168.17.1；f1 接相機交換機；兩台 Spark 的 port1 互接（177 / 178），只給小助手用。f0 與 port0 的線不能插錯。</title>
+<defs><marker id="nr-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nr-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nr-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nr-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nr-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nr-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nr-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nr-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="60.0" y="40.0" width="520.0" height="200.0" rx="14" class="s-s-upper"/>
+<rect x="81.5" y="63.0" width="45.0" height="42.0" rx="6" class="s-f-upper"/>
+<rect x="87.5" y="69.8" width="24.0" height="5.2" rx="2" class="s-f-card"/>
+<rect x="87.5" y="81.0" width="24.0" height="5.2" rx="2" class="s-f-card"/>
+<rect x="87.5" y="92.2" width="24.0" height="5.2" rx="2" class="s-f-card"/>
+<circle cx="117.5" cy="72.8" r="3.0" class="s-f-ok"/>
+<text x="144.0" y="94.0" class="s-txt s-z26 s-b">上 Grab 網卡</text>
+<text x="200.0" y="144.0" class="s-txt s-z24 s-b s-mid">f0</text>
+<rect x="165.0" y="157.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="175.0" y="169.0" width="50.0" height="24.0" rx="3" class="s-f-upper"/>
+<circle cx="226.0" cy="164.0" r="4" class="s-f-ok"/>
+<text x="484.0" y="190.0" class="s-txt s-z24 s-b">f1</text>
+<rect x="405.0" y="157.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="415.0" y="169.0" width="50.0" height="24.0" rx="3" class="s-f-info"/>
+<circle cx="466.0" cy="164.0" r="4" class="s-f-ok"/>
+<rect x="1020.0" y="40.0" width="520.0" height="200.0" rx="14" class="s-s-upper"/>
+<rect x="1041.5" y="64.5" width="45.0" height="39.0" rx="10" class="s-f-upper"/>
+<circle cx="1053.5" cy="78.0" r="3.0" class="s-f-card"/>
+<circle cx="1053.5" cy="90.0" r="3.0" class="s-f-card"/>
+<circle cx="1064.0" cy="78.0" r="3.0" class="s-f-card"/>
+<circle cx="1064.0" cy="90.0" r="3.0" class="s-f-card"/>
+<circle cx="1074.5" cy="78.0" r="3.0" class="s-f-card"/>
+<circle cx="1074.5" cy="90.0" r="3.0" class="s-f-card"/>
+<text x="1104.0" y="94.0" class="s-txt s-z26 s-b">spark-02</text>
+<text x="1160.0" y="144.0" class="s-txt s-z24 s-b s-mid">port0</text>
+<rect x="1125.0" y="157.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="1135.0" y="169.0" width="50.0" height="24.0" rx="3" class="s-f-upper"/>
+<circle cx="1186.0" cy="164.0" r="4" class="s-f-ok"/>
+<text x="1356.0" y="190.0" class="s-txt s-z24 s-b s-end">port1</text>
+<rect x="1365.0" y="157.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="1375.0" y="169.0" width="50.0" height="24.0" rx="3" class="s-f-ink2"/>
+<circle cx="1426.0" cy="164.0" r="4" class="s-f-ok"/>
+<path d="M200,203 L200,276 Q200,290 214,290 L1146,290 Q1160,290 1160,276 L1160,203" class="s-cable s-c-upper"/>
+<text x="600.0" y="274.0" class="s-txt s-z26 s-b s-mono s-mid">192.168.3.2</text>
+<text x="800.0" y="274.0" class="s-txt2 s-z26 s-mid">↔</text>
+<text x="1000.0" y="274.0" class="s-txt s-z26 s-b s-mono s-mid">192.168.3.1</text>
+<path d="M440,157 L440,20" class="s-line s-c-info s-w5"/>
+<text x="456.0" y="36.0" class="s-t-info s-z22 s-b">→ 相機交換機</text>
+<rect x="60.0" y="380.0" width="520.0" height="200.0" rx="14" class="s-s-lower"/>
+<rect x="81.5" y="403.0" width="45.0" height="42.0" rx="6" class="s-f-lower"/>
+<rect x="87.5" y="409.8" width="24.0" height="5.2" rx="2" class="s-f-card"/>
+<rect x="87.5" y="421.0" width="24.0" height="5.2" rx="2" class="s-f-card"/>
+<rect x="87.5" y="432.2" width="24.0" height="5.2" rx="2" class="s-f-card"/>
+<circle cx="117.5" cy="412.8" r="3.0" class="s-f-ok"/>
+<text x="144.0" y="434.0" class="s-txt s-z26 s-b">下 Grab 網卡</text>
+<text x="200.0" y="484.0" class="s-txt s-z24 s-b s-mid">f0</text>
+<rect x="165.0" y="497.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="175.0" y="509.0" width="50.0" height="24.0" rx="3" class="s-f-lower"/>
+<circle cx="226.0" cy="504.0" r="4" class="s-f-ok"/>
+<text x="484.0" y="530.0" class="s-txt s-z24 s-b">f1</text>
+<rect x="405.0" y="497.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="415.0" y="509.0" width="50.0" height="24.0" rx="3" class="s-f-info"/>
+<circle cx="466.0" cy="504.0" r="4" class="s-f-ok"/>
+<rect x="1020.0" y="380.0" width="520.0" height="200.0" rx="14" class="s-s-lower"/>
+<rect x="1041.5" y="404.5" width="45.0" height="39.0" rx="10" class="s-f-lower"/>
+<circle cx="1053.5" cy="418.0" r="3.0" class="s-f-card"/>
+<circle cx="1053.5" cy="430.0" r="3.0" class="s-f-card"/>
+<circle cx="1064.0" cy="418.0" r="3.0" class="s-f-card"/>
+<circle cx="1064.0" cy="430.0" r="3.0" class="s-f-card"/>
+<circle cx="1074.5" cy="418.0" r="3.0" class="s-f-card"/>
+<circle cx="1074.5" cy="430.0" r="3.0" class="s-f-card"/>
+<text x="1104.0" y="434.0" class="s-txt s-z26 s-b">spark-03</text>
+<text x="1160.0" y="484.0" class="s-txt s-z24 s-b s-mid">port0</text>
+<rect x="1125.0" y="497.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="1135.0" y="509.0" width="50.0" height="24.0" rx="3" class="s-f-lower"/>
+<circle cx="1186.0" cy="504.0" r="4" class="s-f-ok"/>
+<text x="1356.0" y="530.0" class="s-txt s-z24 s-b s-end">port1</text>
+<rect x="1365.0" y="497.0" width="70.0" height="46.0" rx="6" class="s-box2"/>
+<rect x="1375.0" y="509.0" width="50.0" height="24.0" rx="3" class="s-f-ink2"/>
+<circle cx="1426.0" cy="504.0" r="4" class="s-f-ok"/>
+<path d="M200,543 L200,616 Q200,630 214,630 L1146,630 Q1160,630 1160,616 L1160,543" class="s-cable s-c-lower"/>
+<text x="600.0" y="614.0" class="s-txt s-z26 s-b s-mono s-mid">192.168.17.2</text>
+<text x="800.0" y="614.0" class="s-txt2 s-z26 s-mid">↔</text>
+<text x="1000.0" y="614.0" class="s-txt s-z26 s-b s-mono s-mid">192.168.17.1</text>
+<path d="M440,497 L440,354" class="s-line s-c-info s-w5"/>
+<text x="456.0" y="370.0" class="s-t-info s-z22 s-b">→ 相機交換機</text>
+<path d="M1400,203 L1400,497" class="s-line s-c-ink2 s-w3 s-dash"/>
+<text x="1416.0" y="340.0" class="s-txt2 s-z22 s-mono">177 / 178</text>
+<text x="1416.0" y="370.0" class="s-txt2 s-z22">小助手用</text>
+<rect x="60.0" y="662.0" width="1480.0" height="60.0" rx="14" class="s-s-warn"/>
+<polygon points="100.0,677.6 116.0,704.8 84.0,704.8" class="s-f-warn"/>
+<rect x="98.4" y="687.2" width="3.2" height="9.6" rx="1" class="s-on"/>
+<circle cx="100.0" cy="700.0" r="1.92" class="s-on"/>
+<text x="136.0" y="701.0" class="s-txt s-z26 s-b">f0 ↔ port0 固定，插錯就連不上 → 小助手會偵測並提示</text>
+<text x="1520.0" y="701.0" class="s-txt2 s-z22 s-end">MTU 9000 ・ 100G</text>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="自動調整結果狀態：可用 → 直接套用；重調 → 下一片自動再調（第 n/3 次）；要人看 → 檢查修正，門檻拉到 20 顆以下；略過 → 查光源、對焦、鏡頭後重調這台；沒結果 → Spark 恢復後按「重調未完成的台」。找不到 Mark（T07）：先調亮度、換一段或手動框選、或這台不對位。" font-family="inherit">
+<title id="et-title">自動調整結果狀態：可用 → 直接套用；重調 → 下一片自動再調（第 n/3 次）；要人看 → 檢查修正，門檻拉到 20 顆以下；略過 → 查光源、對焦、鏡頭後重調這台；沒結果 → Spark 恢復後按「重調未完成的台」。找不到 Mark（T07）：先調亮度、換一段或手動框選、或這台不對位。</title>
+<defs><marker id="et-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="et-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="et-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="et-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="et-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="et-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="et-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="et-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="260.0" height="88.0" rx="44" class="s-s-ok"/>
+<text x="170.0" y="76.0" class="s-t-ok s-z32 s-b s-mid">可用</text>
+<path d="M310.0,64.0 L380.0,64.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="76.0" class="s-txt s-z32">直接套用</text>
+<rect x="40.0" y="128.0" width="260.0" height="88.0" rx="44" class="s-s-info"/>
+<text x="170.0" y="184.0" class="s-t-info s-z32 s-b s-mid">重調</text>
+<path d="M310.0,172.0 L380.0,172.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="184.0" class="s-txt s-z32">下一片自動再調（n/3）</text>
+<rect x="40.0" y="236.0" width="260.0" height="88.0" rx="44" class="s-s-warn"/>
+<text x="170.0" y="292.0" class="s-txt s-z32 s-b s-mid">要人看</text>
+<path d="M310.0,280.0 L380.0,280.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="292.0" class="s-txt s-z32 s-b">檢查修正：門檻 ≤ 20 顆</text>
+<rect x="40.0" y="344.0" width="260.0" height="88.0" rx="44" class="s-s-bad"/>
+<text x="170.0" y="400.0" class="s-t-bad s-z32 s-b s-mid">略過</text>
+<path d="M310.0,388.0 L380.0,388.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="400.0" class="s-txt s-z32">查光源・對焦・鏡頭 → 重調這台</text>
+<rect x="40.0" y="452.0" width="260.0" height="88.0" rx="44" class="s-box2"/>
+<text x="170.0" y="508.0" class="s-txt2 s-z32 s-b s-mid">沒結果</text>
+<path d="M310.0,496.0 L380.0,496.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="508.0" class="s-txt s-z32">Spark 恢復後「重調未完成的台」</text>
+<rect x="40.0" y="580.0" width="1520.0" height="120.0" rx="16" class="s-box"/>
+<text x="70.0" y="630.0" class="s-txt s-z28 s-b">找不到對位 Mark（T07）三選一</text>
+<circle cx="560.0" cy="640.0" r="20" class="s-f-acc"/>
+<text x="560.0" y="648.6" class="s-on s-z24 s-b s-mid">1</text>
+<text x="590.0" y="650.0" class="s-txt s-z26">先調亮度</text>
+<circle cx="890.0" cy="640.0" r="20" class="s-f-acc"/>
+<text x="890.0" y="648.6" class="s-on s-z24 s-b s-mid">2</text>
+<text x="920.0" y="650.0" class="s-txt s-z26">換一段 / 手動框選</text>
+<circle cx="1220.0" cy="640.0" r="20" class="s-f-acc"/>
+<text x="1220.0" y="648.6" class="s-on s-z24 s-b s-mid">3</text>
+<text x="1250.0" y="650.0" class="s-txt s-z26">這台不對位</text>
+</svg>

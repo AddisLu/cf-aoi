@@ -12,6 +12,9 @@
   parts/manual.css       外框、token、元件；parts/content.css 本手冊專用元件；parts/deck.css 16:9 全螢幕頁面與 A4 橫式列印
   parts/deck.js          等比縮放、翻頁（← → PageUp PageDown）、頁碼；?only=N 只顯示第 N 頁（截圖用）
   parts/toolbar.html + parts/manual.js   搜尋、代碼查詢、返回、頂端、深色、列印
+  parts/svg/gen_svg_ops.py             圖解頁 SVG（三段網路、小助手、網路健檢、接線、備援、既有頁改圖）
+  parts/three_pages.js + vendor/three-0.158.0.min.js   3D 互動頁（機台 3D、接線 3D）；three.js r158 內嵌，
+                                       授權 vendor/LICENSE-three.js.txt（MIT）；WebGL 不能用時顯示 SVG 平面圖
 """
 import base64
 import datetime
@@ -24,6 +27,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS = os.path.join(HERE, "parts")
+THREE_FILE = "three-0.158.0.min.js"   # cdnjs 官方 three.js 0.158.0（來源與 SRI 見 vendor/LICENSE-three.js.txt）
 
 CODES = [
     # 代碼, 你看到, 系統會自動, 你要做的, 類別(auto/op/eng)
@@ -65,6 +69,11 @@ GROUPS = [("S", "S　裝機設定", "掃描相機、綁定 IP、運算分配時"
           ("P", "P　生產", "上位機送料、取像、檢測時")]
 
 CHANGES = """
+<div class="card"><b>2026-12-06（圖解改版）</b>
+<ul>
+<li>新增章節：三段網路、維運小助手、網路健檢、接線與換硬體、備援；既有文字 / 表格頁改成圖解。</li>
+<li>3D 互動：機台 3D（點元件看 IP 與燈號）、接線 3D（正確 / 對調）。使用 three.js r158（MIT），內嵌、離線可用；不能顯示 3D 時改顯示平面圖。</li>
+</ul></div>
 <div class="card"><b>2026-12-05（手冊改版）</b>
 <ul>
 <li>手冊改為設備手冊格式：A4 章節、系統總覽立體圖、流程圖、截圖 ①–⑧ 標註；加入全文搜尋、代碼查詢、返回、深色切換、A4 列印。</li>
@@ -302,9 +311,17 @@ def main():
     css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css"))
     t = t.replace("{{CSS}}", css)
     t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
-    js = read(os.path.join(PARTS, "manual.js")) + "\n" + read(os.path.join(PARTS, "deck.js"))
+    js = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.js", "deck.js", "three_pages.js"))
     t = t.replace("{{JS}}", js.replace("</script", "<\\/script"))
     t = t.replace("{{TOC}}", toc_html(t))
+    # three.js：內嵌 vendor 檔（離線可用、不連 CDN）；找不到檔就留空 → 3D 頁自動改顯示 SVG 平面圖
+    three = read(os.path.join(HERE, "vendor", THREE_FILE))
+    if not three:
+        missing.append(f"vendor/{THREE_FILE}（3D 頁改顯示平面圖）")
+    lic = read(os.path.join(HERE, "vendor", "LICENSE-three.js.txt"))
+    lic = lic.split("-" * 20)[-1].strip().lstrip("-").strip()   # 只留 MIT 全文
+    t = t.replace("{{THREE_LICENSE}}", lic.replace("</script", "<\\/script"))
+    t = t.replace("{{THREE_LIB}}", three.replace("</script", "<\\/script"))
     with open(out, "w", encoding="utf-8") as f:
         f.write(t)
     print(f"完成 → {out}（{os.path.getsize(out) / 1e6:.2f} MB）" + (f"；缺：{', '.join(missing)}" if missing else ""))

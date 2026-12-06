@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" class="s-fig" role="img" aria-label="結束並回生產（一鍵停用小助手）：按一次 → 關小助手、釋放 Spark 記憶體 → 重新啟動檢測程式 → 自動重送配方 → 主控台燈號全綠、上位機問就緒回 OK。" font-family="inherit">
+<title id="as-title">結束並回生產（一鍵停用小助手）：按一次 → 關小助手、釋放 Spark 記憶體 → 重新啟動檢測程式 → 自動重送配方 → 主控台燈號全綠、上位機問就緒回 OK。</title>
+<defs><marker id="as-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="as-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="as-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="as-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="as-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="as-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="as-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="as-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="120.0" width="380.0" height="110.0" rx="55.0" class="s-f-ok"/>
+<text x="230.0" y="189.4" class="s-on s-z40 s-b s-mid">結束並回生產</text>
+<polygon points="360.0,190.0 360.0,242.0 373.0,230.3 382.1,249.8 391.2,245.9 382.1,226.4 399.0,226.4" class="s-f-ink"/>
+<text x="230.0" y="290.0" class="s-txt2 s-z28 s-b s-mid">按一次就好</text>
+<rect x="500.0" y="100.0" width="240.0" height="160.0" rx="16" class="s-s-info"/>
+<circle cx="534.0" cy="134.0" r="22" class="s-f-info"/>
+<text x="534.0" y="143.4" class="s-on s-z26 s-b s-mid">1</text>
+<text x="620.0" y="186.0" class="s-txt s-z28 s-b s-mid">關小助手</text>
+<text x="620.0" y="226.0" class="s-txt2 s-z22 s-mid">釋放 Spark 記憶體</text>
+<path d="M742.0,180.0 L768.0,180.0" class="s-line s-w3" marker-end="url(#as-ah-ink)"/>
+<rect x="770.0" y="100.0" width="240.0" height="160.0" rx="16" class="s-s-info"/>
+<circle cx="804.0" cy="134.0" r="22" class="s-f-info"/>
+<text x="804.0" y="143.4" class="s-on s-z26 s-b s-mid">2</text>
+<text x="890.0" y="186.0" class="s-txt s-z28 s-b s-mid">重啟檢測</text>
+<text x="890.0" y="226.0" class="s-txt2 s-z22 s-mid">IP 程式自動開</text>
+<path d="M1012.0,180.0 L1038.0,180.0" class="s-line s-w3" marker-end="url(#as-ah-ink)"/>
+<rect x="1040.0" y="100.0" width="240.0" height="160.0" rx="16" class="s-s-info"/>
+<circle cx="1074.0" cy="134.0" r="22" class="s-f-info"/>
+<text x="1074.0" y="143.4" class="s-on s-z26 s-b s-mid">3</text>
+<text x="1160.0" y="186.0" class="s-txt s-z28 s-b s-mid">重送配方</text>
+<text x="1160.0" y="226.0" class="s-txt2 s-z22 s-mid">自動，不用選</text>
+<path d="M1282.0,180.0 L1308.0,180.0" class="s-line s-w3" marker-end="url(#as-ah-ink)"/>
+<rect x="1310.0" y="100.0" width="240.0" height="160.0" rx="16" class="s-s-ok"/>
+<circle cx="1344.0" cy="134.0" r="22" class="s-f-ok"/>
+<text x="1344.0" y="143.4" class="s-on s-z26 s-b s-mid">4</text>
+<text x="1430.0" y="186.0" class="s-txt s-z28 s-b s-mid">全綠・就緒</text>
+<text x="1430.0" y="226.0" class="s-txt2 s-z22 s-mid">上位機可送料</text>
+<path d="M430.0,180.0 L494.0,180.0" class="s-line s-w5" marker-end="url(#as-ah-ink)"/>
+<rect x="40.0" y="360.0" width="1520.0" height="90.0" rx="12" class="s-s-info"/>
+<circle cx="74.0" cy="405.0" r="18" class="s-f-info"/>
+<text x="74.0" y="414.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="106.0" y="415.1" class="s-txt s-z28">小助手怪怪的、或要馬上跑貨 → 直接按「結束並回生產」，不會改到生產設定</text>
+<rect x="40.0" y="480.0" width="1520.0" height="90.0" rx="12" class="s-s-ok"/>
+<circle cx="74.0" cy="525.0" r="18" class="s-f-ok"/>
+<text x="74.0" y="534.0" class="s-on s-z26 s-b s-mid">✓</text>
+<text x="106.0" y="535.1" class="s-txt s-z28">約 1–2 分鐘；主控台右上 3 個燈全綠就可以送料</text>
+</svg>

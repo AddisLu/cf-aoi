@@ -161,3 +161,13 @@ html.deck .stage figcaption, html.deck .stage figcaption b, html.deck .stage .na
 html.deck section.page .stage h3 { font-size: 32px; margin: 0; padding-left: 14px; }
 html.deck .stage .shot .co b { font: 700 23px/1 var(--mono) !important; width: 38px; height: 38px; left: -19px; top: -19px; transform: none; }
 html.deck .stage .shot .co { border-width: 3px; }
+
+/* 改版紀錄：兩欄、字級 23px，一頁放得下 */
+html.deck .stage > .body.changes { display: block; column-count: 2; column-gap: 40px; }
+html.deck .stage > .body.changes > .card { font-size: 23px; line-height: 1.4; margin: 0 0 16px !important; padding: 12px 20px; }
+html.deck .stage > .body.changes ul { margin: 6px 0 0; padding-left: 26px; }
+html.deck .stage > .body.changes li { margin: 2px 0; }
+
+/* 目錄卡：18 章，卡片矮一點 */
+html.deck .stage .toc-grid { gap: 14px; }
+html.deck .stage .toc-card { padding: 12px 20px; }

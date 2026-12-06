@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" class="s-fig" role="img" aria-label="檢查修正：1 在總覽點黃色台號（要人看 / 重調）；2 拉門檻看即時檢出數，降到 20 顆以下；3 必要時改晶片框、重選對位 Mark；4 修不好的台按「略過」並回報。" font-family="inherit">
+<title id="ef-title">檢查修正：1 在總覽點黃色台號（要人看 / 重調）；2 拉門檻看即時檢出數，降到 20 顆以下；3 必要時改晶片框、重選對位 Mark；4 修不好的台按「略過」並回報。</title>
+<defs><marker id="ef-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ef-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ef-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ef-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ef-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ef-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ef-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ef-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-box"/>
+<circle cx="80.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="80.0" y="70.1" class="s-on s-z28 s-b s-mid">1</text>
+<text x="215.0" y="440.0" class="s-txt s-z32 s-b s-mid">點黃色台號</text>
+<path d="M394.0,270.0 L424.0,270.0" class="s-line s-w5" marker-end="url(#ef-ah-ink)"/>
+<rect x="430.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-box"/>
+<circle cx="470.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="470.0" y="70.1" class="s-on s-z28 s-b s-mid">2</text>
+<text x="605.0" y="440.0" class="s-txt s-z32 s-b s-mid">拉門檻</text>
+<path d="M784.0,270.0 L814.0,270.0" class="s-line s-w5" marker-end="url(#ef-ah-ink)"/>
+<rect x="820.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-box"/>
+<circle cx="860.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="860.0" y="70.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="995.0" y="440.0" class="s-txt s-z32 s-b s-mid">改框 / 重選 Mark</text>
+<path d="M1174.0,270.0 L1204.0,270.0" class="s-line s-w5" marker-end="url(#ef-ah-ink)"/>
+<rect x="1210.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-s-warn"/>
+<circle cx="1250.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="1250.0" y="70.1" class="s-on s-z28 s-b s-mid">4</text>
+<text x="1385.0" y="440.0" class="s-txt s-z32 s-b s-mid">修不好就略過</text>
+<rect x="90.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="154.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="218.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="282.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="90.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="154.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="218.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-f-warn"/>
+<rect x="282.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="90.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="154.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="218.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="282.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<polygon points="250.0,230.0 250.0,278.0 262.0,267.2 270.4,285.2 278.8,281.6 270.4,263.6 286.0,263.6" class="s-f-ink"/>
+<rect x="470.0" y="250.0" width="270.0" height="12.0" rx="6" class="s-bar"/>
+<rect x="470.0" y="250.0" width="150.0" height="12.0" rx="6" class="s-f-acc"/>
+<circle cx="620.0" cy="256.0" r="22" class="s-f-acc"/>
+<text x="605.0" y="180.0" class="s-t-ok s-z44 s-b s-mid">18 顆</text>
+<text x="605.0" y="340.0" class="s-txt2 s-z26 s-mid">目標 ≤ 20 顆</text>
+<rect x="870.0" y="130.0" width="250.0" height="220.0" rx="8" class="s-box2"/>
+<rect x="900.0" y="160.0" width="190.0" height="130.0" rx="4" class="s-k-acc"/>
+<rect x="1020.0" y="290.0" width="50.0" height="40.0" rx="4" class="s-k-warn"/>
+<text x="1045.0" y="318.0" class="s-t-warn s-z18 s-b s-mid">Mark</text>
+<rect x="1285.0" y="170.0" width="200.0" height="70.0" rx="35.0" class="s-s-warn"/>
+<text x="1385.0" y="215.8" class="s-txt s-z30 s-b s-mid">略過</text>
+<text x="1385.0" y="330.0" class="s-txt2 s-z26 s-mid">並回報工程師</text>
+</svg>

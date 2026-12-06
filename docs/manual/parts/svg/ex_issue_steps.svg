@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="異常卡處理步驟：1 點黃色「N 項異常」；2 看發生什麼、這片會怎樣；3 照 1-2-3 做，有按鈕直接按；4 看即時紀錄，自動恢復時卡片自己消失；5 按「我已處理，關閉這張」。代碼顏色：藍 = 系統已自動處理、橘 = 操作員照卡片做、紅 = 找工程師先收診斷包。" font-family="inherit">
+<title id="ei-title">異常卡處理步驟：1 點黃色「N 項異常」；2 看發生什麼、這片會怎樣；3 照 1-2-3 做，有按鈕直接按；4 看即時紀錄，自動恢復時卡片自己消失；5 按「我已處理，關閉這張」。代碼顏色：藍 = 系統已自動處理、橘 = 操作員照卡片做、紅 = 找工程師先收診斷包。</title>
+<defs><marker id="ei-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ei-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ei-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ei-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ei-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ei-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ei-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ei-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="183.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="183.0" y="30.8" class="s-on s-z30 s-b s-mid">1</text>
+<rect x="73.0" y="100.0" width="220.0" height="70.0" rx="35" class="s-f-warn"/>
+<text x="183.0" y="146.0" class="s-on s-z28 s-b s-mid">3 項異常</text>
+<polygon points="243.0,140.0 243.0,188.0 255.0,177.2 263.4,195.2 271.8,191.6 263.4,173.6 279.0,173.6" class="s-f-ink"/>
+<text x="183.0" y="290.0" class="s-txt s-z30 s-b s-mid">點黃色</text>
+<text x="183.0" y="340.0" class="s-txt2 s-z24 s-mid">「N 項異常」</text>
+<path d="M328.0,210.0 L344.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="346.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="489.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="489.0" y="30.8" class="s-on s-z30 s-b s-mid">2</text>
+<rect x="399.0" y="90.0" width="180.0" height="130.0" rx="10" class="s-box2"/>
+<rect x="399.0" y="90.0" width="12.0" height="130.0" rx="4" class="s-f-warn"/>
+<rect x="425.0" y="112.0" width="130.0" height="12.0" rx="4" class="s-bar"/>
+<rect x="425.0" y="146.0" width="100.0" height="12.0" rx="4" class="s-bar"/>
+<rect x="425.0" y="180.0" width="70.0" height="12.0" rx="4" class="s-bar"/>
+<text x="489.0" y="290.0" class="s-txt s-z30 s-b s-mid">看發生什麼</text>
+<text x="489.0" y="340.0" class="s-txt2 s-z24 s-mid">這片會怎樣</text>
+<path d="M634.0,210.0 L650.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="652.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="795.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="795.0" y="30.8" class="s-on s-z30 s-b s-mid">3</text>
+<circle cx="735.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="735.0" y="160.1" class="s-on s-z28 s-b s-mid">1</text>
+<circle cx="795.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="795.0" y="160.1" class="s-on s-z28 s-b s-mid">2</text>
+<circle cx="855.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="855.0" y="160.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="795.0" y="290.0" class="s-txt s-z30 s-b s-mid">照 1-2-3 做</text>
+<text x="795.0" y="340.0" class="s-txt2 s-z24 s-mid">有按鈕直接按</text>
+<path d="M940.0,210.0 L956.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="958.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="1101.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="1101.0" y="30.8" class="s-on s-z30 s-b s-mid">4</text>
+<circle cx="1021.0" cy="108.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="102.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<circle cx="1021.0" cy="142.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="136.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<circle cx="1021.0" cy="176.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="170.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<circle cx="1021.0" cy="210.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="204.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<text x="1101.0" y="290.0" class="s-txt s-z30 s-b s-mid">看即時紀錄</text>
+<text x="1101.0" y="340.0" class="s-txt2 s-z24 s-mid">自動恢復會消失</text>
+<path d="M1246.0,210.0 L1262.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="1264.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="1407.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="1407.0" y="30.8" class="s-on s-z30 s-b s-mid">5</text>
+<rect x="1287.0" y="120.0" width="240.0" height="70.0" rx="35.0" class="s-f-ok"/>
+<text x="1407.0" y="165.1" class="s-on s-z28 s-b s-mid">我已處理</text>
+<text x="1407.0" y="290.0" class="s-txt s-z30 s-b s-mid">按「我已處理」</text>
+<text x="1407.0" y="340.0" class="s-txt2 s-z24 s-mid">關閉這張</text>
+<rect x="40.0" y="460.0" width="495.0" height="110.0" rx="16" class="s-s-acc"/>
+<rect x="64.0" y="487.0" width="96.0" height="56.0" rx="10" class="s-f-acc"/>
+<text x="112.0" y="525.0" class="s-on s-z28 s-b s-mono s-mid">P05</text>
+<text x="180.0" y="526.0" class="s-txt s-z28 s-b">藍：系統已自動處理</text>
+<rect x="555.0" y="460.0" width="495.0" height="110.0" rx="16" class="s-s-warn"/>
+<rect x="579.0" y="487.0" width="96.0" height="56.0" rx="10" class="s-f-warn"/>
+<text x="627.0" y="525.0" class="s-on s-z28 s-b s-mono s-mid">P02</text>
+<text x="695.0" y="526.0" class="s-txt s-z28 s-b">橘：照卡片做</text>
+<rect x="1070.0" y="460.0" width="495.0" height="110.0" rx="16" class="s-s-bad"/>
+<rect x="1094.0" y="487.0" width="96.0" height="56.0" rx="10" class="s-f-bad"/>
+<text x="1142.0" y="525.0" class="s-on s-z28 s-b s-mono s-mid">P07</text>
+<text x="1210.0" y="526.0" class="s-txt s-z28 s-b">紅：找工程師（先收診斷包）</text>
+<rect x="40.0" y="600.0" width="1520.0" height="84.0" rx="12" class="s-s-info"/>
+<circle cx="74.0" cy="642.0" r="18" class="s-f-info"/>
+<text x="74.0" y="651.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="106.0" y="652.1" class="s-txt s-z28">右上「代碼」打 P04 → 直接跳到故障排除表</text>
+</svg>

@@ -78,3 +78,17 @@ svg.s-fig text{font-family:inherit}
 /* 實心圓上的白勾 / 白叉 */
 .s-on-stroke{fill:none;stroke:var(--card);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 .s-x{fill:none;stroke:var(--card);stroke-width:2.5;stroke-linecap:round}
+
+/* ===== 圖解頁（gen_svg_ops.py，1600 寬 viewBox）：字級與補充色 ===== */
+.s-z20{font-size:20px}.s-z22{font-size:22px}.s-z24{font-size:24px}.s-z26{font-size:26px}
+.s-z28{font-size:28px}.s-z30{font-size:30px}.s-z32{font-size:32px}.s-z34{font-size:34px}.s-z40{font-size:40px}.s-z36{font-size:36px}.s-z44{font-size:44px}.s-z56{font-size:56px}
+.s-f-ink{fill:var(--ink)}
+.s-glow-ok{fill:var(--ok);fill-opacity:.22}.s-glow-bad{fill:var(--bad);fill-opacity:.22}.s-glow-warn{fill:var(--warn);fill-opacity:.25}
+.s-redframe{fill:none;stroke:var(--bad);stroke-width:5}
+.s-ghostbox{fill:var(--card);stroke:var(--ink2);stroke-width:2;stroke-dasharray:10 7}
+.s-ghosttxt{fill:var(--ink2);opacity:.85}
+.s-k-ink{fill:none;stroke:var(--ink);stroke-width:2}
+.s-w3{stroke-width:3}.s-w5{stroke-width:5}.s-w7{stroke-width:7}
+.s-cable{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.s-c-ok{stroke:var(--ok)}.s-c-bad{stroke:var(--bad)}.s-c-acc{stroke:var(--acc)}.s-c-info{stroke:var(--info)}
+.s-c-upper{stroke:var(--upper)}.s-c-lower{stroke:var(--lower)}.s-c-ink2{stroke:var(--ink2)}.s-c-warn{stroke:var(--warn)}

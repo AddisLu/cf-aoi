@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" class="s-fig" role="img" aria-label="開好了沒：主控台右上 IP、Grab、上位機三個燈全綠，而且沒有異常卡 → 上位機問 CF_READY 會回就緒，可以送料。有燈是紅的 → 看第 15 章主機離線。" font-family="inherit">
+<title id="el-title">開好了沒：主控台右上 IP、Grab、上位機三個燈全綠，而且沒有異常卡 → 上位機問 CF_READY 會回就緒，可以送料。有燈是紅的 → 看第 15 章主機離線。</title>
+<defs><marker id="el-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="el-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="el-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="el-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="el-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="el-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="el-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="el-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="60.0" width="900.0" height="300.0" rx="20" class="s-f-ink2"/>
+<circle cx="170.0" cy="170.0" r="83.6" class="s-glow-ok"/>
+<circle cx="170.0" cy="170.0" r="44" class="s-f-ok"/>
+<text x="170.0" y="290.0" class="s-on s-z34 s-b s-mid">IP</text>
+<circle cx="400.0" cy="170.0" r="83.6" class="s-glow-ok"/>
+<circle cx="400.0" cy="170.0" r="44" class="s-f-ok"/>
+<text x="400.0" y="290.0" class="s-on s-z34 s-b s-mid">Grab</text>
+<circle cx="630.0" cy="170.0" r="83.6" class="s-glow-ok"/>
+<circle cx="630.0" cy="170.0" r="44" class="s-f-ok"/>
+<text x="630.0" y="290.0" class="s-on s-z34 s-b s-mid">上位機</text>
+<rect x="740.0" y="110.0" width="170.0" height="110.0" rx="14" class="s-f-card"/>
+<text x="825.0" y="160.0" class="s-txt2 s-z26 s-mid">異常</text>
+<text x="825.0" y="205.0" class="s-t-ok s-z40 s-b s-mid">0</text>
+<path d="M950.0,210.0 L1030.0,210.0" class="s-line s-c-ok s-w7" marker-end="url(#el-ah-ok)"/>
+<rect x="1040.0" y="60.0" width="520.0" height="300.0" rx="20" class="s-s-ok"/>
+<circle cx="1120.0" cy="150.0" r="36" class="s-f-ok"/>
+<path d="M1103.8,150.0 L1116.4,164.4 L1138.0,135.6" class="s-on-stroke"/>
+<text x="1180.0" y="166.0" class="s-txt s-z44 s-b">就緒</text>
+<text x="1080.0" y="250.0" class="s-txt s-z32 s-b">上位機可以送料</text>
+<text x="1080.0" y="300.0" class="s-txt2 s-z26 s-mono">CF_READY → OK</text>
+<rect x="40.0" y="420.0" width="1520.0" height="100.0" rx="16" class="s-s-bad"/>
+<circle cx="100.0" cy="470.0" r="34.199999999999996" class="s-glow-bad"/>
+<circle cx="100.0" cy="470.0" r="18" class="s-f-bad"/>
+<text x="140.0" y="482.0" class="s-txt s-z32 s-b">有紅燈 → 第 15 章「主機離線」</text>
+</svg>

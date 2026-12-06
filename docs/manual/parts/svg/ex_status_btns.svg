@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" class="s-fig" role="img" aria-label="系統狀態按鈕：重新啟動 / 停止 / 啟動（停止中不取像也不檢測，做完記得按啟動）；看 log（最近 300 行給工程師）；收診斷包（全部主機的 log 與設定打包）；一鍵健檢（相機、取像、交換機、RDMA、GPU 全部檢查）。" font-family="inherit">
+<title id="eb-title">系統狀態按鈕：重新啟動 / 停止 / 啟動（停止中不取像也不檢測，做完記得按啟動）；看 log（最近 300 行給工程師）；收診斷包（全部主機的 log 與設定打包）；一鍵健檢（相機、取像、交換機、RDMA、GPU 全部檢查）。</title>
+<defs><marker id="eb-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="eb-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="eb-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="eb-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="eb-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="eb-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="eb-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="eb-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="85.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-acc"/>
+<text x="225.0" y="124.2" class="s-on s-z34 s-b s-mid">重新啟動</text>
+<polygon points="330.0,125.0 330.0,169.0 341.0,159.1 348.7,175.6 356.4,172.3 348.7,155.8 363.0,155.8" class="s-f-ink"/>
+<text x="225.0" y="260.0" class="s-txt s-z30 s-b s-mid">停止中不取像</text>
+<text x="225.0" y="312.0" class="s-txt s-z30 s-mid">做完按「啟動」</text>
+<rect x="430.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="475.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-info"/>
+<text x="615.0" y="124.2" class="s-on s-z34 s-b s-mid">看 log</text>
+<polygon points="720.0,125.0 720.0,169.0 731.0,159.1 738.7,175.6 746.4,172.3 738.7,155.8 753.0,155.8" class="s-f-ink"/>
+<text x="615.0" y="260.0" class="s-txt s-z30 s-b s-mid">最近 300 行</text>
+<text x="615.0" y="312.0" class="s-txt s-z30 s-mid">給工程師</text>
+<rect x="820.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="865.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-warn"/>
+<text x="1005.0" y="124.2" class="s-on s-z34 s-b s-mid">收診斷包</text>
+<polygon points="1110.0,125.0 1110.0,169.0 1121.0,159.1 1128.7,175.6 1136.4,172.3 1128.7,155.8 1143.0,155.8" class="s-f-ink"/>
+<text x="1005.0" y="260.0" class="s-txt s-z30 s-b s-mid">全部主機打包</text>
+<text x="1005.0" y="312.0" class="s-txt s-z30 s-mid">交給工程師</text>
+<rect x="1210.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="1255.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-ok"/>
+<text x="1395.0" y="124.2" class="s-on s-z34 s-b s-mid">一鍵健檢</text>
+<polygon points="1500.0,125.0 1500.0,169.0 1511.0,159.1 1518.7,175.6 1526.4,172.3 1518.7,155.8 1533.0,155.8" class="s-f-ink"/>
+<text x="1395.0" y="260.0" class="s-txt s-z30 s-b s-mid">相機・交換機</text>
+<text x="1395.0" y="312.0" class="s-txt s-z30 s-mid">RDMA・GPU</text>
+</svg>
