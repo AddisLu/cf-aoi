@@ -40,6 +40,8 @@ struct KernelParams {
     int   rs_edge = 3;
     // 雜訊自適應下限：> 0 → 下限 = max(rs_floor, rs_sigma_k × 每 64×64 區塊量到的雜訊 σ)；0 = 只用固定下限。配方 <RowStatSigmaK>。
     float rs_sigma_k = 0.0f;
+    // 逐欄固定圖樣校正表（感測器每欄的偏移 a 與增益 b，跑一片量一次）：整張影像寬 rs_cc_w 個；v' = (v − a[x]) / b[x]。nullptr = 不校正。
+    const float* rs_cc_a = nullptr; const float* rs_cc_b = nullptr; int rs_cc_w = 0;
 };
 
 // CUDA error checking macro

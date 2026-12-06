@@ -124,6 +124,8 @@ struct ZoneConfig {
     // ← RowStatSigmaK：> 0 → 灰階差下限 = max(RowStatFloor, K × 每 64×64 區塊量到的雜訊 σ)（暗區 / 非圖樣區自動提高門檻，
     //   RowStatFloor 就能設低）；0（預設）= 只用固定下限。建議搭配：BTH / DTH 0.10、RowStatFloor 3、RowStatSigmaK 5。
     float rowstat_sigma_k = 0.0f;
+    // 執行期（main.cpp 填，--col-cal / --col-cal-dir）：這台相機的逐欄校正表（整張影像寬；nullptr = 不校正）
+    const float* colcal_a = nullptr; const float* colcal_b = nullptr; int colcal_w = 0;
     int   rs_sides = 3;          // 執行期（main.cpp 填）：哪幾側要找晶片邊，bit0 = 左、bit1 = 右；外面被另一個 zone 蓋住（配方分段）的那側不找
     // 週期表（tools/eval/pitch_table.py 跑一片量出來）：<PitchTableX> 逗號分隔的各節點週期（px），節點均勻分布在
     // <PitchTableW>（整張影像寬）上。有表 → 不做每張校準、也不需要人設 PitchX。最多 64 個節點。

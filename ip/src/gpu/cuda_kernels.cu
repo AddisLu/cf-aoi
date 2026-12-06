@@ -1631,25 +1631,45 @@ struct RowStatBuffers {
     int* d_e3 = nullptr; int* h_e3 = nullptr; size_t cap_e3 = 0;             // Ein / Eout / 亮度（各 nb × nx）
     int* d_erow = nullptr; int* h_erow = nullptr; int cap_h = 0;             // 蛇行軌跡（每列 Q8；左、右各一份）
     unsigned long long* d_sady = nullptr; unsigned long long* h_sady = nullptr;   // Y 週期校準（RS_CANDS 個）
+    int* d_cc = nullptr; int* h_cc = nullptr; int cap_cc = 0;                // 逐欄校正表（偏移 Q4、1/增益 Q14，各 width 個）
     int* d_gsum = nullptr; int* d_gcnt = nullptr; int* d_sigma = nullptr; size_t cap_gm = 0, cap_sig = 0;   // 雜訊地圖（每取樣欄 × 8 列一組的殘差總和、有效數 / 每 64×64 區塊的 σ）
 };
-#define RS_EDGE_NX 640       // 找邊視窗最多幾欄（89 + 5 個週期；週期 > 110 px 就不找邊）
+#define RS_EDGE_NX 1024      // 找邊視窗最多幾欄（89 + 13 個週期；週期 > 71 px 就不找邊）
 #define RS_GUARD 2           // = rs_edge::GUARD
 static RowStatBuffers g_rs;
 
+// 逐欄固定圖樣校正（感測器每一欄的增益 / 偏移不一樣；跑一片量一次存成表）：v' = (v − a[x]) / b[x]。
+// d_cc[x] = a × 16（Q4）、d_cc[width + x] = 16384 / b（Q14）。回傳校正後的灰階 ×16（不小於 0）。
+__device__ __forceinline__ int rsCal(const uint8_t v, const int* __restrict__ d_cc, const int width, const int x)
+{
+    const int t = (((int)v * 16 - d_cc[x]) * d_cc[width + x]) >> 14;
+    return t < 0 ? 0 : t;
+}
+
 // 3×3 二項式平滑（1-2-1 × 1-2-1，總和 16）→ 16-bit（×16）。原型實測：舊的十字形 /8 平滑量化回 8-bit 後誤報多 5 倍。
-// smooth = 0 → 只轉成 ×16（不平滑）。邊界以最近像素補。
+// smooth = 0 → 只轉成 ×16（不平滑）。邊界以最近像素補。d_cc != nullptr → 先做逐欄校正再平滑。
 __global__ void kernelRowStatPrep(const uint8_t* __restrict__ d_img, unsigned short* __restrict__ d_s16,
-                                  const int width, const int height, const int smooth)
+                                  const int width, const int height, const int smooth, const int* __restrict__ d_cc)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= width || y >= height) return;
     const size_t i = (size_t)y * width + x;
-    if (!smooth) { d_s16[i] = (unsigned short)((int)d_img[i] * 16); return; }
+    if (!smooth) {
+        const int v0 = d_cc ? rsCal(d_img[i], d_cc, width, x) : (int)d_img[i] * 16;
+        d_s16[i] = (unsigned short)min(v0, 65535);
+        return;
+    }
     const int xl = x > 0 ? x - 1 : 0, xr = x < width - 1 ? x + 1 : width - 1;
     const size_t r0 = (size_t)(y > 0 ? y - 1 : 0) * width, r1 = (size_t)y * width,
                  r2 = (size_t)(y < height - 1 ? y + 1 : height - 1) * width;
+    if (d_cc) {
+        const int v = rsCal(d_img[r0 + xl], d_cc, width, xl) + 2 * rsCal(d_img[r0 + x], d_cc, width, x) + rsCal(d_img[r0 + xr], d_cc, width, xr)
+                    + 2 * rsCal(d_img[r1 + xl], d_cc, width, xl) + 4 * rsCal(d_img[r1 + x], d_cc, width, x) + 2 * rsCal(d_img[r1 + xr], d_cc, width, xr)
+                    + rsCal(d_img[r2 + xl], d_cc, width, xl) + 2 * rsCal(d_img[r2 + x], d_cc, width, x) + rsCal(d_img[r2 + xr], d_cc, width, xr);
+        d_s16[i] = (unsigned short)min((v + 8) >> 4, 65535);
+        return;
+    }
     const int v = (int)d_img[r0 + xl] + 2 * (int)d_img[r0 + x] + (int)d_img[r0 + xr]
                 + 2 * (int)d_img[r1 + xl] + 4 * (int)d_img[r1 + x] + 2 * (int)d_img[r1 + xr]
                 + (int)d_img[r2 + xl] + 2 * (int)d_img[r2 + x] + (int)d_img[r2 + xr];
@@ -1997,8 +2017,8 @@ __device__ __forceinline__ int rsVPair(const unsigned short* __restrict__ d_img,
 // side：0 = 左邊、1 = 右邊（d_edge 每段的第 0–1 / 2–3 個）；只處理 [xs0, xs0 + nxs) 這條欄帶。
 __global__ void kernelRowStatV(const unsigned short* __restrict__ d_img, uint8_t* __restrict__ d_binary,
                                const int width, const int height, const int* __restrict__ d_edge,
-                               const int* __restrict__ d_erow, const int side, const int xs0, const int nxs,
-                               const int py_q16, const int rb_q10, const int rd_q10, const int k_q4,
+                               const int* __restrict__ d_erow, const unsigned int* __restrict__ d_pitch,
+                               const int side, const int xs0, const int nxs, const int py_q16, const int rb_q10, const int rd_q10, const int k_q4,
                                const int floor256, const int m0_256,
                                unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap,
                                const int act_x0, const int act_x1,
@@ -2011,6 +2031,9 @@ __global__ void kernelRowStatV(const unsigned short* __restrict__ d_img, uint8_t
     if (x < act_x0 || x >= act_x1 || x < 2 || x >= width - 2) return;
     const int* e = d_edge + 4 * (y >> 6) + 2 * side;
     if (e[0] < 0 || x < e[0] - RS_GUARD || x > e[1] + RS_GUARD) return;        // 只判這一段的轉換區
+    // 轉換區很寬（TGT_PS 的 BM 邊框：暗帶 + 細紋帶 200 px 以上）時只判緊鄰圖樣的 2.5 個週期（dummy 欄），更外面不檢
+    const int vw = (int)((5LL * (long long)d_pitch[x]) >> 17);
+    if (side == 0 ? x < e[1] - vw - RS_GUARD : x > e[0] + vw + RS_GUARD) return;
     const size_t idx0 = (size_t)y * width + x;
     const int c = (int)d_img[idx0] * 256;
     bool ok = true;
@@ -2078,9 +2101,29 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         g_rs.cap_px = npx;
         CUDA_CHECK(cudaMalloc(&g_rs.d_s16, npx * sizeof(unsigned short)));
     }
+    // 逐欄校正表（--col-cal / --col-cal-dir；整張影像寬的偏移 a 與增益 b）→ 這張子圖的定點表
+    const bool use_cc = params.rs_cc_a && params.rs_cc_b && params.rs_cc_w > 0;
+    if (use_cc) {
+        if (width > g_rs.cap_cc) {
+            if (g_rs.d_cc) { cudaFree(g_rs.d_cc); cudaFreeHost(g_rs.h_cc); }
+            g_rs.cap_cc = width;
+            CUDA_CHECK(cudaMalloc(&g_rs.d_cc, (size_t)2 * width * sizeof(int)));
+            CUDA_CHECK(cudaMallocHost(&g_rs.h_cc, (size_t)2 * width * sizeof(int)));
+        }
+        for (int x = 0; x < width; ++x) {
+            const int gx = params.rs_x0 + x;
+            float a = 0.0f, b = 1.0f;
+            if (gx >= 0 && gx < params.rs_cc_w) { a = params.rs_cc_a[gx]; b = params.rs_cc_b[gx]; }
+            if (!(b >= 0.5f && b <= 2.0f) || !(a >= -64.0f && a <= 64.0f)) { a = 0.0f; b = 1.0f; }
+            g_rs.h_cc[x] = (int)std::lround(a * 16.0f);
+            g_rs.h_cc[width + x] = (int)std::lround(16384.0 / (double)b);
+        }
+        CUDA_CHECK(cudaMemcpyAsync(g_rs.d_cc, g_rs.h_cc, (size_t)2 * width * sizeof(int), cudaMemcpyHostToDevice, stream));
+    }
     {
         dim3 bp(32, 8), gp((width + 31) / 32, (height + 7) / 8);
-        kernelRowStatPrep<<<gp, bp, 0, stream>>>(d_input, g_rs.d_s16, width, height, params.rs_smooth ? 1 : 0);
+        kernelRowStatPrep<<<gp, bp, 0, stream>>>(d_input, g_rs.d_s16, width, height, params.rs_smooth ? 1 : 0,
+                                                 use_cc ? g_rs.d_cc : nullptr);
     }
     const bool have_table = params.rs_ptab && params.rs_ptab_n >= 1 && params.rs_ptab_w > 0;
     if (have_table) {
@@ -2302,7 +2345,7 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
                 const int nxs = xs1 - xs0;
                 dim3 bv(16, 16), gv((nxs + 15) / 16, (height + 15) / 16);
                 kernelRowStatV<<<gv, bv, 0, stream>>>(g_rs.d_s16, d_binary, width, height, g_rs.d_edge,
-                                                      g_rs.d_erow + (size_t)side * height, side, xs0, nxs, py_q16,
+                                                      g_rs.d_erow + (size_t)side * height, g_rs.d_pitch, side, xs0, nxs, py_q16,
                                                       rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
                                                       cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP,
                                                       act0, act1, use_sigma ? g_rs.d_sigma : nullptr, nbx, ksig_q4);

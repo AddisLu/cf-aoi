@@ -24,7 +24,7 @@ constexpr int BAND = 64;      // 每段列數（kernel 用 y >> 6）
 constexpr int SUB = 8;        // 每段再分成 8 列一組
 constexpr int GUARD = 2;      // 轉換區兩側各多留 2 欄不當鄰點
 constexpr int OUT_MARGIN = 89;   // 往 zone 邊界外找的範圍（px）
-constexpr int IN_PITCHES = 6;    // 往 zone 邊界內找的範圍（週期數）
+constexpr int IN_PITCHES = 14;   // 往 zone 邊界內找的範圍（週期數；TGT_PS 的晶片邊轉換區 200 px 以上，原本 6 個週期找不到）
 
 // 中位數（偶數個取中間兩個的平均）。會改動 v 的順序（nth_element，O(n)）。
 inline double median_inplace(std::vector<double>& v)
@@ -67,10 +67,13 @@ inline void runs_of(const std::vector<char>& hi, int gap, std::vector<std::pair<
     }
 }
 
-// 取含有「高於高門檻」的片段中最長的一段；沒有 → false
+// 取含有「高於高門檻」的片段中最長的一段（a、z）；另外回傳所有強片段的最外端 lo_all 與最內 / 最遠端 hi_all。沒有 → false
+// 晶片邊外可能有好幾層（TGT_PS：暗帶、細紋帶、亮線、dummy 欄）：層與層之間各有一段高 E、層內是均勻的低 E，
+// 所以轉換區要取「最外那段強片段 … 最內那段強片段」，不能只取最長的一段。
 inline bool longest_strong(const std::vector<double>& e, double thr_lo, double thr_hi, int gap, int& a, int& z,
-                           std::vector<char>& hi, std::vector<std::pair<int, int>>& runs)
+                           std::vector<char>& hi, std::vector<std::pair<int, int>>& runs, int& lo_all, int& hi_all)
 {
+    lo_all = 1 << 30; hi_all = -1;
     hi.resize(e.size());
     for (size_t i = 0; i < e.size(); ++i) hi[i] = e[i] > thr_lo;
     runs_of(hi, gap, runs);
@@ -79,6 +82,7 @@ inline bool longest_strong(const std::vector<double>& e, double thr_lo, double t
         bool strong = false;
         for (int i = r.first; i <= r.second; ++i) if (e[i] > thr_hi) { strong = true; break; }
         if (!strong) continue;
+        lo_all = std::min(lo_all, r.first); hi_all = std::max(hi_all, r.second);
         if (r.second - r.first > best) { best = r.second - r.first; a = r.first; z = r.second; }
     }
     return best >= 0;
@@ -112,12 +116,13 @@ inline bool find_side(const int* ein, const int* eout, const int* cm, int nb, in
         const double lvl = median_inplace(lv);
         const double thr_hi = std::max(std::max(4.0 * base, base + 1.5), 0.12 * (lvl + 8.0));
         const double thr_lo = std::max(2.0 * base, base + 0.5);
-        int ai, zi, ao, zo;
-        if (!longest_strong(Ei, thr_lo, thr_hi, pn / 2, ai, zi, hib, runs)) continue;
-        if (!longest_strong(Eo, thr_lo, thr_hi, pn / 2, ao, zo, hib, runs)) continue;
+        int ai, zi, ao, zo, li, hi_i, lo_o, ho;
+        if (!longest_strong(Ei, thr_lo, thr_hi, pn / 2, ai, zi, hib, runs, li, hi_i)) continue;
+        if (!longest_strong(Eo, thr_lo, thr_hi, pn / 2, ao, zo, hib, runs, lo_o, ho)) continue;
         if (zi - ai + 1 < 0.9 * pn || zo - ao + 1 < 0.9 * pn) continue;
-        int a = left ? ao + x0 : ai + x0;
-        int z = left ? zi + x0 : zo + x0;
+        // 左邊（圖樣在右）：外緣 = Eout 強片段的最小起點、內緣 = Ein 強片段的最大終點；右邊相反
+        int a = left ? lo_o + x0 : li + x0;
+        int z = left ? hi_i + x0 : ho + x0;
         if (a > z) a = z = (a + z) / 2;
         r0[b] = a; r1[b] = z; ok[b] = 1; ++found;
     }
@@ -135,7 +140,8 @@ inline bool find_side(const int* ein, const int* eout, const int* cm, int nb, in
     }
     // 連續性：真的邊各段與 5 段中位數的差很小；跳來跳去 = 不是邊
     int close = 0;
-    for (int b = 0; b < nb; ++b) if (ok[b] && std::fabs(r1[b] - s1[b]) <= 4.0) ++close;
+    const double tol = std::max(4, pn / 2);          // 容許半個週期（低門檻延伸的端點會差幾 px；亂跳的假邊差 50 px 以上）
+    for (int b = 0; b < nb; ++b) if (ok[b] && std::fabs(r1[b] - s1[b]) <= tol) ++close;
     if (close < 0.8 * found) return false;
     for (int b = 0; b < nb; ++b) { t0[b] = (int)std::nearbyint(s0[b]); t1[b] = (int)std::nearbyint(s1[b]); }
     return true;

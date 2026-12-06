@@ -192,6 +192,7 @@ def main():
     ap.add_argument('--seed', type=int, default=20261206)
     ap.add_argument('--tol', type=int, default=2)
     ap.add_argument('--budget-sec', type=float, default=300)
+    ap.add_argument('--col-cal-dir', default='', help='tools/eval/col_table.py 的輸出夾；設定檔裡 "col_cal": true 的組會帶 --col-cal-dir 給 IP')
     ap.add_argument('--only', default='', help='只跑這幾組設定（逗號）')
     ap.add_argument('--tt-ms', type=float, default=17.0, help='每張 GPU 時間預算（L8B 28/27 台分配 ≈ 17 ms）；超過標「TT 不合規」')
     ap.add_argument('--jobs', type=int, default=6, help='同一台 CCD 的各組設定同時跑幾組（預設 6）')
@@ -250,6 +251,8 @@ def main():
             if st['dead'] or time.time() - t_start > a.budget_sec:
                 return
             args = (detect_opts_args(rdir) if c.get('use_detect_opts', True) else []) + c.get('args', [])
+            if c.get('col_cal') and a.col_cal_dir:
+                args = args + ['--col-cal-dir', os.path.abspath(os.path.expanduser(a.col_cal_dir))]
             rp = os.path.join(work, ccd, 'recipe_%s.xml' % c['name'])
             out_clean = os.path.join(work, ccd, 'out_clean_' + c['name'])
             w2 = 0.0

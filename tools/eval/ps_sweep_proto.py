@@ -5,8 +5,8 @@ from edge_dyn import run
 from concurrent.futures import ProcessPoolExecutor
 M = '/home/user/Addis/test image/T550QVN10_TGT_PS/'
 Z = json.load(open(S + '/cfar/zones_PS_all.json'))
-PT = json.load(open(S + '/pitch/PS_all.json'))
-DIV = {'IP14': 4, 'IP19': 2}                         # pitch_table 的基本週期取到 4 倍 / 2 倍（整數位移剛好對上）→ 換回一個週期
+PT = json.load(open(S + '/pitch/PS_fix.json'))
+DIV = {}                         # pitch_table 的基本週期取到 4 倍 / 2 倍（整數位移剛好對上）→ 換回一個週期
 def pt(c):
     e = PT[c]; W = e['width']; d = DIV.get(c, 1)
     fit = [sum(co * ((x / W) ** (2 - i)) for i, co in enumerate(e['fit'])) / d for x in e['knots_x']]
@@ -21,7 +21,8 @@ import os, numpy as np
 GAIN = os.environ.get('RS_GAIN', '0')
 def job(a):
     c, s, n = a
-    g = np.load(S + '/cfar/G_PS_%s.npy' % c) if GAIN == '1' else (np.load(S + '/cfar/AB_PS_%s.npy' % c) if GAIN == '2' else None)
+    from edge_dyn import load_colcal
+    g = np.load(S + '/cfar/G_PS_%s.npy' % c) if GAIN == '1' else (load_colcal(S + '/cfar/colcal_PS/%s.colcal' % c) if GAIN == '2' else None)
     d, info = run(M + '%s/%s_Origin%06d.tif' % (c, c, s), Z[c], CFG[n], 'dyn', pt(c), gain=g)
     edges = ['%s%s' % ('L' if i.get('Lall') else 'R', (i.get('Lall') or i.get('Rall'))[len(i.get('Lall') or i.get('Rall')) // 2]) for i in info if i.get('Lall') or i.get('Rall')]
     return c, s, n, len(d), sorted(collections.Counter(b[0] // 50 * 50 for b in d).items(), key=lambda t: -t[1])[:4], edges

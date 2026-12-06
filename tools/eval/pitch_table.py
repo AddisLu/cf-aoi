@@ -27,6 +27,16 @@ def base_period(f, lo=6, hi=130):
     mn = min(d.values())
     avg = sum(d.values()) / len(d)
     k = min(k for k, v in d.items() if v <= mn * 1.2)
+    # 實際週期不是整數時，整數位移在「週期的整數倍剛好是整數」的地方最像（例 25.75 × 4 = 103）→ 會取到倍數。
+    # 檢查 k / 2 … k / 6：那附近（±1）的不相似度明顯低於平均（有極小值）→ 用除回去的值；後面再用小數搜尋量精確週期。
+    for dv in (6, 5, 4, 3, 2):
+        kk = int(round(k / dv))
+        if kk < lo + 1:
+            continue
+        near = min(d.get(kk + o, 1e18) for o in (-1, 0, 1))
+        if near < 0.6 * avg:
+            k = kk
+            break
     return k, 1.0 - mn / (avg + 1e-9)
 
 

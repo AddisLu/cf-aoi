@@ -5,8 +5,9 @@
 #include "cuda_kernels.h"
 #define CUDA_CHECK(x) (void)(x)
 #include "rowstat_edge.h"
-#include "rs_seg.inc"
 #include <fstream>
+#include <string>
+#include "rs_seg.inc"
 int main(int argc, char** argv)
 {
     if (argc < 14) { std::fprintf(stderr, "參數不足\n"); return 2; }
@@ -23,6 +24,15 @@ int main(int argc, char** argv)
     p.rs_edge = std::atoi(argv[12]);     // 0 = 不找邊、1 = 左、2 = 右、3 = 兩側
     std::vector<float> tab;
     if (argc > 15) { p.rs_ptab_w = std::atoi(argv[14]); for (int i = 15; i < argc; ++i) tab.push_back((float)std::atof(argv[i])); p.rs_ptab = tab.data(); p.rs_ptab_n = (int)tab.size(); }
+    std::vector<float> cca, ccb;                                  // 逐欄校正表（RS_COLCAL=<IPnn.colcal>；整張影像寬）
+    if (const char* cf = std::getenv("RS_COLCAL")) {
+        std::ifstream fc(cf); std::string magic; int ver = 0, cw = 0;
+        if (fc >> magic >> ver >> cw && magic == "CFAOI_COLCAL" && cw > 0) {
+            cca.resize(cw); ccb.resize(cw);
+            for (int i = 0; i < cw; ++i) fc >> cca[i] >> ccb[i];
+            p.rs_cc_a = cca.data(); p.rs_cc_b = ccb.data(); p.rs_cc_w = cw;
+        }
+    }
     std::vector<unsigned int> cands; int total = 0; float pmin = 0, pmax = 0;
     launchRowStatKernel(img.data(), bin.data(), p, nullptr, &pmin, &pmax, &cands, &total);
     std::ofstream o(argv[13], std::ios::binary);

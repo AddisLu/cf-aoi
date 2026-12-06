@@ -7,6 +7,8 @@ from rowstat_ref import prep16, table_pitch_q16, blobs, detect_zone
 from rowstat_proto import est_pitch
 
 BAND = 64
+VP = 2.5        # dummy 區上下比只做轉換區最內側幾個週期
+PN_V = 26       # （原型用固定值；CUDA 用該欄的週期）
 GUARD = 2
 
 def frac_gather(blk, pos_q16):
@@ -28,10 +30,12 @@ def _runs(hi, gap):
     return runs
 
 SUBR = 8
+IN_P = int(os.environ.get('RS_IN_P', '14'))      # 往 zone 邊界內找幾個週期（TGT_PS 的晶片邊轉換區 200 px 以上）
+WIDE = os.environ.get('RS_WIDE', '1') == '1'    # 轉換區取「最外的強片段 … 最內的強片段」（中間可以有均勻帶）
 
 def side_window(w, bx, pn, side):
-    x0 = max(2 + pn, bx - 89 + pn) if side == 'L' else max(2 + pn, bx - 6 * pn)
-    x1 = min(w - 3 - pn, bx + 6 * pn) if side == 'L' else min(w - 3 - pn, bx + 89 - pn)
+    x0 = max(2 + pn, bx - 89 + pn) if side == 'L' else max(2 + pn, bx - IN_P * pn)
+    x1 = min(w - 3 - pn, bx + IN_P * pn) if side == 'L' else min(w - 3 - pn, bx + 89 - pn)
     return x0, x1
 
 def side_E(s16, p, x0, x1, side):
@@ -88,6 +92,13 @@ def find_from_E(Ein_i, Eout_i, Cm_i, x0, pn, side):
         ai, zi = max(ri, key=lambda r: r[1] - r[0]); ao, zo = max(ro, key=lambda r: r[1] - r[0])
         if zi - ai + 1 < 0.9 * pn or zo - ao + 1 < 0.9 * pn:
             continue
+        if WIDE:
+            # 晶片邊外可能有好幾層（暗帶、細紋帶、亮線、dummy 欄）：層與層之間各有一段高 E、層內是均勻的低 E。
+            # 轉換區 = 最外那段強片段的外端 … 最內那段強片段的內端。
+            if side == 'L':
+                ao = min(r[0] for r in ro); zi = max(r[1] for r in ri)
+            else:
+                ai = min(r[0] for r in ri); zo = max(r[1] for r in ro)
         t0, t1 = (ao + x0, zi + x0) if side == 'L' else (ai + x0, zo + x0)
         if t0 > t1:
             t0 = t1 = (t0 + t1) // 2
@@ -102,7 +113,7 @@ def find_from_E(Ein_i, Eout_i, Cm_i, x0, pn, side):
         ok = ~np.isnan(win[:, 0])
         sm[b] = np.median(win[ok], axis=0) if ok.any() else np.nanmedian(arr, axis=0)
     dev = np.abs(arr[:, 1] - sm[:, 1]); dev = dev[~np.isnan(dev)]
-    if (dev <= 4).sum() < 0.8 * len(found):
+    if (dev <= max(4, pn // 2)).sum() < 0.8 * len(found):      # 容許半個週期（低門檻延伸的端點會差幾 px；亂跳的假邊差 50 px 以上）
         return None
     return [(int(np.rint(a)), int(np.rint(b))) for a, b in sm]
 
@@ -221,6 +232,7 @@ def detect_v(s16, edges, P, res, act_x0, act_x1, vinfo=None):
     e_row = np.interp(np.arange(h), yc, e_sm)
     e_ref = float(np.median(e_sm))
     wd = float(np.median(t1s - t0s))
+    wd = min(wd, VP * PN_V)                                   # 轉換區很寬（BM 邊框）時只檢最內側 VP 個週期（dummy 欄）
     xa = int(np.floor(e_ref - wd)) - GUARD - 1; xb = int(np.ceil(e_ref)) + GUARD + 1
     xs = np.arange(xa, xb + 1, dtype=np.float64)
     # 拉直：每列取 x + (e(y) − e_ref)
@@ -255,6 +267,9 @@ def detect_v(s16, edges, P, res, act_x0, act_x1, vinfo=None):
     # 寫回原座標（最近像素），只寫 dummy 區、而且在 zone 輸出範圍內
     xo = np.rint(pos).astype(np.int64)
     inz = (xo >= max(act_x0, 2)) & (xo < min(act_x1, w - 2))
+    bidx = np.minimum(np.arange(h) // BAND, nb - 1)
+    lo_b = np.maximum(t0s, t1s - VP * PN_V)[bidx] - GUARD; hi_b = t1s[bidx] + GUARD
+    inz &= (xo >= lo_b[:, None]) & (xo <= hi_b[:, None])
     for mask, val in ((dark, 128), (bright, 255)):
         yy, xx = np.nonzero(mask & inz)
         res[yy, xo[yy, xx]] = val
@@ -308,6 +323,27 @@ def prep16f(sub_f):
          + p[2:h + 2, 0:w] + 2 * p[2:h + 2, 1:w + 1] + p[2:h + 2, 2:w + 2])
     return np.rint(v).astype(np.int32)
 
+def load_colcal(path):
+    """讀 .colcal（tools/eval/col_table.py）→ (a, b) float32；讀不到 → None"""
+    if not path or not os.path.exists(path):
+        return None
+    with open(path) as f:
+        hd = f.readline().split()
+        arr = np.loadtxt(f, dtype=np.float64)
+    return np.stack([arr[:, 0], arr[:, 1]]).astype(np.float32)
+
+def prep16cal(sub, a, b):
+    """與 CUDA kernelRowStatPrep（有逐欄校正表）相同的整數算法：v16 = max(0, ((v·16 − a·16) × (16384 / b)) >> 14)，再 3×3 二項式，(Σ + 8) >> 4。"""
+    aq = np.rint(a.astype(np.float32) * np.float32(16.0)).astype(np.int64)
+    ib = np.rint(16384.0 / b.astype(np.float64)).astype(np.int64)
+    v = ((sub.astype(np.int64) * 16 - aq[None, :]) * ib[None, :]) >> 14
+    v = np.maximum(v, 0)
+    p = np.pad(v, 1, mode='edge')
+    h, w = sub.shape
+    t = (p[0:h, 0:w] + 2 * p[0:h, 1:w + 1] + p[0:h, 2:w + 2] + 2 * p[1:h + 1, 0:w] + 4 * p[1:h + 1, 1:w + 1] + 2 * p[1:h + 1, 2:w + 2]
+         + p[2:h + 2, 0:w] + 2 * p[2:h + 2, 1:w + 1] + p[2:h + 2, 2:w + 2])
+    return np.minimum((t + 8) >> 4, 65535).astype(np.int32)
+
 def run(path, zones, P, mode, ptab=None, inject=None, gain=None):
     img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
     H, W = img.shape
@@ -327,8 +363,8 @@ def run(path, zones, P, mode, ptab=None, inject=None, gain=None):
         nx0, nx1 = max(0, x0 - m), min(W, x1 + 1 + m)
         if gain is None:
             s16 = prep16(img[y0:y1 + 1, nx0:nx1])
-        elif gain.ndim == 2:                                    # [偏移 a, 增益 b]：f' = (f − a) / b
-            s16 = prep16f((img[y0:y1 + 1, nx0:nx1].astype(np.float32) - gain[0][None, nx0:nx1]) / gain[1][None, nx0:nx1])
+        elif gain.ndim == 2:                                    # [偏移 a, 增益 b]：f' = (f − a) / b（整數算法同 CUDA）
+            s16 = prep16cal(img[y0:y1 + 1, nx0:nx1], gain[0][nx0:nx1], gain[1][nx0:nx1])
         else:
             s16 = prep16f(img[y0:y1 + 1, nx0:nx1].astype(np.float32) / gain[None, nx0:nx1])
         if ptab:

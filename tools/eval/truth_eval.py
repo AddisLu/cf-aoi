@@ -82,6 +82,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=6)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--tt-ms', type=float, default=10.0)
+    ap.add_argument('--col-cal-dir', default='', help='tools/eval/col_table.py 的輸出夾（IPnn.colcal）；設定檔裡 "col_cal": true 的組會帶 --col-cal-dir 給 IP')
     ap.add_argument('--pitch-table', default='', help='tools/eval/pitch_table.py 的輸出；RowStat 設定會把該台的週期表寫進配方（不做每張校準）')
     ap.add_argument('--all-truth', action='store_true', help='自建的弱缺陷也列入必須抓到')
     ap.add_argument('--per-ccd', type=int, default=1, help='1 = 每台 CCD 各自校準門檻（預設，同生產）；0 = 全部台共用一組')
@@ -151,7 +152,8 @@ def main():
             rp = os.path.join(work, 'r_%s_%s.xml' % (tag, ccd))
             per = dict(sets, **ptab_sets(ccd)) if (c.get('pitch_table', True) and 'RowStat' in str(sets.get('M_AlgorithmWayCompare', ''))) else sets
             open(rp, 'w').write(set_tags(bases[ccd], per))
-            out[ccd] = run_ip(a.ip, d, rp, os.path.join(work, 'o_%s_%s' % (tag, ccd)), c.get('args', []), a.budget_sec)
+            xargs = list(c.get('args', [])) + (['--col-cal-dir', os.path.abspath(os.path.expanduser(a.col_cal_dir))] if (c.get('col_cal') and a.col_cal_dir) else [])
+            out[ccd] = run_ip(a.ip, d, rp, os.path.join(work, 'o_%s_%s' % (tag, ccd)), xargs, a.budget_sec)
         miss, fhit, tot, ms, hits, b_hit, b_tot = [], 0, [], [], set(), 0, 0
         for ti, t in enumerate(truth):
             if t['ccd'] not in out:

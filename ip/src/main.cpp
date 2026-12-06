@@ -101,6 +101,38 @@ static bool file_exists(const std::string& p) {
 static int g_edge_fill_override = -1;   // --edge-fill 0/1（-1 = 用 ini/ZoneConfig）
 static double g_flood_pixel_ratio = 0.005;  // --flood-pixel-ratio：原始 blob 像素 > zone 面積此比例 → 爆量（2026-12-06）
 static int g_col_flat_override = -1;    // --col-flat 0/1（-1 = 用配方 <ColFlat>）
+// 逐欄固定圖樣校正表（RowStat；tools/eval/col_table.py 跑一片量出來）：感測器每一欄的偏移 a 與增益 b，偵測前 v' = (v − a) / b。
+//   --col-cal <檔>      所有影像都用這一份
+//   --col-cal-dir <夾>  依影像名稱第一個 '_' 前的字（IPnn）找 <夾>/IPnn.colcal；找不到 = 不校正
+// 檔案格式（文字）：第一行 "CFAOI_COLCAL 1 <寬>"，接著 <寬> 行 "a b"。
+struct ColCal { std::vector<float> a, b; };
+static std::string g_col_cal_file, g_col_cal_dir;
+static const ColCal* col_cal_for(const std::string& panel_id) {
+    static std::mutex mtx;
+    static std::map<std::string, std::unique_ptr<ColCal>> cache;     // 找不到 / 格式錯 → 存 nullptr（只警告一次）
+    if (g_col_cal_file.empty() && g_col_cal_dir.empty()) return nullptr;
+    std::string path = g_col_cal_file;
+    if (path.empty()) {
+        const size_t us = panel_id.find('_');
+        path = g_col_cal_dir + "/" + (us == std::string::npos ? panel_id : panel_id.substr(0, us)) + ".colcal";
+    }
+    std::lock_guard<std::mutex> lk(mtx);
+    auto it = cache.find(path);
+    if (it != cache.end()) return it->second.get();
+    std::unique_ptr<ColCal> cc;
+    std::ifstream f(path);
+    std::string magic; int ver = 0, w = 0;
+    if (f && (f >> magic >> ver >> w) && magic == "CFAOI_COLCAL" && ver == 1 && w > 0 && w <= 65536) {
+        cc = std::make_unique<ColCal>();
+        cc->a.resize(w); cc->b.resize(w);
+        for (int i = 0; i < w; ++i) if (!(f >> cc->a[i] >> cc->b[i])) { cc.reset(); break; }
+    }
+    if (cc) std::cout << "[ColCal] 載入 " << path << "（" << cc->a.size() << " 欄）\n";
+    else if (!g_col_cal_file.empty()) std::cerr << "[ColCal] 讀不到或格式錯：" << path << "（不校正）\n";
+    const ColCal* out = cc.get();
+    cache.emplace(path, std::move(cc));
+    return out;
+}
 static int g_edge_mode_override = -1;   // --edge-mode 0/1（-1 = 用配方 <EdgeMode>；舊版邊界比對，2026-12-06）
 // 兩段式亮缺陷（2026-10-06 原型）：DIV 亮門檻放低到 t1 粗篩 → 只在亮候選點周圍小塊跑 DIV 投票確認（門檻 = 配方 BTH）
 static float g_cascade_t1 = 0.0f;        // --cascade-bright <t1>（0 = 關）
@@ -227,6 +259,7 @@ void usage(const char* prog) {
     "  --verify-deterministic  offline-file：每張圖每個 zone 跑兩次比對 bit-exact，不一致則 fail\n"
     "  --edge-fill <0|1>     補邊：zone 四周補往內平移 3 pitch 的 pattern，消掉 kernel 邊緣死區（覆寫 ini edge_fill）\n"
     "  --col-flat <0|1>      逐欄平場校正（線掃暗角：每欄亮度拉平再偵測；覆寫配方 ColFlat）\n"
+    "  --col-cal <檔> / --col-cal-dir <夾>  RowStat 逐欄固定圖樣校正表（tools/eval/col_table.py；夾內依 IPnn.colcal 找）\n"
     "  --flood-pixel-ratio <r> 爆量判斷：原始缺陷像素 > zone 面積 × r 判爆量 NG（預設 0.005；0 = 只看原始 blob 截斷）\n"
     "  --edge-mode <0|1|2>   邊界比對（覆寫配方 EdgeMode）：1 = SUB / 融合投票在 zone 邊用舊版 9 區塊規則（不補邊）；\n"
     "                        2 = 只用 zone 內方向投票、ChooseAmount 依有效路數等比例（角落退回 1），\n"
@@ -266,6 +299,8 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--edge-fill") g_edge_fill_override = std::stoi(next("--edge-fill"));
         else if (k == "--edge-mode") g_edge_mode_override = std::stoi(next("--edge-mode"));
         else if (k == "--col-flat") g_col_flat_override = std::stoi(next("--col-flat"));
+        else if (k == "--col-cal") g_col_cal_file = next("--col-cal");
+        else if (k == "--col-cal-dir") g_col_cal_dir = next("--col-cal-dir");
         else if (k == "--flood-pixel-ratio") g_flood_pixel_ratio = std::stod(next("--flood-pixel-ratio"));
         else if (k == "--cascade-bright") g_cascade_t1 = std::stof(next("--cascade-bright"));
         else if (k == "--cascade-dark") g_cascade_t1d = std::stof(next("--cascade-dark"));
@@ -1235,6 +1270,11 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.origin_x = r.x;                    // RowStat 查週期表用（mode 3 不補邊 → 子圖第 0 欄 = r.x）
         zc.act_x0 = rs_act_x0; zc.act_x1 = rs_act_x1;
         zc.rs_sides = rs_sides;
+        if (z.algo_mode == 3) {
+            if (const ColCal* cc = col_cal_for(panel_id)) {
+                if ((int)cc->a.size() == gray.cols) { zc.colcal_a = cc->a.data(); zc.colcal_b = cc->b.data(); zc.colcal_w = gray.cols; }
+            }
+        }
         if (g_col_flat_override >= 0) zc.col_flat = g_col_flat_override;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
         const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI
