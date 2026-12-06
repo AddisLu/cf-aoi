@@ -77,6 +77,14 @@ GROUPS = [("S", "S　裝機設定・小助手", "S01–S03 小助手異常卡；
           ("P", "P　生產", "上位機送料、取像、檢測時")]
 
 CHANGES = """
+<div class="card"><b>2026-12-06（原廠產品圖・新版型）</b>
+<ul>
+<li>第 5 章每台設備改用<b>原廠官網產品圖</b>（ADLINK、NVIDIA、HPE、Pleora；Basler 用官方手冊圖），圖上加編號圈，右邊逐一說明孔名、接什麼線、接到哪、燈號；新增 SN2201（正式上線用，未到貨）。</li>
+<li>每台設備多一頁：插拔注意（拉環朝上、彎曲半徑 ≥ 7.4 cm、先停線、靜電）、看到狀況先查哪個孔 / 燈、線材辨識。</li>
+<li>線稿與 3D 依產品圖重畫：Spark 金色、5945 黑色三區、網卡銀色擋板，孔位照官方比例。</li>
+<li>套用新版型：每章加章節首頁、頁尾上一頁 / 下一頁、導覽頁搜尋框、步驟頁（你會看到 → 4 步 → 提示）、故障表卡片列。</li>
+<li>內容對齊程式：小助手 S01–S03、掃描類改 S11–S13；關機順序（系統狀態沒有關機鈕）；按鈕名「依負載自動平衡」「自動設定好」；自動調整每輪上限 4 分鐘；爆量門檻預設 1000。</li>
+</ul></div>
 <div class="card"><b>2026-12-06（看得懂實體孔）</b>
 <ul>
 <li>新增「導覽」頁（封面後第一頁）：依要做的事 / 症狀一點就跳；每頁右上「⌂ 回導覽」，Home 鍵也回導覽。</li>
@@ -116,17 +124,17 @@ CIRCLED = "⓪①②③④⑤⑥⑦⑧⑨⑩"
 # ── 導覽頁（{{NAV}}）：依「我現在要做什麼」分組的大卡片。目標用頁 id（#頁名），build 時檢查一定存在。
 #    章節列（{{CHAPTERS}}）由 manual_template.html 的 data-ch 自動產生 → 新增章節導覽與目錄頁自動帶入。
 NAV_TASKS = [
-    # (圖示, 一行字, 一句提示, 目標頁 id)
-    ("power", "開機・關機", "先開交換機與相機", "sec-power"),
-    ("tune", "換型號・自動調整", "先開存原圖", "sec-autotune"),
-    ("alarm", "紅燈・異常卡", "照卡片 1-2-3 做", "sec-issue"),
-    ("net", "網路不通", "先按「網路健檢」", "sec-netcheck"),
-    ("plug", "接錯線・換新硬體", "接線 → 看燈 → 自動設定好", "sec-wiring"),
-    ("chat", "開小助手", "先停線再按", "sec-assist"),
-    ("back", "認識機器背面", "哪個孔接什麼", "sec-hw"),
-    ("degrade", "機台停了・降級跑貨", "先按「檢查」", "sub-degrade"),
-    ("spare", "備援", "Spark 掛了看這裡", "sec-dr"),
-    ("tool", "給工程師", "工具・狀態・規格", "sec-tools"),
+    # (圖示, 一行字, 一句提示, 目標頁 id, 大卡?)  設計稿：最常用兩張大卡在前，其餘小卡
+    ("net", "網路不通", "先按「網路健檢」", "sec-netcheck", True),
+    ("plug", "接錯線・換新硬體", "接線 → 看燈 → 自動設定好", "sec-wiring", True),
+    ("power", "開機・關機", "先開交換機與相機", "sec-power", False),
+    ("tune", "換型號", "先開存原圖", "sec-autotune", False),
+    ("alarm", "紅燈・異常卡", "照卡片 1-2-3 做", "sec-issue", False),
+    ("chat", "開小助手", "先停線再按", "sec-assist", False),
+    ("back", "機器背面", "哪個孔接什麼", "sec-hw", False),
+    ("degrade", "降級跑貨", "機台停了先看", "sub-degrade", False),
+    ("spare", "備援", "Spark 掛了", "sec-dr", False),
+    ("tool", "給工程師", "工具・狀態・規格", "sec-tools", False),
 ]
 # 依症狀找：(症狀, 代碼 or "", 目標頁 id)。代碼會連到故障排除表那一列（#code-Xnn）。
 SYMPTOMS = [
@@ -178,24 +186,165 @@ def chapters(body):
     return out
 
 
+def ch_target(ch, sid):
+    """章節卡要跳的頁：第 2 章起跳到自動產生的章節首頁 ch-N。"""
+    return sid if ch in ("1", "⌂") else f"ch-{ch}"
+
+
 def chapters_html(body, cls="toc-grid"):
-    cards = "".join(f'<a href="#{sid}" class="toc-card{" hot" if ch in HOT_CH else ""}"><b>{html.escape(ch)}</b>'
+    cards = "".join(f'<a href="#{ch_target(ch, sid)}" class="toc-card{" hot" if ch in HOT_CH else ""}"><b>{html.escape(ch)}</b>'
                     f'<span>{html.escape(t)}</span></a>' for ch, t, sid in chapters(body) if ch != "1")
     return f'<div class="{cls}">{cards}</div>'
 
 
+ICON24 = {   # 24×24 線條小圖示（頁首、按鈕；顏色 currentColor）
+    "home": '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
+    "prev": '<path d="M15 6l-6 6 6 6"/>',
+    "next": '<path d="M9 6l6 6-6 6"/>',
+    "check": '<path d="M20 6L9 17l-5-5"/>',
+    "warn": '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+    "bulb": '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+    "undo": '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+    "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',
+    "doc": '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h10"/>',
+}
+
+
+def ic24(name, cls="ic", sw=2.4):
+    return (f'<svg class="{cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{sw}" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICON24[name]}</svg>')
+
+
 def nav_html(body):
+    """導覽頁內容（設計稿 Nav）：左 8 欄任務卡（大卡 2、小卡 8）＋右 4 欄依症狀找；下方全部章節。"""
+    kinds = dict((c[0], c[4]) for c in CODES)
     tasks = "".join(
-        f'<a class="nav-card" href="#{sid}">{nav_icon(ic, t)}<b>{html.escape(t)}</b><span>{html.escape(h)}</span></a>'
-        for ic, t, h, sid in NAV_TASKS)
+        f'<a class="nav-card{" big" if big else ""}{" hot" if ic == "alarm" else ""}" href="#{sid}">'
+        f'<span class="nav-icbox">{nav_icon(ic, t)}</span><span class="nav-txt"><b>{html.escape(t)}</b><span>{html.escape(h)}</span></span></a>'
+        for ic, t, h, sid, big in NAV_TASKS)
     sym = "".join(
-        f'<li><a href="#{sid}">{html.escape(t)}</a>'
-        + (f'<a class="nav-code tag {dict((c[0], c[4]) for c in CODES).get(code, "op")}" href="#code-{code}" title="故障排除表 {code}">{code}</a>' if code else "")
-        + '</li>' for t, code, sid in SYMPTOMS)
-    chs = "".join(f'<a href="#{sid}"><b>{html.escape(ch)}</b>{html.escape(t)}</a>' for ch, t, sid in chapters(body))
-    return (f'<div class="nav-grid">{tasks}</div>'
-            f'<div class="nav-low"><div class="nav-sym"><div class="nav-h">依症狀找</div><ol>{sym}</ol></div>'
-            f'<div class="nav-ch"><div class="nav-h">全部章節</div><div class="nav-chips">{chs}</div></div></div>')
+        f'<li><a href="#{sid}"><span>{html.escape(t)}</span>'
+        + (f'<span class="nav-code tag {kinds.get(code, "op")}">{code}</span>' if code else ic24("next", "ic chev"))
+        + '</a></li>' for t, code, sid in SYMPTOMS)
+    chs = "".join(f'<a href="#{ch_target(ch, sid)}"><b>{html.escape(ch)}</b>{html.escape(t)}</a>' for ch, t, sid in chapters(body))
+    return (f'<div class="nav-main"><div class="nav-grid">{tasks}</div>'
+            f'<div class="nav-sym"><div class="nav-h">依症狀找</div><ol>{sym}</ol></div></div>'
+            f'<div class="nav-ch"><span class="nav-h">全部章節</span><div class="nav-chips">{chs}</div></div>')
+
+
+# ── 章節首頁（設計稿 Chapter）：每章第一頁前自動插入；左深右淺、大章號、右側列出本章各頁
+CH_LEAD = {
+    "2": "操作前必讀：哪些事不能做、改設定前要先停什麼。",
+    "3": "55 台相機、2 台 Grab、2 台 Spark 怎麼串在一起。",
+    "4": "三種線、三種顏色：控制網、相機網、取像直連。",
+    "5": "每台設備一頁原廠產品圖：哪個孔接什麼線、燈號代表什麼。",
+    "6": "主控台與左側選單各部名稱。",
+    "7": "開機先開交換機與相機；關機反過來。",
+    "8": "上位機送一片，約 30 秒做完。",
+    "9": "看到紅燈：照卡片 1-2-3 做。",
+    "10": "先停線再開；結束一定按「結束並回生產」。",
+    "11": "網路不通先按網路健檢，由近到遠一層一層查。",
+    "12": "你只要：插好線、看到燈亮。其餘按「自動設定好」。",
+    "13": "換型號：開存原圖 → 送一片 → 自動調整 → 套用。",
+    "14": "新機台、換相機、換主機：⓪ → ① → ② → ③。",
+    "15": "看到代碼 → 先做這個 → 看步驟。",
+    "16": "主機離線先看判斷樹；等不及就降級跑貨。",
+    "17": "小助手在哪幾台、Spark 掛了怎麼辦。",
+    "18": "系統狀態看各主機；找工程師前先收診斷包。",
+    "19": "工程師用的工具：相機工作台、檢測複判、缺陷分類。",
+    "20": "規格、設定檔、改版紀錄（給工程師）。",
+}
+
+
+def chapter_cover(ch, title, pages):
+    """pages = [(id, 小標)]。"""
+    items = "".join(
+        f'<a class="chc-item" href="#{sid}"><span class="chc-n">{i}</span><b>{html.escape(html.unescape(sub or title))}</b>{ic24("next", "ic chev")}</a>'
+        for i, (sid, sub) in enumerate(pages, 1))
+    many = " many many3" if len(pages) > 14 else (" many" if len(pages) > 6 else "")
+    lead = CH_LEAD.get(ch, "")
+    return (f'<section class="page" id="ch-{ch}" data-type="chapter" data-raw="chapter" data-ch="{ch}" data-title="{title}" data-sub="章節首頁">'
+            f'<div class="chc"><div class="chc-l"><a class="to-nav chc-home" href="#sec-nav">{ic24("home")}回導覽</a>'
+            f'<div class="chc-big"><div class="chc-no">{html.escape(ch)}</div><h1>{title}</h1><p>{html.escape(lead)}</p></div>'
+            f'<div class="chc-meta">本章 {len(pages)} 頁</div></div>'
+            f'<div class="chc-r"><div class="chc-h">這一章有</div><div class="chc-list{many}">{items}</div></div></div></section>\n')
+
+
+def add_chapter_covers(body):
+    by_ch, first = {}, {}
+    for m in SEC_RE.finditer(body):
+        a = m.group(1)
+        ch = attr(a, "data-ch")
+        if not ch or ch in ("1", "⌂") or attr(a, "data-raw") or attr(a, "data-nav"):
+            continue
+        by_ch.setdefault(ch, []).append((attr(a, "id"), attr(a, "data-sub")))
+        first.setdefault(ch, (m.start(), attr(a, "data-title")))
+    for ch in sorted(first, key=lambda c: -first[c][0]):     # 從後往前插，位置不會跑掉
+        pos, title = first[ch]
+        body = body[:pos] + chapter_cover(ch, title, by_ch[ch]) + body[pos:]
+    return body
+
+
+# ── SOP 步驟頁（設計稿 Sop）：你會看到 → 4 格步驟卡（建議那步強調、最後一步綠勾）→ 下方提示
+SOP_IC = {
+    "stop": '<rect x="14" y="14" width="36" height="36" rx="6"/>',
+    "panel": '<rect x="6" y="10" width="52" height="40" rx="5"/><path d="M6 20h52M14 30h20M14 38h28"/>',
+    "wand": '<path d="M10 54 40 24"/><path d="M44 8v8M40 12h8M54 22v6M51 25h6M30 6v6M27 9h6"/><path d="M36 28l6-6 4 4-6 6z"/>',
+    "ok": '<circle cx="32" cy="32" r="22"/><path d="M22 32l7 7 14-14"/>',
+    "cam": '<rect x="12" y="20" width="32" height="26" rx="4"/><path d="M44 28l10-6v20l-10-6z"/>',
+    "search": '<circle cx="28" cy="28" r="14"/><path d="M38 38l14 14"/>',
+    "blink": '<circle cx="32" cy="32" r="10"/><path d="M32 8v8M32 48v8M8 32h8M48 32h8M15 15l6 6M43 43l6 6M15 49l6-6M43 21l6-6"/>',
+    "tag": '<path d="M8 32 32 8h22v22L30 54z"/><circle cx="44" cy="20" r="4"/>',
+    "plug": '<rect x="18" y="8" width="28" height="22" rx="3"/><path d="M26 30v8h12v-8M32 38v18"/><path d="M24 14v8M40 14v8"/>',
+}
+SOPS = {
+    "swap": dict(time="約 3 分鐘", see="小助手「接線檢查」出現紅色交叉線：上 Grab 接到 spark-03、下 Grab 接到 spark-02",
+                 steps=[("stop", "先停線", "兩片之間，請上位機暫停送料（主控台沒有「取像中」）"),
+                        ("panel", "打開接線檢查", "右側小助手 →「接線檢查」，看到「100G 線對調了」"),
+                        ("wand", "按「自動設定好」", "不用動線，系統配合現在的接法 → 確認框按「確定」"),
+                        ("ok", "看到「接線都對了」", "按「結束並回生產」，繼續跑貨")],
+                 hl=3, tips=[("undo", "設定失敗會自動復原，不會更糟"),
+                             ("bulb", "想改回原本接法？按「教我把線改回」，一步一張圖，插完自動重查")],
+                 svg="wire_swap"),
+    "newcam": dict(time="約 5 分鐘", see="小助手偵測到「CCD07 序號變了」（換了一台新相機）",
+                   steps=[("cam", "裝上新相機", "接網路線、電源線；看網路孔綠燈亮"),
+                          ("search", "等小助手偵測", "接線檢查出現「序號變了」那一台"),
+                          ("wand", "按「設定新相機」", "確認框按「確定」，最多等 5 分鐘"),
+                          ("ok", "自動寫回並驗證", "名稱、位址、參數寫回相機，連線自動測")],
+                   hl=3, tips=[("undo", "設定失敗會自動復原"), ("info", "生產中不會自動設定：先停線")],
+                   svg="wire_newcam"),
+    "blink": dict(time="約 2 分鐘", see="不知道背後哪個孔是哪個（例如三個主機板網口哪個是控制網）",
+                  steps=[("panel", "請工程師讓燈閃", "Control「閃燈」按鈕待實作；先請工程師下 sudo ethtool -p 介面 10"),
+                         ("blink", "走到機器背後看", "哪一個孔的燈在閃；ConnectX 網卡是黃燈每秒閃一次"),
+                         ("tag", "貼標籤", "線兩頭貼一樣的標籤，例如「上 Grab ① ↔ spark-02 左」"),
+                         ("ok", "回填對照表", "第 5 章「實體孔 ↔ 系統名稱」把「待閃燈」改成結果")],
+                  hl=2, tips=[("info", "Spark 的 QSFP 孔官方沒寫燈號：看不到燈 → 拔一頭，看 Control 網口清單哪個變「沒接線」"),
+                              ("bulb", "閃 10 秒就停；沒看到再閃一次")],
+                  svg="hw_blink"),
+}
+
+
+def sop_html(key, svgs):
+    d = SOPS[key]
+    cards = []
+    n = len(d["steps"])
+    for i, (ic, ttl, txt) in enumerate(d["steps"], 1):
+        last = i == n
+        cls = " hl" if i == d.get("hl") else (" done" if last else "")
+        num = ic24("check", "ic", 3) if last else str(i)
+        cards.append(f'<div class="sop-card{cls}"><span class="sop-n">{num}</span>'
+                     f'<div class="sop-pic"><svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" '
+                     f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{SOP_IC[ic]}</svg></div>'
+                     f'<b>{html.escape(ttl)}</b><span>{html.escape(txt)}</span></div>')
+    tips = "".join(f'<div class="sop-tip sop-tip-{j}">{ic24(ic, "ic", 2.2)}<span>{html.escape(tx)}</span></div>'
+                   for j, (ic, tx) in enumerate(d["tips"]))
+    art = ""
+    if d.get("svg") in svgs:
+        art = (f'<details class="eng line-art"><summary>原本的圖解</summary><div class="eng-body">{svgs[d["svg"]]}</div></details>')
+    return (f'<div class="sop"><div class="sop-see">{ic24("warn", "ic", 2.2)}<span><b>你會看到：</b>{html.escape(d["see"])}</span>'
+            f'<span class="sop-time">{ic24("clock", "ic", 2.2)}{html.escape(d["time"])}</span></div>'
+            f'<div class="sop-steps">{"".join(cards)}</div><div class="sop-tips">{tips}</div>{art}</div>')
 
 
 def photo_html(name, label, src):
@@ -488,16 +637,18 @@ def codes_html(spec):
         if not pick(code):
             continue
         link = CODE_SEE.get(code)
-        more = f' <a class="see" href="#{link}">詳見 →</a>' if link else ""
+        more = f' <a class="see" href="#{link}">看步驟 ›</a>' if link else ""
         rows.append(
             f'<tr class="code-row" id="code-{code}"><td><span class="tag {kind}">{code}</span></td>'
             f'<td><b>{html.escape(see)}</b></td><td>{html.escape(auto)}</td>'
             f'<td>{html.escape(todo)}{more}</td></tr>')
+    legend = ('<div class="code-legend"><span><i class="tag op"></i>橘：人員照步驟處理</span>'
+              '<span><i class="tag eng"></i>紅：找工程師</span><span><i class="tag auto"></i>青：系統自動處理，看一下就好</span></div>')
     return (f'<div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th>'
-            f'<th>系統會自動</th><th>你要做的</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>')
+            f'<th>系統會自動</th><th>先做這個</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>{legend}')
 
 
-SEC_RE = re.compile(r'<section class="page"([^>]*)>(.*?)</section>', re.S)
+SEC_RE = re.compile(r'<section class="page(?: [^"]*)?"([^>]*)>(.*?)</section>', re.S)   # build 後 class 會多 page-<類型>
 
 
 def attr(attrs, name):
@@ -519,8 +670,6 @@ def page_type(attrs, inner=""):
         return "3d"
     if 'class="tbl codes"' in inner:
         return "table"
-    if "three-box" in inner:
-        return "3d"
     if 'class="shot-grid' in inner:
         return "shot"
     if 'figure class="diagram"' in inner:
@@ -529,7 +678,9 @@ def page_type(attrs, inner=""):
 
 
 def wrap_slides(body):
-    """每個 section.page 包成 1920×1080 的 .stage：頁首（章號 / 章名 / 小標）+ 內容 + 頁尾（頁碼）。"""
+    """每個 section.page 包成 1920×1080 的 .stage。
+    頁首 112 px：深色章號塊 ＋ 章名小字 ＋ 頁標題（40 px / 900）＋ 右邊「回導覽」外框鈕；
+    頁尾 72 px：書名・章名 ＋ 頁碼 ＋ 上一頁 / 下一頁 52 px 鈕（下一頁深色實心）。封面、章節首頁不加。"""
     secs = list(SEC_RE.finditer(body))
     total = len(secs)
     out, last = [], 0
@@ -537,15 +688,26 @@ def wrap_slides(body):
         attrs, inner = m.group(1), m.group(2)
         out.append(body[last:m.start()])
         last = m.end()
-        if attr(attrs, "data-raw") == "cover":
+        raw = attr(attrs, "data-raw")
+        if raw == "cover":
             stage = f'<div class="stage cover-stage">{inner}</div>'
+        elif raw == "chapter":
+            stage = f'<div class="stage chapter-stage">{inner}</div>'
         else:
             ch, title, sub = attr(attrs, "data-ch"), attr(attrs, "data-title"), attr(attrs, "data-sub")
-            to_nav = "" if attr(attrs, "data-nav") else '<a class="to-nav" href="#sec-nav" title="回導覽（Home 鍵）">⌂ 回導覽</a>'
-            head = (f'<header class="page-head"><span class="page-no">{ch}</span><div class="ttl"><h2>{title}</h2>'
-                    + (f'<span class="page-sub">{sub}</span>' if sub else "") + f'</div>{to_nav}</header>')
-            foot = (f'<footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ {ch}. {title}</span>'
-                    f'<span class="pg">{n} / {total}</span></footer>')
+            if attr(attrs, "data-nav"):
+                head = (f'<header class="page-head nav-head"><span class="page-no">{ic24("home", "ic", 2.4)}</span>'
+                        f'<div class="ttl"><h2>{title}</h2><span class="page-ch">{sub}</span></div>'
+                        f'<label class="nav-search"><span class="sr">搜尋手冊或輸入代碼</span>'
+                        f'<input id="nav-q" type="search" placeholder="搜尋手冊 或 輸入代碼 P05" autocomplete="off"></label></header>')
+            else:
+                head = (f'<header class="page-head"><span class="page-no">{ch}</span><div class="ttl">'
+                        f'<span class="page-ch">{title}</span><h2>{sub or title}</h2></div>'
+                        f'<a class="to-nav" href="#sec-nav" title="回導覽（Home 鍵）">{ic24("home")}回導覽</a></header>')
+            foot = (f'<footer class="slide-foot"><span>CF-AOI 操作手冊</span><span>・</span><span>{"導覽" if attr(attrs, "data-nav") else f"{ch}. {title}"}</span>'
+                    f'<span class="sp"></span><span class="pg">{n} / {total}</span>'
+                    f'<button type="button" class="pg-btn pg-prev" aria-label="上一頁">{ic24("prev")}</button>'
+                    f'<button type="button" class="pg-btn pg-next" aria-label="下一頁">{ic24("next")}</button></footer>')
             stage = f'<div class="stage">{head}{inner}{foot}</div>'
         out.append(f'<section class="page page-{page_type(attrs, inner)}"{attrs}>{stage}</section>')
     out.append(body[last:])
@@ -588,6 +750,8 @@ def render_body(template, svgs, callouts, shot_src, missing):
         return photo_html(m.group(1), m.group(2), shot_src(m.group(1)))
 
     t = template.replace("{{NAV}}", nav_html(template)).replace("{{CHAPTERS}}", chapters_html(template))
+    t = add_chapter_covers(t)
+    t = re.sub(r"\{\{SOP:([a-z0-9]+)\}\}", lambda m: sop_html(m.group(1), svgs), t)
     t = re.sub(r"\{\{SVG:([A-Za-z0-9_]+)\}\}", svg_sub, t)
     t = re.sub(r"\{\{SHOT:([A-Za-z0-9_]+)\}\}", shot_sub, t)
     t = re.sub(r"\{\{PHOTO:([A-Za-z0-9_]+)\|([^}]*)\}\}", photo_sub, t)
@@ -597,7 +761,8 @@ def render_body(template, svgs, callouts, shot_src, missing):
         from devices import CABLES
         t = t.replace("{{CABLES:all}}", '<div class="cab-grid all">' + "".join(cable_card(k) for k in CABLES) + '</div>')
     t = re.sub(r"\{\{CODES:([A-Z0-9-]+)\}\}", lambda m: codes_html(m.group(1)), t)
-    t = t.replace("{{CHANGES}}", CHANGES)
+    cut = CHANGES.index('<div class="card"><b>2026-12-05')   # 一頁放不下：12-06 一頁、12-05 一頁
+    t = t.replace("{{CHANGES}}", CHANGES[:cut]).replace("{{CHANGES_OLD}}", CHANGES[cut:])
     t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
     return wrap_slides(t)
 
@@ -634,12 +799,13 @@ def main():
     svgs, callouts, missing = load_svgs(), load_callouts(), []
     t = render_body(t, svgs, callouts, lambda n: img_data(shots, n), missing)
     t = dedupe_svg_ids(t)
-    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css", "device.css"))
+    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css", "device.css", "design.css"))
     t = t.replace("{{CSS}}", css)
     t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
     js = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.js", "deck.js", "three_pages.js"))
     t = t.replace("{{JS}}", js.replace("</script", "<\\/script"))
     t = t.replace("{{TOC}}", toc_html(t))
+    t = t.replace("{{PAGECOUNT}}", str(len(SEC_RE.findall(t))))
     # three.js：內嵌 vendor 檔（離線可用、不連 CDN）；找不到檔就留空 → 3D 頁自動改顯示 SVG 平面圖
     three = read(os.path.join(HERE, "vendor", THREE_FILE))
     if not three:

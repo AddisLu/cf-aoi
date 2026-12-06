@@ -67,6 +67,31 @@
     document.addEventListener('click', function () { setTimeout(upd, 0); }, true);
     document.addEventListener('keydown', function () { setTimeout(upd, 0); }, true);
     window.addEventListener('hashchange', function () { goHash(); });
+    // 頁尾的上一頁 / 下一頁鈕（每頁各一組，跳到「這一頁」的前後頁）
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('.pg-btn');
+      if (!b) return;
+      var pg = b.closest('section.page'), i = pages().indexOf(pg);
+      if (i < 0) i = cur();
+      go(b.classList.contains('pg-prev') ? i - 1 : i + 1);
+    });
+    // 導覽頁搜尋框：像 P05 / S12 / t7 的代碼 → 代碼查詢；其他 → 全文搜尋（共用工具列的搜尋與代碼功能）
+    var nq = document.getElementById('nav-q');
+    if (nq) nq.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      var v = nq.value.trim();
+      if (!v) return;
+      var codeIn = document.getElementById('code'), q = document.getElementById('q');
+      if (/^[stp]\s*\d{1,2}$/i.test(v) && codeIn) {
+        codeIn.value = v;
+        codeIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      } else if (q) {
+        q.value = v;
+        q.dispatchEvent(new Event('input', { bubbles: true }));
+        q.focus();
+      }
+    });
     upd();
     // 開檔就帶 #頁名：等版面（--k、字型、圖片）定了再跳，load 後再對一次，避免停在封面
     if (location.hash) {

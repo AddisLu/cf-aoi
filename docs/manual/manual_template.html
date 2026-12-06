@@ -17,21 +17,26 @@
 <main id="content">
 
 <!-- ═════════ 封面 ═════════ -->
-<section class="page" id="sec-cover" data-title="封面" data-raw="cover">
+<section class="page" id="sec-cover" data-title="封面" data-raw="cover" data-type="cover">
   <div class="cover-left">
-    <div class="cover-kicker">CF-AOI 彩色濾光片 AOI 檢測系統</div>
-    <h1>Control<br>操作手冊</h1>
-    <div class="cover-sub">主控台・裝機設定・自動調整・異常處理・降級運轉</div>
-    <div class="cover-meta2">
-      <b>版本</b><span class="mono">{{VERSION}}</span>
-      <b>適用</b><span>CF-AOI Control 程式・L8B 55 台相機機台</span>
-      <b>對象</b><span>線上操作員・設備工程師</span>
-      <b>開啟</b><span>Control 左側選單「操作手冊」・離線可用</span>
+    <div class="cover-brand"><span class="cover-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h10"/></svg></span><span>CF-AOI ・ L8B</span></div>
+    <div class="cover-mid">
+      <div class="cover-kicker">彩色濾光片 AOI 檢測機</div>
+      <h1>操作手冊</h1>
+      <div class="cover-sub">看圖就會做：開機、換型號、網路、接線、異常處理</div>
     </div>
+    <div class="cover-meta"><span>版本 <span class="mono">{{VERSION}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span><i></i><span>Control 左側選單「操作手冊」</span></div>
   </div>
   <div class="cover-right">
-    <figure class="diagram">{{SVG:overview_iso}}</figure>
-    <div class="tip"><b>不知道從哪看：</b>下一頁「導覽」點一下就跳到要的頁；任何一頁按右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span> 回來。<br><b>只記一件事：</b>異常都會出現在主控台的「異常卡」。照卡片上的 <b>1-2-3</b> 做；做不完按 <span class="kbd">收診斷包</span> 交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
+    <div class="cover-h">從這裡開始</div>
+    <a class="cover-go" href="#sec-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span><b>導覽</b><span>我現在要做什麼？點一下就跳過去</span></span></a>
+    <div class="cover-keys">
+      <div><span>鍵盤</span><b>← → 翻頁</b></div>
+      <div><span>任何一頁</span><b>Home 回導覽</b></div>
+      <div><span>看到代碼</span><b>P05 → 代碼查詢</b></div>
+      <div><span>網路不通</span><b>先按網路健檢</b></div>
+    </div>
+    <div class="cover-note">異常都會出現在主控台的「異常卡」：照卡片上的 <b>1-2-3</b> 做；做不完按「收診斷包」交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
   </div>
 </section>
 
@@ -46,8 +51,8 @@
   <div class="body">
     {{CHAPTERS}}
     <div class="cols">
-      <div class="card"><b>導覽</b>：右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span>。<b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span> 或 <span class="kbd">PageUp</span> <span class="kbd">PageDown</span>；右下角是頁碼。右上 <span class="kbd">☰</span> 開目錄。</div>
-      <div class="card"><b>查找</b>：右上「搜尋」打關鍵字、Enter 跳下一筆；「代碼」打 <b>P02</b> 直接跳到處理方法；<span class="kbd">↶ 返回</span> 回剛才那頁。</div>
+      <div class="card"><b>導覽</b>：每頁右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span>。<b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span>，或頁尾右下的 ‹ › 鈕。每章第一頁是章節首頁，列出本章各頁。</div>
+      <div class="card"><b>查找</b>：導覽頁上方搜尋框，或畫面下方工具列「搜尋」「代碼」（打 <b>P02</b> 直接跳到處理方法）；<span class="kbd">↶ 返回</span> 回剛才那頁；<span class="kbd">☰</span> 開目錄。</div>
     </div>
   </div>
 </section>
@@ -269,17 +274,11 @@
   <div class="body">{{DEVCARE:iport}}</div>
 </section>
 
-<section class="page" id="sub-hw-blink" data-ch="5" data-title="認識機器背面" data-sub="SOP：找出是哪個孔 → 讓網口燈閃">
-  <div class="body">
-    <figure class="diagram">{{SVG:hw_blink}}</figure>
-    <div class="cols">
-      <div class="warn"><b>Control「閃燈」按鈕待實作。</b>現在請工程師在該主機下指令：<span class="mono">sudo ethtool -p &lt;介面&gt; 10</span>（閃 10 秒）。</div>
-      <div class="tip">ConnectX 網卡被點到時是<b>黃燈每秒閃一次</b>（官方 LED 表的 Beacon）。Spark QSFP 孔文件沒寫燈號：看不到燈就拔一頭，看 Control 網口清單哪個變「沒接線」。</div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-blink" data-type="sop" data-ch="5" data-title="認識機器背面" data-sub="找出是哪個孔：讓網口燈閃">
+  <div class="body">{{SOP:blink}}</div>
 </section>
 
-<section class="page" id="sub-hw-map" data-ch="5" data-title="認識機器背面" data-sub="實體孔 ↔ 系統名稱：哪些文件已確定、哪些要現場閃燈">
+<section class="page" id="sub-hw-map" data-type="table" data-ch="5" data-title="認識機器背面" data-sub="實體孔 ↔ 系統名稱：哪些文件已確定、哪些要現場閃燈">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>實體孔（人員看到的）</th><th>系統名稱（工程師）</th><th>現在狀態</th></tr>
@@ -308,7 +307,7 @@
 </section>
 
 <!-- ═════════ 7 開關機 ═════════ -->
-<section class="page" id="sec-power" data-ch="7" data-title="開機 / 關機順序" data-sub="開機">
+<section class="page" id="sec-power" data-type="sop" data-ch="7" data-title="開機 / 關機順序" data-sub="開機">
   <div class="body">
     <figure class="diagram">{{SVG:power_on}}</figure>
     <div class="tip">Grab（取像主機）與 Spark（檢測主機）的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b>電源鍵在哪：看 <a href="#sec-hw">第 5 章</a>。</div>
@@ -321,7 +320,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-power-off" data-ch="7" data-title="開機 / 關機順序" data-sub="關機">
+<section class="page" id="sub-power-off" data-type="sop" data-ch="7" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
     <div class="warn">關 Grab / Spark：按<b>主機電源鍵</b>（<a href="#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>不要在取像中斷電</b>。</div>
@@ -348,7 +347,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-issue-steps" data-ch="9" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
+<section class="page" id="sub-issue-steps" data-type="sop" data-ch="9" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
   <div class="body">
     <figure class="diagram">{{SVG:ex_issue_steps}}</figure>
   </div>
@@ -413,9 +412,9 @@
   </div>
 </section>
 
-<section class="page" id="sub-wiring-swap" data-ch="12" data-title="接線與換硬體" data-sub="100G 線對調了">
+<section class="page" id="sub-wiring-swap" data-type="sop" data-ch="12" data-title="接線與換硬體" data-sub="100G 粗線插反了，怎麼辦">
   <div class="body">
-    <figure class="diagram">{{SVG:wire_swap}}</figure>
+    {{SOP:swap}}
     <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">網卡 ① = <span class="mono">enp1s0f0np0</span>（待閃燈確認）；Spark 左 QSFP = <span class="mono">enp1s0f0np0 / enP2p1s0f0np0</span>（文件確定）。上 192.168.3.2 ↔ 3.1、下 192.168.17.2 ↔ 17.1。</div></details>
   </div>
 </section>
@@ -427,9 +426,9 @@
   </div>
 </section>
 
-<section class="page" id="sub-wiring-newcam" data-ch="12" data-title="接線與換硬體" data-sub="換新相機">
+<section class="page" id="sub-wiring-newcam" data-type="sop" data-ch="12" data-title="接線與換硬體" data-sub="換了一台新相機">
   <div class="body">
-    <figure class="diagram">{{SVG:wire_newcam}}</figure>
+    {{SOP:newcam}}
   </div>
 </section>
 
@@ -514,8 +513,12 @@
 </section>
 
 <!-- ═════════ 15 故障排除表 ═════════ -->
-<section class="page" id="sec-codes" data-ch="15" data-title="故障排除表" data-sub="S　裝機設定（掃描相機、綁定 IP、運算分配時）">
-  <div class="body">{{CODES:S}}</div>
+<section class="page" id="sec-codes" data-ch="15" data-title="故障排除表" data-sub="S　小助手（S01–S03）與裝機設定（S04–S05）">
+  <div class="body">{{CODES:S01-S05}}</div>
+</section>
+
+<section class="page" id="sub-codes-s2" data-ch="15" data-title="故障排除表" data-sub="S　裝機設定（S06–S13：掃描、綁定、分配）">
+  <div class="body">{{CODES:S06-S13}}<div class="note">S04–S13、T01–T07 是手冊索引：畫面上顯示訊息文字，不會顯示代碼；異常卡上的代碼是 S01–S03、T08、P01–P11。</div></div>
 </section>
 <section class="page" id="sub-codes-t" data-ch="15" data-title="故障排除表" data-sub="T　換型號（自動調整）">
   <div class="body">{{CODES:T}}</div>
@@ -564,7 +567,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-dr-spark03" data-ch="17" data-title="備援" data-sub="spark-03 掛了：spark-02 接手">
+<section class="page" id="sub-dr-spark03" data-type="sop" data-ch="17" data-title="備援" data-sub="spark-03 掛了：spark-02 接手">
   <div class="body">
     <figure class="diagram">{{SVG:dr_spark03}}</figure>
   </div>
@@ -636,8 +639,12 @@
   </div>
 </section>
 
-<section class="page" id="sub-changes" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄">
+<section class="page" id="sub-changes" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄（2026-12-06）">
   <div class="body changes">{{CHANGES}}</div>
+</section>
+
+<section class="page" id="sub-changes-old" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄（2026-12-05）">
+  <div class="body changes">{{CHANGES_OLD}}</div>
 </section>
 
 </main>
