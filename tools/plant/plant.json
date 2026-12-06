@@ -67,7 +67,7 @@
         {"id": "mid", "label": "中間大孔", "short": "中間", "ports": ["HGE1/0/25-32"], "use": "uplink100g"},
         {"id": "right", "label": "右邊小孔", "short": "右邊", "ports": ["WGE1/0/33-56"], "use": "camera"}
       ],
-      "_zones": "5945（JQ074A 48SFP28 8QSFP28）面板三區：左 SFP28 WGE1/0/1–24、中 QSFP28 100G HGE1/0/25–32（UpGrab 25、DownGrab 27）、右 SFP28 WGE1/0/33–56。Addis 2026-12-06：右邊整排「1G 隨便插」——相機插右邊任一孔都對（靠 CCD 名稱 / MAC 認相機），插到左邊 / 中間或別台交換機才算錯。相機可只寫 link.zone 不寫 port。interim 一台吃兩排：分區沒有 host → 不判「插到另一排」。",
+      "_zones": "5945（S3K87A 48SFP28 8QSFP28）面板三區：左 SFP28 WGE1/0/1–24、中 QSFP28 100G HGE1/0/25–32（UpGrab 25、DownGrab 27）、右 SFP28 WGE1/0/33–56。Addis 2026-12-06：右邊整排「1G 隨便插」——相機插右邊任一孔都對（靠 CCD 名稱 / MAC 認相機），插到左邊 / 中間或別台交換機才算錯。相機可只寫 link.zone 不寫 port。interim 一台吃兩排：分區沒有 host → 不判「插到另一排」。",
       "config_backup": "cfaoi_triage.py --save-baseline 存的交換機設定基準（switch_cfg）"
     },
     {

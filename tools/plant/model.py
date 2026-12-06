@@ -21,15 +21,15 @@ ZONE_USES = ('camera', 'uplink100g', 'spare')   # switch.port_groups[].use：相
 
 def expand_ports(spec):
     """['WGE1/0/1-24', 'HGE1/0/25'] → 展開成集合（只展開最後一段的 a-b）。"""
+    # 也支援沒有「/」的埠名（SN2201 / Cumulus 的 swp1-24），UpGrab 審查 12-06
+    import re as _re
     out = set()
     for s in spec if isinstance(spec, list) else [spec]:
         s = str(s)
-        head, _, last = s.rpartition('/')
-        if '-' in last and head:
-            lo, hi = last.split('-', 1)
-            if lo.isdigit() and hi.isdigit():
-                out.update(f'{head}/{i}' for i in range(int(lo), int(hi) + 1))
-                continue
+        m = _re.match(r'^(.*\D)(\d+)-(\d+)$', s)
+        if m and int(m.group(2)) <= int(m.group(3)):
+            out.update(f'{m.group(1)}{i}' for i in range(int(m.group(2)), int(m.group(3)) + 1))
+            continue
         out.add(s)
     return out
 
@@ -126,6 +126,26 @@ class Plant:
             if port in expand_ports(g.get('ports', [])):
                 return g
         return None
+
+    def camera_zone_status(self, cam):
+        """('nozones', None)：交換機沒分區 → 照舊逐埠比
+           ('ok', (sid, z))：宣告的區
+           ('bad', 原因)：交換機有分區、但宣告對不上（zone 打錯字 / 孔不在任何區 / 沒宣告且相機區不只一個）
+           → 不可退回逐埠比（會悄悄放行任何孔，UpGrab 審查 12-06 c）"""
+        link = cam.get('link') or {}
+        sid = link.get('switch')
+        if not sid or not self.zones(sid):
+            return ('nozones', None)
+        if link.get('zone'):
+            z = self.zone(sid, link['zone'])
+            return ('ok', (sid, z)) if z else ('bad', f'link.zone「{link["zone"]}」不在 {sid} 的分區裡（打錯字？）')
+        if link.get('port'):
+            z = self.zone_of(sid, link['port'])
+            return ('ok', (sid, z)) if z else ('bad', f'宣告的孔 {link["port"]} 不在 {sid} 任何分區裡')
+        cams = [g for g in self.zones(sid) if g.get('use') == 'camera']
+        if len(cams) == 1:
+            return ('ok', (sid, cams[0]))
+        return ('bad', f'{sid} 有 {len(cams)} 個相機區、這台沒宣告 zone')
 
     def camera_zone(self, cam):
         """相機宣告在哪一區 → (交換機 id, 分區 dict) 或 None（交換機沒分區 → None，照舊逐埠比）。

@@ -988,5 +988,31 @@ pr = zprob(lambda d: d['switches'][0]['port_groups'][2].pop('label'))
 check('lint：分區沒有 label → 擋下', any('label' in m for m in pr), str(pr))
 print(f'  （分區新增 {PASS - ZONE_PASS0} 項）')
 
+# ── UpGrab 審查 12-06 (c)：有分區但宣告對不上 → 不可悄悄放行 ──
+def _typo(d):
+    d['cameras']['production'][0]['link'] = {'host': 'UpGrab', 'switch': 'SW1', 'zone': 'rigth'}
+
+def zrun_m(mut, name='healthy', **kw):
+    pz = zplant(mutate=mut)
+    sz, _ = simulate.scenario(pz, name, **kw)
+    oz = sz.obs()
+    return pz, oz, wiring.analyze(pz, oz)
+
+for port, lab in (('WGE1/0/40', '右邊'), ('HGE1/0/26', '中間 100G'), ('WGE1/0/3', '左邊')):
+    pz, oz, rz = zrun_m(_typo, 'cam_move', cam='CCD05', port=port)
+    rz = wiring.to_control(rz, pz, None) if 'ok' not in rz else rz
+    check(f'zone 打錯字（rigth）＋插在{lab} → 不放行：cam_zone_unknown、ok=false',
+          'cam_zone_unknown' in kinds(rz) and rz['ok'] is False, str(kinds(rz)) + str(rz.get('ok')))
+pz, oz, rz = zrun_m(_typo)
+check('zone 打錯字 → lint 問題帶到 Control（lint[] 非空、summary 講宣告檔）',
+      rz.get('lint') and rz['ok'] is False and '宣告檔' in rz['summary'], str(rz.get('lint'))[:200] + rz.get('summary', ''))
+def _badport(d):
+    d['cameras']['production'][0]['link'] = {'host': 'UpGrab', 'switch': 'SW1', 'port': 'GE1/0/57'}
+pz, oz, rz = zrun_m(_badport)
+check('宣告的孔不在任何分區（GE1/0/57）→ cam_zone_unknown、不退回逐埠比', 'cam_zone_unknown' in kinds(rz), str(kinds(rz)))
+check('camera_zone_status：沒分區 → nozones', wplant().camera_zone_status({'link': {'switch': 'SW1', 'port': 'WGE1/0/35'}})[0] == 'nozones')
+from model import expand_ports as _ep
+check('expand_ports 支援 SN2201 的 swp1-24（沒有「/」）', _ep(['swp1-3']) == {'swp1', 'swp2', 'swp3'} and _ep('WGE1/0/1-2') == {'WGE1/0/1', 'WGE1/0/2'})
+
 print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)

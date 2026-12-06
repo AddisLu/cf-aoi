@@ -706,16 +706,20 @@ def to_control(rep, plant, cam_rows=None):
     rep['changes'] = [{'ccd': h['id'], 'kind': h.get('change', 'serial_changed'),
                        'old_serial': h.get('old_serial') or '', 'new_serial': h.get('new_serial') or ''}
                       for h in rep['hardware'] if h['kind'] in ('camera', 'iport')]
-    n = len(rep['findings']) + len(rep['hardware'])
+    # 宣告檔本身的問題也要讓 Control 看到（UpGrab 審查 12-06 c：lint 原本只印不傳 → ok=True 誤導）
+    rep['lint'] = [f'{w}：{m}' for w, m in getattr(plant, 'problems', [])]
+    n = len(rep['findings']) + len(rep['hardware']) + len(rep['lint'])
     rep['ok'] = n == 0
     if n == 0:
         rep['summary'] = '接線與硬體都和宣告一致'
         if rep.get('notes'):
             rep['summary'] += f'（{"、".join(rep["notes"])}，不用處理）'
-    elif len(rep['findings']) == 1 and not rep['hardware']:
+    elif len(rep['findings']) == 1 and not rep['hardware'] and not rep['lint']:
         rep['summary'] = rep['findings'][0]['summary']
     else:
         parts = []
+        if rep['lint']:
+            parts.append(f'宣告檔有 {len(rep["lint"])} 個問題（{rep["lint"][0]}）')
         if rep['findings']:
             parts.append(f'{len(rep["findings"])} 處接線不一致')
         if rep['hardware']:
@@ -788,8 +792,13 @@ def _analyze_cameras(cx, add):
                 continue
             if loc is None:
                 continue                  # 探索得到、交換機沒資料 → 無從比埠，不算錯
-            zexp = plant.camera_zone(cam)
-            if zexp is not None:          # 交換機有分區 → 以區為準（同區任一孔都對，身分在相機裡）
+            zst, zexp = plant.camera_zone_status(cam)
+            if zst == 'bad':              # 有分區但宣告對不上 → 一律算錯，不退回逐埠比（不可悄悄放行）
+                row['status'] = 'moved'
+                add('cam_zone_unknown', [cid], f'{cid} 的宣告分區對不上：{zexp} → 先修正宣告檔（plant.json）再判斷接線',
+                    camera=cid, actual_port=loc[1])
+                continue
+            if zst == 'ok':               # 交換機有分區 → 以區為準（同區任一孔都對，身分在相機裡）
                 _zone_check(plant, add, cam, row, link, loc, zexp)
                 continue
             row_host = port_row_host(plant, loc[0], loc[1])
