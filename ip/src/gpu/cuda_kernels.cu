@@ -1272,7 +1272,8 @@ void launchDivVotingKernel(
         (params.height + blockDim.y - 1) / blockDim.y
     );
     int pt = params.pitch_times  < 1 ? 1 : params.pitch_times;
-    int ca = params.choose_amount < 1 ? 1 : params.choose_amount;
+    // ChooseAmount 舊版語意（B14）：≤0 = 全部路、> 總路數 → 夾到總路數（adapter 已轉，這裡兜底給 CLI / 串接直設的值）
+    int ca = (params.choose_amount <= 0 || params.choose_amount > 8 * pt) ? 8 * pt : params.choose_amount;
     kernelDivVoting8WayStar<<<gridDim, blockDim, 0, stream>>>(
         d_input, d_binary,
         params.width, params.height,
@@ -1363,7 +1364,8 @@ void launchSubVotingKernel(
         (params.height + blockDim.y - 1) / blockDim.y
     );
     int pt = params.pitch_times  < 1 ? 1 : params.pitch_times;
-    int ca = params.choose_amount < 1 ? 1 : params.choose_amount;
+    // ChooseAmount 舊版語意（B14）：≤0 = 全部路、> 總路數 → 夾到總路數（adapter 已轉，這裡兜底給 CLI / 串接直設的值）
+    int ca = (params.choose_amount <= 0 || params.choose_amount > 8 * pt) ? 8 * pt : params.choose_amount;
     kernelSub8WayStarVoting<<<gridDim, blockDim, 0, stream>>>(
         d_input, d_binary,
         params.width, params.height,

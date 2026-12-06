@@ -14,6 +14,15 @@
 #include <sstream>
 #include <string>
 
+// 舊版對照 B14（2026-12-06）：ChooseAmount 語意對齊舊版 CUDA_Kernel.cu:2761-2764。
+//   ≤0（舊版預設 -1）→ 全部路都要超標（= 8 × PitchTime）；大於總路數 → 夾到總路數。
+//   原本 <1 改成 1 = 任一路超標就算（最鬆，語意相反 → 大量誤判）；> 總路數則永遠不觸發（一顆都抓不到）。
+static int legacy_choose_amount(int choose, int pitch_times)
+{
+    const int total = 8 * (pitch_times < 1 ? 1 : pitch_times);
+    return (choose <= 0 || choose > total) ? total : choose;
+}
+
 namespace {
 
 // 從 XML 片段取出 <Tag>value</Tag> 內容（第一個出現）。RecipeInfo.xml 的
@@ -176,7 +185,7 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
             tag_int(blk, "PitchTime",    z.pitch_times);
             tag_int(blk, "ChooseAmount", z.choose_amount);
             if (z.pitch_times   < 1) z.pitch_times   = 1;
-            if (z.choose_amount < 1) z.choose_amount = 1;
+            z.choose_amount = legacy_choose_amount(z.choose_amount, z.pitch_times);
             // 守門（A4 / I-a，2026-12-05：舊版只印 WARN 照樣載入 → 改拒載）：SUB 灰階差域必須 DTH<0<BTH。
             // DTH≥0 多半是 DIV 比值（0.6/1.4）掛到 SUB 標籤 → 暗缺陷全漏 = 靜默假 PASS。寫成 !(…) 讓 NaN 也被拒。
             if (!(z.DTH < 0.0f && z.BTH > 0.0f))
@@ -200,7 +209,7 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
             tag_int(blk, "ChooseAmount", z.choose_amount);
             tag_int(blk, "MeanLowThreshold", z.mean_low_threshold);
             if (z.pitch_times   < 1) z.pitch_times   = 1;
-            if (z.choose_amount < 1) z.choose_amount = 1;
+            z.choose_amount = legacy_choose_amount(z.choose_amount, z.pitch_times);
             std::string preproc;
             if (extract_tag(blk, "M_ImagePreproc", preproc) && contains_ci(preproc, "remap"))
                 z.preproc_remap = true;

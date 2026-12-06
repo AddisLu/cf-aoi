@@ -179,7 +179,7 @@ public partial class ZoneParamEditorViewModel : ViewModelBase
         Add("DarkThreshold", "DarkThreshold(SUB灰階差/DIV比值)", true, "text");
         Add("BrightThreshold", "BrightThreshold(SUB灰階差/DIV比值)", true, "text");
         Add("PitchTime", "PitchTime(投票pitch倍數)", true, "text");
-        Add("ChooseAmount", "ChooseAmount(投票門檻)", true, "text");
+        Add("ChooseAmount", "ChooseAmount(投票門檻，-1=全部路)", true, "text");
         Add("PitchX", "PitchX", true, "text");
         Add("PitchY", "PitchY", true, "text");
         Add("SearchX", "SearchX", true, "text");

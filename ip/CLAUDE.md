@@ -183,7 +183,7 @@ RDMA N-slot 接收 → seq 連續性檢查 + 二次 CRC 驗證統計（`CFAOI_RD
 | `pitch_x` / `pitch_y` | `PitchX` / `PitchY` | 水平 / 垂直週期 |
 | `search_range_x/y` | `SearchX` / `SearchY` | 搜尋範圍 |
 | `fast_search_range` | `clamp(SearchY, 0, 2)` | mode0 DIV kernel 實吃的局部搜尋（垂直向）|
-| `pitch_times` / `choose_amount` | `PitchTime` / `ChooseAmount` | SUB/mode2 投票路數與門檻（mode0 忽略）|
+| `pitch_times` / `choose_amount` | `PitchTime` / `ChooseAmount` | SUB/mode2 投票路數與門檻（mode0 忽略）；ChooseAmount ≤0（舊版預設 -1）= 全部 8×PitchTime 路都要超標、> 總路數夾到總路數（同舊版 CUDA_Kernel.cu:2761，2026-12-06 修；原本 ≤0 被改成 1 = 任一路）|
 | `mean_low_threshold` | `MeanLowThreshold` | mode2 暗區棄權門檻（dark_eps）|
 | `preproc_remap` / `smooth_times2` | `M_ImagePreproc` / `SmoothTimes2` | SUB/mode2 前處理（remap 僅 mode1 執行）|
 | `blob_min/max_size`、`blob_merge_distance` | `BlobMinSize`/`BlobMaxSize`/`BlobAllMergeDistance` | Step E CPU 後處理過濾/合併（所有模式，缺省 0=關）|

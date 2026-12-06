@@ -312,6 +312,31 @@ static void run_autotune_cases() {
     }
 }
 
+// 舊版對照 B14（2026-12-06）：ChooseAmount ≤0 = 全部路（8×PitchTime）、> 總路數夾到總路數（舊版 CUDA_Kernel.cu:2761-2764）
+static void run_choose_amount_cases() {
+    printf("\n── ChooseAmount 語意對齊舊版 ──\n");
+    struct C { const char* awc; const char* dark; const char* bright; int pt; int choose; int want; };
+    const C cs[] = {
+        {"Awc_8_Way_Star_Sub", "-16", "17",  2,  -1, 16},   // 舊版預設 -1 → 全部 16 路（原本變 1 = 任一路，最鬆）
+        {"Awc_8_Way_Star_Sub", "-16", "17",  3,   0, 24},
+        {"Awc_8_Way_Star_Sub", "-16", "17",  2,  99, 16},   // 超過總路數 → 夾到 16（原本永遠不觸發）
+        {"Awc_8_Way_Star_Sub", "-16", "17",  2,  13, 13},   // 自動調參 / T550 生產值不變
+        {"Awc_8_Way_Star_Div", "0.6", "1.4", 2,  -1, 16},
+        {"Awc_8_Way_Star_Div", "0.6", "1.4", 1,   9,  8},
+        {"Awc_8_Way_Star_Div", "0.6", "1.4", 2,  13, 13},
+    };
+    for (const auto& c : cs) {
+        std::string extra = "<PitchTime>" + std::to_string(c.pt) + "</PitchTime><ChooseAmount>" +
+                            std::to_string(c.choose) + "</ChooseAmount>\n";
+        LoadOutcome o = load_xml(recipe({{c.awc, "", c.dark, c.bright, 26, 19, extra}}));
+        bool ok = o.ok && o.zones.size() == 1 && o.zones[0].choose_amount == c.want;
+        std::string name = std::string(c.awc) + " PitchTime=" + std::to_string(c.pt) + " ChooseAmount=" +
+                           std::to_string(c.choose) + " → " + std::to_string(c.want);
+        check(name, ok, o.ok ? ("choose_amount=" + std::to_string(o.zones.empty() ? -999 : o.zones[0].choose_amount))
+                             : ("被拒：" + o.err));
+    }
+}
+
 static void run_reject_cases() {
     printf("\n── mode0 DIV：DarkThreshold<0 拒載 ──\n");
     expect_reject("mode0 DIV DTH=-0.1 → 拒載",
@@ -396,6 +421,7 @@ int main(int argc, char** argv) {
     printf("=== gate_verify：三域守門回歸（不變式 9）===\n");
     run_legal_cases();
     run_autotune_cases();
+    run_choose_amount_cases();
     run_reject_cases();
     run_file_cases(argc, argv);
 

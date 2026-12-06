@@ -599,7 +599,7 @@ blob analysis 用 `atomicAdd` append → 陣列順序隨 race 變動（集合同
 | `pitch_x` / `pitch_y` | `PitchX` / `PitchY` | 網格週期 |
 | `search_range_x/y` | `SearchX` / `SearchY` | 搜尋範圍 |
 | `fast_search_range` | `clamp(SearchY, 0, 2)` | mode0 kernel 實吃的垂直局部搜尋（§7.3）|
-| `pitch_times` / `choose_amount` | `PitchTime` / `ChooseAmount` | SUB/mode2 投票路數/門檻（**已讀入**，mode0 忽略）|
+| `pitch_times` / `choose_amount` | `PitchTime` / `ChooseAmount` | SUB/mode2 投票路數/門檻（**已讀入**，mode0 忽略）；ChooseAmount ≤0 = 全部 8×PitchTime 路、> 總路數夾到總路數（同舊版，2026-12-06）|
 | `mean_low_threshold` | `MeanLowThreshold` | mode2 暗區棄權（dark_eps）|
 | `preproc_remap` / `smooth_times2` | `M_ImagePreproc` / `SmoothTimes2` | 前處理（remap 僅 mode1；`SmoothTimes` 5×5 尚未支援，僅解析）|
 | `blob_min/max_size` / `blob_merge_distance` | `BlobMinSize/BlobMaxSize/BlobAllMergeDistance` | **已讀入**（CPU defect_rules，所有模式，0=關）|
