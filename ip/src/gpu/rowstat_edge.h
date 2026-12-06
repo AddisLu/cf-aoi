@@ -201,7 +201,9 @@ inline void trajectory_q8(const std::vector<int>& t1, int height, std::vector<in
 // dummy 欄 18.25 px；均勻的層任何距離都可以）；用各自的距離比，上下的差都只有亮度的 1.3–2.0%（和正常圖樣一樣）。
 // → 轉換區的每一欄自己找「上下最像」的距離，和同欄上下 1、2、3 個距離比（先依次像素追蹤的蛇行軌跡拉直）。
 constexpr int TRK_ROWS = 32;          // 蛇行軌跡：每 32 列對位一次
-constexpr int TRK_HALF = 6;           // 對位搜尋 ±6 px
+constexpr int TRK_HALF = 3;           // 每一組在前一組的結果 ±3 px 內找（相鄰兩組的蛇行不到 1 px）
+constexpr int TRK_MARGIN = 48;        // 對位視窗比欄帶左右各多 48 欄（一張之內蛇行的總位移上限）
+constexpr int TRK_CSTEP = 2;          // 對位時每 2 欄取 1 欄
 constexpr int VLAG_MIN_Q8 = 6 * 256, VLAG_MAX_Q8 = 26 * 256, VLAG_STEP_Q8 = 128;   // 上下重複距離 6–26 px、步距 0.5
 constexpr int VLAG_N = (VLAG_MAX_Q8 - VLAG_MIN_Q8) / VLAG_STEP_Q8 + 1;             // 41 個候選
 constexpr int V_ROWSTEP = 8;          // 找距離時每 8 列取 1 列
@@ -210,65 +212,53 @@ constexpr int V_KD_Q4 = 48;           // 上下比的下限 = max(固定下限, 
 constexpr int V_MAXD_PCT = 6;         // 最佳距離的上下差仍超過亮度的 6% → 這一欄沒有可比的參考，不檢
 constexpr int V_MAXW_P = 16;          // 轉換區最多處理 16 個週期寬
 
-inline double lin_at(const double* P, int n, double t)
-{
-    if (t < 0.0) t = 0.0;
-    if (t > n - 1.0) t = n - 1.0;
-    int i = (int)std::floor(t);
-    if (i > n - 2) i = n - 2;
-    const double a = t - i;
-    return P[i] * (1.0 - a) + P[i + 1] * a;
-}
-
-// 對位視窗要比欄帶 [xa, xb] 左右各多 m 欄（m 視粗軌跡的最大位移而定）。ec_q8：粗軌跡（每列 Q8）。
-inline int track_margin(const std::vector<int>& ec_q8, int height)
-{
-    const int ng = (height + TRK_ROWS - 1) / TRK_ROWS;
-    const int eref = ec_q8[height / 2];
-    double mx = 0.0;
-    for (int g = 0; g < ng; ++g) {
-        const double cs = (ec_q8[std::min(height - 1, g * TRK_ROWS + TRK_ROWS / 2)] - eref) / 256.0;
-        mx = std::max(mx, std::fabs(cs));
-    }
-    return TRK_HALF + 2 + (int)std::ceil(mx);
-}
-
-// 蛇行軌跡的次像素追蹤：prof = 每 32 列一組的橫向輪廓（ng × ncp；欄 ca … ca + ncp − 1 的「該組各列總和」），
-// 和參考輪廓（位移最接近中位數的那一組）在粗軌跡 ±6 px 內對位（SAD 最小、拋物線內插）。輸出每列 Q8；回傳 e_ref（Q8）。
-// 原本的軌跡是每 64 列一個整數邊界再平滑，蛇行快的地方（一張的頭尾）會差 0.5–1 px，在陡的直邊上直接變成灰階差。
+// 蛇行軌跡的次像素追蹤：prof = 每 32 列一組的橫向輪廓（ng × ncp；欄 ca … ca + ncp − 1 的「該組各列總和」）。
+// 參考輪廓 = 影像中間那一組。接力追蹤：從中間那一組往下、往上，每一組以前一組的結果為中心 ±3 px 找 SAD 最小、拋物線內插
+// （都是和同一個參考輪廓比，不會累積誤差）。輸出每列 Q8；回傳 e_ref（Q8，= 粗軌跡在中間那一列的值，只用來定欄帶位置）。
+// 不依賴各段的整數邊界：那個邊界有 ±10 px 的跳動（低門檻延伸的端點），TGT_PS IP09 第 5 張頂端會差到 15 px
+// （實際的亮線在 300 列內移動 7.7 px）。
 inline int fine_track(const int* prof, int ng, int ncp, int ca, int xa, int xb, int height,
                       const std::vector<int>& ec_q8, std::vector<int>& eq_q8)
 {
     const int eref = ec_q8[height / 2];
-    std::vector<double> cs(ng), fine(ng), fm(ng);
-    std::vector<double> P((size_t)ng * ncp);
+    const int gref = std::min(ng - 1, (height / 2) / TRK_ROWS);
+    std::vector<double> P((size_t)ng * ncp), fine(ng, 0.0), fm(ng), Q(ncp > 1 ? ncp - 1 : 1);
     for (int g = 0; g < ng; ++g) {
         const int rows = std::min(height, (g + 1) * TRK_ROWS) - g * TRK_ROWS;
         for (int c = 0; c < ncp; ++c) P[(size_t)g * ncp + c] = prof[(size_t)g * ncp + c] / (double)rows;
-        cs[g] = (ec_q8[std::min(height - 1, g * TRK_ROWS + TRK_ROWS / 2)] - eref) / 256.0;
     }
-    const double med = median_of(cs);
-    int gref = 0; double best = 1e300;
-    for (int g = 0; g < ng; ++g) if (std::fabs(cs[g] - med) < best) { best = std::fabs(cs[g] - med); gref = g; }
-    const int nc = xb - xa + 1;
-    std::vector<double> R(nc);
-    for (int i = 0; i < nc; ++i) R[i] = lin_at(&P[(size_t)gref * ncp], ncp, (double)(xa + i - ca) + cs[gref]);
+    const int off0 = xa - ca;
+    const int ni = (xb - xa) / TRK_CSTEP + 1;
+    std::vector<double> R(ni);
+    for (int i = 0; i < ni; ++i) R[i] = P[(size_t)gref * ncp + off0 + i * TRK_CSTEP];
     double sad[2 * TRK_HALF + 1];
-    for (int g = 0; g < ng; ++g) {
-        const double* Pg = &P[(size_t)g * ncp];
-        for (int d = -TRK_HALF; d <= TRK_HALF; ++d) {
-            double acc = 0.0;
-            for (int i = 0; i < nc; ++i) acc += std::fabs(lin_at(Pg, ncp, (double)(xa + i - ca) + cs[g] + d) - R[i]);
-            sad[d + TRK_HALF] = acc;
+    for (int step = 1; step >= -1; step -= 2) {
+        double prev = 0.0;
+        for (int g = gref + step; g >= 0 && g < ng; g += step) {
+            const double* Pg = &P[(size_t)g * ncp];
+            const int k0 = (int)std::floor(prev);
+            const double f = prev - k0;
+            for (int j = 0; j < ncp - 1; ++j) Q[j] = Pg[j] * (1.0 - f) + Pg[j + 1] * f;
+            for (int d = -TRK_HALF; d <= TRK_HALF; ++d) {
+                double acc = 0.0;
+                for (int i = 0; i < ni; ++i) {
+                    int idx = off0 + i * TRK_CSTEP + k0 + d;
+                    if (idx < 0) idx = 0;
+                    if (idx > ncp - 2) idx = ncp - 2;
+                    acc += std::fabs(Q[idx] - R[i]);
+                }
+                sad[d + TRK_HALF] = acc;
+            }
+            int j = 0;
+            for (int q = 1; q <= 2 * TRK_HALF; ++q) if (sad[q] < sad[j]) j = q;
+            double off = 0.0;
+            if (j > 0 && j < 2 * TRK_HALF) {
+                const double den = sad[j - 1] - 2 * sad[j] + sad[j + 1];
+                if (den > 1e-9) off = std::min(0.5, std::max(-0.5, 0.5 * (sad[j - 1] - sad[j + 1]) / den));
+            }
+            fine[g] = prev + (j - TRK_HALF) + off;
+            prev = fine[g];
         }
-        int j = 0;
-        for (int q = 1; q <= 2 * TRK_HALF; ++q) if (sad[q] < sad[j]) j = q;
-        double off = 0.0;
-        if (j > 0 && j < 2 * TRK_HALF) {
-            const double den = sad[j - 1] - 2 * sad[j] + sad[j + 1];
-            if (den > 1e-9) off = std::min(0.5, std::max(-0.5, 0.5 * (sad[j - 1] - sad[j + 1]) / den));
-        }
-        fine[g] = cs[g] + (j - TRK_HALF) + off;
     }
     for (int g = 0; g < ng; ++g) {                       // 3 點中位數去掉偶發的錯位（兩端取 2 點平均）
         const int g0 = std::max(0, g - 1), g1 = std::min(ng - 1, g + 1);
@@ -294,29 +284,23 @@ inline int fine_track(const int* prof, int ng, int ncp, int ca, int xa, int xb, 
     return eref;
 }
 
-// 每欄選上下重複距離。cm：VLAG_N × nc × V_CHUNKS（各組的平均 |f(y) − f(y + L)|，灰階 ×4096）；lvsum：nc × V_CHUNKS（各組亮度總和）。
+// 每欄選上下重複距離。D：VLAG_N × nc（各候選距離的上下差：16 組平均的中位數，灰階 ×4096；GPU 算好）；lvsum：nc（取樣列的亮度總和）。
 // 輸出每欄的距離（Q8；0 = 不檢）與該欄的上下差 d（灰階 ×4096）。差不多的裡面取最大的距離（大缺陷才不會自己跟自己比）。
-inline void select_lags(const int* cm, const int* lvsum, int nc, int nr, std::vector<int>& lag_q8, std::vector<int>& dcol)
+inline void select_lags(const int* D, const long long* lvsum, int nc, int nr, std::vector<int>& lag_q8, std::vector<int>& dcol)
 {
     lag_q8.assign(nc, 0); dcol.assign(nc, 0);
-    std::vector<long long> D(VLAG_N);
-    int v[V_CHUNKS];
     for (int c = 0; c < nc; ++c) {
         long long dmin = -1;
         for (int l = 0; l < VLAG_N; ++l) {
-            const int* q = cm + ((size_t)l * nc + c) * V_CHUNKS;
-            for (int k = 0; k < V_CHUNKS; ++k) v[k] = q[k];
-            std::sort(v, v + V_CHUNKS);
-            D[l] = ((long long)v[V_CHUNKS / 2 - 1] + v[V_CHUNKS / 2]) / 2;
-            if (dmin < 0 || D[l] < dmin) dmin = D[l];
+            const long long d = D[(size_t)l * nc + c];
+            if (dmin < 0 || d < dmin) dmin = d;
         }
         int lb = 0;
-        for (int l = VLAG_N - 1; l >= 0; --l) if (D[l] * 100 <= dmin * 115) { lb = l; break; }
-        long long ls = 0;
-        for (int k = 0; k < V_CHUNKS; ++k) ls += lvsum[(size_t)c * V_CHUNKS + k];
-        const long long lvl = ls / nr + 8 * 4096;
-        dcol[c] = (int)D[lb];
-        if (D[lb] * 100 <= (long long)V_MAXD_PCT * lvl) lag_q8[c] = VLAG_MIN_Q8 + lb * VLAG_STEP_Q8;
+        for (int l = VLAG_N - 1; l >= 0; --l) if ((long long)D[(size_t)l * nc + c] * 100 <= dmin * 115) { lb = l; break; }
+        const long long lvl = lvsum[c] / nr + 8 * 4096;
+        const long long db = D[(size_t)lb * nc + c];
+        dcol[c] = (int)db;
+        if (db * 100 <= (long long)V_MAXD_PCT * lvl) lag_q8[c] = VLAG_MIN_Q8 + lb * VLAG_STEP_Q8;
     }
 }
 

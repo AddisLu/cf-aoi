@@ -123,7 +123,8 @@ struct ZoneConfig {
     int   rowstat_edge = 1;
     // ← RowStatSigmaK：> 0 → 灰階差下限 = max(RowStatFloor, K × 每 64×64 區塊量到的雜訊 σ)（暗區 / 非圖樣區自動提高門檻，
     //   RowStatFloor 就能設低）；0（預設）= 只用固定下限。建議搭配：BTH / DTH 0.10、RowStatFloor 3、RowStatSigmaK 5。
-    float rowstat_sigma_k = 0.0f;
+    //   統一參數（三個型號實測）：BTH / DTH 0.10、RowStatFloor 3、RowStatSigmaK 5、RowStatK 2 → 這幾個就是預設值。
+    float rowstat_sigma_k = 5.0f;
     // ← RowStatPhaseVeto：1（預設）= 取樣相位否決（非整數週期下，剛好對齊像素格的尖銳小亮點不當缺陷）；0 = 關（比對用）。
     //   值 = 第 4–8 格的左右成對平均（5 組）中，有幾組和中心接近（差不到一半）就否決；預設 1、範圍 0–5。
     int   rowstat_veto = 1;

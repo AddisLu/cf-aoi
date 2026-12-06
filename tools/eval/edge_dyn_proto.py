@@ -2,7 +2,7 @@
 kernel 的鄰點取樣界線改用這個邊（圖樣 / dummy / 空白 三區），不再逐像素猜。"""
 import sys, json, os, time
 import cv2, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, '/home/user/Addis/cf-aoi/tools/eval')
 from rowstat_ref import prep16, table_pitch_q16, blobs, detect_zone
 from rowstat_proto import est_pitch
 
@@ -331,7 +331,6 @@ def est_py(strip, nominal=18.0):
 
 # ───────────────────────── 晶片邊轉換區：每欄自己的上下重複距離（與 CUDA 相同的整數算法）─────────────────────────
 TRK_ROWS = 32          # 蛇行軌跡：每 32 列對位一次
-TRK_HALF = 6           # 對位搜尋 ±6 px
 VLAG_MIN_Q8, VLAG_MAX_Q8, VLAG_STEP_Q8 = 6 * 256, 26 * 256, 128      # 上下重複距離 6–26 px、步距 0.5
 V_ROWSTEP = 8          # 找距離時每 8 列取 1 列
 V_CHUNKS = 16          # 取樣列分 16 組，各組平均後取中位數（缺陷只佔少數幾組）
@@ -354,42 +353,46 @@ def coarse_traj_q8(inner, h):
         out[y] = int(np.floor(v + 0.5))
     return out
 
-def _lin(P, t):
-    """P 在小數索引 t 的線性內插（索引夾在範圍內）"""
-    n = len(P)
-    t = np.clip(t, 0.0, n - 1.0)
-    i = np.minimum(np.floor(t).astype(np.int64), n - 2)
-    a = t - i
-    return P[i] * (1.0 - a) + P[i + 1] * a
+TRK_MARGIN = 48        # 對位視窗比欄帶左右各多 48 欄（一張之內蛇行的總位移上限）
+TRK_HALF = 3           # 每一組在前一組的結果 ±3 px 內找（相鄰兩組的蛇行不到 1 px）
+TRK_CSTEP = 2          # 對位時每 2 欄取 1 欄
 
 def fine_track_q8(s16, xa, xb, ec_q8):
-    """蛇行軌跡的次像素追蹤（同 rowstat_edge.h::fine_track）：每 32 列把轉換區的橫向輪廓和參考輪廓對位
-    （粗軌跡 ±6 px 內 SAD 最小、拋物線內插）。回傳每列 Q8。"""
+    """蛇行軌跡的次像素追蹤（同 rowstat_edge.h::fine_track）：每 32 列一組，把轉換區的橫向輪廓和參考輪廓（影像中間那一組）對位。
+    接力追蹤：從中間那一組往上、往下，每一組以前一組的結果為中心 ±3 px 找 SAD 最小、拋物線內插（都是和同一個參考輪廓比，不會累積誤差）。
+    不依賴各段的整數邊界——那個邊界有 ±10 px 的跳動（低門檻延伸），TGT_PS IP09 第 5 張頂端會差到 15 px。回傳每列 Q8 與 e_ref。"""
     h, w = s16.shape
     ng = (h + TRK_ROWS - 1) // TRK_ROWS
     eref = int(ec_q8[h // 2])
-    cs = np.array([(int(ec_q8[min(h - 1, g * TRK_ROWS + TRK_ROWS // 2)]) - eref) / 256.0 for g in range(ng)])
-    m = TRK_HALF + 2 + int(np.ceil(np.abs(cs).max()))
-    ca, cb = max(1, xa - m), min(w - 2, xb + m)
+    gref = min(ng - 1, (h // 2) // TRK_ROWS)
+    ca, cb = max(1, xa - TRK_MARGIN), min(w - 2, xb + TRK_MARGIN)
+    ncp = cb - ca + 1
     prof = np.stack([s16[g * TRK_ROWS:min(h, (g + 1) * TRK_ROWS), ca:cb + 1].astype(np.int64).sum(axis=0) / float(min(h, (g + 1) * TRK_ROWS) - g * TRK_ROWS) for g in range(ng)])
-    xc = np.arange(xa, xb + 1, dtype=np.float64) - ca
-    gref = 0; best = 1e300
-    med = float(np.median(cs))
-    for g in range(ng):
-        if abs(cs[g] - med) < best: best = abs(cs[g] - med); gref = g
-    Rf = _lin(prof[gref], xc + cs[gref])
-    fine = np.empty(ng)
-    for g in range(ng):
-        sad = [float(np.abs(_lin(prof[g], xc + cs[g] + d) - Rf).sum()) for d in range(-TRK_HALF, TRK_HALF + 1)]
-        j = 0
-        for q in range(1, len(sad)):
-            if sad[q] < sad[j]: j = q
-        off = 0.0
-        if 0 < j < len(sad) - 1:
-            den = sad[j - 1] - 2 * sad[j] + sad[j + 1]
-            if den > 1e-9:
-                off = min(0.5, max(-0.5, 0.5 * (sad[j - 1] - sad[j + 1]) / den))
-        fine[g] = cs[g] + (j - TRK_HALF) + off
+    off0 = xa - ca
+    ii = np.arange(0, xb - xa + 1, TRK_CSTEP, dtype=np.int64)
+    Rf = prof[gref][off0 + ii]
+    fine = np.zeros(ng)
+    for step in (1, -1):
+        prev = 0.0
+        g = gref + step
+        while 0 <= g < ng:
+            k0 = int(np.floor(prev)); f = prev - k0
+            Q = prof[g][:-1] * (1.0 - f) + prof[g][1:] * f
+            sad = []
+            for d in range(-TRK_HALF, TRK_HALF + 1):
+                idx = np.clip(off0 + ii + k0 + d, 0, ncp - 2)
+                sad.append(float(np.abs(Q[idx] - Rf).sum()))
+            j = 0
+            for q in range(1, len(sad)):
+                if sad[q] < sad[j]: j = q
+            off = 0.0
+            if 0 < j < len(sad) - 1:
+                den = sad[j - 1] - 2 * sad[j] + sad[j + 1]
+                if den > 1e-9:
+                    off = min(0.5, max(-0.5, 0.5 * (sad[j - 1] - sad[j + 1]) / den))
+            fine[g] = prev + (j - TRK_HALF) + off
+            prev = fine[g]
+            g += step
     fm = np.empty(ng)
     for g in range(ng):
         v = sorted(fine[max(0, g - 1):g + 2])

@@ -217,7 +217,7 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
             tag_double_as_float(blk, "RowStatSigmaK", z.rowstat_sigma_k);
             tag_int(blk, "RowStatPhaseVeto", z.rowstat_veto);
             if (z.rowstat_veto < 0 || z.rowstat_veto > 5) z.rowstat_veto = 1;
-            if (!(z.rowstat_sigma_k >= 0.0f && z.rowstat_sigma_k <= 64.0f)) z.rowstat_sigma_k = 0.0f;
+            if (!(z.rowstat_sigma_k >= 0.0f && z.rowstat_sigma_k <= 64.0f)) z.rowstat_sigma_k = 5.0f;
             z.rowstat_edge = z.rowstat_edge ? 1 : 0;
             tag_int(blk, "SmoothTimes2", z.smooth_times2);
             if (z.smooth_times2 < 0) z.smooth_times2 = 0;

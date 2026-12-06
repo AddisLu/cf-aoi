@@ -1633,8 +1633,10 @@ struct RowStatBuffers {
     // 轉換區上下比：橫向輪廓、拉直的欄帶、各候選距離的上下差、每欄的距離與上下差
     int* d_prof = nullptr; int* h_prof = nullptr; size_t cap_dprof = 0, cap_hprof = 0;
     int* d_st = nullptr; size_t cap_st = 0;
-    int* d_cm = nullptr; int* h_cm = nullptr; size_t cap_dcm = 0, cap_hcm = 0;
-    int* d_lv = nullptr; int* h_lv = nullptr; size_t cap_dlv = 0, cap_hlv = 0;
+    int* d_cm = nullptr; size_t cap_dcm = 0;
+    int* d_lv = nullptr; size_t cap_dlv = 0;
+    int* d_D = nullptr; int* h_D = nullptr; size_t cap_dD = 0, cap_hD = 0;
+    long long* d_lvsum = nullptr; long long* h_lvsum = nullptr; size_t cap_dls = 0, cap_hls = 0;
     int* d_lagd = nullptr; int* h_lagd = nullptr; size_t cap_dlagd = 0, cap_hlagd = 0;
     int* d_cc = nullptr; int* h_cc = nullptr; int cap_cc = 0;                // 逐欄校正表（偏移 Q4、1/增益 Q14，各 width 個）
     int* d_gsum = nullptr; int* d_gcnt = nullptr; int* d_sigma = nullptr; size_t cap_gm = 0, cap_sig = 0;   // 雜訊地圖（每取樣欄 × 8 列一組的殘差總和、有效數 / 每 64×64 區塊的 σ）
@@ -2031,6 +2033,30 @@ __global__ void kernelColLagSad(const int* __restrict__ d_st, const int nc, cons
     if (l == 0) d_lv[(size_t)c * rs_edge::V_CHUNKS + k] = (int)lv;
 }
 
+// ③b 每個（候選距離、欄）把 16 組平均取中位數（缺陷只佔少數幾組）→ d_D；每欄的亮度總和 → d_lvsum。
+//     （原本這一步在主機做：41 個候選 × 幾百欄各排序一次，約 1 ms；搬到 GPU。）
+__global__ void kernelColLagMed(const int* __restrict__ d_cm, const int* __restrict__ d_lv, const int nc,
+                                int* __restrict__ d_D, long long* __restrict__ d_lvsum)
+{
+    const int c = blockIdx.x * blockDim.x + threadIdx.x;
+    const int l = blockIdx.y * blockDim.y + threadIdx.y;
+    if (c >= nc || l >= rs_edge::VLAG_N) return;
+    int v[rs_edge::V_CHUNKS];
+    const int* q = d_cm + ((size_t)l * nc + c) * rs_edge::V_CHUNKS;
+    for (int i = 0; i < rs_edge::V_CHUNKS; ++i) {
+        const int x = q[i];
+        int k = i - 1;
+        while (k >= 0 && v[k] > x) { v[k + 1] = v[k]; --k; }
+        v[k + 1] = x;
+    }
+    d_D[(size_t)l * nc + c] = (int)(((long long)v[rs_edge::V_CHUNKS / 2 - 1] + v[rs_edge::V_CHUNKS / 2]) / 2);
+    if (l == 0) {
+        long long sum = 0;
+        for (int i = 0; i < rs_edge::V_CHUNKS; ++i) sum += d_lv[(size_t)c * rs_edge::V_CHUNKS + i];
+        d_lvsum[c] = sum;
+    }
+}
+
 // 拉直欄帶上、同欄距離 k 個 L 的點（Q8、線性內插）。出界 → ok = false。
 __device__ __forceinline__ int rsVSample(const int* __restrict__ d_st, const int nc, const int height,
                                          const int i, const int y, const int klq, bool& ok)
@@ -2359,8 +2385,7 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         xa = std::max(xa, 1); xb = std::min(xb, width - 3);
         if (xb - xa < 4) continue;
         // 次像素追蹤蛇行：每 32 列的橫向輪廓對位
-        const int mtrk = rs_edge::track_margin(ec, height);
-        const int ca = std::max(1, xa - mtrk), cb = std::min(width - 2, xb + mtrk);
+        const int ca = std::max(1, xa - rs_edge::TRK_MARGIN), cb = std::min(width - 2, xb + rs_edge::TRK_MARGIN);
         const int ncp = cb - ca + 1, ng = (height + rs_edge::TRK_ROWS - 1) / rs_edge::TRK_ROWS;
         rsEnsureDev(g_rs.d_prof, g_rs.cap_dprof, (size_t)ng * ncp);
         rsEnsureHost(g_rs.h_prof, g_rs.cap_hprof, (size_t)ng * ncp);
@@ -2387,8 +2412,11 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         const int nr = (height - lagmax - 2 + rs_edge::V_ROWSTEP - 1) / rs_edge::V_ROWSTEP;
         const size_t ncm = (size_t)rs_edge::VLAG_N * nc * rs_edge::V_CHUNKS, nlv = (size_t)nc * rs_edge::V_CHUNKS;
         rsEnsureDev(g_rs.d_st, g_rs.cap_st, (size_t)height * nc);
-        rsEnsureDev(g_rs.d_cm, g_rs.cap_dcm, ncm);  rsEnsureHost(g_rs.h_cm, g_rs.cap_hcm, ncm);
-        rsEnsureDev(g_rs.d_lv, g_rs.cap_dlv, nlv);  rsEnsureHost(g_rs.h_lv, g_rs.cap_hlv, nlv);
+        const size_t nD = (size_t)rs_edge::VLAG_N * nc;
+        rsEnsureDev(g_rs.d_cm, g_rs.cap_dcm, ncm);
+        rsEnsureDev(g_rs.d_lv, g_rs.cap_dlv, nlv);
+        rsEnsureDev(g_rs.d_D, g_rs.cap_dD, nD);  rsEnsureHost(g_rs.h_D, g_rs.cap_hD, nD);
+        rsEnsureDev(g_rs.d_lvsum, g_rs.cap_dls, (size_t)nc);  rsEnsureHost(g_rs.h_lvsum, g_rs.cap_hls, (size_t)nc);
         rsEnsureDev(g_rs.d_lagd, g_rs.cap_dlagd, (size_t)2 * nc);  rsEnsureHost(g_rs.h_lagd, g_rs.cap_hlagd, (size_t)2 * nc);
         {
             dim3 bs(32, 8), gs((nc + 31) / 32, (height + 7) / 8);
@@ -2398,12 +2426,15 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
             dim3 bl(16, 16), gl((nc + 15) / 16, (nq + 15) / 16);
             kernelColLagSad<<<gl, bl, 0, stream>>>(g_rs.d_st, nc, nr, g_rs.d_cm, g_rs.d_lv);
             CUDA_CHECK(cudaGetLastError());
+            dim3 bm(32, 8), gm((nc + 31) / 32, (rs_edge::VLAG_N + 7) / 8);
+            kernelColLagMed<<<gm, bm, 0, stream>>>(g_rs.d_cm, g_rs.d_lv, nc, g_rs.d_D, g_rs.d_lvsum);
+            CUDA_CHECK(cudaGetLastError());
         }
-        CUDA_CHECK(cudaMemcpyAsync(g_rs.h_cm, g_rs.d_cm, ncm * sizeof(int), cudaMemcpyDeviceToHost, stream));
-        CUDA_CHECK(cudaMemcpyAsync(g_rs.h_lv, g_rs.d_lv, nlv * sizeof(int), cudaMemcpyDeviceToHost, stream));
+        CUDA_CHECK(cudaMemcpyAsync(g_rs.h_D, g_rs.d_D, nD * sizeof(int), cudaMemcpyDeviceToHost, stream));
+        CUDA_CHECK(cudaMemcpyAsync(g_rs.h_lvsum, g_rs.d_lvsum, (size_t)nc * sizeof(long long), cudaMemcpyDeviceToHost, stream));
         CUDA_CHECK(cudaStreamSynchronize(stream));
         std::vector<int> lagq, dcol;
-        rs_edge::select_lags(g_rs.h_cm, g_rs.h_lv, nc, nr, lagq, dcol);
+        rs_edge::select_lags(g_rs.h_D, g_rs.h_lvsum, nc, nr, lagq, dcol);
         std::copy(lagq.begin(), lagq.end(), g_rs.h_lagd);
         std::copy(dcol.begin(), dcol.end(), g_rs.h_lagd + nc);
         CUDA_CHECK(cudaMemcpyAsync(g_rs.d_lagd, g_rs.h_lagd, (size_t)2 * nc * sizeof(int), cudaMemcpyHostToDevice, stream));

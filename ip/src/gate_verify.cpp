@@ -372,7 +372,7 @@ static void run_rowstat_cases() {
     LoadOutcome d = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10"}}));
     check("RowStat 沒寫 K / Floor → 預設 2 / 3", d.ok && d.zones[0].rowstat_k == 2.0f && d.zones[0].rowstat_floor == 3, "");
     check("RowStat 沒寫 RowStatEdge → 預設 1（動態 ROI）", d.ok && d.zones[0].rowstat_edge == 1, "");
-    check("RowStat 沒寫 RowStatSigmaK → 預設 0（只用固定下限）", d.ok && d.zones[0].rowstat_sigma_k == 0.0f, "");
+    check("RowStat 沒寫 RowStatSigmaK → 預設 5", d.ok && d.zones[0].rowstat_sigma_k == 5.0f, "");
     check("RowStat 沒寫 RowStatPhaseVeto → 預設 1", d.ok && d.zones[0].rowstat_veto == 1, "");
     LoadOutcome pv = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10", 26, 18, "<RowStatPhaseVeto>0</RowStatPhaseVeto>\n"}}));
     check("RowStatPhaseVeto 0 → 關閉", pv.ok && pv.zones[0].rowstat_veto == 0, pv.ok ? "" : ("被拒：" + pv.err));
