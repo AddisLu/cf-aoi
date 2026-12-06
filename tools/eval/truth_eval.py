@@ -182,10 +182,9 @@ def main():
             kb_max, kd_max = loosest('b'), loosest('d')
             need = {i for i, t in enumerate(truth) if t['label']}
             hb, hd = ev(kb_max, 0)['hits'], ev(0, kd_max)['hits']
-            both = ev(kb_max, kd_max)
-            if both['flood'] or (need - (hb | hd)):
-                r = both if not both['flood'] else (ev(kb_max, 0) if len(hb) >= len(hd) else ev(0, kd_max))
-                r = dict(r); r['miss'] = ['%s s%d (%d,%d)' % (truth[i]['ccd'], truth[i]['slice'], truth[i]['x'], truth[i]['y']) for i in sorted(need - (hb | hd))]
+            if need - (hb | hd):                   # 亮、暗各自放到最鬆（另一端最嚴）都抓不到的才淘汰
+                r = dict(ev(kb_max, 0) if len(hb) >= len(hd) else ev(0, kd_max))
+                r['miss'] = ['%s s%d (%d,%d)' % (truth[i]['ccd'], truth[i]['slice'], truth[i]['x'], truth[i]['y']) for i in sorted(need - (hb | hd))]
                 results[c['name']] = dict(status='淘汰：亮 / 暗各自放到不爆量的最鬆（亮 %s、暗 %s）仍漏 %d 顆' % (B[kb_max], D[kd_max], len(r['miss'])), **r); return
             base_hit = ev(0, 0)['hits']
             need_d = (need & hd) - base_hit - hb   # 只有放寬暗端才抓得到的
@@ -201,11 +200,12 @@ def main():
                 return lo
             kd = tight('d', need_d, kd_max); kb = tight('b', need_b, kb_max)
             r = ev(kb, kd)
-            if r['miss']:                           # 兩端都要的點（例：同時偏亮偏暗）→ 逐步放寬較少的一端
+            if r['miss'] or r['flood']:             # 兩端合起來才爆量或還有漏 → 逐步放寬（不超過各自最鬆）
                 for k in range(max(kb, kd), max(kb_max, kd_max) + 1):
-                    r = ev(min(k, kb_max), min(k, kd_max))
-                    if not r['miss']: kb, kd = min(k, kb_max), min(k, kd_max); break
-            st = ('淘汰：漏 %d 顆' % len(r['miss'])) if r['miss'] else (
+                    r2 = ev(max(kb, min(k, kb_max)), max(kd, min(k, kd_max)))
+                    if not r2['miss'] and not r2['flood']:
+                        r = r2; break
+            st = ('淘汰：亮暗合起來爆量' if r['flood'] else '淘汰：漏 %d 顆' % len(r['miss'])) if (r['miss'] or r['flood']) else (
                 '可行' if r['avg_cnt'] <= a.max_avg else '淘汰：抓齊時每張 %.0f 顆（誤報過多 > %.0f）' % (r['avg_cnt'], a.max_avg))
             results[c['name']] = dict(status=st, tries=len(cache), **r)
         except Exception as e:
