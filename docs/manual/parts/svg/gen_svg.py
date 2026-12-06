@@ -119,8 +119,8 @@ def chip(s, x, y, w, h, color, title, sub=None, num=None, title_cls="s-txt s-md 
 # 1. 系統總覽（等角）
 # ════════════════════════════════════════════════════════════════════
 def overview():
-    s = S("ov", 900, 700, "系統總覽：上位機以 TCP 8787 送命令給 Control；Control 以 8100 控制上排與下排 Grab、以 8200 控制 spark-02 與 spark-03；"
-                         "上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 以 RDMA 直連 Spark 送圖。")
+    s = S("ov", 900, 700, "系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、spark-02 與 spark-03（檢測主機）；"
+                         "上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 Spark 送圖（RDMA）。")
     # 地板
     s.y0, s.h = 70, 630
     s.poly([(450, 92), (880, 340), (450, 590), (20, 340)], "s-floor")
@@ -150,7 +150,7 @@ def overview():
     c, d = P(50, 46, 16), P(6, 46, 16)
     s.poly([a, b, c, d], "s-f-ink2")
     s.text(100, 262, "上位機", "s-txt s-md s-b s-mid")
-    s.text(100, 280, "另一台 PC", "s-txt2 s-sm s-mid")
+    s.text(100, 280, "產線主控電腦", "s-txt2 s-sm s-mid")
 
     # ── Control ──
     top, P = s.iso(370, 230, 70, 54, 54, "acc")
@@ -159,9 +159,9 @@ def overview():
     s.text(300, 283, "Windows", "s-txt2 s-sm s-end")
 
     # 8787 標籤
-    s.rect(222, 172, 74, 22, "s-box", 11); s.text(259, 188, "8787", "s-txt s-sm s-b s-mid s-mono")
-    s.rect(330, 300, 58, 22, "s-box", 11); s.text(359, 316, "8100", "s-txt s-sm s-b s-mid s-mono")
-    s.rect(560, 127, 58, 22, "s-box", 11); s.text(589, 143, "8200", "s-txt s-sm s-b s-mid s-mono")
+    s.rect(222, 172, 74, 22, "s-box", 11); s.text(259, 188, "送命令", "s-txt s-sm s-b s-mid")
+    s.rect(330, 300, 58, 22, "s-box", 11); s.text(359, 316, "指揮", "s-txt s-sm s-b s-mid")
+    s.rect(560, 127, 58, 22, "s-box", 11); s.text(589, 143, "指揮", "s-txt s-sm s-b s-mid")
 
     # ── Grab ×2 ──
     s.iso(530, 300, 66, 44, 50, "upper")
@@ -172,9 +172,9 @@ def overview():
     s.text(560, 475, "192.168.10.22", "s-txt2 s-sm s-mono")
 
     # RDMA 標籤
-    s.rect(604, 236, 60, 22, "s-s-upper", 11); s.text(634, 252, "RDMA", "s-txt s-sm s-b s-mid")
+    s.rect(604, 236, 60, 22, "s-s-upper", 11); s.text(634, 252, "粗線", "s-txt s-sm s-b s-mid")
     s.text(634, 282, "192.168.3.x", "s-txt2 s-sm s-mid s-mono")
-    s.rect(604, 366, 60, 22, "s-s-lower", 11); s.text(634, 382, "RDMA", "s-txt s-sm s-b s-mid")
+    s.rect(604, 366, 60, 22, "s-s-lower", 11); s.text(634, 382, "粗線", "s-txt s-sm s-b s-mid")
     s.text(634, 412, "192.168.17.x", "s-txt2 s-sm s-mid s-mono")
 
     # ── Spark ×2（小方塊） ──
@@ -210,10 +210,10 @@ def overview():
     s.path(f"M{lo[-1][0]+2:.0f},{lo[-1][1]+2:.0f} L304,536", "s-k-lower s-dash")
     s.path(f"M{lo[8][0]:.0f},{lo[8][1]+2:.0f} L296,540", "s-k-lower s-dash")
 
-    s.text(150, 344, "上排 CCD01–37", "s-t-upper s-md s-b")
-    s.text(150, 361, "raL8192 ・ 192.168.5.nn", "s-txt2 s-sm")
-    s.text(24, 498, "下排 CCD38–55", "s-t-lower s-md s-b")
-    s.text(24, 516, "L803K + iPORT ・ 192.168.4.nn", "s-txt2 s-sm")
+    s.text(150, 344, "上排相機 37 台", "s-t-upper s-md s-b")
+    s.text(150, 361, "CCD01–37 ・ raL8192", "s-txt2 s-sm")
+    s.text(24, 498, "下排相機 18 台", "s-t-lower s-md s-b")
+    s.text(24, 516, "CCD38–55 ・ L803K + iPORT", "s-txt2 s-sm")
 
     # ── 圖例 ──
     lx, ly = 560, 560
@@ -224,10 +224,10 @@ def overview():
     s.text(lx + 70, ly + 55, "控制網 → Spark", "s-txt s-sm")
     s.line(lx + 16, ly + 76, lx + 38, ly + 76, "s-k-upper s-thick")
     s.line(lx + 40, ly + 76, lx + 60, ly + 76, "s-k-lower s-thick")
-    s.text(lx + 70, ly + 81, "RDMA 送圖 / 相機網路", "s-txt s-sm")
+    s.text(lx + 70, ly + 81, "粗線送圖 / 相機網路", "s-txt s-sm")
     s.rect(lx + 16, ly + 94, 16, 16, "s-f-upper", 3); s.text(lx + 38, ly + 107, "上排", "s-txt s-sm")
     s.rect(lx + 90, ly + 94, 16, 16, "s-f-lower", 3); s.text(lx + 112, ly + 107, "下排", "s-txt s-sm")
-    s.text(lx + 164, ly + 107, "每台主機：代理 8300", "s-txt2 s-sm")
+    s.text(lx + 164, ly + 107, "顏色只是分類", "s-txt2 s-sm")
     # Spark↔Spark 說明
     s.text(770, 326, "互連", "s-t-acc s-sm")
     s.save("overview_iso.svg")
@@ -290,13 +290,13 @@ def steps_row(s, items, y0, arrow_color="ink"):
 
 
 def power_on():
-    s = S("pon", 900, 330, "開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機送 CF_READY 回就緒。順序錯也會自動重連，只是要等。")
+    s = S("pon", 900, 330, "開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機問「就緒？」（CF_READY）回就緒。順序錯也會自動重連，只是要等。")
     s.text(20, 30, "開機（建議順序）", "s-txt s-lg s-b")
     items = [
-        (1, "交換機 + 相機", "上電", lambda x, y: (icon_switch(s, x, y + 18), icon_camera(s, x - 22, y - 16, "upper"), icon_camera(s, x + 22, y - 16, "lower")), ["相機開機約 30 秒", "埠燈亮"], "acc"),
+        (1, "交換機 + 相機", "上電", lambda x, y: (icon_switch(s, x, y + 18), icon_camera(s, x - 22, y - 16, "upper"), icon_camera(s, x + 22, y - 16, "lower")), ["相機開機約 30 秒", "交換機孔燈亮"], "acc"),
         (2, "Spark ×2 + Grab ×2", "開機，服務自動起", lambda x, y: (icon_server(s, x - 30, y, "upper"), icon_server(s, x + 30, y, "lower")), ["電源燈亮", "開機完成"], "acc"),
         (3, "Control", "開啟，自動連線", lambda x, y: (icon_monitor(s, x, y), icon_lamps(s, x - 18, y - 5)), ["上方燈號", "全部變綠"], "acc"),
-        (4, "上位機", "CF_READY", lambda x, y: (icon_pc(s, x - 6, y), s.ok_icon(x + 34, y + 18, 11)), ["回「就緒」", "才開始送片"], "ok"),
+        (4, "上位機", "問「就緒？」", lambda x, y: (icon_pc(s, x - 6, y), s.ok_icon(x + 34, y + 18, 11)), ["回「就緒」", "才開始送片"], "ok"),
     ]
     steps_row(s, items, 46)
     s.info_icon(34, 296, 13)
@@ -359,17 +359,17 @@ def panel_flow():
         for j, t in enumerate(sub): s.text(x + cw / 2, y + 46 + j * 17, t, "s-txt2 s-sm s-mid")
         return x, y
 
-    box(0, 0, "CF_LOAD_RECIPE", ("配方名 + 片號",), cmd=True)
-    box(1, 0, "CF_GRAB_START", ("開始掃描",), cmd=True)
-    box(5, 0, "CF_GET_RESULT", ("缺陷數",), cmd=True)
+    box(0, 0, "CF_LOAD_RECIPE", ("載配方：配方名 + 片號",), cmd=True)
+    box(1, 0, "CF_GRAB_START", ("開始取像",), cmd=True)
+    box(5, 0, "CF_GET_RESULT", ("取結果：缺陷數",), cmd=True)
     box(0, 1, "轉送", ("配方全送",), "acc")
     box(1, 1, "轉送", ("取像命令",), "acc")
     box(5, 1, "合併結果", ("未檢 / 待確認", "CCD 清單"), "acc")
     box(0, 2, "相機預熱", ("55 台待命",), "upper")
     box(1, 2, "55 台同時", ("63 張 / 台", "0.392 s / 張"), "upper")
-    box(2, 2, "RDMA", ("每張即送",), "upper")
-    box(0, 3, "載配方", ("每台 CCD",), "lower")
-    box(3, 3, "找 Mark", ("算平移",), "lower")
+    box(2, 2, "粗線直送", ("每張即送",), "upper")
+    box(0, 3, "載配方", ("每台相機",), "lower")
+    box(3, 3, "找對位記號", ("算平移",), "lower")
     box(4, 3, "檢測", ("缺陷數",), "lower")
 
     cx = lambda c: cols[c] + cw / 2
@@ -514,9 +514,9 @@ def autotune():
 def setup():
     s = S("su", 900, 400, "裝機設定四步：⓪ 主機與網路、① 相機 IP 與綁定、② 運算分配、③ 自動調整，每步列出 2 到 3 個關鍵動作。")
     cards = [
-        ("⓪", "主機與網路", "acc", [("重新讀取", "4 台都「線上」"), ("看網口檢查", "MTU 9000・無衝突"), ("全部連線測試", "全部綠點")]),
-        ("①", "相機 IP 與綁定", "upper", [("掃描相機", "依 MAC 合併"), ("新相機套用", "寫名稱 + IP 讀回"), ("看 55 格", "綠＝在線相符")]),
-        ("②", "運算分配", "lower", [("平分", "依編號平分"), ("填送圖位址", "例 …17.1:18515"), ("套用分配", "Grab 重啟後生效")]),
+        ("⓪", "主機與網路", "acc", [("重新讀取", "4 台都「線上」"), ("看網口檢查", "全部打勾"), ("全部連線測試", "全部綠點")]),
+        ("①", "相機 IP 與綁定", "upper", [("掃描相機", "自動認相機"), ("新相機套用", "寫名稱 + IP 讀回"), ("看 55 格", "綠＝在線相符")]),
+        ("②", "運算分配", "lower", [("平分", "依編號平分"), ("填送圖位址", "工程師填"), ("套用分配", "Grab 重啟後生效")]),
         ("③", "自動調整", "ok", [("開存原圖", "送一片新型號"), ("開始自動調整", "看結果分類"), ("套用", "自動備份")]),
     ]
     W, gap = 200, 26
@@ -542,7 +542,7 @@ def setup():
 # 7. 離線判斷樹
 # ════════════════════════════════════════════════════════════════════
 def offline():
-    s = S("ol", 900, 620, "離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機 ping、② 節點代理、③ 程式埠，"
+    s = S("ol", 900, 620, "離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機有沒有回應（ping）、② 主機上的管理程式（節點代理）、③ 取像 / 檢測程式（程式埠），"
                          "分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉；恢復時先重送配方再回就緒。")
     # 頂部
     s.rect(250, 16, 400, 54, "s-box2", 10)
@@ -559,7 +559,7 @@ def offline():
         s.num(cx - 52, cy, n, "acc", 12)
         s.text(cx + 8, cy + 6, t, "s-txt s-md s-b s-mid")
 
-    ds = [(1, "ping？", 204), (2, "節點代理？", 304), (3, "程式埠？", 404)]
+    ds = [(1, "主機有回應？", 204), (2, "管理程式？", 304), (3, "檢測程式？", 404)]
     cx = 450
     concl = [("bad", "主機關機 / 斷線", ["看電源燈 → 開機", "查網路線兩端燈號", "當機 → 長按電源重開"]),
              ("warn", "主機卡住", ["等 1 分鐘", "系統狀態「重新開機」", "不行 → 按主機電源"]),

@@ -223,7 +223,8 @@
     on($('toc-mask'), 'click', closeToc);
 
     /* ================= 回頂端 ================= */
-    function goTop() {
+    function goTop() {   // Home 鍵 / 工具列「導覽」：回導覽頁（沒有導覽頁才回最上面）
+      if (document.getElementById('sec-nav')) { jumpToId('sec-nav'); return; }
       if (window.pageYOffset > 0) pushJump('');
       window.scrollTo(0, 0);
     }

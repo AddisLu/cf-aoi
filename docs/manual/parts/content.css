@@ -1,5 +1,57 @@
 /* ===== 本手冊專用元件（manual.css 之後載入；只用 token，淺色 / 深色 / 列印自動跟著換） ===== */
 .mono{font-family:Consolas,"JetBrains Mono",monospace}
+
+/* 每頁右上「回導覽」 */
+.page-head .to-nav{margin-left:auto;align-self:flex-end;margin-bottom:14px;white-space:nowrap;font-weight:700;text-decoration:none;
+  color:var(--acc);background:var(--card);border:2px solid var(--acc);border-radius:999px;padding:4px 18px}
+.page-head .to-nav:hover{background:var(--acc);color:var(--card)}
+
+/* 導覽頁：大卡片 + 依症狀找 + 全部章節 */
+.nav-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.nav-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:14px 10px;min-height:160px;
+  border:2px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);text-decoration:none;text-align:center}
+.nav-card:hover,.nav-card:focus-visible{border-color:var(--acc);background:var(--acc-soft)}
+.nav-card .nav-ic{width:58px;height:58px;color:var(--acc)}
+.nav-card b{font-size:1.1em;line-height:1.2}
+.nav-card span{color:var(--ink2);font-size:.88em;line-height:1.25}
+.nav-low{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;min-height:0}
+.nav-h{font-weight:800;margin-bottom:6px}
+.nav-sym ol{list-style:none;margin:0;padding:0;columns:2;column-gap:18px}
+.nav-sym li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 10px;border-bottom:1px solid var(--line);break-inside:avoid}
+.nav-sym li a{color:var(--ink);text-decoration:none;font-weight:600}
+.nav-sym li a:hover{color:var(--acc);text-decoration:underline}
+.nav-sym li a.nav-code{text-decoration:none;flex:none}
+.nav-chips{display:flex;flex-wrap:wrap;gap:8px}
+.nav-chips a{padding:2px 12px;border:1.5px solid var(--line);border-radius:999px;text-decoration:none;color:var(--ink);background:var(--card)}
+.nav-chips a b{color:var(--acc);margin-right:6px}
+.nav-chips a:hover{border-color:var(--acc)}
+
+/* 名詞小卡 */
+.gloss{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.gloss > div{border:1.5px solid var(--line);border-radius:12px;background:var(--card2);padding:10px 14px}
+.gloss b{display:block;color:var(--acc)}
+.gloss span{display:block;color:var(--ink);line-height:1.35}
+
+/* 現場照片框 */
+figure.photo{margin:0;border-radius:14px;overflow:hidden}
+figure.photo img{width:100%;display:block}
+figure.photo.todo{border:3px dashed var(--warn);background:var(--warn-soft);display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}
+figure.photo.todo b{display:block;font-size:1.05em}
+figure.photo.todo span{display:block;font-weight:700}
+figure.photo.todo small{display:block;color:var(--ink2);margin-top:6px;word-break:break-all}
+
+/* 圖源、給工程師摺疊區 */
+.src{color:var(--ink2);font-size:.85em;line-height:1.35}
+details.eng{border:2px solid var(--line);border-radius:12px;background:var(--card2)}
+details.eng > summary{cursor:pointer;font-weight:700;padding:8px 16px;list-style:none}
+details.eng > summary::before{content:"▸ ";color:var(--acc)}
+details.eng[open] > summary::before{content:"▾ "}
+details.eng .eng-body{padding:0 16px 12px}
+details.eng table{border-collapse:collapse;width:100%}
+details.eng th,details.eng td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}
+.st-doc{color:var(--ok);font-weight:700;white-space:nowrap}
+.st-blink{color:var(--warn);font-weight:700;white-space:nowrap}
+@media print{details.eng > summary::before{content:""}}
 .center{text-align:center}
 .lead{font-size:1.05em;color:var(--ink);margin:10px 0 14px}
 

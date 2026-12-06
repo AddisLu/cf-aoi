@@ -113,6 +113,24 @@ html.deck .stage { box-shadow: 0 0 0 1px var(--line); }
 .stage .toc-card { font-size: 28px; padding: 18px 22px; }
 .stage .toc-card b { flex-basis: 56px; height: 56px; font-size: 28px; }
 
+/* 回導覽、導覽頁、照片框、給工程師（1920 設計尺寸） */
+.stage > .page-head .to-nav { font-size: 24px; }
+.stage .nav-card { font-size: 28px; }
+.stage .nav-card span { font-size: 23px; }
+.stage .nav-low { flex: 1 1 auto; }
+.stage .nav-h { font-size: 27px; }
+.stage .nav-sym li { font-size: 23px; }
+.stage .nav-chips a { font-size: 23px; }
+.stage figure.photo.todo { font-size: 25px; min-height: 250px; }
+.stage figure.photo.todo small { font-size: 20px; }
+.stage .src { font-size: 21px; }
+.stage .gloss { font-size: 23px; }
+.stage .gloss b { font-size: 27px; }
+.stage details.eng { font-size: 23px; }
+.stage details.eng[open] { position: absolute; right: 64px; bottom: 74px; width: 1180px; max-height: 760px; overflow: auto; z-index: 6; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); background: var(--card); }
+.stage .hw-side { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+.stage .hw-side .tip, .stage .hw-side .warn, .stage .hw-side .card { font-size: 23px; padding-top: 12px; padding-bottom: 12px; }
+
 /* 待補截圖框 */
 .stage .shot-todo { font-size: 26px; padding: 40px 24px; }
 

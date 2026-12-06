@@ -13,7 +13,7 @@
 <rect x="32.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
 <polygon points="44.0,197.0 44.0,211.0 55.0,204.0" class="s-f-acc"/>
 <text x="62.0" y="209.0" class="s-txt s-md s-b">看網口檢查</text>
-<text x="44.0" y="234.0" class="s-txt2 s-sm">MTU 9000・無衝突</text>
+<text x="44.0" y="234.0" class="s-txt2 s-sm">全部打勾</text>
 <rect x="32.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
 <polygon points="44.0,279.0 44.0,293.0 55.0,286.0" class="s-f-acc"/>
 <text x="62.0" y="291.0" class="s-txt s-md s-b">全部連線測試</text>
@@ -27,7 +27,7 @@
 <rect x="258.0" y="100.0" width="176.0" height="68.0" rx="8" class="s-s-upper"/>
 <polygon points="270.0,115.0 270.0,129.0 281.0,122.0" class="s-f-upper"/>
 <text x="288.0" y="127.0" class="s-txt s-md s-b">掃描相機</text>
-<text x="270.0" y="152.0" class="s-txt2 s-sm">依 MAC 合併</text>
+<text x="270.0" y="152.0" class="s-txt2 s-sm">自動認相機</text>
 <rect x="258.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-upper"/>
 <polygon points="270.0,197.0 270.0,211.0 281.0,204.0" class="s-f-upper"/>
 <text x="288.0" y="209.0" class="s-txt s-md s-b">新相機套用</text>
@@ -49,7 +49,7 @@
 <rect x="484.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-lower"/>
 <polygon points="496.0,197.0 496.0,211.0 507.0,204.0" class="s-f-lower"/>
 <text x="514.0" y="209.0" class="s-txt s-md s-b">填送圖位址</text>
-<text x="496.0" y="234.0" class="s-txt2 s-sm">例 …17.1:18515</text>
+<text x="496.0" y="234.0" class="s-txt2 s-sm">工程師填</text>
 <rect x="484.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-lower"/>
 <polygon points="496.0,279.0 496.0,293.0 507.0,286.0" class="s-f-lower"/>
 <text x="514.0" y="291.0" class="s-txt s-md s-b">套用分配</text>

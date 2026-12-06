@@ -45,7 +45,7 @@
 <rect x="338.5" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
 <text x="366.0" y="404.0" class="s-txt s-z34 s-b">5945</text>
 <text x="266.0" y="490.0" class="s-txt s-z28">相機交換機</text>
-<text x="266.0" y="545.0" class="s-txt s-z26 s-b s-mono">相機插任一埠</text>
+<text x="266.0" y="545.0" class="s-txt s-z26 s-b s-mono">相機插右區任一孔</text>
 <rect x="628.0" y="320.0" width="370.0" height="270.0" rx="16" class="s-s-upper"/>
 <rect x="659.0" y="356.2" width="78.0" height="67.6" rx="10" class="s-f-upper"/>
 <circle cx="679.8" cy="379.6" r="5.2" class="s-f-card"/>

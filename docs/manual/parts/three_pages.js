@@ -164,8 +164,8 @@
       g.position.set(x, y, 0);
       var n = upper ? i + 1 : 38 + i, nn = (n < 10 ? '0' : '') + n;
       g.userData.info = upper
-        ? { name: 'CCD' + nn + '（上排）', ip: '192.168.5.' + n, role: 'Basler raL8192 線掃相機', lamp: '相機背面 Power 燈亮、網路燈會閃' }
-        : { name: 'CCD' + nn + '（下排）', ip: '192.168.4.' + n, role: 'L803K 經 iPORT', lamp: 'iPORT Power 燈亮、網路燈會閃' };
+        ? { name: 'CCD' + nn + '（上排）', ip: '192.168.5.' + n, role: 'Basler raL8192 線掃相機', lamp: '相機背面網路孔：綠燈亮 = 有接通、黃燈亮 = 在傳影像' }
+        : { name: 'CCD' + nn + '（下排）', ip: '192.168.4.' + n, role: 'L803K 經 iPORT', lamp: '相機背面狀態燈：橘燈恆亮 = 正常' };
       add(g, upper ? 'up' : 'lo'); V.pick.push(g);
       var lens = add(new T.Mesh(new T.CylinderGeometry(0.18, 0.22, 0.5, 16), mat(T, C.ink2)), 'ink2');
       lens.position.set(x, y + (down ? -0.9 : 0.9), 0);
@@ -175,11 +175,11 @@
 
     // 機櫃（右側）
     var rx = 24, items = [
-      ['5945 交換機', 'info', 5.0, 0.6, { name: 'HPE 5945 相機交換機', role: '相機網（相機插任一 1G 埠）', lamp: '相機埠燈亮；HGE1/0/25、27（100G）燈亮' }],
-      ['上 Grab', 'up', 3.2, 1.4, { name: '上 Grab', ip: '192.168.10.21', role: '上排取像（RDMA 192.168.3.2 → spark-02）', lamp: '前面電源燈亮；網卡 f0 / f1 燈亮' }],
-      ['下 Grab', 'lo', 1.2, 1.4, { name: '下 Grab', ip: '192.168.10.22', role: '下排取像（RDMA 192.168.17.2 → spark-03）', lamp: '前面電源燈亮；網卡 f0 / f1 燈亮' }],
-      ['spark-02', 'up', -0.8, 1.0, { name: 'spark-02（上排檢測）', ip: '192.168.3.1', role: '上排檢測；小助手熱備', lamp: '前面電源燈亮；port0 燈亮' }],
-      ['spark-03', 'lo', -2.8, 1.0, { name: 'spark-03（下排檢測）', ip: '192.168.10.12', role: '下排檢測（RDMA 192.168.17.1）；小助手主服務', lamp: '前面電源燈亮；port0 燈亮' }]];
+      ['5945 交換機', 'info', 5.0, 0.6, { name: 'HPE 5945 相機交換機', role: '相機插正面右區任一小孔；中間大孔 25、27 接兩台 Grab', lamp: '中間大孔 25、27 燈亮（綠 = 100G）；右區相機孔有亮' }],
+      ['上 Grab', 'up', 3.2, 1.4, { name: '上 Grab', ip: '192.168.10.21', role: '上排取像；網卡 ① 粗線接 spark-02 左 QSFP、② 接交換機中間大孔', lamp: '網卡 ①② 兩孔綠燈亮' }],
+      ['下 Grab', 'lo', 1.2, 1.4, { name: '下 Grab', ip: '192.168.10.22', role: '下排取像；網卡 ① 粗線接 spark-03 左 QSFP、② 接交換機中間大孔', lamp: '網卡 ①② 兩孔綠燈亮' }],
+      ['spark-02', 'up', -0.8, 1.0, { name: 'spark-02（上排檢測）', ip: '192.168.3.1', role: '上排檢測；小助手備援（放同一份模型）', lamp: '背面左 QSFP 接上 Grab、右 QSFP 接 spark-03（官方文件沒寫燈號）' }],
+      ['spark-03', 'lo', -2.8, 1.0, { name: 'spark-03（下排檢測）', ip: '192.168.10.12', role: '下排檢測；小助手主力（只在這台跑）', lamp: '背面左 QSFP 接下 Grab、右 QSFP 接 spark-02、RJ45 接控制網' }]];
     var rack = add(boxMesh(T, 4.4, 10.6, 3.2, C.line), 'line'); rack.position.set(rx, 0.4, -4);
     rack.material.transparent = true; rack.material.opacity = 0.35;
     items.forEach(function (it) {
@@ -216,7 +216,9 @@
     return true;
   }
 
-  /* ── 接線 3D：Grab 網卡 f0 ↔ Spark port0，可切「正確 / 對調」 ── */
+  /* ── 接線 3D：Grab 網卡 ① 孔 ↔ Spark 背面左 QSFP，可切「正確 / 對調」。
+     孔的排列照官方圖：Spark 背面由左到右 RJ45、左 QSFP、右 QSFP（DGX Spark User Guide p.13–14、p.25）；
+     Grab 網卡擋板直立時 ① 在上、② 在下（ConnectX 擋板圖印 1 / 2）。 ── */
   function buildWiring(box) {
     var V = makeView(box, { r: 29, th: 0.3, ph: 1.18, target: [0, 0, 1], rMin: 10, rMax: 80, fov: 38 });
     var T = V.T, S = V.scene, C = {};
@@ -237,23 +239,23 @@
       add(m, key); V.pick.push(m);
       V.label(name, [x, y + 1.1, -1.6], key === 'up' ? 'up' : 'lo');
       portDefs.forEach(function (p) {
-        var pm = add(boxMesh(T, 0.9, 0.7, 0.3, C.ink2), 'ink2');
-        var px = x + p[1], pz = x < 0 ? 2.1 : 2.1;
-        pm.position.set(px, y, pz);
-        pm.userData.info = { name: name + ' ' + p[0], role: p[2] };
+        var pm = add(boxMesh(T, p[4] || 0.9, 0.5, 0.3, C.ink2), 'ink2');
+        var px = x + p[1], py = y + (p[3] || 0), pz = 2.1;
+        pm.position.set(px, py, pz);
+        pm.userData.info = { name: name + '：' + p[0], role: p[2] };
         V.pick.push(pm);
-        ports[name + '.' + p[0]] = new T.Vector3(px, y, pz + 0.2);
-        V.label(p[0], [px, y - 0.75, pz + 0.3], 'port');
+        ports[name + '.' + p[0]] = new T.Vector3(px, py, pz + 0.2);
+        V.label(p[0], [px, py - 0.62, pz + 0.3], 'port');
       });
     }
-    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡', ip: 'f0 192.168.3.2', role: 'f0 = RDMA（接 spark-02 port0）；f1 = 相機網', lamp: '網卡兩個埠燈都亮' },
-      [['f0', -1.4, 'RDMA：接 spark-02 port0'], ['f1', 1.4, '相機網：接 5945 交換機']]);
-    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡', ip: 'f0 192.168.17.2', role: 'f0 = RDMA（接 spark-03 port0）；f1 = 相機網', lamp: '網卡兩個埠燈都亮' },
-      [['f0', -1.4, 'RDMA：接 spark-03 port0'], ['f1', 1.4, '相機網：接 5945 交換機']]);
-    dev('spark-02', 'up', 9, 3, { name: 'spark-02（上 Spark）', ip: 'port0 192.168.3.1', role: '上排檢測', lamp: 'port0 燈亮' },
-      [['port0', -1.4, '接上 Grab f0'], ['port1', 1.4, '接 spark-03 port1（小助手用）']]);
-    dev('spark-03', 'lo', 9, -3, { name: 'spark-03（下 Spark）', ip: 'port0 192.168.17.1', role: '下排檢測', lamp: 'port0 燈亮' },
-      [['port0', -1.4, '接下 Grab f0'], ['port1', 1.4, '接 spark-02 port1（小助手用）']]);
+    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '兩孔綠燈亮 = 有接通' },
+      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.35, 0.8], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.35, 0.8]]);
+    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '兩孔綠燈亮 = 有接通' },
+      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.35, 0.8], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.35, 0.8]]);
+    dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測）', role: '由左到右：RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', -1.9, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.3, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 1.6, '粗線：接 spark-03 右 QSFP（小助手用）']]);
+    dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測）', role: '由左到右：RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', -1.9, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.3, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 1.6, '粗線：接 spark-02 右 QSFP（小助手用）']]);
 
     function cable(a, b, key, info, lift) {
       var p0 = ports[a], p1 = ports[b], mid = p0.clone().lerp(p1, 0.5); mid.z += lift || 3;
@@ -262,21 +264,21 @@
       m.userData.info = info; add(m, key); V.pick.push(m);
       return m;
     }
-    var fixed = [cable('spark-02.port1', 'spark-03.port1', 'ink2', { name: 'spark-02 ↔ spark-03（port1）', role: '只給小助手用，不跑貨', state: '正確', ok: true }, 2)];
+    var fixed = [cable('spark-02.右 QSFP', 'spark-03.右 QSFP', 'ink2', { name: 'spark-02 右 QSFP ↔ spark-03 右 QSFP', role: '只給小助手用，不跑貨', state: '正確', ok: true }, 2)];
     var live = [];
     function setMode(mode) {
       live.forEach(function (m) { S.remove(m); var i = V.pick.indexOf(m); if (i >= 0) V.pick.splice(i, 1); tinted = tinted.filter(function (p) { return p[0] !== m; }); });
       live = [];
       if (mode === 'swap') {
-        live.push(cable('上 Grab.f0', 'spark-03.port0', 'bad', { name: '上 Grab f0 → spark-03 port0', role: '應接 spark-02 port0', state: '錯誤：100G 線對調了', ok: false }, 4));
-        live.push(cable('下 Grab.f0', 'spark-02.port0', 'bad', { name: '下 Grab f0 → spark-02 port0', role: '應接 spark-03 port0', state: '錯誤：100G 線對調了', ok: false }, 5.5));
+        live.push(cable('上 Grab.網卡①', 'spark-03.左 QSFP', 'bad', { name: '上 Grab 網卡 ① → spark-03 左 QSFP', role: '應接 spark-02 左 QSFP', state: '錯誤：100G 粗線對調了', ok: false }, 4));
+        live.push(cable('下 Grab.網卡①', 'spark-02.左 QSFP', 'bad', { name: '下 Grab 網卡 ① → spark-02 左 QSFP', role: '應接 spark-03 左 QSFP', state: '錯誤：100G 粗線對調了', ok: false }, 5.5));
       } else {
-        live.push(cable('上 Grab.f0', 'spark-02.port0', 'ok', { name: '上 Grab f0 → spark-02 port0', role: 'RDMA 192.168.3.2 ↔ 192.168.3.1', state: '正確', ok: true }, 3));
-        live.push(cable('下 Grab.f0', 'spark-03.port0', 'ok', { name: '下 Grab f0 → spark-03 port0', role: 'RDMA 192.168.17.2 ↔ 192.168.17.1', state: '正確', ok: true }, 3));
+        live.push(cable('上 Grab.網卡①', 'spark-02.左 QSFP', 'ok', { name: '上 Grab 網卡 ① → spark-02 左 QSFP', role: '取像直連（位址 192.168.3.2 ↔ 3.1）', state: '正確', ok: true }, 3));
+        live.push(cable('下 Grab.網卡①', 'spark-03.左 QSFP', 'ok', { name: '下 Grab 網卡 ① → spark-03 左 QSFP', role: '取像直連（位址 192.168.17.2 ↔ 17.1）', state: '正確', ok: true }, 3));
       }
       box.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
       var st = box.querySelector('.three-status');
-      if (st) { st.className = 'three-status ' + (mode === 'swap' ? 'bad' : 'ok'); st.textContent = mode === 'swap' ? '✕ 對調了：上 Grab 接到下 Spark' : '✓ 正確接法'; }
+      if (st) { st.className = 'three-status ' + (mode === 'swap' ? 'bad' : 'ok'); st.textContent = mode === 'swap' ? '✕ 對調了：上 Grab 接到 spark-03' : '✓ 正確接法'; }
       V.show(null);
     }
     box.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); }); });

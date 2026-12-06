@@ -9,7 +9,7 @@
 <circle cx="235.0" cy="215.0" r="28" class="s-f-warn"/>
 <rect x="224.0" y="200.0" width="8.0" height="30.0" rx="2" class="s-on"/>
 <rect x="238.0" y="200.0" width="8.0" height="30.0" rx="2" class="s-on"/>
-<text x="185.0" y="340.0" class="s-txt s-z32 s-b s-mid">改 IP / 名稱</text>
+<text x="185.0" y="340.0" class="s-txt s-z32 s-b s-mid">改位址 / 名稱</text>
 <text x="185.0" y="400.0" class="s-txt2 s-z28 s-mid">先確認</text>
 <text x="185.0" y="444.0" class="s-txt2 s-z28 s-mid">沒在跑片</text>
 <rect x="352.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-info"/>

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="網路健檢分五層由近到遠檢查：1 本機 Control 網卡、2 控制網交換機、3 上下 Grab 與上下 Spark、4 服務埠 8100 8200 8300 8787、5 相機網與 RDMA 網段。離線也能跑，不需要小助手。" font-family="inherit">
-<title id="nl-title">網路健檢分五層由近到遠檢查：1 本機 Control 網卡、2 控制網交換機、3 上下 Grab 與上下 Spark、4 服務埠 8100 8200 8300 8787、5 相機網與 RDMA 網段。離線也能跑，不需要小助手。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="網路健檢分五層由近到遠檢查：1 本機 Control 網卡、2 控制網交換機、3 上下 Grab 與上下 Spark、4 各主機的程式有沒有開（工程師看門號 8100 8200 8300 8787）、5 相機網與取像直連的網路位址。離線也能跑，不需要小助手。" font-family="inherit">
+<title id="nl-title">網路健檢分五層由近到遠檢查：1 本機 Control 網卡、2 控制網交換機、3 上下 Grab 與上下 Spark、4 各主機的程式有沒有開（工程師看門號 8100 8200 8300 8787）、5 相機網與取像直連的網路位址。離線也能跑，不需要小助手。</title>
 <defs><marker id="nl-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nl-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nl-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nl-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nl-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nl-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nl-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nl-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <text x="800.0" y="50.0" class="s-txt s-z34 s-b s-mid">由近到遠，一層一層查</text>
 <rect x="40.0" y="110.0" width="272.0" height="440.0" rx="18" class="s-s-acc"/>
@@ -53,15 +53,15 @@
 <circle cx="1112.0" cy="110.0" r="28" class="s-f-info"/>
 <text x="1112.0" y="120.8" class="s-on s-z30 s-b s-mid">4</text>
 <rect x="1026.0" y="180.0" width="172.0" height="38.0" rx="8" class="s-box2"/>
-<text x="1112.0" y="207.0" class="s-txt s-z24 s-b s-mono s-mid">8100</text>
+<text x="1112.0" y="207.0" class="s-txt s-z24 s-b s-mid">取像</text>
 <rect x="1026.0" y="226.0" width="172.0" height="38.0" rx="8" class="s-box2"/>
-<text x="1112.0" y="253.0" class="s-txt s-z24 s-b s-mono s-mid">8200</text>
+<text x="1112.0" y="253.0" class="s-txt s-z24 s-b s-mid">檢測</text>
 <rect x="1026.0" y="272.0" width="172.0" height="38.0" rx="8" class="s-box2"/>
-<text x="1112.0" y="299.0" class="s-txt s-z24 s-b s-mono s-mid">8300</text>
-<text x="1112.0" y="380.0" class="s-txt s-z34 s-b s-mid">服務埠</text>
-<text x="1112.0" y="426.0" class="s-txt2 s-z22 s-mid">8100 8200 8300</text>
+<text x="1112.0" y="299.0" class="s-txt s-z24 s-b s-mid">管理</text>
+<text x="1112.0" y="380.0" class="s-txt s-z34 s-b s-mid">程式</text>
+<text x="1112.0" y="426.0" class="s-txt2 s-z22 s-mid">取像・檢測程式</text>
 <rect x="1000.0" y="462.0" width="224.0" height="60.0" rx="30" class="s-box"/>
-<text x="1112.0" y="501.0" class="s-txt s-z24 s-b s-mid">程式有開</text>
+<text x="1112.0" y="501.0" class="s-txt s-z24 s-b s-mid">有開嗎</text>
 <path d="M1252.0,290.0 L1284.0,290.0" class="s-line s-w5" marker-end="url(#nl-ah-ink)"/>
 <rect x="1288.0" y="110.0" width="272.0" height="440.0" rx="18" class="s-s-lower"/>
 <circle cx="1424.0" cy="110.0" r="28" class="s-f-lower"/>
@@ -70,10 +70,10 @@
 <rect x="1389.6" y="218.3" width="11.7" height="23.4" rx="2" class="s-f-lower"/>
 <circle cx="1370.1" cy="230.0" r="9.1" class="s-f-card"/>
 <path d="M1434.0,230 L1514.0,230" class="s-cable s-c-upper"/>
-<text x="1424.0" y="380.0" class="s-txt s-z34 s-b s-mid">網段</text>
-<text x="1424.0" y="426.0" class="s-txt2 s-z22 s-mid">相機網 / RDMA</text>
+<text x="1424.0" y="380.0" class="s-txt s-z34 s-b s-mid">位址</text>
+<text x="1424.0" y="426.0" class="s-txt2 s-z22 s-mid">相機網 / 粗線直連</text>
 <rect x="1312.0" y="462.0" width="224.0" height="60.0" rx="30" class="s-box"/>
-<text x="1424.0" y="501.0" class="s-txt s-z24 s-b s-mid">網段・MTU</text>
+<text x="1424.0" y="501.0" class="s-txt s-z24 s-b s-mid">位址對嗎</text>
 <rect x="40.0" y="600.0" width="1520.0" height="80.0" rx="16" class="s-s-ok"/>
 <circle cx="90.0" cy="640.0" r="22" class="s-f-ok"/>
 <path d="M80.1,640.0 L87.8,648.8 L101.0,631.2" class="s-on-stroke"/>
