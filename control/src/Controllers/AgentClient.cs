@@ -39,20 +39,28 @@ public sealed class AgentClient
             var seq = Interlocked.Increment(ref _seq);
             var req = new JsonObject { ["cmd"] = cmd, ["seq"] = seq, ["params"] = prms ?? new JsonObject() };
             await stream.WriteAsync(Encoding.UTF8.GetBytes(req.ToJsonString() + "\n"), cts.Token);
-            var line = await ReadLineAsync(stream, cts.Token)
-                       ?? throw new AgentException($"{cmd}：代理未回應即斷線");
+            string? line;
+            try { line = await ReadLineAsync(stream, cts.Token); }
+            catch (IOException) { line = null; }        // 對方 RST（代理因 ALLOW 拒絕直接關線）
+            if (line is null)
+                throw new AgentException($"{cmd}：代理未回應即斷線（可能 ALLOW 沒放行本機）", AgentErrorKind.Closed);
             var resp = JsonNode.Parse(line);
             if (resp?["status"]?.GetValue<string>() != "OK")
-                throw new AgentException(resp?["error"]?.GetValue<string>() ?? $"{cmd} 失敗");
+                throw new AgentException(resp?["error"]?.GetValue<string>() ?? $"{cmd} 失敗", AgentErrorKind.Remote);
             return resp?["data"];
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            throw new AgentException($"{cmd} 逾時（{timeout.TotalSeconds:0}s，{Host}:{Port}）");
+            throw new AgentException($"{cmd} 逾時（{timeout.TotalSeconds:0}s，{Host}:{Port}）", AgentErrorKind.Timeout);
         }
         catch (SocketException ex)
         {
-            throw new AgentException($"連不上代理 {Host}:{Port}（{ex.SocketErrorCode}）");
+            var kind = ex.SocketErrorCode == SocketError.ConnectionRefused ? AgentErrorKind.Refused : AgentErrorKind.Unreachable;
+            throw new AgentException($"連不上代理 {Host}:{Port}（{ex.SocketErrorCode}）", kind);
+        }
+        catch (IOException)
+        {
+            throw new AgentException($"{cmd}：代理未回應即斷線（可能 ALLOW 沒放行本機）", AgentErrorKind.Closed);
         }
     }
 
@@ -89,7 +97,31 @@ public sealed class AgentClient
 
     /// <summary>機況助手：status / start（啟 Loop + 載入大模型，背景數分鐘）/ stop（停兩台 Spark 的模型 + Loop）。</summary>
     public Task<JsonNode?> LoopAsync(string action, CancellationToken ct = default)
-        => CallAsync("LOOP", new JsonObject { ["action"] = action }, TimeSpan.FromSeconds(action == "status" ? 10 : 240), ct);
+        => CallAsync("LOOP", new JsonObject { ["action"] = action }, Timeouts.For(action == "status" ? "LOOP_STATUS" : "LOOP"), ct);
+
+    /// <summary>
+    /// 逾時表（同 IP / Grab 的 CommandTimeouts 作法；可 Timeouts.Set 覆寫）。LOOP chat = 代理端 240 s + 10 s 餘裕，
+    /// ocr = 代理端 tesseract 60 s + 15 s。
+    /// </summary>
+    public CommandTimeouts Timeouts { get; } = CommandTimeouts.ForAgent();
+
+    /// <summary>
+    /// 小助手問答（代理 LOOP chat → Loop /api/chat，thinking=false、max_tokens 3000）。
+    /// messages：{role: user/assistant/system, content} ≤ 20 則、每則 ≤ 8000 字（代理端驗證）。回 answer、sources[]、elapsed_s。
+    /// </summary>
+    public Task<JsonNode?> LoopChatAsync(IEnumerable<(string Role, string Content)> messages, bool knowledge = true,
+                                         CancellationToken ct = default)
+    {
+        var arr = new JsonArray();
+        foreach (var (r, c) in messages) arr.Add(new JsonObject { ["role"] = r, ["content"] = c });
+        return CallAsync("LOOP", new JsonObject { ["action"] = "chat", ["messages"] = arr, ["knowledge"] = knowledge },
+                         Timeouts.For("LOOP_CHAT"), ct);
+    }
+
+    /// <summary>截圖文字辨識（代理 LOOP ocr，tesseract chi_tra+eng；png / jpg ≤ 5 MB）。回 text。沒裝 tesseract → AgentException。</summary>
+    public Task<JsonNode?> LoopOcrAsync(byte[] image, CancellationToken ct = default)
+        => CallAsync("LOOP", new JsonObject { ["action"] = "ocr", ["image"] = Convert.ToBase64String(image) },
+                     Timeouts.For("LOOP_OCR"), ct);
 
     /// <summary>一鍵健檢（只在 Grab）：相機/取像/交換機/RDMA/GPU，回 markdown 報告；gpu=true 另跑深度檢查（1–2 分鐘）。</summary>
     public Task<JsonNode?> TriageAsync(bool gpu, CancellationToken ct = default)
@@ -267,7 +299,13 @@ public sealed record AgentVersionInfo(string AgentVersion, string ToolsRev, stri
     }
 }
 
+/// <summary>代理命令失敗的種類（網路健檢判讀用）：連線被拒 / 連不到（逾時、無路由）/ 連上後沒回就斷（ALLOW 拒絕）/ 逾時 / 代理回 ERR。</summary>
+public enum AgentErrorKind { Remote, Refused, Unreachable, Closed, Timeout }
+
 public sealed class AgentException : Exception
 {
-    public AgentException(string message) : base(message) { }
+    public AgentErrorKind Kind { get; }
+    public AgentException(string message, AgentErrorKind kind = AgentErrorKind.Remote) : base(message) { Kind = kind; }
+    /// <summary>連線層失敗（不是代理回 ERR）→ 換下一個位址有意義。</summary>
+    public bool IsLinkFailure => Kind != AgentErrorKind.Remote;
 }

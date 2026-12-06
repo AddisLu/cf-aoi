@@ -328,6 +328,13 @@ public sealed class CommandTimeouts
         .Set("SET_CAM_MAP", TimeSpan.FromSeconds(30))
         .Set("TUNE_MEAN", TimeSpan.FromSeconds(30));
 
+    /// <summary>節點代理（AgentClient 每命令一條短連線）：LOOP 啟停 240 s、狀態 10 s、問答 250 s、截圖辨識 75 s。</summary>
+    public static CommandTimeouts ForAgent() => new CommandTimeouts()
+        .Set("LOOP_STATUS", TimeSpan.FromSeconds(10))
+        .Set("LOOP", TimeSpan.FromSeconds(240))
+        .Set("LOOP_CHAT", TimeSpan.FromSeconds(250))
+        .Set("LOOP_OCR", TimeSpan.FromSeconds(75));
+
     internal static string Fmt(TimeSpan t) => t.TotalSeconds.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
 
