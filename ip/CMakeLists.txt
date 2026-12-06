@@ -27,6 +27,11 @@ endif()
 
 project(cfaoi_ip LANGUAGES CXX CUDA)
 
+# 2026-12-06：沒指定建置型態時預設 Release（spark-03 實測：漏帶 CMAKE_BUILD_TYPE → host 端 -O0，CPU 後處理慢 3 倍、量速度失真）
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -154,7 +159,7 @@ target_compile_options(gate_verify PRIVATE -std=c++17)
 # ── blob_verify（純 CPU，不需 CUDA/OpenCV；Blob 形狀排除 / 合併 / 大小過濾，2026-12-06 舊版順序）──
 add_executable(blob_verify src/blob_verify.cpp)
 target_include_directories(blob_verify PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_compile_options(blob_verify PRIVATE -std=c++17)
+target_compile_options(blob_verify PRIVATE -std=c++17 -O2)
 
 # ── edge_verify（純 OpenCV，不需 CUDA；玻璃前緣/尾緣健檢 Stage 1 合成驗證）────────
 add_executable(edge_verify

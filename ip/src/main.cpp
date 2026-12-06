@@ -99,6 +99,7 @@ static bool file_exists(const std::string& p) {
 }
 
 static int g_edge_fill_override = -1;   // --edge-fill 0/1（-1 = 用 ini/ZoneConfig）
+static double g_flood_pixel_ratio = 0.005;  // --flood-pixel-ratio：原始 blob 像素 > zone 面積此比例 → 爆量（2026-12-06）
 static int g_edge_mode_override = -1;   // --edge-mode 0/1（-1 = 用配方 <EdgeMode>；舊版邊界比對，2026-12-06）
 // 兩段式亮缺陷（2026-10-06 原型）：DIV 亮門檻放低到 t1 粗篩 → 只在亮候選點周圍小塊跑 DIV 投票確認（門檻 = 配方 BTH）
 static float g_cascade_t1 = 0.0f;        // --cascade-bright <t1>（0 = 關）
@@ -224,6 +225,7 @@ void usage(const char* prog) {
     "  --save-threads <n>    缺陷小圖平行寫入緒數（0=自動）\n"
     "  --verify-deterministic  offline-file：每張圖每個 zone 跑兩次比對 bit-exact，不一致則 fail\n"
     "  --edge-fill <0|1>     補邊：zone 四周補往內平移 3 pitch 的 pattern，消掉 kernel 邊緣死區（覆寫 ini edge_fill）\n"
+    "  --flood-pixel-ratio <r> 爆量判斷：原始缺陷像素 > zone 面積 × r 判爆量 NG（預設 0.005；0 = 只看原始 blob 截斷）\n"
     "  --edge-mode <0|1>     舊版邊界比對（覆寫配方 EdgeMode）：1 = SUB / 融合投票在 zone 邊用舊版 9 區塊規則（不補邊），\n"
     "                        DIV 四邊都補邊（含影像內部的晶片邊）；0 = 原行為（只補碰到影像邊的邊）\n"
     "  --cascade-bright <t1> 兩段式亮缺陷（DIV zone）：亮門檻放低到 t1 粗篩，候選點小塊跑 DIV 投票確認（門檻 = 配方 BTH）\n"
@@ -260,6 +262,7 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--stitch") a.stitch = true;
         else if (k == "--edge-fill") g_edge_fill_override = std::stoi(next("--edge-fill"));
         else if (k == "--edge-mode") g_edge_mode_override = std::stoi(next("--edge-mode"));
+        else if (k == "--flood-pixel-ratio") g_flood_pixel_ratio = std::stod(next("--flood-pixel-ratio"));
         else if (k == "--cascade-bright") g_cascade_t1 = std::stof(next("--cascade-bright"));
         else if (k == "--cascade-dark") g_cascade_t1d = std::stof(next("--cascade-dark"));
         else if (k == "--row-norm") g_row_norm = std::stoi(next("--row-norm"));
@@ -1246,10 +1249,16 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         }
 
         // defect_flood 訊號取樣：必須在 apply_blob 之前（過濾後爆量訊號會被洗掉）。
-        pre_filter_total += dr.num_defects;
-        if ((dr.num_defects >= kDefectCap || s1_flood) && flood_zone < 0) {
+        // 2026-12-06：GPU 改收全部原始 blob（不再預濾大小、雜湊碰撞已修）→ 正常影像也常有上萬顆 1–2 px 雜訊點，
+        // 「原始數 ≥ 10000」不再代表爆量。爆量改看：原始 blob 被截斷（> 131072）或原始缺陷像素 > zone 面積 × 比例
+        // （預設 0.5%；Pitch 錯 / 對錯位時是大片連續誤判，雜訊點總面積只有萬分之幾）。
+        const long long zone_area = (long long)sub_cont.cols * sub_cont.rows;
+        const bool raw_flood = dr.raw_truncated ||
+            (g_flood_pixel_ratio > 0.0 && (double)dr.raw_pixels > g_flood_pixel_ratio * (double)zone_area);
+        pre_filter_total += std::min(dr.num_defects, kDefectCap);
+        if ((raw_flood || s1_flood) && flood_zone < 0) {
             flood_zone = z.zone_index;
-            flood_zone_n = dr.num_defects;
+            flood_zone_n = dr.raw_blob_count;
         }
 
         // Step E Blob 過濾（size 範圍 + 鄰近合併；CPU 後處理，預設 0=關 → 不改結果）。
@@ -1258,7 +1267,12 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         // （2026-12-04 IP21 實測 30 張爆量中 14 張變 0）。維持 cap 筆數 → 判 NG、連續爆點停算可接手。
         // 2026-12-05：一般路徑 GPU 觸頂（>= kDefectCap，非第一段爆量）同理——觸頂代表候選已被截斷、
         // 多半是對錯位 / Pitch 錯的雜訊，Blob 洗掉後反而判 PASS（靜默假 PASS）→ 一律不過濾、維持 NG。
-        const bool gpu_capped = dr.num_defects >= kDefectCap;
+        const bool gpu_capped = raw_flood;
+        if (gpu_capped && !s1_flood) {      // 爆量：不做 Blob / Rule，截到上限 → 判 NG（同原本觸頂行為）
+            if (dr.defects.size() > (size_t)kDefectCap) dr.defects.resize(kDefectCap);
+            std::cerr << "[Flood] panel=" << panel_id << " zone=" << z.zone_index << " 原始 blob " << dr.raw_blob_count
+                      << " 顆、像素 " << dr.raw_pixels << "（zone 面積 " << zone_area << "）→ 判爆量 NG\n";
+        }
         if (!s1_flood && !gpu_capped) {
             defect_rules::apply_blob(dr.defects, defect_rules::blob_params_of(z));
 
@@ -1266,6 +1280,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             // 置於 verify 之後：verify 比的是 GPU 兩跑決定性（未過濾）；過濾本身亦決定性。
             defect_rules::apply(dr.defects, r.x, r.y, gray, gray.cols, gray.rows, saving_cfg);
         }
+        if (dr.defects.size() > (size_t)kDefectCap) dr.defects.resize(kDefectCap);   // 最終缺陷上限（不變式 6）；已依 label 排序 → 決定性
         dr.num_defects = defect_rules::recount(dr.defects, dr.num_bright, dr.num_dark);
         dr.pass = (dr.num_defects == 0);
 
@@ -1291,7 +1306,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             break;
         }
     }
-    if (flood_zone >= 0 || pre_filter_total >= kDefectCap)
+    if (flood_zone >= 0)
         record_defect_flood(panel_id, flood_zone, flood_zone_n, pre_filter_total);
     agg.pre_filter_total = pre_filter_total;   // panel_report.cand_max（Control 只提醒，不改判定）
     if (g_prof_on) { std::printf("[PROF] %s zones=%d s1n=%ld cand=%ld total=%.2f pad=%.2f s1gpu=%.2f s1cpu=%.2f mos=%.2f vgpu=%.2f vcpu=%.2f unpad=%.2f bs=%.2f ppad=%.2f up=%.2f det=%.2f sel=%.2f shifts=%s\n", panel_id.c_str(), g_prof.zones, g_prof.s1n, g_prof.cand, prof_ms(_ptot), g_prof.pad, g_prof.s1gpu, g_prof.s1cpu, g_prof.mos, g_prof.vgpu, g_prof.vcpu, g_prof.unpad, g_prof.bs, g_prof.ppad, g_prof.up, g_prof.det, g_prof.sel, g_prof.shifts.c_str()); std::fflush(stdout); }

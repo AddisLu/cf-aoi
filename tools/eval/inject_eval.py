@@ -102,7 +102,7 @@ def pick_points(rois, s, H, rng, contrasts, per_loc, avoid):
             top_is_edge = bot_is_edge = True
         x0, x1 = r['x0'], r['x1']
         px, py = r['px'], r['py']
-        if x1 - x0 < 8 * px or y1 - y0 < 8 * py:
+        if x1 - x0 < 8 * px + 30 or y1 - y0 < 8 * py + 30:     # 要放得下最大植入形狀（25）
             continue
         for loc in LOCS:
             for _ in range(per_loc):
@@ -192,6 +192,8 @@ def main():
     ap.add_argument('--tol', type=int, default=2)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--only', default='', help='只跑這幾組設定（逗號）')
+    ap.add_argument('--fp-target', type=float, default=2.0,
+                    help='有 calib 的設定：原圖平均每張誤報 ≤ 此值的最鬆門檻當操作點（同誤報水準下比檢出率）')
     ap.add_argument('--max-fp-per-slice', type=float, default=30.0,
                     help='快速淘汰：原圖（沒植入）平均每張誤報超過此值或觸頂 → 該設定標「不可行」，後面的 CCD 都不跑（Addis：大量檢出就直接回不可行）')
     a = ap.parse_args()
@@ -224,6 +226,8 @@ def main():
             if os.path.exists(f): files[s] = f
         if not files:
             print('[略過] %s 找不到影像' % ccd); continue
+        if all(stats[c['name']]['dead'] for c in configs):
+            stopped = '全部設定都已淘汰'; break
         H, W = cv2.imread(next(iter(files.values())), cv2.IMREAD_UNCHANGED).shape[:2]
         rois = rois_of(base_xml, W)
         clean_dir = os.path.join(work, ccd, 'clean'); inj_dir = os.path.join(work, ccd, 'inj')
@@ -244,12 +248,33 @@ def main():
             st = stats[c['name']]
             if st['dead']:
                 continue
-            xml = set_tags(base_xml, c.get('set', {}))
-            rp = os.path.join(work, ccd, 'recipe_%s.xml' % c['name'])
-            open(rp, 'w', encoding='utf-8').write(xml)
             args = (detect_opts_args(rdir) if c.get('use_detect_opts', True) else []) + c.get('args', [])
+            rp = os.path.join(work, ccd, 'recipe_%s.xml' % c['name'])
             try:
-                clean, w1 = run_ip(a.ip, clean_dir, rp, os.path.join(work, ccd, 'out_clean_' + c['name']), args, a.budget_sec)
+                calib = c.get('calib')            # [[BTH, DTH], …] 由嚴到鬆
+                clean, w1 = None, 0.0
+                if calib:
+                    chosen = None
+                    for th in calib:
+                        sets = dict(c.get('set', {}), BrightThreshold=th[0], DarkThreshold=th[1])
+                        open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, sets))
+                        cr, w = run_ip(a.ip, clean_dir, rp, os.path.join(work, ccd, 'out_clean_' + c['name']), args, a.budget_sec)
+                        w1 += w
+                        cn = [v['cnt'] for v in cr.values()] or [0]
+                        if max(cn) >= 10000 or sum(cn) / len(cn) > a.fp_target:
+                            break
+                        chosen, clean = th, cr
+                    if chosen is None:
+                        st['dead'] = '不可行：%s 最嚴門檻 %s 原圖平均每張就 %.0f 顆' % (ccd, calib[0], sum(cn) / len(cn))
+                        st['wall'] += w1
+                        print('[淘汰] %-22s %s' % (c['name'], st['dead']), flush=True)
+                        continue
+                    st.setdefault('th', {})[ccd] = chosen
+                    open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, dict(c.get('set', {}), BrightThreshold=chosen[0], DarkThreshold=chosen[1])))
+                    print('[校準] %-22s %s 門檻 %s' % (c['name'], ccd, chosen), flush=True)
+                else:
+                    open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, c.get('set', {})))
+                    clean, w1 = run_ip(a.ip, clean_dir, rp, os.path.join(work, ccd, 'out_clean_' + c['name']), args, a.budget_sec)
                 cnts = [v['cnt'] for v in clean.values()] or [0]
                 avg = sum(cnts) / len(cnts)
                 if max(cnts) >= 10000 or avg > a.max_fp_per_slice:
@@ -313,7 +338,9 @@ def main():
     for c in configs:
         st = stats[c['name']]
         miss = summary[c['name']]['worst_miss']
-        lines.append('- **%s**：' % c['name'] + ('；'.join('%s %d/%d' % (k, m, st['n'][k]) for m, k in miss) or '全中'))
+        th = st.get('th', {})
+        lines.append('- **%s**：' % c['name'] + ('；'.join('%s %d/%d' % (k, m, st['n'][k]) for m, k in miss) or '全中') +
+                     ('（校準門檻 %s）' % '、'.join('%s=%s' % kv for kv in th.items()) if th else ''))
     json.dump(summary, open(os.path.join(a.out, 'summary.json'), 'w'), ensure_ascii=False, indent=1)
     open(os.path.join(a.out, 'summary.md'), 'w').write('\n'.join(lines) + '\n')
     print('\n'.join(lines))

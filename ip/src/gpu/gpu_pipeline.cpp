@@ -17,6 +17,7 @@
 #include "gpu_pipeline.h"
 
 #include <algorithm>
+#include <cmath>
 #include <chrono>
 #include <cstdlib>
 #include <cstring>
@@ -30,6 +31,7 @@
 
 namespace {
 constexpr int MAX_DEFECTS = 10000;  // = MAX_DEFECTS_PER_IMAGE
+constexpr int MAX_RAW_BLOBS = 131072; // 2026-12-06：GPU 原始 blob 上限（雜湊表 2^18 的一半）；最終缺陷上限仍是 MAX_DEFECTS（不變式 6）
 }
 
 // ============================================================================
@@ -117,7 +119,7 @@ public:
 
         CUDA_CHECK(cudaMalloc(&d_binary, total_pixels * sizeof(uint8_t)));
         CUDA_CHECK(cudaMalloc(&d_labels, total_pixels * sizeof(int)));
-        CUDA_CHECK(cudaMalloc(&d_defects, max_defects * sizeof(DefectInfo)));
+        CUDA_CHECK(cudaMalloc(&d_defects, (size_t)std::max(max_defects, MAX_RAW_BLOBS) * sizeof(DefectInfo)));
         CUDA_CHECK(cudaMalloc(&d_defect_count, sizeof(int)));
         CUDA_CHECK(cudaMalloc(&d_filtered_defects, max_defects * sizeof(DefectInfo)));
         CUDA_CHECK(cudaMalloc(&d_filtered_count, sizeof(int)));
@@ -194,9 +196,10 @@ public:
         return n;
     }
 
-    int downloadDefects(std::vector<DefectInfo>& defects, int max_defects) {
+    int downloadDefects(std::vector<DefectInfo>& defects, int max_defects, int* true_count = nullptr) {
         int n;
         CUDA_CHECK(cudaMemcpy(&n, d_defect_count, sizeof(int), cudaMemcpyDeviceToHost));
+        if (true_count) *true_count = n;
         n = std::min(n, max_defects);
         defects.resize(n);
         if (n > 0)
@@ -445,15 +448,26 @@ public:
         //   配方設了 BlobElongation / BlobFeretElong 才另算形狀特徵（Feret 8 角度 + 周長，約 0.3 ms 級，量測見 commit）。
         CUDA_CHECK(cudaMemsetAsync(gpu_mem.getDefectCountPtr(), 0, sizeof(int), stream));
         const bool shape = cfg.blob_elongation > 0.0f || cfg.blob_feret_elong > 0.0f;
+        // n 像素的 blob：伸長比（周長反推）≤ (2n+1)²/n ≈ 4n+4（斜線最差）、Feret 伸長比 ≤ √2·n+1
+        // → 面積 ≤ 下列值的 blob 不可能超過門檻、不會被排除，不用算形狀（雜訊 1–2 px 全部略過）
+        int shape_min = shape ? 1 << 30 : 0;
+        if (cfg.blob_elongation > 0.0f)  shape_min = std::min(shape_min, (int)std::floor((cfg.blob_elongation - 4.0f) / 4.0f));
+        if (cfg.blob_feret_elong > 0.0f) shape_min = std::min(shape_min, (int)std::floor((cfg.blob_feret_elong - 1.0f) / 1.415f));
+        if (shape_min < 0) shape_min = 0;
         launchFastBlobAnalysis(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(),
                               gpu_mem.getLabelsPtr(), gpu_mem.getDefectsPtr(),
-                              gpu_mem.getDefectCountPtr(), w, h, MAX_DEFECTS, stream, shape);
+                              gpu_mem.getDefectCountPtr(), w, h, MAX_RAW_BLOBS, stream, shape, shape_min);
 
         CUDA_CHECK(cudaEventRecord(ev_stop, stream));
         CUDA_CHECK(cudaStreamSynchronize(stream));
 
         // Step 7: AI 過濾（可選；ai_active=false 時跳過，缺陷全數輸出待人工複核）
         if (ai_on && ai_active && ai_classifier) {
+            {   // AI 分類器緩衝只有 MAX_DEFECTS 筆 → 原始 blob 多於此先夾住（AI 預設停用）
+                int n = 0;
+                CUDA_CHECK(cudaMemcpy(&n, gpu_mem.getDefectCountPtr(), sizeof(int), cudaMemcpyDeviceToHost));
+                if (n > MAX_DEFECTS) { n = MAX_DEFECTS; CUDA_CHECK(cudaMemcpy(gpu_mem.getDefectCountPtr(), &n, sizeof(int), cudaMemcpyHostToDevice)); }
+            }
             ai_classifier->classifyAndFilterGPU(
                 gpu_mem.getInputPtr(), gpu_mem.getDefectsPtr(),
                 gpu_mem.getDefectCountPtr(), gpu_mem.getFilteredDefectsPtr(),
@@ -461,8 +475,13 @@ public:
             CUDA_CHECK(cudaStreamSynchronize(ai_stream));
             result.num_defects = gpu_mem.downloadFilteredDefects(result.defects);
         } else {
-            result.num_defects = gpu_mem.downloadDefects(result.defects, MAX_DEFECTS);
+            int true_n = 0;
+            result.num_defects = gpu_mem.downloadDefects(result.defects, MAX_RAW_BLOBS, &true_n);
+            result.raw_blob_count = true_n;
+            result.raw_truncated = true_n > MAX_RAW_BLOBS;
         }
+        for (const auto& d : result.defects) result.raw_pixels += d.size;
+        if (result.raw_blob_count == 0) result.raw_blob_count = result.num_defects;
 
         float gpu_ms = 0;
         CUDA_CHECK(cudaEventElapsedTime(&gpu_ms, ev_start, ev_stop));

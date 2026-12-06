@@ -1766,7 +1766,7 @@ __global__ void kernelBlobShapeFeatures(
     const uint8_t* __restrict__ d_binary,
     const int* __restrict__ d_labels,
     HashedBlobBuffers b,
-    const int width, const int height)
+    const int width, const int height, const int min_size)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1777,6 +1777,7 @@ __global__ void kernelBlobShapeFeatures(
     if (label < 0) return;
     const int s = hbFind(b.keys, label);
     if (s < 0) return;
+    if (b.counts[s] <= min_size) return;      // 小 blob 伸長比不可能超過門檻 → 不算（collect 會給 0 = 沒算）
 
     int edges = 0;
     if (x == 0          || d_binary[idx - 1]     == 0 || d_labels[idx - 1]     != label) ++edges;
@@ -1830,9 +1831,11 @@ __global__ void kernelCollectDefectsAll(
             fmax = fmaxf(fmax, w);
             fmin = fminf(fmin, w);
         }
-        d.feret_max = fmax;
-        d.feret_min = fmin;
-        d.perimeter = b.perim[s];
+        if (b.perim[s] > 0) {                 // perim 0 = 這顆沒算（太小）→ 形狀欄位留 0
+            d.feret_max = fmax;
+            d.feret_min = fmin;
+            d.perimeter = b.perim[s];
+        }
     }
     d_defects[def_idx] = d;
 }
@@ -1867,7 +1870,8 @@ void launchFastBlobAnalysis(
     int height,
     int max_defects,
     cudaStream_t stream,
-    bool shape_features
+    bool shape_features,
+    int shape_min_size
 ) {
     // 2026-12-06：改走新增的雜湊統計（見上方 kernelBlobStatsHashed 說明）；Demo 的
     // kernelFusedFlattenBlobStats / kernelSparseCollectDefects 本體保留不動、不再呼叫。
@@ -1880,7 +1884,7 @@ void launchFastBlobAnalysis(
     kernelBlobStatsHashed<<<gridDim2D, blockDim2D, 0, stream>>>(
         d_input, d_binary, const_cast<int*>(d_labels), g_hb, width, height);
     if (shape_features)
-        kernelBlobShapeFeatures<<<gridDim2D, blockDim2D, 0, stream>>>(d_binary, d_labels, g_hb, width, height);
+        kernelBlobShapeFeatures<<<gridDim2D, blockDim2D, 0, stream>>>(d_binary, d_labels, g_hb, width, height, shape_min_size);
 
     int hc[2] = {0, 0};
     CUDA_CHECK(cudaMemcpyAsync(&hc[0], g_hb.unique_count, sizeof(int), cudaMemcpyDeviceToHost, stream));

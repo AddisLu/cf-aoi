@@ -38,6 +38,10 @@ struct DetectionResult {
     int image_width = 0;
     int image_height = 0;
     std::vector<DefectInfo> defects;
+    // 2026-12-06：GPU 收的是「原始 blob」（不再預濾大小），上限 MAX_RAW_BLOBS，與最終缺陷上限 10000 分開。
+    int  raw_blob_count = 0;          // GPU 實際找到的原始 blob 數（可能 > 下載的筆數）
+    long long raw_pixels = 0;         // 下載到的原始 blob 像素總數（爆量判斷：占 zone 面積比例）
+    bool raw_truncated = false;       // 原始 blob 超過 MAX_RAW_BLOBS（被截斷 → 一定判爆量）
 };
 
 // 前置宣告（PIMPL，避免在 header 洩漏 CUDA / cublas 型別）

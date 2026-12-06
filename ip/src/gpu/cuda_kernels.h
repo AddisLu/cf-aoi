@@ -105,7 +105,8 @@ void launchFastBlobAnalysis(
     int height,
     int max_defects,
     cudaStream_t stream = 0,
-    bool shape_features = false   // 2026-12-06：算 Feret / 周長（配方 BlobElongation / BlobFeretElong 有設才開）
+    bool shape_features = false,  // 2026-12-06：算 Feret / 周長（配方 BlobElongation / BlobFeretElong 有設才開）
+    int  shape_min_size = 0       // 只對面積 > 此值的 blob 算形狀（n 像素的伸長比最多 n → 不可能超過門檻的不用算）
 );
 
 // ============================================================================
