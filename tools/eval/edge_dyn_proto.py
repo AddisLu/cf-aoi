@@ -300,7 +300,15 @@ def detect_dyn(s16, p, act_x0, act_x1, P, info=None):
                     info[-1].setdefault('v', []).append(vi)
     return res, L, R
 
-def run(path, zones, P, mode, ptab=None, inject=None):
+def prep16f(sub_f):
+    """同 prep16，但輸入是浮點（先做過逐欄校正）；輸出灰階 ×16 的整數。"""
+    p = cv2.copyMakeBorder(sub_f, 1, 1, 1, 1, cv2.BORDER_REPLICATE)
+    h, w = sub_f.shape
+    v = (p[0:h, 0:w] + 2 * p[0:h, 1:w + 1] + p[0:h, 2:w + 2] + 2 * p[1:h + 1, 0:w] + 4 * p[1:h + 1, 1:w + 1] + 2 * p[1:h + 1, 2:w + 2]
+         + p[2:h + 2, 0:w] + 2 * p[2:h + 2, 1:w + 1] + p[2:h + 2, 2:w + 2])
+    return np.rint(v).astype(np.int32)
+
+def run(path, zones, P, mode, ptab=None, inject=None, gain=None):
     img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
     H, W = img.shape
     sl = int(os.path.basename(path)[-10:-4])
@@ -317,7 +325,12 @@ def run(path, zones, P, mode, ptab=None, inject=None):
             continue
         m = 170 if mode == 'dyn' else 89
         nx0, nx1 = max(0, x0 - m), min(W, x1 + 1 + m)
-        s16 = prep16(img[y0:y1 + 1, nx0:nx1])
+        if gain is None:
+            s16 = prep16(img[y0:y1 + 1, nx0:nx1])
+        elif gain.ndim == 2:                                    # [偏移 a, 增益 b]：f' = (f − a) / b
+            s16 = prep16f((img[y0:y1 + 1, nx0:nx1].astype(np.float32) - gain[0][None, nx0:nx1]) / gain[1][None, nx0:nx1])
+        else:
+            s16 = prep16f(img[y0:y1 + 1, nx0:nx1].astype(np.float32) / gain[None, nx0:nx1])
         if ptab:
             p = table_pitch_q16(ptab['vals'], ptab['w'], nx0, nx1 - nx0)
         else:
