@@ -149,10 +149,12 @@ public static partial class SelfTest
         try { await asst.StartModelAsync(info); } catch (InvalidOperationException) { blocked = true; }
         Check(blocked && !calls.Any(c => c.Contains("\"start\"")), "生產中不能開模型");
         svc.LastGrabStartAt = DateTime.MinValue;
-        model["SparkB"] = "starting"; since["SparkB"] = DateTimeOffset.Now.AddSeconds(-90).ToString("o");
+        model["SparkB"] = "starting"; since["SparkB"] = DateTimeOffset.Now.AddSeconds(-150).ToString("o");
         info = await asst.ProbeAsync();
         var (prog, remain) = AssistantService.StartProgress(info, DateTimeOffset.Now);
-        Check(AssistantService.ComputeState(info, false, false) == LaunchState.Starting && prog is > 0.4 and < 0.6 && remain == "約 2 分鐘", $"B 啟動中 {prog:P0}、{remain}");
+        Check(AssistantService.ComputeState(info, false, false) == LaunchState.Starting && prog is > 0.4 and < 0.6 && remain == "約 3 分鐘", $"B 啟動中 {prog:P0}、{remain}（27B 單台約 5 分鐘）");
+        var (_, longer) = AssistantService.StartProgress(info, DateTimeOffset.Now.AddSeconds(400));
+        Check(longer.Contains("比平常久"), $"超過預估 → 比平常久（第一次載入）：{longer}");
         Down("SparkA", true); Down("SparkB", true);
         info = await asst.ProbeAsync();
         Check(AssistantService.ComputeState(info, false, false) == LaunchState.Unreachable, "C 連不到");

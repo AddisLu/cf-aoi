@@ -241,12 +241,13 @@ public sealed class AssistantService
         return LaunchState.Off;
     }
 
-    /// <summary>啟動中：進度 0–1 與剩餘文字（以約 3 分鐘估）。</summary>
-    public static (double Progress, string Remain) StartProgress(LaunchInfo info, DateTimeOffset now, double estS = 180)
+    /// <summary>啟動中：進度 0–1 與剩餘文字（Qwen3.8-27B 單台：熱載入約 5 分鐘；第一次含 FP4 autotune 約 18 分鐘，超過預估就顯示「比平常久」）。</summary>
+    public static (double Progress, string Remain) StartProgress(LaunchInfo info, DateTimeOffset now, double estS = 300)
     {
         var el = info.Since is { } s ? (now - s).TotalSeconds : 0;
         var p = Math.Clamp(el / estS, 0.03, 0.95);
         var left = Math.Max(0, estS - el);
+        if (el > estS) return (0.95, "比平常久（第一次載入約 18 分鐘）");
         return (p, left < 45 ? "快好了" : $"約 {Math.Ceiling(left / 60)} 分鐘");
     }
 

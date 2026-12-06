@@ -133,7 +133,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     }
 
     // ── 機況助手 ─────────────────────────────────────────────────────────
-    // 運作模式：生產只跑 Control/Grab/IP；機台有問題或調機 → 這裡開 Loop + 載入大模型（兩台 Spark 叢集），
+    // 運作模式：生產只跑 Control/Grab/IP；機台有問題或調機 → 這裡開 Loop + 載入大模型（主力 Qwen3.8-27B，單台 spark-03；2026-12-06 起），
     // 用完「結束並回生產」釋放記憶體。開著時 CF_READY 回未就緒（AppServices.DiagMode）。
     private void UpdateLoop()
     {
@@ -154,7 +154,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         LoopStateText = n.LoopModelStatus switch
         {
             "ready" => "● 就緒：大模型已載入，可開啟畫面",
-            "starting" => $"◐ 載入大模型中…{Elapsed(n.LoopSince)}（約 5–10 分鐘）",
+            "starting" => $"◐ 載入大模型中…{Elapsed(n.LoopSince)}（約 5 分鐘，第一次約 18 分鐘）",
             "error" => $"⚠ 大模型載入失敗：{n.LoopError}",
             "unknown" => "◐ Loop 忙碌中（例如知識庫收錄），狀態暫時讀不到",
             _ when n.LoopService == "active" => "◐ Loop 已啟動，大模型未載入",
@@ -175,7 +175,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     private void StartLoop()
     {
         if (_loopNode is not { } n) { ActionStatus = "❌ 主 Spark 連不上"; return; }
-        Ask("開啟機況助手？會在 Spark 載入大模型（兩台 Spark，約 5–10 分鐘），佔用約 80% 記憶體 —— " +
+        Ask("開啟機況助手？會在 spark-03 載入大模型（一台 Spark，約 5 分鐘，第一次約 18 分鐘），佔用該台約 70% 記憶體 —— " +
             "只在機台有問題或調機（停線）時使用；開著期間上位機 CF_READY 會回未就緒。", async () =>
         {
             ActionStatus = "啟動 Loop 並載入大模型…";
@@ -201,7 +201,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     private void StopLoop()
     {
         if (_loopNode is not { } n) { ActionStatus = "❌ 主 Spark 連不上"; return; }
-        Ask("結束機況助手並回生產？會停止兩台 Spark 的大模型與 Loop（正在進行的對話會中斷），" +
+        Ask("結束機況助手並回生產？會停止 Spark 上的大模型與 Loop（正在進行的對話會中斷），" +
             "並確認 IP 生產模式在跑。", async () =>
         {
             ActionStatus = "停止大模型與 Loop…";

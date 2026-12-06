@@ -29,7 +29,7 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
                                       不改 Loop 本身的設定，Tailscale 存取照舊）
 
 運作模式（2026-10-05 定案）：生產（run 貨）只跑 Control / Grab / IP；機台有問題或調機時，由 Windows
-Control「機況助手」→ LOOP start：啟動 Loop + 載入大模型（兩台 Spark 叢集）；結束 → LOOP stop 釋放記憶體。
+Control「機況助手」→ LOOP start：啟動 Loop + 載入大模型（主力 Qwen3.8-27B 單台；LOOP_MODEL=qwen38-27b）；結束 → LOOP stop 釋放記憶體。
 大模型佔 Spark 約 80% 統一記憶體，與 IP 生產並存時只剩約 5GB → 生產時不得載入。
 
 主機與網路設定（Control「主機與網路設定」頁 + 主機離線診斷；2026-12-05）：
@@ -762,7 +762,7 @@ def cmd_loop(p):
             raise RuntimeError(f"載入模型 {LOOP_MODEL} 被拒：{d.get('error') or f'HTTP {code}'}")
         return loop_status()                          # 載入在背景進行（數分鐘），Control 輪詢 STATUS 看進度
     if action == "stop":
-        code, d = _loop_http("POST", "/api/local/stop", timeout=200.0)   # 兩台 Spark 的模型容器都停
+        code, d = _loop_http("POST", "/api/local/stop", timeout=200.0)   # 停本機（叢集時兩台）的模型容器
         if code not in (0, 200, 404):
             raise RuntimeError(f"停止模型失敗：{d.get('error') or f'HTTP {code}'}")
         rc, out, err = _user_systemctl("stop", LOOP_UNIT)

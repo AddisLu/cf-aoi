@@ -34,7 +34,7 @@
         </Grid>
       </Border>
 
-      <!-- 機況助手：機台有問題 / 調機時才開（Loop + 本地大模型，兩台 Spark）；生產只跑 Control/Grab/IP -->
+      <!-- 機況助手：機台有問題 / 調機時才開（Loop + 本地大模型 Qwen3.8-27B，單台 spark-03）；生產只跑 Control/Grab/IP -->
       <Border Classes="card" IsVisible="{Binding LoopAvailable}">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel VerticalAlignment="Center" Spacing="3">
@@ -48,13 +48,13 @@
                       IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
             <Button Classes="primary" Content="開啟機況助手" Command="{Binding StartLoopCommand}"
                     IsVisible="{Binding LoopActive, Converter={StaticResource InverseBool}}"
-                    ToolTip.Tip="啟動 Loop 並在兩台 Spark 載入大模型（約 5–10 分鐘）"/>
+                    ToolTip.Tip="啟動 Loop 並在 spark-03 載入大模型（約 5 分鐘，第一次約 18 分鐘）"/>
             <Button Classes="primary" Content="開啟畫面" Command="{Binding OpenLoopCommand}"
                     IsEnabled="{Binding LoopReady}" IsVisible="{Binding LoopActive}"
                     ToolTip.Tip="在瀏覽器開啟 Loop（機況診斷、知識庫、對話）"/>
             <Button Classes="bad" Content="結束並回生產" Command="{Binding StopLoopCommand}"
                     IsVisible="{Binding LoopActive}"
-                    ToolTip.Tip="停止兩台 Spark 的大模型與 Loop，釋放記憶體；確認 IP 生產模式在跑"/>
+                    ToolTip.Tip="停止 Spark 上的大模型與 Loop，釋放記憶體；確認 IP 生產模式在跑"/>
           </StackPanel>
         </Grid>
       </Border>

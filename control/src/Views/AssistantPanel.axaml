@@ -117,7 +117,7 @@
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                   <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoBulb}" Stroke="{DynamicResource Warn}"/>
-                  <TextBlock Text="約 3 分鐘，會用掉 Spark 大部分記憶體" FontSize="12" Classes="dim"/>
+                  <TextBlock Text="約 5 分鐘，會用掉 spark-03 大部分記憶體" FontSize="12" Classes="dim"/>
                 </StackPanel>
               </StackPanel>
               <!-- A 生產中 -->

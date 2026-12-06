@@ -202,7 +202,7 @@ public sealed partial class AssistantViewModel : ObservableObject
     private async Task StartModelAsync()
     {
         AwaitingStart = false;
-        try { await Service.StartModelAsync(_info); Note("小助手開始啟動，約 3 分鐘"); }
+        try { await Service.StartModelAsync(_info); Note("小助手開始啟動，約 5 分鐘（第一次約 18 分鐘）"); }
         catch (Exception ex) { Note($"開不起來：{ex.Message}", "warn"); }
         await RefreshStateAsync();
     }
