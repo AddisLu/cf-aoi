@@ -1,0 +1,96 @@
+[
+ {
+  "name": "rs10_default",
+  "note": "統一參數 = 程式預設（R 0.10、K 2、下限 max(3, 5σ)、否決 1、動態 ROI）；配方不寫任何 RowStat* 欄",
+  "use_detect_opts": false,
+  "col_cal": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1
+  },
+  "args": [],
+  "pitch_table": true
+ },
+ {
+  "name": "rs10_f5_s5",
+  "note": "對照：下限 max(5, 5σ)",
+  "use_detect_opts": false,
+  "col_cal": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "RowStatFloor": 5,
+   "RowStatSigmaK": 5
+  },
+  "args": [],
+  "pitch_table": true
+ },
+ {
+  "name": "rs10_f3_s0",
+  "note": "對照：固定下限 3（不看雜訊）",
+  "use_detect_opts": false,
+  "col_cal": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "RowStatFloor": 3,
+   "RowStatSigmaK": 0
+  },
+  "args": [],
+  "pitch_table": true
+ },
+ {
+  "name": "rs10_f8_s0",
+  "note": "對照：固定下限 8（上一輪的基準）",
+  "use_detect_opts": false,
+  "col_cal": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "RowStatFloor": 8,
+   "RowStatSigmaK": 0
+  },
+  "args": [],
+  "pitch_table": true
+ }
+]
