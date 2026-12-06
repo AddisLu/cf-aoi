@@ -38,6 +38,8 @@ struct KernelParams {
     //   dummy 欄改和同欄上下 1–3 個 Y 週期比。0 = 一律左右對稱（不找邊）。配方 <RowStatEdge>。
     //   位元遮罩：bit0 = 找左側、bit1 = 找右側（main.cpp：外面被另一個 zone 蓋住的那側 = 配方分段，不用找）。
     int   rs_edge = 3;
+    // 雜訊自適應下限：> 0 → 下限 = max(rs_floor, rs_sigma_k × 每 64×64 區塊量到的雜訊 σ)；0 = 只用固定下限。配方 <RowStatSigmaK>。
+    float rs_sigma_k = 0.0f;
 };
 
 // CUDA error checking macro

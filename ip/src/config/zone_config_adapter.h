@@ -121,6 +121,9 @@ struct ZoneConfig {
     // ← RowStatEdge：1（預設）= 動態 ROI：每張找實際的晶片圖樣邊，圖樣 / dummy 欄 / 空白分區比對（gpu/rowstat_edge.h）；
     //   0 = 一律左右對稱、不找邊（比對用）。
     int   rowstat_edge = 1;
+    // ← RowStatSigmaK：> 0 → 灰階差下限 = max(RowStatFloor, K × 每 64×64 區塊量到的雜訊 σ)（暗區 / 非圖樣區自動提高門檻，
+    //   RowStatFloor 就能設低）；0（預設）= 只用固定下限。建議搭配：BTH / DTH 0.10、RowStatFloor 3、RowStatSigmaK 5。
+    float rowstat_sigma_k = 0.0f;
     int   rs_sides = 3;          // 執行期（main.cpp 填）：哪幾側要找晶片邊，bit0 = 左、bit1 = 右；外面被另一個 zone 蓋住（配方分段）的那側不找
     // 週期表（tools/eval/pitch_table.py 跑一片量出來）：<PitchTableX> 逗號分隔的各節點週期（px），節點均勻分布在
     // <PitchTableW>（整張影像寬）上。有表 → 不做每張校準、也不需要人設 PitchX。最多 64 個節點。

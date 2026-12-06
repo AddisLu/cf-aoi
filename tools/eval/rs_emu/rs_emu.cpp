@@ -19,6 +19,7 @@ int main(int argc, char** argv)
     p.width = w; p.height = h; p.pitch_x = std::atoi(argv[4]); p.pitch_y = std::atoi(argv[5]);
     p.BTH = p.DTH = (float)std::atof(argv[6]); p.rs_k = (float)std::atof(argv[7]); p.rs_floor = std::atoi(argv[8]);
     p.rs_smooth = 1; p.rs_act_x0 = std::atoi(argv[9]); p.rs_act_x1 = std::atoi(argv[10]); p.rs_x0 = std::atoi(argv[11]);
+    if (const char* sk = std::getenv("RS_SIGMA_K")) p.rs_sigma_k = (float)std::atof(sk);   // 雜訊自適應下限（0 = 關）
     p.rs_edge = std::atoi(argv[12]);     // 0 = 不找邊、1 = 左、2 = 右、3 = 兩側
     std::vector<float> tab;
     if (argc > 15) { p.rs_ptab_w = std::atoi(argv[14]); for (int i = 15; i < argc; ++i) tab.push_back((float)std::atof(argv[i])); p.rs_ptab = tab.data(); p.rs_ptab_n = (int)tab.size(); }

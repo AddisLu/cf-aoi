@@ -121,7 +121,53 @@ def find_side(s16, p, bx, side, m=89):
         DUMP.append(dict(side=side, x0=x0, pn=pn, Ein=Ein, Eout=Eout, Cm=Cm, res=res, h=h))
     return (res, 1.0) if res else None
 
-def detect_range(blk, p, cols, lo, hi, P):
+def band_ranges(L, R, b, w, xs):
+    """與 CUDA rsRange 相同：這一段每一欄可取鄰點的範圍 [lo, hi] 與是否在轉換區。"""
+    lo = np.zeros(len(xs), np.int64); hi = np.full(len(xs), w - 1, np.int64); sing = np.zeros(len(xs), bool)
+    if L:
+        t0, t1 = L[0][b]
+        left = xs < t0 - GUARD; right = xs > t1 + GUARD
+        hi = np.where(left, t0 - 1 - GUARD, hi); lo = np.where(right, t1 + 1 + GUARD, lo); sing |= ~(left | right)
+    if R:
+        t0, t1 = R[0][b]
+        right = xs > t1 + GUARD; left = xs < t0 - GUARD
+        lo = np.where(right, np.maximum(lo, t1 + 1 + GUARD), lo); hi = np.where(left & ~right, np.minimum(hi, t0 - 1 - GUARD), hi); sing |= ~(left | right)
+    return lo, hi, sing
+
+def noise_sigma(s16, p, L, R):
+    """與 CUDA kernelRowNoiseG / M 相同的整數算法。回傳 nb × nbx（灰階 ×4096；−1 = 沒有有效樣本）。"""
+    h, w = s16.shape
+    nbx, nb, ngr = (w + 63) // 64, (h + 63) // 64, (h + 7) // 8
+    xs = np.array([bc * 64 + 2 + 4 * i for bc in range(nbx) for i in range(16) if bc * 64 + 2 + 4 * i < w], np.int64)
+    blk_of = xs // 64
+    xq = xs << 16
+    pa = xq - p[xs]; pb = xq + p[xs]
+    gmean = np.full((ngr, nbx), -1, np.int64)
+    for b in range(nb):
+        lo, hi, sing = band_ranges(L, R, b, w, xs)
+        valid = ~sing & (pa >= (lo << 16)) & (pb <= ((hi - 1) << 16))
+        rows = s16[b * 64:min(h, (b + 1) * 64)]
+        va = frac_gather(rows, np.where(valid, pa, 0)).astype(np.int64); vb = frac_gather(rows, np.where(valid, pb, 0)).astype(np.int64)
+        r = np.abs(rows[:, xs].astype(np.int64) * 256 - ((va + vb) >> 1))
+        r[:, ~valid] = 0
+        for j in range((len(rows) + 7) // 8):
+            g = r[j * 8:(j + 1) * 8]; nr = len(g)
+            ssum = np.bincount(blk_of, weights=g.sum(axis=0).astype(np.float64), minlength=nbx).astype(np.int64)
+            cnt = np.bincount(blk_of, weights=valid.astype(np.float64) * nr, minlength=nbx).astype(np.int64)
+            tot = np.bincount(blk_of, minlength=nbx).astype(np.int64) * nr
+            okb = (cnt > 0) & (cnt * 2 >= tot)
+            gmean[b * 8 + j] = np.where(okb, ssum // np.maximum(cnt, 1), -1)
+    sig = np.full((nb, nbx), -1, np.int64)
+    for b in range(nb):
+        gs = gmean[b * 8:min(ngr, b * 8 + 8)]
+        for bc in range(nbx):
+            v = sorted(int(x) for x in gs[:, bc] if x >= 0)
+            if v:
+                n = len(v)
+                sig[b, bc] = ((v[(n - 1) // 2] + v[n // 2]) // 2) * 1253 // 1000
+    return sig
+
+def detect_range(blk, p, cols, lo, hi, P, sig_cols=None):
     """cols：要判的欄；鄰點只能落在 [lo, hi]（同一區）。出界 → 改另一側 k + 3；再出界 → 不判。"""
     xq = cols.astype(np.int64) << 16
     pc = p[cols]
@@ -142,6 +188,9 @@ def detect_range(blk, p, cols, lo, hi, P):
     sp = (hi2 - lo2).astype(np.int64) + 4096
     dd = (lo2 - c).astype(np.int64); db = (c - hi2).astype(np.int64)
     fl = P['floor'] * 4096; rq = int(round(P['r'] * 1024)); kq = int(round(P['k'] * 16))
+    if sig_cols is not None:
+        ksq = int(round(P['sigma_k'] * 16))
+        fl = np.where(sig_cols > 0, np.maximum(fl, (ksq * sig_cols) >> 4), fl)[None, :]
     dark = (dd >= fl) & (dd * 1024 >= rq * base) & (dd * 16 >= kq * sp) & ok[None, :]
     bright = (db >= fl) & (db * 1024 >= rq * base) & (db * 16 >= kq * sp) & ok[None, :] & ~dark
     return dark, bright
@@ -219,6 +268,7 @@ def detect_dyn(s16, p, act_x0, act_x1, P, info=None):
     res = np.zeros((h, w), np.uint8)
     nb = int(np.ceil(h / BAND))
     xs = np.arange(w)
+    sig = noise_sigma(s16, p, L, R) if P.get('sigma_k') else None
     outm = (xs >= max(act_x0, 2)) & (xs < min(act_x1, w - 2))
     for b in range(nb):
         y0, y1 = b * BAND, min(h, (b + 1) * BAND)
@@ -238,7 +288,7 @@ def detect_dyn(s16, p, act_x0, act_x1, P, info=None):
             cols = xs[(xs >= lo) & (xs <= hi) & outm]
             if len(cols) == 0:
                 continue
-            dark, bright = detect_range(blk, p, cols, lo, hi, P)
+            dark, bright = detect_range(blk, p, cols, lo, hi, P, sig[b][cols >> 6] if sig is not None else None)
             sub = res[y0:y1]
             sub[:, cols] = np.where(dark, 128, np.where(bright, 255, 0)).astype(np.uint8)
     if P.get('v'):
