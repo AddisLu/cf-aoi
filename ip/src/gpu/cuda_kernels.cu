@@ -1266,7 +1266,7 @@ __global__ void kernelDivVoting8WayStarEdge(
     const uint8_t* __restrict__ d_input, uint8_t* __restrict__ d_binary,
     const int width, const int height, const int pitch_x, const int pitch_y,
     const int pitch_times, const int choose_amount, const float BTH, const float DTH,
-    const int search_x, const int search_y, const int dark_eps);
+    const int search_x, const int search_y, const int dark_eps, const int edge_mode);
 
 void launchDivVotingKernel(
     const uint8_t* d_input,
@@ -1282,10 +1282,10 @@ void launchDivVotingKernel(
     int pt = params.pitch_times  < 1 ? 1 : params.pitch_times;
     // ChooseAmount 舊版語意（B14）：≤0 = 全部路、> 總路數 → 夾到總路數（adapter 已轉，這裡兜底給 CLI / 串接直設的值）
     int ca = (params.choose_amount <= 0 || params.choose_amount > 8 * pt) ? 8 * pt : params.choose_amount;
-    if (params.edge_mode == 1) {
+    if (params.edge_mode == 1 || params.edge_mode == 2) {
         kernelDivVoting8WayStarEdge<<<gridDim, blockDim, 0, stream>>>(
             d_input, d_binary, params.width, params.height, params.pitch_x, params.pitch_y,
-            pt, ca, params.BTH, params.DTH, params.search_range_x, params.search_range_y, params.dark_eps);
+            pt, ca, params.BTH, params.DTH, params.search_range_x, params.search_range_y, params.dark_eps, params.edge_mode);
         CUDA_CHECK(cudaGetLastError());
         return;
     }
@@ -1484,7 +1484,7 @@ __global__ void kernelSub8WayStarVotingEdge(
     const uint8_t* __restrict__ d_input, uint8_t* __restrict__ d_binary,
     const int width, const int height, const int pitch_x, const int pitch_y,
     const int pitch_times, const int choose_amount, const float ThB, const float ThD,
-    const int search_x, const int search_y)
+    const int search_x, const int search_y, const int edge_mode)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1501,23 +1501,42 @@ __global__ void kernelSub8WayStarVotingEdge(
     const int center = d_input[idx];
     const int wxs[8] = { 0, 1, 1, 1, 0,-1,-1,-1};
     const int wys[8] = {-1,-1, 0, 1, 1, 1, 0,-1};
+    const int total_ways = 8 * pitch_times;
+    // EdgeMode 2（2026-12-06）：只用落在 zone 內的方向投票、ChooseAmount 依有效路數等比例縮小（只跟最近的真實鄰居比，
+    // 不拉遠距離、不重複計票）；有效路數不到一半（角落）→ 退回舊版 9 區塊替代（EdgeMode 1）。
+    int valid2 = 0;
+    if (edge_mode == 2) {
+        for (int p = 0; p < pitch_times; ++p)
+            for (int w = 0; w < 8; ++w) {
+                const int tx = x + wxs[w] * pitch_x * (p + 1), ty = y + wys[w] * pitch_y * (p + 1);
+                if (tx >= search_x + 1 && tx <= width - search_x - 2 && ty >= search_y + 1 && ty <= height - search_y - 2) ++valid2;
+            }
+    }
+    const bool prop = edge_mode == 2 && valid2 * 2 >= total_ways;
     int countBP = 0, countDP = 0;
     for (int p = 0; p < pitch_times; ++p) {
         const int pX = pitch_x * (p + 1), pY = pitch_y * (p + 1);
         #pragma unroll
         for (int w = 0; w < 8; ++w) {
             int tx, ty;
-            legacyEdgeTarget(x, y, width, height, wxs[w], wys[w], pX, pY, slide_x, slide_y, L, R, T, B,
-                             search_x, search_y, tx, ty);
+            if (prop) {
+                tx = x + wxs[w] * pX; ty = y + wys[w] * pY;
+                if (tx < search_x + 1 || tx > width - search_x - 2 || ty < search_y + 1 || ty > height - search_y - 2) continue;
+            } else {
+                legacyEdgeTarget(x, y, width, height, wxs[w], wys[w], pX, pY, slide_x, slide_y, L, R, T, B,
+                                 search_x, search_y, tx, ty);
+            }
             const int ci = subGetCompareIndex(d_input, width, x, y, tx, ty, search_x, search_y);
             const int diff = center - (int)d_input[ci];
             if ((float)diff >= ThB) ++countBP;
             if ((float)diff <= ThD) ++countDP;
         }
     }
+    int need = choose_amount;
+    if (prop && valid2 < total_ways) need = max(1, (int)ceilf((float)choose_amount * valid2 / total_ways));
     uint8_t result = 0;
-    if (countBP >= choose_amount)      result = 255;
-    else if (countDP >= choose_amount) result = 128;
+    if (countBP >= need)      result = 255;
+    else if (countDP >= need) result = 128;
     d_binary[idx] = result;
 }
 
@@ -1525,7 +1544,7 @@ __global__ void kernelDivVoting8WayStarEdge(
     const uint8_t* __restrict__ d_input, uint8_t* __restrict__ d_binary,
     const int width, const int height, const int pitch_x, const int pitch_y,
     const int pitch_times, const int choose_amount, const float BTH, const float DTH,
-    const int search_x, const int search_y, const int dark_eps)
+    const int search_x, const int search_y, const int dark_eps, const int edge_mode)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1546,14 +1565,28 @@ __global__ void kernelDivVoting8WayStarEdge(
     const long bth_s = (long)lroundf(BTH * SCALE);
     const long dth_s = (long)lroundf(DTH * SCALE);
     const long lhs   = (long)center * SCALE;
+    int valid2 = 0;
+    if (edge_mode == 2) {
+        for (int p = 0; p < pitch_times; ++p)
+            for (int w = 0; w < 8; ++w) {
+                const int tx = x + wxs[w] * pitch_x * (p + 1), ty = y + wys[w] * pitch_y * (p + 1);
+                if (tx >= search_x + 1 && tx <= width - search_x - 2 && ty >= search_y + 1 && ty <= height - search_y - 2) ++valid2;
+            }
+    }
+    const bool prop = edge_mode == 2 && valid2 * 2 >= 8 * pitch_times;   // EdgeMode 2：只用 zone 內方向（有效路數比例投票本來就有）
     int countBP = 0, countDP = 0, valid = 0;
     for (int p = 0; p < pitch_times; ++p) {
         const int pX = pitch_x * (p + 1), pY = pitch_y * (p + 1);
         #pragma unroll
         for (int w = 0; w < 8; ++w) {
             int tx, ty;
-            legacyEdgeTarget(x, y, width, height, wxs[w], wys[w], pX, pY, slide_x, slide_y, L, R, T, B,
-                             search_x, search_y, tx, ty);
+            if (prop) {
+                tx = x + wxs[w] * pX; ty = y + wys[w] * pY;
+                if (tx < search_x + 1 || tx > width - search_x - 2 || ty < search_y + 1 || ty > height - search_y - 2) continue;
+            } else {
+                legacyEdgeTarget(x, y, width, height, wxs[w], wys[w], pX, pY, slide_x, slide_y, L, R, T, B,
+                                 search_x, search_y, tx, ty);
+            }
             const int ci = subGetCompareIndex(d_input, width, x, y, tx, ty, search_x, search_y);
             const int nb = (int)d_input[ci];
             if (nb < dark_eps) continue;            // 暗區該路棄權（同 kernelDivVoting8WayStar）
@@ -1587,10 +1620,10 @@ void launchSubVotingKernel(
     int pt = params.pitch_times  < 1 ? 1 : params.pitch_times;
     // ChooseAmount 舊版語意（B14）：≤0 = 全部路、> 總路數 → 夾到總路數（adapter 已轉，這裡兜底給 CLI / 串接直設的值）
     int ca = (params.choose_amount <= 0 || params.choose_amount > 8 * pt) ? 8 * pt : params.choose_amount;
-    if (params.edge_mode == 1)
+    if (params.edge_mode == 1 || params.edge_mode == 2)
         kernelSub8WayStarVotingEdge<<<gridDim, blockDim, 0, stream>>>(
             d_input, d_binary, params.width, params.height, params.pitch_x, params.pitch_y,
-            pt, ca, params.BTH, params.DTH, params.search_range_x, params.search_range_y);
+            pt, ca, params.BTH, params.DTH, params.search_range_x, params.search_range_y, params.edge_mode);
     else
     kernelSub8WayStarVoting<<<gridDim, blockDim, 0, stream>>>(
         d_input, d_binary,

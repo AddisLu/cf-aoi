@@ -228,7 +228,8 @@ void usage(const char* prog) {
     "  --edge-fill <0|1>     補邊：zone 四周補往內平移 3 pitch 的 pattern，消掉 kernel 邊緣死區（覆寫 ini edge_fill）\n"
     "  --col-flat <0|1>      逐欄平場校正（線掃暗角：每欄亮度拉平再偵測；覆寫配方 ColFlat）\n"
     "  --flood-pixel-ratio <r> 爆量判斷：原始缺陷像素 > zone 面積 × r 判爆量 NG（預設 0.005；0 = 只看原始 blob 截斷）\n"
-    "  --edge-mode <0|1>     舊版邊界比對（覆寫配方 EdgeMode）：1 = SUB / 融合投票在 zone 邊用舊版 9 區塊規則（不補邊），\n"
+    "  --edge-mode <0|1|2>   邊界比對（覆寫配方 EdgeMode）：1 = SUB / 融合投票在 zone 邊用舊版 9 區塊規則（不補邊）；\n"
+    "                        2 = 只用 zone 內方向投票、ChooseAmount 依有效路數等比例（角落退回 1），\n"
     "                        DIV 四邊都補邊（含影像內部的晶片邊）；0 = 原行為（只補碰到影像邊的邊）\n"
     "  --cascade-bright <t1> 兩段式亮缺陷（DIV zone）：亮門檻放低到 t1 粗篩，候選點小塊跑 DIV 投票確認（門檻 = 配方 BTH）\n"
     "  --row-norm <0|1>      逐列亮度正規化：每列平均 ÷ 同相位鄰列（±1..3 pitch，位移自動對齊）中位數 → 校正閃爍/曝光跳動列\n"
@@ -1151,8 +1152,8 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         // 舊版邊界比對（--edge-mode 1 / 配方 EdgeMode）：投票模式在 kernel 內比到 zone 邊 → 不補邊；
         // DIV（mode0，Demo kernel 不能改）→ 四邊都補（含影像內部的晶片邊）。
         const int em = zone_edge_mode(z);
-        const bool kernel_edge = em == 1 && (z.algo_mode == 1 || z.algo_mode == 2);
-        const int ef = kernel_edge ? 0 : (em == 1 ? 1 : zone_edge_fill(z));
+        const bool kernel_edge = (em == 1 || em == 2) && (z.algo_mode == 1 || z.algo_mode == 2);
+        const int ef = kernel_edge ? 0 : (em >= 1 ? 1 : zone_edge_fill(z));
         Pad pad;
         const int zw = sub_cont.cols, zh = sub_cont.rows;
         auto _pp = std::chrono::steady_clock::now();
@@ -1160,10 +1161,10 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         if (ef) {
             const int mx = 2 * z.pitch_x + z.fast_search_range, my = 2 * z.pitch_y + z.fast_search_range;
             Pad want;
-            want.l = (r.x == 0 || em == 1) ? mx : 0;          // 只補碰到影像邊的那幾邊（edge-mode 1：四邊都補）
-            want.r = (r.x + r.width == gray.cols || em == 1) ? mx : 0;
-            want.t = (r.y == 0 || em == 1) ? my : 0;
-            want.b = (r.y + r.height == gray.rows || em == 1) ? my : 0;
+            want.l = (r.x == 0 || em >= 1) ? mx : 0;          // 只補碰到影像邊的那幾邊（edge-mode 1 / 2：四邊都補）
+            want.r = (r.x + r.width == gray.cols || em >= 1) ? mx : 0;
+            want.t = (r.y == 0 || em >= 1) ? my : 0;
+            want.b = (r.y + r.height == gray.rows || em >= 1) ? my : 0;
             // 每一邊各自對齊（真實週期非整數 → 開頭與尾端的最佳整數平移可能不同）
             // 4 邊各自獨立（只讀 sub_cont）→ 並行；結果與依序呼叫相同
             // 只算真的要補的邊（沒補的邊 periodic_pad 不會用到它的平移量 → 結果不變）；要算的幾邊並行
@@ -1202,7 +1203,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.width = sub_cont.cols;
         zc.height = sub_cont.rows;
         zc.panel_id = panel_id;
-        zc.edge_mode = kernel_edge ? 1 : 0;   // 只有投票 kernel 吃（mode0 已用四邊補邊處理）
+        zc.edge_mode = kernel_edge ? em : 0;  // 只有投票 kernel 吃（mode0 已用四邊補邊處理）
         if (g_col_flat_override >= 0) zc.col_flat = g_col_flat_override;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
         const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI
