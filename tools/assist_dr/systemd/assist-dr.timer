@@ -1,0 +1,11 @@
+# 每天 03:30 跑 assist-dr.service；關機錯過時開機後補跑（Persistent）
+[Unit]
+Description=CF-AOI 小助手備援 每日 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

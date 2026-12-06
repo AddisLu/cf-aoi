@@ -1,0 +1,18 @@
+# CF-AOI 維運小助手備援：每日 snapshot → push → prune（範本，請依 tools/assist_dr/README.md 安裝）
+# user 服務：放到 ~/.config/systemd/user/，%h = 家目錄。repo 不在 ~/Addis/cf-aoi 時改下面路徑。
+[Unit]
+Description=CF-AOI 小助手備援（snapshot + push + prune）
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=ASSISTDR_CONFIG=%h/Addis/cf-aoi/tools/assist_dr/assist_dr.json
+# 低優先權，不跟生產搶 CPU / 磁碟
+Nice=15
+IOSchedulingClass=idle
+TimeoutStartSec=3h
+ExecStart=/usr/bin/python3 %h/Addis/cf-aoi/tools/assist_dr/assistdr.py snapshot
+# 「-」：某台推不過去（例如那台關機）不擋後面的 prune；verify 另一個 timer 會抓出來
+ExecStart=-/usr/bin/python3 %h/Addis/cf-aoi/tools/assist_dr/assistdr.py push --to all
+ExecStart=/usr/bin/python3 %h/Addis/cf-aoi/tools/assist_dr/assistdr.py prune --yes

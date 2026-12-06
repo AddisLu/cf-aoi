@@ -43,3 +43,10 @@ cd ~/Addis/cf-aoi && bash scripts/deploy/install_linux_services.sh grab   # sudo
 - Grab/IP 版本更新流程：`git sync` → 重編 → `sudo systemctl restart <服務>`。
 - 疑似 damac 網路上行接在 5945 上（2026-07-31 關交換機後 Tailscale 失聯）——若屬實，
   damac 的服務化要等交換機供電才可遠端管理；建議管理網改走獨立路徑。
+
+## 維運小助手備援排程（assist_dr）
+
+每台（DownGrab / spark-03 / spark-02 / UpGrab）各自裝 systemd **user** timer：
+03:30 `snapshot → push --to all → prune --yes`，05:00 `verify`。
+範本在 `tools/assist_dr/systemd/`，安裝步驟與前置條件見 [tools/assist_dr/README.md](../../tools/assist_dr/README.md#安裝每日排程systemd-user-timer)。
+不需要 sudo；只有「沒登入也要跑」的 linger 需 Addis 手動 `sudo loginctl enable-linger $USER`。
