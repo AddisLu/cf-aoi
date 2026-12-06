@@ -1,0 +1,13 @@
+# CF-AOI 小助手備援：核對各主機 manifest（範本）
+# 跟 03:30 的 snapshot/push 分開跑：五台同時 03:30 開始，若同時 verify 會把「別台還在推」誤判成缺檔。
+# 有問題時 exit 1 → `systemctl --user --failed` 看得到；報告在 journal。
+[Unit]
+Description=CF-AOI 小助手備援核對（verify）
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=ASSISTDR_CONFIG=%h/Addis/cf-aoi/tools/assist_dr/assist_dr.json
+Nice=15
+ExecStart=/usr/bin/python3 %h/Addis/cf-aoi/tools/assist_dr/assistdr.py verify

@@ -1,0 +1,11 @@
+# 每天 05:00 核對（03:30 的備援推完之後）
+[Unit]
+Description=CF-AOI 小助手備援核對 每日 05:00
+
+[Timer]
+OnCalendar=*-*-* 05:00:00
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target
