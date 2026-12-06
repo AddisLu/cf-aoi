@@ -408,7 +408,7 @@ def assist_open():
     card(s, x, Y, W, H, "info", "B　啟動中")
     T(s, x + W / 2, Y + 140, "約 5 分鐘", 44, "s-t-info", "m", True)
     T(s, x + W / 2, Y + 184, "第一次約 18 分鐘・spark-03", 22, "s-txt2", "m")
-    check_row(s, x + 90, Y + 230, "停 IP", "ok", 26)
+    check_row(s, x + 90, Y + 230, "停檢測程式", "ok", 26)
     check_row(s, x + 90, Y + 280, "知識庫", "ok", 26)
     check_row(s, x + 90, Y + 330, "載入模型", "run", 26)
     TL(s, x + W / 2, Y + 400, ["等的時候", "可以先跑網路健檢"], 22, "s-txt2", "m")
@@ -517,7 +517,7 @@ def assist_ask():
     # 3 自動檢查
     x = xs[2]
     T(s, x + 80, Y + 50, "自動檢查", 30, "s-txt", b=True)
-    for j, t in enumerate(["讀截圖", "網路健檢", "讀 log", "查 Spark"]):
+    for j, t in enumerate(["讀截圖", "網路健檢", "讀紀錄", "查 Spark"]):
         check_row(s, x + 60, Y + 140 + j * 70, t, "ok", 28)
     T(s, x + W / 2, Y + 440, "你不用做任何事", 24, "s-txt2", "m")
     # 4 結論
@@ -598,7 +598,7 @@ def assist_stop():
     cursor(s, 360, 190, 1.3)
     T(s, 230, 290, "按一次就好", 28, "s-txt2", "m", True)
     steps = [("關小助手", "釋放 Spark 記憶體", "info"),
-             ("重啟檢測", "IP 程式自動開", "info"),
+             ("重啟檢測", "檢測程式自動開", "info"),
              ("重送配方", "自動，不用選", "info"),
              ("全綠・就緒", "上位機可送料", "ok")]
     x0, w, gap = 500, 240, 30
@@ -624,7 +624,7 @@ def nc_layers():
     s = S("nl", 1600, 700, "網路健檢分五層由近到遠檢查：1 本機 Control 網卡、2 控制網交換機、3 上下 Grab 與上下 Spark、"
                           "4 各主機的程式有沒有開（工程師看門號 8100 8200 8300 8787）、5 相機網與取像直連的網路位址。離線也能跑，不需要小助手。")
     T(s, 800, 50, "由近到遠，一層一層查", 34, "s-txt", "m", True)
-    cols = [("本機", "Control 網卡", "IP 對不對", "pc", "acc"),
+    cols = [("本機", "Control 網卡", "位址對不對", "pc", "acc"),
             ("交換機", "控制網", "通不通", "switch", "acc"),
             ("主機", "Grab / Spark", "ping 得到", "server", "upper"),
             ("程式", "取像・檢測程式", "有開嗎", "port", "info"),
@@ -779,7 +779,7 @@ def wire_three():
     cursor(s, x + 340, Y + 200, 1.4)
     # 自動完成
     T(s, 40, 530, "小助手自動完成", 30, "s-txt", b=True)
-    items = ["IP", "名稱", "相機參數", "送圖路由", "驗證連線"]
+    items = ["位址", "名稱", "相機參數", "送圖設定", "驗證連線"]
     x = 300
     for t in items:
         w = len(t) * 28 + 90
@@ -1096,9 +1096,9 @@ def ex_safety2():
 
 
 def ex_devices():
-    s = S("ed", 1600, 600, "設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；"
+    s = S("ed", 1600, 600, "設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；"
                           "下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。")
-    data = [("上位機", "pc", "acc", "送 CF_ 命令", "→ Control :8787"),
+    data = [("上位機", "pc", "acc", "產線主控電腦", "送命令給 Control"),
             ("Control", "pc", "acc", "唯一操作畫面", "192.168.10.1"),
             ("上 Grab", "server", "upper", "CCD01–37 取像", "192.168.10.21"),
             ("下 Grab", "server", "lower", "CCD38–55 取像", "192.168.10.22"),

@@ -38,7 +38,7 @@
 <text x="620.0" y="444.0" class="s-txt2 s-z22 s-mid">第一次約 18 分鐘・spark-03</text>
 <circle cx="544.0" cy="482.0" r="14" class="s-f-ok"/>
 <path d="M537.7,482.0 L542.6,487.6 L551.0,476.4" class="s-on-stroke"/>
-<text x="568.0" y="490.0" class="s-txt s-z26">停 IP</text>
+<text x="568.0" y="490.0" class="s-txt s-z26">停檢測程式</text>
 <circle cx="544.0" cy="532.0" r="14" class="s-f-ok"/>
 <path d="M537.7,532.0 L542.6,537.6 L551.0,526.4" class="s-on-stroke"/>
 <text x="568.0" y="540.0" class="s-txt s-z26">知識庫</text>

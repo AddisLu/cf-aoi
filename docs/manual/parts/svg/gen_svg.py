@@ -300,7 +300,7 @@ def power_on():
     ]
     steps_row(s, items, 46)
     s.info_icon(34, 296, 13)
-    s.text(56, 302, "順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。BIOS 設復電自動開機：機櫃上電＝全系統自己起來。", "s-txt s-sm")
+    s.text(56, 302, "順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。主機設成來電自動開機：機櫃上電＝全系統自己起來。", "s-txt s-sm")
     s.save("power_on.svg")
 
 
@@ -504,7 +504,7 @@ def autotune():
     s.text(xs[4] + 8, ry + rh + 22, "恢復後「重調未完成的台」", "s-t-bad s-sm")
     # 底註
     s.info_icon(34, 528, 12)
-    s.text(54, 533, "套用後存原圖自動關閉；下一次 CF_LOAD_RECIPE 生效。", "s-txt s-sm")
+    s.text(54, 533, "套用後存原圖自動關閉；上位機下一次載配方（CF_LOAD_RECIPE）時生效。", "s-txt s-sm")
     s.save("autotune_flow.svg")
 
 
@@ -666,7 +666,7 @@ def degrade():
                     s.line(ox + 144, by + 36, ox + 144, by + 72, "s-k-lower", "lower")
                 else:
                     s.path(f"M{ox+134},{by+36} L{ox+70},{by+72}", "s-k-lower s-dash", "lower")
-            s.text(700, by + 30, "第二接收埠收圖", "s-txt s-sm")
+            s.text(700, by + 30, "spark-02 多收一排", "s-txt s-sm")
             s.text(700, by + 52, "會變慢", "s-t-warn s-sm s-b")
             s.text(700, by + 72, "但不漏檢", "s-t-ok s-sm s-b")
     # 規則列
@@ -739,7 +739,7 @@ def safety():
     s = S("sf", 900, 300, "安全注意：取像中不要拔相機線或斷電；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。")
     W, gap = 204, 14
     tiles = [("stop", "取像中勿拔線", ["相機線、電源", "都不要動"]),
-             ("stop", "跑片中不改 IP", ["先請上位機", "暫停送片"]),
+             ("stop", "跑片中不改位址", ["先請上位機", "暫停送片"]),
              ("warn", "關機照順序", ["上位機 → Control", "→ 主機 → 交換機"]),
              ("warn", "處理完才關卡", ["不確定就按", "「收診斷包」"])]
     for i, (k, t, d) in enumerate(tiles):

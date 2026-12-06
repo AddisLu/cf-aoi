@@ -116,7 +116,7 @@
 <path d="M650.2,468.2 L657.8,475.8 M657.8,468.2 L650.2,475.8" class="s-x"/>
 <path d="M514.0,432.0 L514.0,468.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
 <path d="M604,432 L540,468" class="s-k-lower s-dash" marker-end="url(#dg-ah-lower)"/>
-<text x="700.0" y="426.0" class="s-txt s-sm">第二接收埠收圖</text>
+<text x="700.0" y="426.0" class="s-txt s-sm">spark-02 多收一排</text>
 <text x="700.0" y="448.0" class="s-t-warn s-sm s-b">會變慢</text>
 <text x="700.0" y="468.0" class="s-t-ok s-sm s-b">但不漏檢</text>
 <rect x="10.0" y="534.0" width="880.0" height="94.0" rx="12" class="s-s-info"/>

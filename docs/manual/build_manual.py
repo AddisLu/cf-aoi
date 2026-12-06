@@ -126,7 +126,7 @@ NAV_TASKS = [
 ]
 # 依症狀找：(症狀, 代碼 or "", 目標頁 id)。代碼會連到故障排除表那一列（#code-Xnn）。
 SYMPTOMS = [
-    ("主控台右上有紅燈、Grab / Spark 離線", "P01", "sec-offline"),
+    ("主控台紅燈：Grab / Spark 離線", "P01", "sec-offline"),
     ("相機開不起來、說被佔用", "P02", "code-P02"),
     ("掃描相機少了幾台", "S02", "code-S02"),
     ("這片有缺張、回報「待確認」", "P05", "code-P05"),

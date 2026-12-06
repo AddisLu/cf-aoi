@@ -82,5 +82,5 @@
 <circle cx="34.0" cy="296.0" r="13" class="s-f-info"/>
 <circle cx="34.0" cy="290.1" r="1.69" class="s-on"/>
 <rect x="32.7" y="293.4" width="2.6" height="8.8" rx="1" class="s-on"/>
-<text x="56.0" y="302.0" class="s-txt s-sm">順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。BIOS 設復電自動開機：機櫃上電＝全系統自己起來。</text>
+<text x="56.0" y="302.0" class="s-txt s-sm">順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。主機設成來電自動開機：機櫃上電＝全系統自己起來。</text>
 </svg>

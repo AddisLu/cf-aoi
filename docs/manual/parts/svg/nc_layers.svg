@@ -12,7 +12,7 @@
 <text x="176.0" y="380.0" class="s-txt s-z34 s-b s-mid">本機</text>
 <text x="176.0" y="426.0" class="s-txt2 s-z22 s-mid">Control 網卡</text>
 <rect x="64.0" y="462.0" width="224.0" height="60.0" rx="30" class="s-box"/>
-<text x="176.0" y="501.0" class="s-txt s-z24 s-b s-mid">IP 對不對</text>
+<text x="176.0" y="501.0" class="s-txt s-z24 s-b s-mid">位址對不對</text>
 <path d="M316.0,290.0 L348.0,290.0" class="s-line s-w5" marker-end="url(#nl-ah-ink)"/>
 <rect x="352.0" y="110.0" width="272.0" height="440.0" rx="18" class="s-s-acc"/>
 <circle cx="488.0" cy="110.0" r="28" class="s-f-acc"/>

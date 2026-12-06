@@ -192,7 +192,7 @@
     // Control
     var desk = add(boxMesh(T, 4, 0.3, 2.4, C.ink2), 'ink2'); desk.position.set(rx, -2.2, 6);
     var mon = boxMesh(T, 3.2, 2.0, 0.2, C.acc); mon.position.set(rx, -0.6, 6);
-    mon.userData.info = { name: 'Control（上位機同機）', ip: '192.168.10.1', role: '唯一操作畫面；上位機連 8787', lamp: '主控台右上 3 個燈全綠' };
+    mon.userData.info = { name: 'Control 電腦', ip: '192.168.10.1', role: '唯一操作畫面；上位機（產線主控電腦）送命令進來', lamp: '主控台右上 3 個燈全綠' };
     add(mon, 'acc'); V.pick.push(mon);
     V.label('Control', [rx, 1.2, 6], 'side');
     // 線束（示意）
@@ -245,17 +245,18 @@
         pm.userData.info = { name: name + '：' + p[0], role: p[2] };
         V.pick.push(pm);
         ports[name + '.' + p[0]] = new T.Vector3(px, py, pz + 0.2);
-        V.label(p[0], [px, py - 0.62, pz + 0.3], 'port');
+        var lo = p[5] || [0, -0.62];   // 標籤位置偏移（網卡上下兩孔的標籤放左邊，避免疊字）
+        V.label(p[0], [px + lo[0], py + lo[1], pz + 0.3], 'port');
       });
     }
     dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.35, 0.8], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.35, 0.8]]);
+      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.8, [-1.3, -0.25]]]);
     dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.35, 0.8], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.35, 0.8]]);
+      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.8, [-1.3, -0.25]]]);
     dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測）', role: '由左到右：RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -1.9, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.3, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 1.6, '粗線：接 spark-03 右 QSFP（小助手用）']]);
+      [['RJ45', -2.3, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.0, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-03 右 QSFP（小助手用）']]);
     dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測）', role: '由左到右：RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -1.9, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.3, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 1.6, '粗線：接 spark-02 右 QSFP（小助手用）']]);
+      [['RJ45', -2.3, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.0, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-02 右 QSFP（小助手用）']]);
 
     function cable(a, b, key, info, lift) {
       var p0 = ports[a], p1 = ports[b], mid = p0.clone().lerp(p1, 0.5); mid.z += lift || 3;

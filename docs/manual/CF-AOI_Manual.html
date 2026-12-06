@@ -1391,7 +1391,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 
 <!-- ═════════ 導覽（封面後第一頁；卡片與章節列由 build_manual.py 的 NAV_TASKS / SYMPTOMS / data-ch 產生） ═════════ -->
 <section class="page" id="sec-nav" data-ch="⌂" data-title="導覽" data-sub="我現在要做什麼？點一下就跳過去" data-nav="1"><div class="stage"><header class="page-head"><span class="page-no">⌂</span><div class="ttl"><h2>導覽</h2><span class="page-sub">我現在要做什麼？點一下就跳過去</span></div></header>
-  <div class="body"><div class="nav-grid"><a class="nav-card" href="#sec-power"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="開機・關機圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20"/><path d="M20 18a18 18 0 1 0 24 0"/></svg><b>開機・關機</b><span>先開交換機與相機</span></a><a class="nav-card" href="#sec-autotune"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="換型號・自動調整圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h40M12 32h40M12 44h40"/><circle cx="24" cy="20" r="5"/><circle cx="40" cy="32" r="5"/><circle cx="28" cy="44" r="5"/></svg><b>換型號・自動調整</b><span>先開存原圖</span></a><a class="nav-card" href="#sec-issue"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="紅燈・異常卡圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10 56 52H8z"/><path d="M32 26v12"/><circle cx="32" cy="45" r="1.5"/></svg><b>紅燈・異常卡</b><span>照卡片 1-2-3 做</span></a><a class="nav-card" href="#sec-netcheck"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="網路不通圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="8" width="16" height="12" rx="2"/><rect x="8" y="44" width="16" height="12" rx="2"/><rect x="40" y="44" width="16" height="12" rx="2"/><path d="M32 20v12M16 44V32h32v12"/></svg><b>網路不通</b><span>先按「網路健檢」</span></a><a class="nav-card" href="#sec-wiring"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="接錯線・換新硬體圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="8" width="28" height="22" rx="3"/><path d="M26 30v8h12v-8M32 38v18"/><path d="M24 14v8M40 14v8"/></svg><b>接錯線・換新硬體</b><span>接線 → 看燈 → 自動設定</span></a><a class="nav-card" href="#sec-assist"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="開小助手圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14h44v28H28l-10 10V42h-8z"/><path d="M20 26h24M20 33h14"/></svg><b>開小助手</b><span>先停線再按</span></a><a class="nav-card" href="#sec-hw"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="認識機器背面圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="28" rx="4"/><rect x="12" y="26" width="8" height="12" rx="2"/><rect x="24" y="28" width="10" height="8"/><rect x="38" y="26" width="14" height="12" rx="1"/></svg><b>認識機器背面</b><span>哪個孔接什麼</span></a><a class="nav-card" href="#sub-degrade"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="機台停了・降級跑貨圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16h20l6 10h18"/><path d="M10 48h44"/><path d="M44 20l10 6-10 6"/><circle cx="18" cy="40" r="4"/></svg><b>機台停了・降級跑貨</b><span>先按「檢查」</span></a><a class="nav-card" href="#sec-dr"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="備援圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="22" height="18" rx="3"/><rect x="34" y="34" width="22" height="18" rx="3"/><path d="M30 21h10a6 6 0 0 1 6 6v7M42 30l4 4 4-4"/></svg><b>備援</b><span>Spark 掛了看這裡</span></a><a class="nav-card" href="#sec-tools"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="給工程師圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40 8a12 12 0 0 0-12 16L10 42l12 12 18-18A12 12 0 0 0 56 24l-8 4-8-8 4-8z"/></svg><b>給工程師</b><span>工具・狀態・規格</span></a></div><div class="nav-low"><div class="nav-sym"><div class="nav-h">依症狀找</div><ol><li><a href="#sec-offline">主控台右上有紅燈、Grab / Spark 離線</a><a class="nav-code tag op" href="#code-P01" title="故障排除表 P01">P01</a></li><li><a href="#code-P02">相機開不起來、說被佔用</a><a class="nav-code tag op" href="#code-P02" title="故障排除表 P02">P02</a></li><li><a href="#code-S02">掃描相機少了幾台</a><a class="nav-code tag op" href="#code-S02" title="故障排除表 S02">S02</a></li><li><a href="#code-P05">這片有缺張、回報「待確認」</a><a class="nav-code tag auto" href="#code-P05" title="故障排除表 P05">P05</a></li><li><a href="#code-P06">某台缺陷爆量</a><a class="nav-code tag op" href="#code-P06" title="故障排除表 P06">P06</a></li><li><a href="#code-P09">上位機問就緒：未就緒</a><a class="nav-code tag op" href="#code-P09" title="故障排除表 P09">P09</a></li><li><a href="#sub-setup-colors">Spark 負載超過 100%</a><a class="nav-code tag op" href="#code-S06" title="故障排除表 S06">S06</a></li><li><a href="#sub-autotune-state">自動調整找不到對位 Mark</a><a class="nav-code tag op" href="#code-T07" title="故障排除表 T07">T07</a></li><li><a href="#sub-wiring-swap">100G 粗線插反、上下對調</a></li><li><a href="#sub-wiring-port">相機插到別的孔</a></li><li><a href="#sub-hw-blink">不知道線該插哪個孔</a></li><li><a href="#sub-dr-spark03">spark-03 掛了</a></li></ol></div><div class="nav-ch"><div class="nav-h">全部章節</div><div class="nav-chips"><a href="#sec-toc"><b>1</b>目錄與符號說明</a><a href="#sec-safety"><b>2</b>安全注意事項</a><a href="#sec-overview"><b>3</b>系統總覽</a><a href="#sec-net"><b>4</b>三段網路</a><a href="#sec-hw"><b>5</b>認識機器背面</a><a href="#sec-screen"><b>6</b>畫面各部名稱</a><a href="#sec-power"><b>7</b>開機 / 關機順序</a><a href="#sec-panel"><b>8</b>生產：一片的流程</a><a href="#sec-issue"><b>9</b>異常卡怎麼處理</a><a href="#sec-assist"><b>10</b>維運小助手</a><a href="#sec-netcheck"><b>11</b>網路健檢</a><a href="#sec-wiring"><b>12</b>接線與換硬體</a><a href="#sec-autotune"><b>13</b>換型號：自動調整</a><a href="#sec-setup"><b>14</b>裝機設定 ⓪①②</a><a href="#sec-codes"><b>15</b>故障排除表</a><a href="#sec-offline"><b>16</b>主機離線與降級運轉</a><a href="#sec-dr"><b>17</b>備援</a><a href="#sec-status"><b>18</b>系統狀態與診斷包</a><a href="#sec-tools"><b>19</b>工程師工具</a><a href="#sec-spec"><b>20</b>規格與改版紀錄</a></div></div></div></div>
+  <div class="body"><div class="nav-grid"><a class="nav-card" href="#sec-power"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="開機・關機圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10v20"/><path d="M20 18a18 18 0 1 0 24 0"/></svg><b>開機・關機</b><span>先開交換機與相機</span></a><a class="nav-card" href="#sec-autotune"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="換型號・自動調整圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h40M12 32h40M12 44h40"/><circle cx="24" cy="20" r="5"/><circle cx="40" cy="32" r="5"/><circle cx="28" cy="44" r="5"/></svg><b>換型號・自動調整</b><span>先開存原圖</span></a><a class="nav-card" href="#sec-issue"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="紅燈・異常卡圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M32 10 56 52H8z"/><path d="M32 26v12"/><circle cx="32" cy="45" r="1.5"/></svg><b>紅燈・異常卡</b><span>照卡片 1-2-3 做</span></a><a class="nav-card" href="#sec-netcheck"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="網路不通圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="24" y="8" width="16" height="12" rx="2"/><rect x="8" y="44" width="16" height="12" rx="2"/><rect x="40" y="44" width="16" height="12" rx="2"/><path d="M32 20v12M16 44V32h32v12"/></svg><b>網路不通</b><span>先按「網路健檢」</span></a><a class="nav-card" href="#sec-wiring"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="接錯線・換新硬體圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="18" y="8" width="28" height="22" rx="3"/><path d="M26 30v8h12v-8M32 38v18"/><path d="M24 14v8M40 14v8"/></svg><b>接錯線・換新硬體</b><span>接線 → 看燈 → 自動設定</span></a><a class="nav-card" href="#sec-assist"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="開小助手圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14h44v28H28l-10 10V42h-8z"/><path d="M20 26h24M20 33h14"/></svg><b>開小助手</b><span>先停線再按</span></a><a class="nav-card" href="#sec-hw"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="認識機器背面圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="18" width="52" height="28" rx="4"/><rect x="12" y="26" width="8" height="12" rx="2"/><rect x="24" y="28" width="10" height="8"/><rect x="38" y="26" width="14" height="12" rx="1"/></svg><b>認識機器背面</b><span>哪個孔接什麼</span></a><a class="nav-card" href="#sub-degrade"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="機台停了・降級跑貨圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16h20l6 10h18"/><path d="M10 48h44"/><path d="M44 20l10 6-10 6"/><circle cx="18" cy="40" r="4"/></svg><b>機台停了・降級跑貨</b><span>先按「檢查」</span></a><a class="nav-card" href="#sec-dr"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="備援圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="12" width="22" height="18" rx="3"/><rect x="34" y="34" width="22" height="18" rx="3"/><path d="M30 21h10a6 6 0 0 1 6 6v7M42 30l4 4 4-4"/></svg><b>備援</b><span>Spark 掛了看這裡</span></a><a class="nav-card" href="#sec-tools"><svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="給工程師圖示" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M40 8a12 12 0 0 0-12 16L10 42l12 12 18-18A12 12 0 0 0 56 24l-8 4-8-8 4-8z"/></svg><b>給工程師</b><span>工具・狀態・規格</span></a></div><div class="nav-low"><div class="nav-sym"><div class="nav-h">依症狀找</div><ol><li><a href="#sec-offline">主控台紅燈：Grab / Spark 離線</a><a class="nav-code tag op" href="#code-P01" title="故障排除表 P01">P01</a></li><li><a href="#code-P02">相機開不起來、說被佔用</a><a class="nav-code tag op" href="#code-P02" title="故障排除表 P02">P02</a></li><li><a href="#code-S02">掃描相機少了幾台</a><a class="nav-code tag op" href="#code-S02" title="故障排除表 S02">S02</a></li><li><a href="#code-P05">這片有缺張、回報「待確認」</a><a class="nav-code tag auto" href="#code-P05" title="故障排除表 P05">P05</a></li><li><a href="#code-P06">某台缺陷爆量</a><a class="nav-code tag op" href="#code-P06" title="故障排除表 P06">P06</a></li><li><a href="#code-P09">上位機問就緒：未就緒</a><a class="nav-code tag op" href="#code-P09" title="故障排除表 P09">P09</a></li><li><a href="#sub-setup-colors">Spark 負載超過 100%</a><a class="nav-code tag op" href="#code-S06" title="故障排除表 S06">S06</a></li><li><a href="#sub-autotune-state">自動調整找不到對位 Mark</a><a class="nav-code tag op" href="#code-T07" title="故障排除表 T07">T07</a></li><li><a href="#sub-wiring-swap">100G 粗線插反、上下對調</a></li><li><a href="#sub-wiring-port">相機插到別的孔</a></li><li><a href="#sub-hw-blink">不知道線該插哪個孔</a></li><li><a href="#sub-dr-spark03">spark-03 掛了</a></li></ol></div><div class="nav-ch"><div class="nav-h">全部章節</div><div class="nav-chips"><a href="#sec-toc"><b>1</b>目錄與符號說明</a><a href="#sec-safety"><b>2</b>安全注意事項</a><a href="#sec-overview"><b>3</b>系統總覽</a><a href="#sec-net"><b>4</b>三段網路</a><a href="#sec-hw"><b>5</b>認識機器背面</a><a href="#sec-screen"><b>6</b>畫面各部名稱</a><a href="#sec-power"><b>7</b>開機 / 關機順序</a><a href="#sec-panel"><b>8</b>生產：一片的流程</a><a href="#sec-issue"><b>9</b>異常卡怎麼處理</a><a href="#sec-assist"><b>10</b>維運小助手</a><a href="#sec-netcheck"><b>11</b>網路健檢</a><a href="#sec-wiring"><b>12</b>接線與換硬體</a><a href="#sec-autotune"><b>13</b>換型號：自動調整</a><a href="#sec-setup"><b>14</b>裝機設定 ⓪①②</a><a href="#sec-codes"><b>15</b>故障排除表</a><a href="#sec-offline"><b>16</b>主機離線與降級運轉</a><a href="#sec-dr"><b>17</b>備援</a><a href="#sec-status"><b>18</b>系統狀態與診斷包</a><a href="#sec-tools"><b>19</b>工程師工具</a><a href="#sec-spec"><b>20</b>規格與改版紀錄</a></div></div></div></div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ ⌂. 導覽</span><span class="pg">2 / 81</span></footer></div></section>
 
 <!-- ═════════ 1 目錄 ═════════ -->
@@ -1542,7 +1542,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <text x="334.0" y="107.0" class="s-txt s-md s-b s-mid s-mono">IP</text>
 <circle cx="366.0" cy="128.0" r="16" class="s-f-bad"/>
 <rect x="356.1" y="125.3" width="19.8" height="5.4" rx="2" class="s-on"/>
-<text x="340.0" y="202.0" class="s-txt s-md s-b s-mid">跑片中不改 IP</text>
+<text x="340.0" y="202.0" class="s-txt s-md s-b s-mid">跑片中不改位址</text>
 <text x="340.0" y="230.0" class="s-txt2 s-sm s-mid">先請上位機</text>
 <text x="340.0" y="250.0" class="s-txt2 s-sm s-mid">暫停送片</text>
 <rect x="456.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-warn"/>
@@ -1913,8 +1913,8 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 
 <section class="page" id="sub-overview-2" data-ch="3" data-title="系統總覽" data-sub="設備與位址"><div class="stage"><header class="page-head"><span class="page-no">3</span><div class="ttl"><h2>系統總覽</h2><span class="page-sub">設備與位址</span></div><a class="to-nav" href="#sec-nav" title="回導覽（Home 鍵）">⌂ 回導覽</a></header>
   <div class="body">
-    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。" font-family="inherit">
-<title id="ed-title">設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。</title>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。" font-family="inherit">
+<title id="ed-title">設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。</title>
 <defs><marker id="ed-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ed-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ed-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ed-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ed-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ed-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ed-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ed-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-acc"/>
 <rect x="68.4" y="53.6" width="83.2" height="57.2" rx="5" class="s-f-acc"/>
@@ -1922,8 +1922,8 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <rect x="104.8" y="110.8" width="10.4" height="11.7" rx="1" class="s-f-ink2"/>
 <rect x="86.6" y="121.2" width="46.8" height="7.8" rx="2" class="s-f-ink2"/>
 <text x="170.0" y="104.0" class="s-txt s-z34 s-b">上位機</text>
-<text x="70.0" y="190.0" class="s-txt s-z28">送 CF_ 命令</text>
-<text x="70.0" y="245.0" class="s-txt s-z26 s-b s-mono">→ Control :8787</text>
+<text x="70.0" y="190.0" class="s-txt s-z28">產線主控電腦</text>
+<text x="70.0" y="245.0" class="s-txt s-z26 s-b s-mono">送命令給 Control</text>
 <rect x="432.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-acc"/>
 <rect x="460.4" y="53.6" width="83.2" height="57.2" rx="5" class="s-f-acc"/>
 <rect x="468.2" y="61.4" width="67.6" height="41.6" rx="3" class="s-f-card"/>
@@ -4011,7 +4011,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <circle cx="34.0" cy="296.0" r="13" class="s-f-info"/>
 <circle cx="34.0" cy="290.1" r="1.69" class="s-on"/>
 <rect x="32.7" y="293.4" width="2.6" height="8.8" rx="1" class="s-on"/>
-<text x="56.0" y="302.0" class="s-txt s-sm">順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。BIOS 設復電自動開機：機櫃上電＝全系統自己起來。</text>
+<text x="56.0" y="302.0" class="s-txt s-sm">順序錯也會自動重連（Control 每 2.5 秒重試），只是要等。主機設成來電自動開機：機櫃上電＝全系統自己起來。</text>
 </svg></figure>
     <div class="tip">Grab（取像主機）與 Spark（檢測主機）的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b>電源鍵在哪：看 <a href="#sec-hw">第 5 章</a>。</div>
   </div>
@@ -4481,7 +4481,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <text x="620.0" y="444.0" class="s-txt2 s-z22 s-mid">第一次約 18 分鐘・spark-03</text>
 <circle cx="544.0" cy="482.0" r="14" class="s-f-ok"/>
 <path d="M537.7,482.0 L542.6,487.6 L551.0,476.4" class="s-on-stroke"/>
-<text x="568.0" y="490.0" class="s-txt s-z26">停 IP</text>
+<text x="568.0" y="490.0" class="s-txt s-z26">停檢測程式</text>
 <circle cx="544.0" cy="532.0" r="14" class="s-f-ok"/>
 <path d="M537.7,532.0 L542.6,537.6 L551.0,526.4" class="s-on-stroke"/>
 <text x="568.0" y="540.0" class="s-txt s-z26">知識庫</text>
@@ -4647,7 +4647,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <text x="918.0" y="330.0" class="s-txt s-z28">網路健檢</text>
 <circle cx="894.0" cy="392.0" r="14" class="s-f-ok"/>
 <path d="M887.7,392.0 L892.6,397.6 L901.0,386.4" class="s-on-stroke"/>
-<text x="918.0" y="400.0" class="s-txt s-z28">讀 log</text>
+<text x="918.0" y="400.0" class="s-txt s-z28">讀紀錄</text>
 <circle cx="894.0" cy="462.0" r="14" class="s-f-ok"/>
 <path d="M887.7,462.0 L892.6,467.6 L901.0,456.4" class="s-on-stroke"/>
 <text x="918.0" y="470.0" class="s-txt s-z28">查 Spark</text>
@@ -4754,7 +4754,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <circle cx="804.0" cy="134.0" r="22" class="s-f-info"/>
 <text x="804.0" y="143.4" class="s-on s-z26 s-b s-mid">2</text>
 <text x="890.0" y="186.0" class="s-txt s-z28 s-b s-mid">重啟檢測</text>
-<text x="890.0" y="226.0" class="s-txt2 s-z22 s-mid">IP 程式自動開</text>
+<text x="890.0" y="226.0" class="s-txt2 s-z22 s-mid">檢測程式自動開</text>
 <path d="M1012.0,180.0 L1038.0,180.0" class="s-line s-w3" marker-end="url(#as-ah-ink)"/>
 <rect x="1040.0" y="100.0" width="240.0" height="160.0" rx="16" class="s-s-info"/>
 <circle cx="1074.0" cy="134.0" r="22" class="s-f-info"/>
@@ -4797,7 +4797,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <text x="176.0" y="380.0" class="s-txt s-z34 s-b s-mid">本機</text>
 <text x="176.0" y="426.0" class="s-txt2 s-z22 s-mid">Control 網卡</text>
 <rect x="64.0" y="462.0" width="224.0" height="60.0" rx="30" class="s-box"/>
-<text x="176.0" y="501.0" class="s-txt s-z24 s-b s-mid">IP 對不對</text>
+<text x="176.0" y="501.0" class="s-txt s-z24 s-b s-mid">位址對不對</text>
 <path d="M316.0,290.0 L348.0,290.0" class="s-line s-w5" marker-end="url(#nl-ah-ink)"/>
 <rect x="352.0" y="110.0" width="272.0" height="440.0" rx="18" class="s-s-acc"/>
 <circle cx="488.0" cy="110.0" r="28" class="s-f-acc"/>
@@ -5050,7 +5050,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <rect x="300.0" y="495.0" width="146.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="330.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M323.2,523.0 L328.5,529.0 L337.5,517.0" class="s-on-stroke"/>
-<text x="356.0" y="533.0" class="s-txt s-z26 s-b">IP</text>
+<text x="356.0" y="533.0" class="s-txt s-z26 s-b">位址</text>
 <rect x="464.0" y="495.0" width="146.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="494.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M487.2,523.0 L492.5,529.0 L501.5,517.0" class="s-on-stroke"/>
@@ -5062,7 +5062,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <rect x="848.0" y="495.0" width="202.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="878.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M871.2,523.0 L876.5,529.0 L885.5,517.0" class="s-on-stroke"/>
-<text x="904.0" y="533.0" class="s-txt s-z26 s-b">送圖路由</text>
+<text x="904.0" y="533.0" class="s-txt s-z26 s-b">送圖設定</text>
 <rect x="1068.0" y="495.0" width="202.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="1098.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M1091.2,523.0 L1096.5,529.0 L1105.5,517.0" class="s-on-stroke"/>
@@ -5662,7 +5662,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <circle cx="34.0" cy="528.0" r="12" class="s-f-info"/>
 <circle cx="34.0" cy="522.6" r="1.56" class="s-on"/>
 <rect x="32.8" y="525.6" width="2.4" height="8.2" rx="1" class="s-on"/>
-<text x="54.0" y="533.0" class="s-txt s-sm">套用後存原圖自動關閉；下一次 CF_LOAD_RECIPE 生效。</text>
+<text x="54.0" y="533.0" class="s-txt s-sm">套用後存原圖自動關閉；上位機下一次載配方（CF_LOAD_RECIPE）時生效。</text>
 </svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 13. 換型號：自動調整</span><span class="pg">50 / 81</span></footer></div></section>
@@ -6137,7 +6137,7 @@ html.deck .stage .toc-card { padding: 12px 20px; }
 <path d="M650.2,468.2 L657.8,475.8 M657.8,468.2 L650.2,475.8" class="s-x"/>
 <path d="M514.0,432.0 L514.0,468.0" class="s-k-upper" marker-end="url(#dg-ah-upper)"/>
 <path d="M604,432 L540,468" class="s-k-lower s-dash" marker-end="url(#dg-ah-lower)"/>
-<text x="700.0" y="426.0" class="s-txt s-sm">第二接收埠收圖</text>
+<text x="700.0" y="426.0" class="s-txt s-sm">spark-02 多收一排</text>
 <text x="700.0" y="448.0" class="s-t-warn s-sm s-b">會變慢</text>
 <text x="700.0" y="468.0" class="s-t-ok s-sm s-b">但不漏檢</text>
 <rect x="10.0" y="534.0" width="880.0" height="94.0" rx="12" class="s-s-info"/>
@@ -7564,7 +7564,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     // Control
     var desk = add(boxMesh(T, 4, 0.3, 2.4, C.ink2), 'ink2'); desk.position.set(rx, -2.2, 6);
     var mon = boxMesh(T, 3.2, 2.0, 0.2, C.acc); mon.position.set(rx, -0.6, 6);
-    mon.userData.info = { name: 'Control（上位機同機）', ip: '192.168.10.1', role: '唯一操作畫面；上位機連 8787', lamp: '主控台右上 3 個燈全綠' };
+    mon.userData.info = { name: 'Control 電腦', ip: '192.168.10.1', role: '唯一操作畫面；上位機（產線主控電腦）送命令進來', lamp: '主控台右上 3 個燈全綠' };
     add(mon, 'acc'); V.pick.push(mon);
     V.label('Control', [rx, 1.2, 6], 'side');
     // 線束（示意）
@@ -7617,17 +7617,18 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         pm.userData.info = { name: name + '：' + p[0], role: p[2] };
         V.pick.push(pm);
         ports[name + '.' + p[0]] = new T.Vector3(px, py, pz + 0.2);
-        V.label(p[0], [px, py - 0.62, pz + 0.3], 'port');
+        var lo = p[5] || [0, -0.62];   // 標籤位置偏移（網卡上下兩孔的標籤放左邊，避免疊字）
+        V.label(p[0], [px + lo[0], py + lo[1], pz + 0.3], 'port');
       });
     }
     dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.35, 0.8], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.35, 0.8]]);
+      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.8, [-1.3, -0.25]]]);
     dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.35, 0.8], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.35, 0.8]]);
+      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.8, [-1.3, -0.25]]]);
     dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測）', role: '由左到右：RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -1.9, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.3, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 1.6, '粗線：接 spark-03 右 QSFP（小助手用）']]);
+      [['RJ45', -2.3, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.0, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-03 右 QSFP（小助手用）']]);
     dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測）', role: '由左到右：RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -1.9, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.3, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 1.6, '粗線：接 spark-02 右 QSFP（小助手用）']]);
+      [['RJ45', -2.3, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.0, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-02 右 QSFP（小助手用）']]);
 
     function cable(a, b, key, info, lift) {
       var p0 = ports[a], p1 = ports[b], mid = p0.clone().lerp(p1, 0.5); mid.z += lift || 3;

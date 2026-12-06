@@ -55,7 +55,7 @@
 <text x="918.0" y="330.0" class="s-txt s-z28">網路健檢</text>
 <circle cx="894.0" cy="392.0" r="14" class="s-f-ok"/>
 <path d="M887.7,392.0 L892.6,397.6 L901.0,386.4" class="s-on-stroke"/>
-<text x="918.0" y="400.0" class="s-txt s-z28">讀 log</text>
+<text x="918.0" y="400.0" class="s-txt s-z28">讀紀錄</text>
 <circle cx="894.0" cy="462.0" r="14" class="s-f-ok"/>
 <path d="M887.7,462.0 L892.6,467.6 L901.0,456.4" class="s-on-stroke"/>
 <text x="918.0" y="470.0" class="s-txt s-z28">查 Spark</text>
