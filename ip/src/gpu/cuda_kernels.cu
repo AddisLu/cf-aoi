@@ -1761,7 +1761,14 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
                     const int u0 = rsAt(row, xq, p, lim, ins * 1, ok2), u1 = rsAt(row, xq, p, lim, ins * 2, ok2);
                     const int u2 = rsAt(row, xq, p, lim, ins * 3, ok2), u3 = rsAt(row, xq, p, lim, ins * 4, ok2);
                     const int u4 = rsAt(row, xq, p, lim, ins * 5, ok2), u5 = rsAt(row, xq, p, lim, ins * 6, ok2);
-                    if (ok2) { v[0] = u0; v[1] = u1; v[2] = u2; v[3] = u3; v[4] = u4; v[5] = u5; }
+                    if (ok2) {
+                        // 單側比較先扣掉亮度的線性趨勢（外推回中心位置）：近 3 點（1–3 週期）與遠 3 點（4–6 週期）的中位數
+                        // 相差 3 個週期 → 每週期斜率 = (遠 − 近) / 3。spark-02：TGT_G IP08 晶片右邊跨過亮度漸變，
+                        // 沒扣趨勢時整條被判成亮點（308 顆）。
+                        const int tr = rsMed3(u3, u4, u5) - rsMed3(u0, u1, u2);
+                        v[0] = u0 - tr * 1 / 3; v[1] = u1 - tr * 2 / 3; v[2] = u2 - tr * 3 / 3;
+                        v[3] = u3 - tr * 4 / 3; v[4] = u4 - tr * 5 / 3; v[5] = u5 - tr * 6 / 3;
+                    }
                 }
             }
         }

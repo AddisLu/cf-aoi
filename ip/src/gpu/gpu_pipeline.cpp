@@ -419,11 +419,11 @@ public:
                 result.process_time_ms = (double)rs_ms;
                 result.raw_truncated = total > (int)cands.size();      // 候選超過上限 → 一定判爆量
                 // 候選像素 > 面積的 0.5%（爆量等級；非圖樣區 / 週期錯）：不必把幾十萬點都做連通（spark-02：8922 顆那張 CPU 花 16 ms），
-                // 只取索引最小的 20000 個候選建 blob、標記爆量 → 仍判 NG，時間有上限。
-                const size_t flood_px = (size_t)w * h / 200;
-                if (cands.size() > flood_px && cands.size() > 20000) {
+                // 只取索引最小的 20 萬個候選建 blob、標記爆量 → 仍判 NG，時間有上限。
+                // （上限 20 萬：spark-02 發現上限太低時，中等量的張稀疏 / 整張兩條路徑清單不同——都判爆量但容易誤會。）
+                if (cands.size() > 200000) {
                     std::sort(cands.begin(), cands.end(), [](unsigned int a, unsigned int b) { return (a & 0x7FFFFFFFu) < (b & 0x7FFFFFFFu); });
-                    cands.resize(20000);
+                    cands.resize(200000);
                     result.raw_truncated = true;
                 }
                 rowstat_build_blobs(cands, img, w, h, result.defects);
