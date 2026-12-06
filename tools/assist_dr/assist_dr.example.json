@@ -1,0 +1,223 @@
+{
+  "_comment": "維運小助手備援設定範本。複製成 assist_dr.json（不進 git）後依實機改；含 TODO 的路徑一律跳過並警告，不會出錯也不會備到錯的東西。",
+  "_plan": "完整方案：第二大腦「02 專案/CF-AOI/CF-AOI 維運小助手備援與復原方案.md」；故障處理：docs/runbook/assistant_dr.md",
+  "backup_root": "~/assist_dr",
+  "stale_hours": 36,
+  "retention": {
+    "_comment": "最近 14 天每天留最新一份、最近 8 週每週留最新一份；不管多久沒跑，至少留最新 3 份。",
+    "daily": 14,
+    "weekly": 8,
+    "min_keep": 3
+  },
+  "git_repo": "~/Addis/cf-aoi",
+
+  "encryption": {
+    "_comment": "A10 的 token / .env 只以加密檔離開本機。金鑰不進 git，各機手動放、chmod 600；沒有金鑰就跳過 A10 並警告。改用 age：method=age、recipients_file（加密用公鑰）、identity_file（解密用私鑰）。",
+    "method": "openssl",
+    "key_file": "~/.config/assist_dr/secret.key",
+    "recipients_file": "~/.config/assist_dr/age_recipients.txt",
+    "identity_file": "~/.config/assist_dr/age_identity.txt"
+  },
+
+  "hosts": {
+    "DownGrab": {
+      "role": "主檔（vault、手冊、案例庫、生產狀態）",
+      "hostnames": ["downgrab"],
+      "dest": "user@192.168.4.3:/home/user/assist_dr",
+      "_dest_note": "ssh 位址取自 tools/plant/plant.json（DownGrab.ssh）",
+      "push_to": ["spark-03", "spark-02", "UpGrab"]
+    },
+    "spark-03": {
+      "role": "主服務（vLLM + Loop + 知識庫）",
+      "hostnames": ["spark-03"],
+      "dest": "TODO:user@<spark-03 控制網或 192.168.17.1>:/home/user/assist_dr",
+      "push_to": ["DownGrab", "spark-02", "UpGrab"]
+    },
+    "spark-02": {
+      "role": "熱備（與 spark-03 同模型、同映像；177/178 直連）",
+      "hostnames": ["spark-02"],
+      "dest": "TODO:user@<spark-02 控制網或 192.168.3.x>:/home/user/assist_dr",
+      "push_to": ["DownGrab", "UpGrab"]
+    },
+    "UpGrab": {
+      "role": "第三份副本",
+      "hostnames": ["upgrab"],
+      "dest": "TODO:user@192.168.10.21:/home/user/assist_dr",
+      "_dest_note": "192.168.10.21 是 plant.json 裡 UpGrab 的 control 網卡；帳號待確認",
+      "push_to": ["DownGrab"]
+    },
+    "上位PC": {
+      "role": "離線網頁手冊（Windows，不跑 assistdr；由 DownGrab 以手動/排程複製 docs/html）",
+      "enabled": false,
+      "dest": "TODO:上位 PC 的分享資料夾或 rsync 目標"
+    }
+  },
+
+  "items": {
+    "A1": {
+      "name": "vault 與建置腳本",
+      "paths": {
+        "DownGrab": [
+          "/tmp/claude-1000/-home-user-Addis/429b1797-7483-47f7-9b94-5e2daf590a6b/scratchpad/vaultbuild",
+          "/tmp/claude-1000/-home-user-Addis/429b1797-7483-47f7-9b94-5e2daf590a6b/scratchpad/patchserve/vault",
+          "TODO: vault 正式存放位置（scratchpad 在 /tmp，重開機會被清，建議搬到 ~/ 下）"
+        ]
+      },
+      "exclude": ["__pycache__", "*.pyc"]
+    },
+    "A2": {
+      "name": "題庫與成績",
+      "paths": {
+        "spark-03": ["~/cfaoi_train/"]
+      },
+      "exclude": ["le_clean/data/loop.sqlite*", "*.safetensors", "*.bin", "*.gguf", "checkpoints", "__pycache__", "*.pyc", ".venv", "venv"],
+      "_todo": "TODO: 確認題庫 / 成績在 ~/cfaoi_train 底下的確切子目錄，縮小範圍"
+    },
+    "A3": {
+      "name": "手冊與盤點",
+      "paths": {
+        "DownGrab": ["~/Addis/cf-aoi/docs/manual", "~/Addis/cf-aoi/docs/html", "TODO: 盤點表位置"]
+      }
+    },
+    "A4": {
+      "name": "Loop 分支程式",
+      "paths": {
+        "spark-03": ["~/Addis/LoopEngineering-rag"]
+      },
+      "exclude": ["__pycache__", "*.pyc", ".venv", "venv", "node_modules", "data/*.sqlite*"]
+    },
+    "A5": {
+      "name": "Loop 設定、lookup / router",
+      "paths": {
+        "spark-03": ["TODO: Loop 設定檔（~/Addis/LoopEngineering-rag 底下哪個檔）", "TODO: lookup 表", "TODO: router 設定"]
+      }
+    },
+    "A6": {
+      "name": "loop.sqlite 知識庫（含向量）",
+      "sqlite": true,
+      "paths": {
+        "spark-03": ["~/cfaoi_train/le_clean/data/loop.sqlite"]
+      }
+    },
+    "A7": {
+      "name": "bge-m3",
+      "mode": "reference",
+      "_mode_note": "大檔只記 sha256，內容靠兩台 Spark 互相保有 + 177/178 直連複製；verify 會比兩台是否一致",
+      "paths": {
+        "spark-03": ["TODO: bge-m3 路徑（可能是 ~/.cache/huggingface/hub/models--BAAI--bge-m3）"],
+        "spark-02": ["TODO: bge-m3 路徑"]
+      }
+    },
+    "A8": {
+      "name": "模型權重",
+      "mode": "reference",
+      "paths": {
+        "spark-03": ["TODO: vLLM 模型權重目錄"],
+        "spark-02": ["TODO: vLLM 模型權重目錄"]
+      }
+    },
+    "A9": {
+      "name": "vLLM 映像",
+      "mode": "reference",
+      "paths": {
+        "spark-03": ["TODO: docker save 出來的 vLLM 映像 tar（如 ~/images/vllm_<tag>.tar）"],
+        "spark-02": ["TODO: docker save 出來的 vLLM 映像 tar"]
+      },
+      "commands": {
+        "spark-03": {"docker_images.txt": "docker image ls --digests --no-trunc"},
+        "spark-02": {"docker_images.txt": "docker image ls --digests --no-trunc"}
+      }
+    },
+    "A10": {
+      "name": "代理程式與 env（token 加密）",
+      "secret": true,
+      "paths": {
+        "spark-03": ["TODO: 代理程式目錄", "TODO: 代理程式 .env（含 token）"],
+        "DownGrab": ["TODO: DownGrab 端代理程式 .env"]
+      }
+    },
+    "A11": {
+      "name": "Control 安裝包與 appsettings",
+      "paths": {
+        "DownGrab": ["TODO: Control 安裝包輸出目錄（package_control_windows.sh 產物）", "TODO: 上位 PC 實際使用的 appsettings.json 副本"]
+      }
+    },
+    "A12": {
+      "name": "操作紀錄與案例庫",
+      "paths": {
+        "DownGrab": ["TODO: 小助手操作紀錄目錄", "TODO: 案例庫目錄"],
+        "spark-03": ["TODO: Loop 端操作紀錄"]
+      }
+    },
+    "A13": {
+      "name": "生產狀態備份",
+      "paths": {
+        "DownGrab": [
+          "~/Addis/cf-aoi/tools/plant/plant.json",
+          "~/Addis/cf-aoi/grab/cam_config.json",
+          "~/Addis/cf-aoi/grab/cam_map.json",
+          "~/Addis/cf-aoi/recipes",
+          "TODO: 交換機 running-config 匯出檔（plantctl / console 擷取）"
+        ],
+        "UpGrab": [
+          "~/Addis/cf-aoi/grab/cam_config.json",
+          "~/Addis/cf-aoi/grab/cam_map.json"
+        ]
+      },
+      "commands": {
+        "DownGrab": {
+          "nmcli_connections.txt": "nmcli -t -f NAME,UUID,TYPE,DEVICE connection show",
+          "nmcli_devices.txt": "nmcli -t device show",
+          "ip_addr.txt": "ip -br addr"
+        },
+        "UpGrab": {
+          "nmcli_connections.txt": "nmcli -t -f NAME,UUID,TYPE,DEVICE connection show",
+          "ip_addr.txt": "ip -br addr"
+        },
+        "spark-03": {
+          "nmcli_connections.txt": "nmcli -t -f NAME,UUID,TYPE,DEVICE connection show",
+          "ip_addr.txt": "ip -br addr"
+        },
+        "spark-02": {
+          "nmcli_connections.txt": "nmcli -t -f NAME,UUID,TYPE,DEVICE connection show",
+          "ip_addr.txt": "ip -br addr"
+        }
+      }
+    }
+  },
+
+  "components": {
+    "_comment": "版本把關：releases_dir/<版本>/ 放候選版；current 是 symlink。live_link 設了才會同時切換服務實際讀的路徑（必須已是 symlink，不會覆寫實體檔）。",
+    "kb": {
+      "item": "A6",
+      "releases_dir": "~/cfaoi_train/le_clean/releases/kb",
+      "artifact": "loop.sqlite",
+      "live_link": "TODO: 讓 Loop 讀 ~/cfaoi_train/le_clean/data/loop.sqlite 這個 symlink（先手動轉換，見 runbook）"
+    },
+    "loop": {
+      "item": "A4",
+      "releases_dir": "TODO: Loop 版本目錄（如 ~/loop_releases，每版一個 git worktree）",
+      "live_link": "TODO"
+    },
+    "model": {
+      "item": "A8",
+      "releases_dir": "TODO: 模型版本目錄",
+      "live_link": "TODO"
+    }
+  },
+
+  "exam": {
+    "_comment": "回歸考試：600 題抽 120 題 + 60 題保留集。分數（與保留集分數）不低於目前版才上線。",
+    "sample": 120,
+    "holdout": 60,
+    "timeout_sec": 7200
+  },
+  "hooks": {
+    "regression_exam": {
+      "_comment": "指令最後一行輸出 JSON：{\"score\": 0.91, \"holdout\": 0.88}。可用 {kind} {version} {path} {sample} {holdout}。",
+      "kb": "TODO: python3 ~/cfaoi_train/exam/run_regression.py --kb {path} --sample {sample} --holdout {holdout} --json",
+      "loop": "TODO: python3 ~/cfaoi_train/exam/run_regression.py --loop {path} --sample {sample} --holdout {holdout} --json",
+      "model": "TODO: python3 ~/cfaoi_train/exam/run_regression.py --model {path} --sample {sample} --holdout {holdout} --json"
+    }
+  }
+}
