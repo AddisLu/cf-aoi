@@ -14,7 +14,7 @@ from pathlib import Path
 
 CCD_RE = re.compile(r'^CCD(\d{2})$')
 MAC_RE = re.compile(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$')
-NIC_USES = ('camera', 'rdma', 'control', 'office', 'other')
+NIC_USES = ('camera', 'rdma', 'control', 'p2p', 'office', 'other')
 KINDS = ('basler', 'iport')
 
 
@@ -183,6 +183,32 @@ class Plant:
                 up = n.get('uplink')
                 if up and up.get('switch') and not self.switch(up['switch']):
                     self._add(f'{name}/{iface}', f'uplink 指向不存在的交換器 {up["switch"]}')
+
+                mac = norm_mac(n.get('mac', ''))
+                if mac and not MAC_RE.match(mac):
+                    self._add(f'{name}/{iface}', f'MAC 寫錯：{n.get("mac")!r}')
+                self._check_peer(name, iface, n)
+
+    def _check_peer(self, name, iface, n):
+        """直連對端（接線對帳用）：對端主機 / 網卡要存在，而且對端如果也寫了 peer 要指回來。"""
+        p = n.get('peer')
+        if not isinstance(p, dict) or not p.get('host'):
+            return                                     # 舊寫法 "peer": "spark-02" 照收
+        other = self.host(p['host'])
+        if other is None:
+            self._add(f'{name}/{iface}', f'peer 指向不存在的主機 {p["host"]}')
+            return
+        if not p.get('iface'):
+            return
+        on = self.nic(p['host'], p['iface'])
+        if on is None:
+            self._add(f'{name}/{iface}', f'peer 指向 {p["host"]} 沒有的網卡 {p["iface"]}')
+            return
+        back = on.get('peer')
+        if isinstance(back, dict) and back.get('host') and \
+                (back['host'] != name or (back.get('iface') and back['iface'] != iface)):
+            self._add(f'{name}/{iface}', f'peer 不對稱：這裡寫接 {p["host"]}/{p["iface"]}，'
+                                         f'那邊卻寫接 {back["host"]}/{back.get("iface") or "?"}')
 
     def _check_cameras(self):
         for prof, cams in self.data.get('cameras', {}).items():

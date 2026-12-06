@@ -25,6 +25,8 @@ sys.path.insert(0, str(HERE))
 
 import actual                      # noqa: E402
 import csv_import                  # noqa: E402
+import fixplan                     # noqa: E402
+import wiring                      # noqa: E402
 from model import Plant, PlantError, norm_mac   # noqa: E402
 
 OK, DIFF, MISS, EXTRA = '一致', '不同', '缺少', '多出'
@@ -63,6 +65,8 @@ def check_grab(plant, only_host=None):
         name = h.get('name')
         if only_host and name != only_host:
             continue
+        if h.get('role', 'grab') != 'grab':
+            continue                     # Spark / Control 只在接線對帳（--layer wiring）用到
         ssh = h.get('ssh')
         local = name == _hostname()
         try:
@@ -216,9 +220,15 @@ def cmd_import(args, plant):
 
 def cmd_show(args, plant):
     rc = 0
+    if args.layer == 'wiring':
+        obs = _observe(args, plant)
+        print(json.dumps(obs, ensure_ascii=False, indent=1))
+        return 0
     if args.layer in ('all', 'grab'):
         section('Grab：實際網卡')
         for h in plant.hosts:
+            if h.get('role', 'grab') != 'grab':
+                continue
             ssh = None if h.get('name') == _hostname() else h.get('ssh')
             if h.get('name') != _hostname() and not ssh:
                 continue
@@ -257,7 +267,38 @@ def cmd_show(args, plant):
     return rc
 
 
+def _observe(args, plant):
+    """接線觀測：--obs 給檔就讀檔（離線重放 / 模擬），否則掃現場；--save-obs 存一份。"""
+    if getattr(args, 'obs', None):
+        obs = json.loads(Path(args.obs).read_text(encoding='utf-8'))
+    else:
+        obs = wiring.collect(plant, local_name=_hostname())
+    if getattr(args, 'save_obs', None):
+        Path(args.save_obs).write_text(json.dumps(obs, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    return obs
+
+
+def wiring_report(args, plant, obs=None):
+    """check --layer wiring 的完整報告（含每個情境的修法摘要，給 Control 畫圖與兩個按鈕用）。"""
+    obs = obs if obs is not None else _observe(args, plant)
+    rep = wiring.analyze(plant, obs)
+    plans = fixplan.annotate(rep, plant, obs)
+    return rep, obs, plans
+
+
+def cmd_check_wiring(args, plant):
+    rep, _, _ = wiring_report(args, plant)
+    if args.json:
+        print(json.dumps(rep, ensure_ascii=False, indent=1))
+    else:
+        section('接線：宣告 vs 實際')
+        print(wiring.summary_text(rep))
+    return 1 if rep['findings'] or rep['hardware'] else 0
+
+
 def cmd_check(args, plant):
+    if args.layer == 'wiring':
+        return cmd_check_wiring(args, plant)
     total = 0
     if plant.problems:
         section('宣告檔本身')
@@ -282,8 +323,84 @@ def cmd_check(args, plant):
     return 1 if total else 0
 
 
+def cmd_plan_wiring(args, plant):
+    rep, _, plans = wiring_report(args, plant)
+    if args.json:
+        print(json.dumps({'ok': rep['ok'], 'summary': rep['summary'], 'can_auto_fix': rep['can_auto_fix'],
+                          'teach_steps': rep['teach_steps'], 'plans': plans}, ensure_ascii=False, indent=1))
+    else:
+        section('接線修法（A 把線改回 / B 軟體配合現況）')
+        print(fixplan.plan_text(plans))
+    return 0
+
+
+def cmd_apply(args, plant):
+    """執行 B 方案。預設 dry-run；--yes 才動；影響生產的步驟另要 --allow-production。"""
+    import applier
+    if args.fix == 'new_camera':
+        import hwchange
+        obs = _observe(args, plant)
+        plans = hwchange.plans(plant, obs, only_cameras=True, ccd=args.ccd)
+    else:
+        _, _, plans = wiring_report(args, plant)
+    only = list(args.finding or []) + ([args.ccd] if args.ccd else [])
+    yes = args.yes and not args.dry_run
+    if yes and getattr(args, 'obs', None):
+        print('警告：--obs 是離線觀測檔，--yes 仍會對實機下指令；請確認觀測是剛掃的', file=sys.stderr)
+    ex = applier.Executor(plant, _hostname())
+    res = applier.apply_plans(plant, plans, ex, yes=yes, allow_production=args.allow_production,
+                              only=only or None, log_path=args.log or applier.DEFAULT_LOG,
+                              plant_path=args.file)
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        section('套用 B 方案（軟體配合現況）' + ('' if yes else '— dry-run'))
+        for i in res['items']:
+            print(f'  [{i["status"]}] {i.get("summary", i["id"])}' + (f'  — {i["note"]}' if i.get('note') else ''))
+            for s in i.get('steps', []):
+                print(f'      - [{s["level"]}] {s["desc"]}：{s["status"]} {s.get("detail", "")}')
+        print(f'\n{res["message"]}\n驗證：{res["verify"]["note"]}')
+    return 0 if res['ok'] else 1
+
+
+def cmd_detect(args, plant):
+    """換硬體偵測：比對 MAC / 序號，列出換過的相機 / iPORT / 網卡 / 交換機與復原步驟。"""
+    import applier
+    import hwchange
+    obs = _observe(args, plant)
+    hws = hwchange.detect(plant, obs, include_missing=True)
+    pl = hwchange.plans(plant, obs)
+    changes = [{'ccd': h['id'] or h.get('new_mac', ''), 'kind': h['change'], 'old_serial': h.get('old_serial') or '',
+                'new_serial': h.get('new_serial') or ''} for h in hws if h['kind'] in ('camera', 'iport')]
+    learned = hwchange.learn(plant, obs) if args.learn else []
+    written = False
+    if learned and args.yes:
+        new = applier.apply_plant_ops(plant.data, [{'type': 'plant_set_many', 'sets': learned}])
+        applier.write_plant(args.file, new)
+        written = True
+    if args.json:
+        print(json.dumps({'changes': changes, 'hardware': hws, 'plans': pl,
+                          'learn': [{'path': p, 'value': v} for p, v in learned], 'learn_written': written},
+                         ensure_ascii=False, indent=1))
+    else:
+        section('換硬體偵測')
+        if not hws:
+            print('  沒有換過的硬體（宣告檔沒填 MAC / 序號的偵測不到，可用 --learn 補）')
+        print(fixplan.plan_text(pl) if pl else '')
+        for h in hws:
+            if h['change'] == 'missing':
+                print(f'  {h["id"]} 不見了（現場找不到，也沒有新相機在它的位置）')
+        if learned:
+            print(f'\n可從現場補進宣告檔的基準 {len(learned)} 筆' + ('（已寫入）' if written else '（加 --yes 寫入）'))
+            for path, v in learned:
+                print(f'  {"/".join(str(list(x.values())[0]) if isinstance(x, dict) else str(x) for x in path)} = {v}')
+    return 1 if hws else 0
+
+
 def cmd_plan(args, plant):
     """列出要怎麼改才會一致 —— 只印指令，不執行。"""
+    if getattr(args, 'fix', None) == 'wiring' or args.layer == 'wiring':
+        return cmd_plan_wiring(args, plant)
     section('要讓實際符合宣告，需要做的事')
     n = 0
     rows, _ = check_grab(plant)
@@ -316,6 +433,12 @@ def cmd_plan(args, plant):
     return 0
 
 
+def _obs_args(p):
+    p.add_argument('--json', action='store_true', help='輸出 JSON（給 Control）')
+    p.add_argument('--obs', help='接線觀測檔（不掃現場，離線重放 / 模擬）')
+    p.add_argument('--save-obs', help='把這次掃到的接線觀測存檔')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Switch / Grab / Camera 三層網路設定對帳')
     ap.add_argument('--file', default=str(HERE / 'plant.json'), help='宣告檔（預設 tools/plant/plant.json）')
@@ -326,8 +449,29 @@ def main(argv=None):
                           ('check', cmd_check, True), ('plan', cmd_plan, True)):
         p = sub.add_parser(name)
         if lay:
-            p.add_argument('--layer', choices=['all', 'switch', 'grab', 'camera'], default='all')
+            p.add_argument('--layer', choices=['all', 'switch', 'grab', 'camera', 'wiring'], default='all',
+                           help='all = switch+grab+camera；wiring（接線對帳）要明講')
+            _obs_args(p)
+        if name == 'plan':
+            p.add_argument('--fix', choices=['wiring'], help='wiring = 接線情境的 A / B 修法')
         p.set_defaults(func=fn)
+
+    p = sub.add_parser('apply', help='執行 B 方案（預設 dry-run）')
+    p.add_argument('--fix', choices=['wiring', 'new_camera'], default='wiring')
+    p.add_argument('--finding', action='append', help='只處理這個 finding id / 情境代碼（可重複）')
+    p.add_argument('--ccd', help='只處理這台相機（例 CCD12）')
+    p.add_argument('--yes', action='store_true', help='真的執行（沒加就是 dry-run）')
+    p.add_argument('--dry-run', action='store_true', help='只列步驟（即使有 --yes）')
+    p.add_argument('--allow-production', action='store_true', help='允許「影響生產」的步驟（停 / 重啟取像等）')
+    p.add_argument('--log', default=None, help='紀錄檔（預設 ~/cfaoi_output/plant_apply_log.jsonl）')
+    _obs_args(p)
+    p.set_defaults(func=cmd_apply)
+
+    p = sub.add_parser('detect-changes', help='換硬體偵測（相機 / iPORT / 網卡 / 交換機）')
+    p.add_argument('--learn', action='store_true', help='把現場 MAC / 序號補進宣告檔空白欄位（要 --yes 才寫）')
+    p.add_argument('--yes', action='store_true')
+    _obs_args(p)
+    p.set_defaults(func=cmd_detect)
 
     p = sub.add_parser('import-csv')
     p.add_argument('--host', required=True, help='這些相機接在哪台主機（例 DownGrab）')

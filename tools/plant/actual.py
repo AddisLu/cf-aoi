@@ -123,4 +123,10 @@ def switch_state(sw):
     from drivers import get_driver
     drv = get_driver(sw)
     with drv.open() as s:
-        return {'name': s.name, 'ports': s.ports(), 'macs': s.macs()}
+        st = {'name': s.name, 'ports': s.ports(), 'macs': s.macs()}
+        if hasattr(s, 'serial'):                   # 換交換機偵測（detect-changes）用
+            try:
+                st['serial'] = s.serial()
+            except Exception:                      # noqa: BLE001 — 讀不到序號不影響對帳
+                st['serial'] = ''
+        return st
