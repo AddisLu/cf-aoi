@@ -191,123 +191,82 @@
   </div>
 </section>
 
-<section class="page" id="sub-hw-cables" data-ch="5" data-title="認識機器背面" data-sub="三種線一眼認：粗線、網路線、1G 小模組">
+<section class="page" id="sub-hw-cables" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="線一眼認：粗線、網路線、1G 小模組、電源線">
   <div class="body">
-    <figure class="diagram">{{SVG:hw_cables}}</figure>
-    <div class="note">線皮顏色依現場而定（本手冊圖上的顏色只是分類）。建議兩頭貼同樣的標籤，例如「上 Grab ① ↔ spark-02 左」。</div>
+    {{CABLES:all}}
+    <div class="tip">圖上的顏色、粗細以原廠規格為準；網路線線皮顏色依現場（未盤點）。建議線兩頭貼同樣的標籤，例如「上 Grab ① ↔ spark-02 左」。</div>
   </div>
 </section>
 
-<section class="page" id="sub-hw-spark" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark ×2 背面：右 QSFP 兩台互接、左 QSFP 接 Grab">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_spark}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_spark_rear|Addis 週一拍：DGX Spark 背面（兩台疊放）}}
-        <div class="tip">哪台在上、哪台在下：看機身貼的名稱（spark-02 / spark-03）。<b>QSFP 孔的燈號官方文件沒寫</b> → 用 <a href="#sub-hw-blink">讓燈閃</a> 或拔插法確認。</div>
-        <p class="src">來源：NVIDIA DGX Spark User Guide §2.3.3.1 Rear Panel p.13–14（背板排列）；§2.5.3.1.2 QSFP Ports p.25（左 = 靠近網路孔那個、拉環朝上）；Table 4 p.28（左 / 右 ↔ 系統名稱）。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>左 QSFP</td><td><span class='mono'>enp1s0f0np0 + enP2p1s0f0np0</span>（Port 0）｜spark-02 192.168.3.1、spark-03 192.168.17.1</td><td><span class="st-doc">文件確定</span></td></tr><tr><td>右 QSFP</td><td><span class='mono'>enp1s0f1np1 + enP2p1s0f1np1</span>（Port 1）｜192.168.177.12 / 178.12（spark-02）、.13（spark-03）</td><td><span class="st-doc">文件確定</span></td></tr><tr><td>RJ45</td><td><span class='mono'>enP7s7</span>（Realtek 10GbE）｜spark-03 192.168.10.12；spark-02 沒接</td><td><span class="st-doc">文件確定</span>（背板只有 1 個 RJ45）</td></tr></table><p class="src">盤點 2026-12-06：spark-02 右 QSFP 兩個介面都在線（177/178）、左 QSFP 兩個介面 DOWN → 上 Grab ↔ spark-02 這條粗線目前沒接。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-spark" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark ×2 背面：左 QSFP 接 Grab、右 QSFP 兩台互接">
+  <div class="body">{{DEVICE:spark}}</div>
+</section>
+<section class="page" id="sub-hw-spark-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:spark}}</div>
 </section>
 
-<section class="page" id="sub-hw-upgrab" data-ch="5" data-title="認識機器背面" data-sub="上 Grab 背面：主機板網口＋ConnectX-5 網卡">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_grab_up}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_upgrab_rear|Addis 週一拍：上 Grab 背面（含網卡擋板）}}
-        <div class="tip">網卡 <b>①（印 1）</b> 粗線 → spark-02 <b>左</b> QSFP；<b>②（印 2）</b> 粗線 → 交換機中間大孔（印 25）。主機板三個網口哪個是控制網：<a href="#sub-hw-blink">讓燈閃</a> 找。</div>
-        <p class="src">來源：ADLINK IMB-M47 User's Manual Rev 1.2 Figure 2 p.9（背板）、§4.1.5 p.17（網口燈）；NVIDIA ConnectX-5 EN User Manual Dual-port Tall Bracket p.88（擋板印 1 / 2）、LED Interface p.15。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>網卡印 1（上）</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.3.2 → spark-02</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>網卡印 2（下）</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.5.200、192.168.4.2 → HGE1/0/25</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>主機板 LAN1 / 2 / 3</td><td><span class='mono'>enp3s0 / enp4s0 / enp5s0</span>；控制網 = enp3s0（192.168.10.21）</td><td><span class="st-blink">待閃燈確認</span>（手冊只有 LAN1–3）</td></tr></table><p class="src">網卡 ConnectX-5 MCX516A-CCAT（lspci）。盤點 2026-12-06：enp1s0f0np0 No cable、enp1s0f1np1 100G 連線中、enp3s0/4s0/5s0 都沒接線。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-upgrab" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="上 Grab 背面：ConnectX-5 網卡＋主機板網口">
+  <div class="body">{{DEVICE:upgrab}}</div>
+</section>
+<section class="page" id="sub-hw-upgrab-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="上 Grab：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:upgrab}}</div>
 </section>
 
-<section class="page" id="sub-hw-downgrab" data-ch="5" data-title="認識機器背面" data-sub="下 Grab 背面：主機板網口＋ConnectX-6 Dx＋調機用 PoE 網卡">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_grab_down}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_downgrab_rear|Addis 週一拍：下 Grab 背面（含三張網卡擋板）}}
-        <div class="tip">網卡 <b>①（印 1）</b> 粗線 → spark-03 <b>左</b> QSFP；<b>②（印 2）</b> 粗線 → 交換機中間大孔（印 27）。PoE 網卡是調機用的模組相機，生產不用。</div>
-        <p class="src">來源：ADLINK IMB-M47 User's Manual Rev 1.2 Figure 2 p.9；NVIDIA ConnectX-6 Dx User Manual §7.9.2 Bracket p.55、§2.3.2 LED Scheme 2 p.17–18；型號 MCX623106AN-CDAT 由 PSID MT_0000000359 查 ConnectX-6 Dx FW RN p.5。PoE 卡無官方外觀圖 → 示意。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>網卡印 1（上）</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.17.2 → spark-03</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>網卡印 2（下）</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.4.3 → HGE1/0/27</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>主機板 LAN1 / 2 / 3</td><td><span class='mono'>enp11s0 / enp12s0 / enp13s0</span>；控制網 = enp13s0（192.168.10.22）</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>4 孔 PoE 卡（I350）</td><td><span class='mono'>enp2s0f0–f3</span>｜192.168.6–9.200｜模組槽 1–4</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr><tr><td>2 孔 PoE 卡（82574L）</td><td><span class='mono'>enp7s0 / enp9s0</span>｜192.168.11.200 / 16.200｜模組槽 5–6</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr></table><p class="src">盤點 2026-12-06：enp1s0f0np0 與 enp1s0f1np1 都 UP（100G）；控制網 enp13s0。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-downgrab" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="下 Grab 背面：ConnectX-6 Dx 網卡＋主機板網口＋調機用 PoE 網卡">
+  <div class="body">{{DEVICE:downgrab}}</div>
+</section>
+<section class="page" id="sub-hw-downgrab-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="下 Grab：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:downgrab}}</div>
 </section>
 
-<section class="page" id="sub-hw-switch" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機 1G 哪個孔都可以、中間大孔接 Grab">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_switch}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_switch_front|Addis 週一拍：HPE 5945 正面（三區）}}
-        <div class="tip"><b>右區小孔</b>：相機哪個孔都可以，在右區裡換孔不算錯。<b>中間大孔</b>：左起第 1 個上面（印 25）= 上 Grab、第 2 個上面（印 27）= 下 Grab。插之前對照面板上印的號碼。</div>
-        <p class="src">來源：HPE 5945 QuickSpecs（a00047323enw）JQ074A 正面圖 p.2：面板絲印 SFP28 △1 2▽…23 24▽、QSFP28 △25…32▽、SFP28 △33 34▽…55 56▽；燈色印「Green=25Gbps, Yellow=10Gbps」「Green=100Gbps, Yellow=40/10Gbps」。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>中間大孔 左起第 1 個上面（印 25）</td><td><span class='mono'>HundredGigE1/0/25</span>｜desc「UpGrab 相機網 100G」</td><td>面板絲印推定，現場對印字</td></tr><tr><td>中間大孔 左起第 2 個上面（印 27）</td><td><span class='mono'>HundredGigE1/0/27</span>｜desc「DownGrab 相機網 100G」</td><td>面板絲印推定，現場對印字</td></tr><tr><td>右區小孔 33–56（單號上、雙號下）</td><td><span class='mono'>Twenty-FiveGigE1/0/33–56</span>（WGE），已設 1G；33、35…43 有模組</td><td>絲印＋盤點</td></tr><tr><td>左區小孔 1–24</td><td><span class='mono'>Twenty-FiveGigE1/0/1–24</span>：未用</td><td>絲印</td></tr></table><p class="src">交換機只是相機進出口：plantctl 對「右區內換埠」只更新宣告檔，不需人員處理。兩條 100G DAC 為 Mellanox MCP1600-C003（交換機回報非 HPE 原廠模組）。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-switch" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機哪個孔都可以、中間大孔 25 / 27 接 Grab">
+  <div class="body">{{DEVICE:switch}}</div>
+</section>
+<section class="page" id="sub-hw-switch-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:switch}}</div>
 </section>
 
-<section class="page" id="sub-hw-switch-rear" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：電源、風扇、console（示意）">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_switch_rear}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_switch_rear|Addis 週一拍：HPE 5945 背面（電源、風扇、console）}}
-        <div class="warn">背面<b>官方圖還沒有</b>（安裝手冊網站擋自動下載）→ 位置是示意，以現場照片為準。數量照 QuickSpecs：電源 2、風扇 5、console 1、管理口 2、1G SFP 2。</div>
-        <p class="src">來源：HPE 5945 QuickSpecs Technical Specifications（I/O ports、電源槽、風扇槽數量）；正面圖沒有 console / 管理口 → 在背面。風向：display fan = Port-to-power（盤點）。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>console 孔</td><td>接 Grab <span class='mono'>/dev/ttyUSB0</span>，9600 8N1</td><td>盤點</td></tr><tr><td>1G SFP ×2</td><td><span class='mono'>GigabitEthernet1/0/57–58</span>：未用</td><td>盤點；位置待照片</td></tr><tr><td>電源 ×2</td><td>JC680A 650W AC ×2</td><td>盤點</td></tr></table><p class="src">盤點發現：機箱風扇 Port-to-power、電源風扇 PowerToPort，方向相反 → 請現場看風扇與電源模組的風向標示。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-switch-rear" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：電源 ×2、風扇 ×5、console">
+  <div class="body">{{DEVICE:switchrear}}</div>
+</section>
+<section class="page" id="sub-hw-switch-rear-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:switchrear}}</div>
 </section>
 
-<section class="page" id="sub-hw-control" data-ch="5" data-title="認識機器背面" data-sub="Control 電腦（上位 PC）：任一網口接控制網（示意）">
+<section class="page" id="sub-hw-sn2201" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="NVIDIA SN2201（正式上線用，尚未到貨）：正面與背面">
+  <div class="body">{{DEVICE:sn2201}}</div>
+</section>
+<section class="page" id="sub-hw-sn2201-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="SN2201：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:sn2201}}</div>
+</section>
+
+<section class="page" id="sub-hw-control" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="Control 電腦（上位 PC）：任一網口接控制網（示意）">
   <div class="body">
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:hw_control}}</figure>
       <div class="hw-side">
-        {{PHOTO:photo_control_rear|Addis 週一拍：Control 電腦背面}}
+        {{PHOTO:photo_control_rear|Control 電腦背面}}
         <div class="tip">這台的網路位址是 <b>192.168.10.1</b>。哪個孔有接：Windows「網路連線」顯示「已連線」那個；或跑 <a href="#sec-netcheck">網路健檢</a> 第 1 層。</div>
-        <p class="src">來源：無（機型未盤點）→ 示意，待現場照片確認。</p>
+        <div class="warn">機型還沒盤點 → 沒有原廠圖，先用示意。拍好照片放 <span class="mono">shots/photo_control_rear.png</span> 會自動出現。</div>
+        <p class="src">來源：無（機型未盤點）→ 示意。</p>
         <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>任一 RJ45</td><td>192.168.10.1/24；<span class='mono'>route -p add 192.168.3.0/24 via 192.168.10.21</span></td><td>設定檔</td></tr></table></div></details>
       </div>
     </div>
   </div>
 </section>
 
-<section class="page" id="sub-hw-racer" data-ch="5" data-title="認識機器背面" data-sub="上排相機 Basler racer 背面：網路孔、電源、I/O">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_cam_racer}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_cam_racer|Addis 週一拍：上排相機背面（含接線）}}
-        <div class="tip">網路線另一頭插<b>交換機右區任一孔</b>（先插 1G 小模組）。網路孔<b>綠燈</b> = 有接通、<b>黃燈</b> = 在傳影像。</div>
-        <p class="src">來源：Basler racer GigE User's Manual AW00118308 §7.1 Fig. 16 p.52–53（接頭位置、綠 / 黃燈意義）；電源 12–24 VDC 見規格表。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>RJ45</td><td>192.168.5.nn（nn = CCD 編號），名稱 CCDnn 存在相機（DeviceUserID + persistent IP）</td><td><span class="st-doc">文件確定</span></td></tr></table></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-racer" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="上排相機 Basler racer 背面：網路孔、燈、電源、I/O">
+  <div class="body">{{DEVICE:racer}}</div>
+</section>
+<section class="page" id="sub-hw-racer-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="上排相機 racer：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:racer}}</div>
 </section>
 
-<section class="page" id="sub-hw-iport" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：影像線、網路線、狀態燈">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_cam_iport}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_cam_iport|Addis 週一拍：下排相機與 iPORT 轉接盒}}
-        <div class="tip">L803k 的影像線接 iPORT；<b>iPORT 的網路線</b>插交換機右區任一孔。L803k <b>橘燈恆亮</b> = 正常；<b>紅燈閃</b> = 電壓過高。</div>
-        <p class="src">來源：Basler L800k User's Manual Fig. 2-1 / 2-2 p.2-3–2-4（背面）、Table 6-1 p.6-1（狀態燈）；Pleora iPORT CL-GigE Datasheet DS-0014 p.2（接頭清單，無外觀圖 → 示意）。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>iPORT RJ45</td><td>192.168.4.nn（nn = CCD 編號），用 <span class='mono'>iport_provision set &lt;SN&gt; CCDnn</span> 寫入</td><td><span class="st-doc">文件確定</span>（接頭）；排列待照片</td></tr></table></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-iport" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：影像線、網路線、狀態燈">
+  <div class="body">{{DEVICE:iport}}</div>
+</section>
+<section class="page" id="sub-hw-iport-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:iport}}</div>
 </section>
 
 <section class="page" id="sub-hw-blink" data-ch="5" data-title="認識機器背面" data-sub="SOP：找出是哪個孔 → 讓網口燈閃">

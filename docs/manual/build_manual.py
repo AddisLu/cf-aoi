@@ -31,6 +31,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PARTS = os.path.join(HERE, "parts")
+sys.path.insert(0, PARTS)   # parts/devices.py（設備頁資料）
 THREE_FILE = "three-0.158.0.min.js"   # cdnjs 官方 three.js 0.158.0（來源與 SRI 見 vendor/LICENSE-three.js.txt）
 
 CODES = [
@@ -195,11 +196,187 @@ def nav_html(body):
 
 
 def photo_html(name, label, src):
-    """現場照片框：shots/<name>.png 存在就嵌入，不存在顯示「Addis 週一拍」待補框。"""
+    """現場照片（可選）：shots/<name>.png 存在就嵌入；不存在就什麼都不放（產品圖已經在頁上）。"""
     if src:
         return f'<figure class="photo"><img src="{src}" alt="{html.escape(label)}" loading="lazy"><figcaption>現場照片：{html.escape(label)}</figcaption></figure>'
-    return (f'<figure class="photo todo"><div><b>現場照片待補</b><span>{html.escape(label)}</span>'
-            f'<small class="mono">放到 docs/manual/shots/{html.escape(name)}.png 重建即自動嵌入</small></div></figure>')
+    return ""
+
+
+# ════════════════════════════════════════════════════════════════════
+# 原廠產品圖（vendor_img/）＋ 疊在圖上的編號註解（SVG，不改原圖）
+# ════════════════════════════════════════════════════════════════════
+VENDOR = os.path.join(HERE, "vendor_img")
+VENDOR_MAX = 400 * 1024
+_vendor_cache = {}
+
+
+def vendor_data(fn):
+    """vendor_img/<fn> → data URI（離線可用）。超過 400 KB 先縮圖（PIL → ImageMagick convert → 原圖）。"""
+    if fn in _vendor_cache:
+        return _vendor_cache[fn]
+    p = os.path.join(VENDOR, fn)
+    with open(p, "rb") as f:
+        data = f.read()
+    mime = "image/png" if fn.lower().endswith(".png") else "image/jpeg"
+    if len(data) > VENDOR_MAX:
+        try:
+            from PIL import Image
+            im = Image.open(io.BytesIO(data))
+            if im.width > 1100:
+                im = im.resize((1100, round(im.height * 1100 / im.width)), Image.LANCZOS)
+            buf = io.BytesIO()
+            im.convert("RGB").save(buf, "JPEG", quality=85, optimize=True)
+            data, mime = buf.getvalue(), "image/jpeg"
+        except Exception:
+            import shutil
+            import subprocess
+            import tempfile
+            if shutil.which("convert"):
+                with tempfile.TemporaryDirectory() as td:
+                    out = os.path.join(td, "x.jpg")
+                    subprocess.run(["convert", p, "-resize", "1100x>", "-quality", "85", out], check=False)
+                    if os.path.isfile(out):
+                        data, mime = open(out, "rb").read(), "image/jpeg"
+    uri = f"data:{mime};base64," + base64.b64encode(data).decode()
+    _vendor_cache[fn] = uri
+    return uri
+
+
+TONE = {"acc": "acc", "main": "main", "warn": "warn"}
+
+
+def pimg_html(fig, extra_cls=""):
+    """一張產品圖：依 crop 裁切顯示（CSS 位移，不改原檔）＋ SVG 疊加編號圈 / 框 / 引線（座標見 parts/devices.py 檔頭）。"""
+    iw, ih = fig["size"]
+    x0, y0, x1, y1 = fig["crop"]
+    W, H = x1 - x0, y1 - y0
+    k = W / fig["dw"]                       # 1 個頁面 px = k 個圖片 px → 編號圈在頁面上固定大小
+    r, sw, fz = 25 * k, 4 * k, 30 * k
+    img_style = (f"width:{iw / W * 100:.4f}%;left:{-x0 / W * 100:.4f}%;top:{-y0 / H * 100:.4f}%")
+    parts, circles, seen = [], [], set()
+    for n, x, y, lx, ly, tone, box in fig.get("marks", []):
+        px, py, cx, cy = x / 100 * W, y / 100 * H, lx / 100 * W, ly / 100 * H
+        t = TONE.get(tone, "main")
+        if box:
+            bw, bh = box[0] / 100 * W, box[1] / 100 * H
+            dash = f' stroke-dasharray="{8 * k:.1f} {6 * k:.1f}"' if t == "warn" else ""
+            parts.append(f'<rect class="pm-box pm-{t}" x="{px - bw / 2:.1f}" y="{py - bh / 2:.1f}" width="{bw:.1f}" height="{bh:.1f}" '
+                         f'rx="{6 * k:.1f}" stroke-width="{sw:.1f}"{dash}/>')
+            # 引線接到框邊（不壓住孔）
+            ex = min(max(cx, px - bw / 2), px + bw / 2)
+            ey = py - bh / 2 if cy < py - bh / 2 else (py + bh / 2 if cy > py + bh / 2 else cy)
+        else:
+            ex, ey = px, py
+            parts.append(f'<circle class="pm-dot pm-{t}" cx="{px:.1f}" cy="{py:.1f}" r="{7 * k:.1f}"/>')
+        parts.insert(0, f'<line class="pm-lead pm-{t}" x1="{cx:.1f}" y1="{cy:.1f}" x2="{ex:.1f}" y2="{ey:.1f}" stroke-width="{sw * .8:.1f}"/>')
+        key = (n, round(cx), round(cy))
+        if key not in seen:
+            seen.add(key)
+            circles.append(f'<g class="pm-n pm-{t}"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{r:.1f}" stroke-width="{sw * .75:.1f}"/>'
+                           f'<text x="{cx:.1f}" y="{cy + fz * .36:.1f}" font-size="{fz:.1f}" text-anchor="middle">{n}</text></g>')
+    svg = (f'<svg class="pimg-ov" viewBox="0 0 {W} {H}" preserveAspectRatio="none" aria-hidden="true">'
+           + "".join(parts) + "".join(circles) + '</svg>')
+    alt = html.escape(fig.get("cap", ""))
+    return (f'<figure class="pimg{extra_cls}" style="--dw:{fig["dw"]}px">'
+            f'<div class="pimg-box" style="aspect-ratio:{W}/{H}"><img src="{vendor_data(fig["img"])}" alt="{alt}" style="{img_style}">{svg}</div>'
+            f'<figcaption>{alt}</figcaption></figure>')
+
+
+# 線材辨識小圖（沒有官方圖的線用 icon；線條顏色 = currentColor）
+CABLE_ICONS = {
+    "rj45": '<rect x="18" y="22" width="44" height="40" rx="4"/><path d="M28 22v-8h24v8"/><path d="M26 44h28M30 52h20"/><path d="M40 62v14"/>',
+    "usbc": '<rect x="16" y="30" width="48" height="20" rx="10"/><rect x="26" y="37" width="28" height="6" rx="3"/><path d="M40 50v26"/>',
+    "ac": '<path d="M20 24h40l-6 30H26z"/><path d="M32 34v10M48 34v10M40 46v4"/><path d="M40 54v22"/>',
+    "cl": '<path d="M14 28h52l-6 22H20z"/><circle cx="8" cy="39" r="4"/><circle cx="72" cy="39" r="4"/><path d="M24 36h32M26 43h28"/><path d="M40 50v26"/>',
+    "hirose": '<circle cx="40" cy="36" r="22"/><circle cx="40" cy="36" r="14"/><circle cx="34" cy="31" r="2"/><circle cx="46" cy="31" r="2"/><circle cx="34" cy="41" r="2"/><circle cx="46" cy="41" r="2"/><path d="M40 58v18"/>',
+    "console": '<rect x="10" y="26" width="26" height="22" rx="3"/><path d="M16 26v-6h14v6"/><rect x="50" y="30" width="22" height="14" rx="2"/><path d="M36 37h14"/>',
+}
+
+
+def cable_card(key):
+    from devices import CABLES   # noqa: E402（parts/ 已在 sys.path）
+    c = CABLES[key]
+    if c.get("img"):
+        fig = dict(img=c["img"], size=c["size"], crop=c["crop"], dw=200, marks=[])
+        x0, y0, x1, y1 = c["crop"]
+        W, H = x1 - x0, y1 - y0
+        pic = (f'<div class="cab-pic"><div class="pimg-box" style="aspect-ratio:{W}/{H}"><img src="{vendor_data(c["img"])}" alt="{html.escape(c["name"])}" '
+               f'style="width:{c["size"][0] / W * 100:.3f}%;left:{-x0 / W * 100:.3f}%;top:{-y0 / H * 100:.3f}%"></div></div>')
+        del fig
+    else:
+        pic = (f'<div class="cab-pic cab-ic"><svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="4" '
+               f'stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="{html.escape(c["name"])}">{CABLE_ICONS[c["icon"]]}</svg></div>')
+    lis = "".join(f"<li>{html.escape(t)}</li>" for t in c["lines"])
+    return (f'<div class="cab-card">{pic}<div class="cab-txt"><b>{html.escape(c["name"])}</b><ul>{lis}</ul>'
+            f'<small class="src">{html.escape(c["src"])}</small></div></div>')
+
+
+CARE_ICONS = {
+    "esd": '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+    "stop": '<rect x="5" y="5" width="14" height="14" rx="2"/>',
+    "hand": '<path d="M7 11V5a1.5 1.5 0 0 1 3 0v5M10 10V4a1.5 1.5 0 0 1 3 0v6M13 10V5a1.5 1.5 0 0 1 3 0v6M16 10V8a1.5 1.5 0 0 1 3 0v6c0 4-3 7-7 7s-6-2-7-5l-2-4a1.5 1.5 0 0 1 2.6-1.5L7 13"/>',
+    "qsfp": '<rect x="3" y="7" width="12" height="10" rx="1.5"/><path d="M15 12h6M18 9a3 3 0 0 1 0 6"/>',
+    "bend": '<path d="M4 20V12a8 8 0 0 1 8-8h8"/><path d="M4 20h4M16 4v4"/>',
+    "power": '<path d="M12 3v8"/><path d="M6.5 7.5a7 7 0 1 0 11 0"/>',
+    "sfp": '<rect x="3" y="8" width="18" height="8" rx="1"/><path d="M7 12h6"/>',
+}
+TIP_ICONS = {
+    "warn": '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "acc": '<path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>',
+    "info": '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',
+}
+
+
+def _ic(path, cls="ic"):
+    return (f'<svg class="{cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{path}</svg>')
+
+
+def device_html(key, shot_src):
+    """{{DEVICE:key}}：左 7 欄 = 產品圖＋註解（＋現場照片），右 5 欄 = 每個編號的說明卡＋給工程師。"""
+    from devices import DEVICES
+    d = DEVICES[key]
+    big = [f for f in d["figs"] if not f.get("thumb")]
+    thumbs = [f for f in d["figs"] if f.get("thumb")]
+    figs = "".join(pimg_html(f) for f in big)
+    if thumbs:
+        figs += '<div class="pimg-thumbs">' + "".join(pimg_html(f, " thumb") for f in thumbs) + '</div>'
+    photo = shot_src(d["photo"]) if d.get("photo") else ""
+    if photo:
+        figs += f'<figure class="photo site"><img src="{photo}" alt="現場照片" loading="lazy"><figcaption>現場照片</figcaption></figure>'
+    tips = "".join(f'<div class="dtip dtip-{k}">{_ic(TIP_ICONS[k])}<span>{html.escape(t)}</span></div>' for k, t in d["tips"])
+    cards = []
+    for it in d["items"]:
+        rows = []
+        for lab, f in (("線", "cable"), ("接到", "to"), ("燈", "led")):
+            if it.get(f):
+                rows.append(f'<span class="di-{f}"><i>{lab}</i>{html.escape(it[f])}</span>')
+        cards.append(f'<div class="dcard dcard-{it.get("tone", "main")}"><span class="dnum">{it["n"]}</span>'
+                     f'<span class="dbody"><b>{html.escape(it["name"])}</b>{"".join(rows)}</span></div>')
+    eng = (f'<details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body">{d["eng"]}</div></details>'
+           if d.get("eng") else "")
+    return (f'<div class="dev"><div class="dev-left"><div class="dev-figs">{figs}</div>'
+            f'<p class="src dev-src">{html.escape(d["src"])}</p><div class="dev-tips">{tips}</div></div>'
+            f'<div class="dev-right"><div class="dcards">{"".join(cards)}</div>{eng}</div></div>')
+
+
+def devcare_html(key, svgs):
+    """{{DEVCARE:key}}：插拔注意 ＋ 看到這個狀況 → 先檢查這個孔 / 燈 ＋ 線材辨識（每種線一張小圖）。"""
+    from devices import DEVICES, CARE_COMMON
+    d = DEVICES[key]
+    care = "".join(f'<li>{_ic(CARE_ICONS[k])}<span>{t}</span></li>' for k, t in list(d.get("care", [])) + CARE_COMMON)
+    rows = []
+    for see, chk, link in d.get("trouble", []):
+        go = f'<a class="go" href="#{link}">看步驟 ›</a>' if link else ""
+        rows.append(f'<tr><td><b>{html.escape(see)}</b></td><td>{html.escape(chk)}</td><td>{go}</td></tr>')
+    cab = "".join(cable_card(c) for c in d.get("cables", []))
+    extra = ""
+    if d.get("extra_svg") and d["extra_svg"] in svgs:
+        extra = f'<details class="eng line-art"><summary>線稿：PoE 網卡位置（沒有官方照片，示意）</summary><div class="eng-body">{svgs[d["extra_svg"]]}</div></details>'
+    return (f'<div class="care"><div class="care-do"><h3>插拔注意</h3><ul class="care-list">{care}</ul></div>'
+            f'<div class="care-trb"><h3>看到這個狀況 → 先檢查</h3><table class="tbl trb"><thead><tr><th>你看到</th><th>先檢查這個孔 / 燈</th><th></th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table>{extra}</div>'
+            f'<div class="care-cab"><h3>線材辨識</h3><div class="cab-grid">{cab}</div></div></div>')
 
 
 def check_links(t):
@@ -325,6 +502,29 @@ def attr(attrs, name):
     return m.group(1) if m else ""
 
 
+def page_type(attrs, inner=""):
+    """頁面類型（給版型套用）：cover / nav / chapter / device / device-care / sop / table / 3d / shot / diagram / text。
+    模板可用 data-type 指定；沒指定就依內容推定。"""
+    dt = attr(attrs, "data-type")
+    if dt:
+        return dt
+    if attr(attrs, "data-raw") == "cover":
+        return "cover"
+    if attr(attrs, "data-nav"):
+        return "nav"
+    if "three-box" in inner:
+        return "3d"
+    if 'class="tbl codes"' in inner:
+        return "table"
+    if "three-box" in inner:
+        return "3d"
+    if 'class="shot-grid' in inner:
+        return "shot"
+    if 'figure class="diagram"' in inner:
+        return "diagram"
+    return "text"
+
+
 def wrap_slides(body):
     """每個 section.page 包成 1920×1080 的 .stage：頁首（章號 / 章名 / 小標）+ 內容 + 頁尾（頁碼）。"""
     secs = list(SEC_RE.finditer(body))
@@ -344,7 +544,7 @@ def wrap_slides(body):
             foot = (f'<footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ {ch}. {title}</span>'
                     f'<span class="pg">{n} / {total}</span></footer>')
             stage = f'<div class="stage">{head}{inner}{foot}</div>'
-        out.append(f'<section class="page"{attrs}>{stage}</section>')
+        out.append(f'<section class="page page-{page_type(attrs, inner)}"{attrs}>{stage}</section>')
     out.append(body[last:])
     return "".join(out)
 
@@ -388,6 +588,11 @@ def render_body(template, svgs, callouts, shot_src, missing):
     t = re.sub(r"\{\{SVG:([A-Za-z0-9_]+)\}\}", svg_sub, t)
     t = re.sub(r"\{\{SHOT:([A-Za-z0-9_]+)\}\}", shot_sub, t)
     t = re.sub(r"\{\{PHOTO:([A-Za-z0-9_]+)\|([^}]*)\}\}", photo_sub, t)
+    t = re.sub(r"\{\{DEVICE:([a-z0-9]+)\}\}", lambda m: device_html(m.group(1), shot_src), t)
+    t = re.sub(r"\{\{DEVCARE:([a-z0-9]+)\}\}", lambda m: devcare_html(m.group(1), svgs), t)
+    if "{{CABLES:all}}" in t:
+        from devices import CABLES
+        t = t.replace("{{CABLES:all}}", '<div class="cab-grid all">' + "".join(cable_card(k) for k in CABLES) + '</div>')
     t = re.sub(r"\{\{CODES:([A-Z0-9-]+)\}\}", lambda m: codes_html(m.group(1)), t)
     t = t.replace("{{CHANGES}}", CHANGES)
     t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
@@ -426,7 +631,7 @@ def main():
     svgs, callouts, missing = load_svgs(), load_callouts(), []
     t = render_body(t, svgs, callouts, lambda n: img_data(shots, n), missing)
     t = dedupe_svg_ids(t)
-    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css"))
+    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css", "device.css"))
     t = t.replace("{{CSS}}", css)
     t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
     js = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.js", "deck.js", "three_pages.js"))
