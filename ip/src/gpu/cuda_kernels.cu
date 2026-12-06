@@ -2130,15 +2130,25 @@ template <class T> static void rsEnsureDev(T*& p, size_t& cap, size_t need)
 {
     if (need <= cap) return;
     if (p) cudaFree(p);
-    cap = need;
-    CUDA_CHECK(cudaMalloc(&p, need * sizeof(T)));
+    cap = need + need / 2;                 // 多配一半：轉換區寬度每張略有不同，不要每次變寬就重配
+    CUDA_CHECK(cudaMalloc(&p, cap * sizeof(T)));
 }
 template <class T> static void rsEnsureHost(T*& p, size_t& cap, size_t need)
 {
     if (need <= cap) return;
     if (p) cudaFreeHost(p);
-    cap = need;
-    CUDA_CHECK(cudaMallocHost(&p, need * sizeof(T)));
+    cap = need + need / 2;
+    CUDA_CHECK(cudaMallocHost(&p, cap * sizeof(T)));
+}
+
+// 暫存區容量的下限（= 整張影像的尺寸；GpuPipeline::reserve 告知）。只記尺寸，真的跑 RowStat 時才配。
+// 沒有這個：同一份配方上下兩排晶片的 zone 寬度不同（TGT_G IP08：4780 對 4844 欄）→ 換排的第一張要把 5 塊暫存區
+// 釋放再重配（cudaFree 5 次 + cudaMalloc 5 次 ≈ 4.3 ms，spark-02 實測該張 5.6 → 10.3 ms）。
+static int g_rs_res_w = 0, g_rs_res_h = 0;
+void rowStatReserveHint(int w, int h)
+{
+    if (w > g_rs_res_w) g_rs_res_w = w;
+    if (h > g_rs_res_h) g_rs_res_h = h;
 }
 
 #define RS_CAND_CAP (1 << 20)
@@ -2158,32 +2168,34 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     const int n_bands = std::max(1, width / 512);
     const int band_w = width / n_bands;
     const int n_sad = n_bands * RS_CANDS;
+    // 容量一律配到「這次需要」與「整張影像」較大的那個（rowStatReserveHint）→ 之後 zone 尺寸怎麼變都不重配
+    const int rw = std::max(width, g_rs_res_w), rh = std::max(height, g_rs_res_h);
     if (width > g_rs.cap_w) {
         if (g_rs.d_pitch) { cudaFree(g_rs.d_pitch); cudaFreeHost(g_rs.h_pitch); }
-        g_rs.cap_w = width;
-        CUDA_CHECK(cudaMalloc(&g_rs.d_pitch, (size_t)width * sizeof(unsigned int)));
-        CUDA_CHECK(cudaMallocHost(&g_rs.h_pitch, (size_t)width * sizeof(unsigned int)));
+        g_rs.cap_w = rw;
+        CUDA_CHECK(cudaMalloc(&g_rs.d_pitch, (size_t)rw * sizeof(unsigned int)));
+        CUDA_CHECK(cudaMallocHost(&g_rs.h_pitch, (size_t)rw * sizeof(unsigned int)));
     }
     if (n_sad > g_rs.cap_sad) {
         if (g_rs.d_sad) { cudaFree(g_rs.d_sad); cudaFreeHost(g_rs.h_sad); }
-        g_rs.cap_sad = n_sad;
-        CUDA_CHECK(cudaMalloc(&g_rs.d_sad, (size_t)n_sad * sizeof(unsigned long long)));
-        CUDA_CHECK(cudaMallocHost(&g_rs.h_sad, (size_t)n_sad * sizeof(unsigned long long)));
+        g_rs.cap_sad = std::max(n_sad, std::max(1, rw / 512) * RS_CANDS);
+        CUDA_CHECK(cudaMalloc(&g_rs.d_sad, (size_t)g_rs.cap_sad * sizeof(unsigned long long)));
+        CUDA_CHECK(cudaMallocHost(&g_rs.h_sad, (size_t)g_rs.cap_sad * sizeof(unsigned long long)));
     }
     const size_t npx = (size_t)width * height;
     if (npx > g_rs.cap_px) {
         if (g_rs.d_s16) cudaFree(g_rs.d_s16);
-        g_rs.cap_px = npx;
-        CUDA_CHECK(cudaMalloc(&g_rs.d_s16, npx * sizeof(unsigned short)));
+        g_rs.cap_px = std::max(npx, (size_t)rw * rh);
+        CUDA_CHECK(cudaMalloc(&g_rs.d_s16, g_rs.cap_px * sizeof(unsigned short)));
     }
     // 逐欄校正表（--col-cal / --col-cal-dir；整張影像寬的偏移 a 與增益 b）→ 這張子圖的定點表
     const bool use_cc = params.rs_cc_a && params.rs_cc_b && params.rs_cc_w > 0;
     if (use_cc) {
         if (width > g_rs.cap_cc) {
             if (g_rs.d_cc) { cudaFree(g_rs.d_cc); cudaFreeHost(g_rs.h_cc); }
-            g_rs.cap_cc = width;
-            CUDA_CHECK(cudaMalloc(&g_rs.d_cc, (size_t)2 * width * sizeof(int)));
-            CUDA_CHECK(cudaMallocHost(&g_rs.h_cc, (size_t)2 * width * sizeof(int)));
+            g_rs.cap_cc = rw;
+            CUDA_CHECK(cudaMalloc(&g_rs.d_cc, (size_t)2 * rw * sizeof(int)));
+            CUDA_CHECK(cudaMallocHost(&g_rs.h_cc, (size_t)2 * rw * sizeof(int)));
         }
         for (int x = 0; x < width; ++x) {
             const int gx = params.rs_x0 + x;
@@ -2333,14 +2345,14 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         const size_t need_g = (size_t)nsx * ngr, need_s = (size_t)nbx * nb;
         if (need_g > g_rs.cap_gm) {
             if (g_rs.d_gsum) { cudaFree(g_rs.d_gsum); cudaFree(g_rs.d_gcnt); }
-            g_rs.cap_gm = need_g;
-            CUDA_CHECK(cudaMalloc(&g_rs.d_gsum, need_g * sizeof(int)));
-            CUDA_CHECK(cudaMalloc(&g_rs.d_gcnt, need_g * sizeof(int)));
+            g_rs.cap_gm = std::max(need_g, (size_t)((rw + 63) / 64 * 16) * ((rh + 7) / 8));
+            CUDA_CHECK(cudaMalloc(&g_rs.d_gsum, g_rs.cap_gm * sizeof(int)));
+            CUDA_CHECK(cudaMalloc(&g_rs.d_gcnt, g_rs.cap_gm * sizeof(int)));
         }
         if (need_s > g_rs.cap_sig) {
             if (g_rs.d_sigma) cudaFree(g_rs.d_sigma);
-            g_rs.cap_sig = need_s;
-            CUDA_CHECK(cudaMalloc(&g_rs.d_sigma, need_s * sizeof(int)));
+            g_rs.cap_sig = std::max(need_s, (size_t)((rw + 63) / 64) * ((rh + rs_edge::BAND - 1) / rs_edge::BAND));
+            CUDA_CHECK(cudaMalloc(&g_rs.d_sigma, g_rs.cap_sig * sizeof(int)));
         }
         dim3 bg(32, 8), gn1((nsx + 31) / 32, (ngr + 7) / 8);
         dim3 bn(16, 16), gn2((nbx + 15) / 16, (nb + 15) / 16);

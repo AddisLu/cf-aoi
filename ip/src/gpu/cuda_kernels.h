@@ -84,6 +84,8 @@ void launchFast8WayKernel(
 // 回傳校準到的週期範圍（min / max，px）供 log；pitch_min / pitch_max 可為 nullptr。
 // cands_out != nullptr → 稀疏模式：不寫 d_binary，候選像素（索引 = y×width + x，最高位元 = 亮）直接下載到 cands_out，
 // cand_total = GPU 找到的候選總數（> cands_out->size() 表示超過上限被截斷）。之後由主機做連通（免整張 CCL / blob 統計）。
+// RowStat 暫存區容量下限（整張影像的尺寸）。只記尺寸，第一次跑 RowStat 時才配；zone 尺寸變大不再重配。
+void rowStatReserveHint(int w, int h);
 void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const KernelParams& params,
                          cudaStream_t stream = 0, float* pitch_min = nullptr, float* pitch_max = nullptr,
                          std::vector<unsigned int>* cands_out = nullptr, int* cand_total = nullptr);

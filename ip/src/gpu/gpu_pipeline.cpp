@@ -644,6 +644,7 @@ uint8_t* GpuPipeline::stage_input(int w, int h) {
 void GpuPipeline::reserve(int w, int h) {
     impl_->gpu_mem.allocate(w, h, MAX_DEFECTS);          // 一次配到最大尺寸 → 之後較小的 zone 不再重配
     impl_->reserve_sparse((size_t)w * h);
+    rowStatReserveHint(w, h);
 }
 
 double GpuPipeline::detect_sparse(const uint8_t* img, int w, int h, const ZoneConfig& cfg, size_t max_px,
