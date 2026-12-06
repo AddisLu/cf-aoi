@@ -43,6 +43,18 @@
           <TextBlock Text="{Binding CurCommand}" Classes="mono" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
         </StackPanel>
 
+        <!-- 維運小助手（右側面板開關 + 未讀數）-->
+        <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Classes="ghost" Padding="10,5"
+                Command="{Binding Assistant.ToggleCommand}" ToolTip.Tip="維運小助手：網路健檢、自我測試、問問題">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Path Classes="ico" Data="{StaticResource IcoBot}" Stroke="{DynamicResource Accent}"/>
+            <TextBlock Text="小助手" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Border IsVisible="{Binding Assistant.HasUnread}" Background="{DynamicResource Bad}" CornerRadius="999" Padding="6,0" MinWidth="18">
+              <TextBlock Text="{Binding Assistant.Unread}" FontSize="11" Foreground="White" HorizontalAlignment="Center"/>
+            </Border>
+          </StackPanel>
+        </Button>
+
         <!-- 連線指示燈 -->
         <Border Grid.Column="4" VerticalAlignment="Center" Margin="0,0,12,0"
                 Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
@@ -93,7 +105,7 @@
     </Border>
 
     <!-- ===================== 主體：側欄 + 內容 ===================== -->
-    <Grid ColumnDefinitions="212,*">
+    <Grid ColumnDefinitions="212,*,Auto">
 
       <!-- 側欄 -->
       <Border Grid.Column="0" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
@@ -396,7 +408,18 @@
           <views:SystemSettingsView DataContext="{Binding SysSettings}"/>
         </Panel>
 
+        <!-- ============ 網路健檢 / 接線檢查（維運小助手 ② ④） ============ -->
+        <Panel IsVisible="{Binding IsNetCheck}">
+          <views:NetCheckView DataContext="{Binding Assistant}"/>
+        </Panel>
+        <Panel IsVisible="{Binding IsWiring}">
+          <views:WiringView DataContext="{Binding Assistant}"/>
+        </Panel>
+
       </Panel>
+
+      <!-- 維運小助手面板（右側、可收合）-->
+      <views:AssistantPanel Grid.Column="2" Width="400" IsVisible="{Binding IsOpen}" DataContext="{Binding Assistant}"/>
     </Grid>
   </DockPanel>
 </Window>

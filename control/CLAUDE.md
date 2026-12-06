@@ -334,3 +334,12 @@ dotnet publish -r linux-x64 --self-contained \
     - 整片節拍（A9）：CF_GRAB_START 成功後 `PanelHealth.WatchPanel`，超過上位機 timeout_ms（沒給 40 s）Grab `panel_report.done` 仍 false →
       沒送滿的台開 P05（說明「取像逾時」），之後 CF_GET_RESULT 列待確認；連續模式（每片張數 0）不監看。不自動送 GRAB_STOP。
     - 驗證：`--selftest timeouts`（約 40 s）。
+20. **維運小助手 / 網路健檢 / 接線檢查（2026-12-06；設計稿 Claude Design「CF-AOI 維運小助手」①–④）**：
+    - 網路健檢 `Services/NetCheckService.cs`：純規則、不靠大模型、生產中可跑；6 層（本機網卡 / 設定檔 / ping / TCP 8100·8200·8300 / 8787 / 經代理），
+      上一層壞下一層 skip；每項 ok·warn·err·skip＋實際值＋應為值＋一句怎麼修＋最可能原因；可修的附 `FixAction`（netset / restart / guide / wiring）。
+      `NetPurpose.Classify` 是網段用途的唯一來源（裝機設定 ⓪ 共用）；`NetSetPolicy`：Control 自己連線的網卡改位址不試套用（必定被還原）。
+    - 接線（④）：Grab 代理 `PLANT`（plantctl … --json）；JSON 欄位定義在 `Services/WiringReport.cs` 檔頭。apply 只在人員按確認後送 confirm=true。
+    - 小助手 `Services/AssistantService.cs` + `ViewModels/AssistantViewModel*.cs` + `Views/AssistantPanel.axaml`（主視窗右側）：
+      問答 / OCR 經代理 `LOOP chat/ocr`（先 spark-03 再 spark-02）；兩台都斷 → 問答停用，其餘照常；**幫我修只執行 FixAction、一律先確認，
+      大模型回答只顯示不執行**；修完自動重跑健檢＋自我測試，全綠才「問題解決了」；一鍵停用；健康監看每分鐘（S01–S03 卡）。
+    - 驗證：`--selftest netcheck`、`--selftest assistant`；截圖 `--snapshot <資料夾> --snapshot-only assistant`（示範資料，不連主機）。

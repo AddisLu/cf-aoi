@@ -1,0 +1,165 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CfAoiControl.ViewModels"
+             x:Class="CfAoiControl.Views.WiringView"
+             x:DataType="vm:AssistantViewModel">
+  <!-- ④ 接線檢查（設計稿 Wiring）：你只要插好線、看到 Power 燈亮；100G 對調、相機插錯埠；自動設定好 / 教我把線改回；新硬體 -->
+  <ScrollViewer>
+    <StackPanel Margin="22" Spacing="16" MaxWidth="1100">
+      <Grid ColumnDefinitions="Auto,10,Auto,14,Auto,*,Auto">
+        <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoCable}" Stroke="{DynamicResource Accent}"/>
+        <TextBlock Grid.Column="2" Classes="h1" Text="接線檢查" VerticalAlignment="Center"/>
+        <Border Grid.Column="4" Background="{DynamicResource AccentSoft}" CornerRadius="999" Padding="12,4" VerticalAlignment="Center">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoPower}" Stroke="{DynamicResource Ok}"/>
+            <TextBlock Text="你只要：插好線、看到 Power 燈亮" FontSize="14" FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
+        <Button Grid.Column="6" Classes="ghost" Padding="10,6" Command="{Binding CheckWiringCommand}" IsEnabled="{Binding !WiringBusy}">
+          <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoRefresh}"/><TextBlock Text="重新檢查"/></StackPanel>
+        </Button>
+      </Grid>
+
+      <Border Classes="card" Padding="16" IsVisible="{Binding !WiringMismatch}">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoDone}" Stroke="{DynamicResource Ok}"/>
+          <TextBlock Text="接線都對了" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Border>
+
+      <Grid ColumnDefinitions="*,16,*" IsVisible="{Binding WiringMismatch}">
+        <!-- 1 100G 對調 -->
+        <Border Classes="card" Padding="16" IsVisible="{Binding WiringSwapped}">
+          <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource Bad}">
+                <TextBlock Text="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="White"/></Border>
+              <TextBlock Text="100G 線對調了" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+            </StackPanel>
+            <Grid ColumnDefinitions="*,90,*" HorizontalAlignment="Center">
+              <StackPanel Spacing="40" VerticalAlignment="Center">
+                <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12,8"><TextBlock Text="{Binding WiringGrabUp}" FontWeight="Bold"/></Border>
+                <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12,8"><TextBlock Text="{Binding WiringGrabDown}" FontWeight="Bold"/></Border>
+              </StackPanel>
+              <Canvas Grid.Column="1" Width="80" Height="110">
+                <Path Data="M4 22 L76 88" Stroke="{DynamicResource Bad}" StrokeThickness="4"/>
+                <Path Data="M4 88 L76 22" Stroke="{DynamicResource Bad}" StrokeThickness="4"/>
+                <Ellipse Canvas.Left="30" Canvas.Top="45" Width="20" Height="20" Fill="{DynamicResource Bg2}" Stroke="{DynamicResource Bad}" StrokeThickness="2"/>
+                <Path Data="M36 51 L44 59 M44 51 L36 59" Stroke="{DynamicResource Bad}" StrokeThickness="2"/>
+              </Canvas>
+              <StackPanel Grid.Column="2" Spacing="40" VerticalAlignment="Center">
+                <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12,8"><TextBlock Text="{Binding WiringSparkUp}" FontWeight="Bold"/></Border>
+                <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12,8"><TextBlock Text="{Binding WiringSparkDown}" FontWeight="Bold"/></Border>
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="{Binding WiringSwapText}" TextWrapping="Wrap" HorizontalAlignment="Center" Foreground="{DynamicResource Txt2}"/>
+          </StackPanel>
+        </Border>
+        <!-- 2 相機插錯埠 -->
+        <Border Grid.Column="2" Classes="card" Padding="16" IsVisible="{Binding WiringHasCams}">
+          <StackPanel Spacing="12">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource Bad}">
+                <TextBlock Text="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="White"/></Border>
+              <TextBlock Text="相機插到別的孔" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+            </StackPanel>
+            <ItemsControl ItemsSource="{Binding WiringPorts}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WiringPortCell">
+                  <Border Height="36" Margin="3" CornerRadius="5" Background="{Binding Fill}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                    <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="{Binding Ink}"/>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <ItemsControl ItemsSource="{Binding WiringCams}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:WiringCamRow">
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,2">
+                    <Border Background="{DynamicResource Bg3}" CornerRadius="6" Padding="8,3"><TextBlock Text="{Binding Ccd}" Classes="mono" FontWeight="Bold"/></Border>
+                    <TextBlock Text="{Binding Actual}" Foreground="{DynamicResource Bad}" FontSize="15" VerticalAlignment="Center"/>
+                    <Path Classes="ico" Width="18" Height="18" Data="{StaticResource IcoArrow}" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Expected}" Foreground="{DynamicResource Ok}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- 怎麼處理 -->
+      <Border Classes="card" Padding="18" IsVisible="{Binding WiringMismatch}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="怎麼處理？" FontSize="17" FontWeight="Bold"/>
+          <Grid ColumnDefinitions="*,14,*">
+            <Button Classes="big" Command="{Binding AutoFixWiringCommand}" IsEnabled="{Binding WiringCanAuto}" Padding="16,14">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoWrench}"/>
+                <StackPanel><TextBlock Text="自動設定好" FontSize="17"/><TextBlock Text="不用動線，系統配合現在的接法" FontSize="12" FontWeight="Normal"/></StackPanel>
+              </StackPanel>
+            </Button>
+            <Button Grid.Column="2" Classes="quick" Command="{Binding StartTeachCommand}" Padding="16,14">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoCable}" Stroke="{DynamicResource Accent}"/>
+                <StackPanel><TextBlock Text="教我把線改回" FontSize="17" FontWeight="Bold"/><TextBlock Text="一步一張圖，插完自動重查" FontSize="12" Classes="dim"/></StackPanel>
+              </StackPanel>
+            </Button>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="22">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoUndo}"/><TextBlock Text="設定失敗會自動復原" FontSize="13"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoCamera}"/><TextBlock Text="完成後自動取一張影像確認" FontSize="13"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoFactory}"/><TextBlock Text="生產中會先問你" FontSize="13"/></StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- 確認列 -->
+      <Border IsVisible="{Binding WiringAwaitingConfirm}" Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}" BorderThickness="1" CornerRadius="10" Padding="14,10">
+        <Grid ColumnDefinitions="*,Auto,8,Auto">
+          <TextBlock Text="{Binding WiringConfirmText}" TextWrapping="Wrap" FontSize="15" VerticalAlignment="Center" Foreground="{DynamicResource WarnTx}"/>
+          <Button Grid.Column="1" Classes="primary" Content="確定" Command="{Binding ConfirmWiringCommand}"/>
+          <Button Grid.Column="3" Classes="ghost" Content="取消" Command="{Binding CancelWiringCommand}"/>
+        </Grid>
+      </Border>
+
+      <!-- 教學：一步一張圖 -->
+      <Border Classes="card" Padding="18" IsVisible="{Binding Teaching}">
+        <StackPanel Spacing="12">
+          <TextBlock Text="{Binding TeachCounter}" Classes="dim"/>
+          <Panel>
+            <Image Source="{Binding TeachImage}" MaxHeight="320" IsVisible="{Binding TeachHasImage}"/>
+            <StackPanel IsVisible="{Binding !TeachHasImage}" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Center">
+              <Border Background="{DynamicResource Bad}" CornerRadius="10" Padding="22,14"><TextBlock Text="{Binding TeachFrom}" FontSize="28" FontWeight="Bold" Foreground="White"/></Border>
+              <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoArrow}" VerticalAlignment="Center"/>
+              <Border Background="{DynamicResource Ok}" CornerRadius="10" Padding="22,14"><TextBlock Text="{Binding TeachTo}" FontSize="28" FontWeight="Bold" Foreground="White"/></Border>
+            </StackPanel>
+          </Panel>
+          <TextBlock Text="{Binding TeachStepText}" FontSize="18" FontWeight="Bold" HorizontalAlignment="Center" TextWrapping="Wrap"/>
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Button Classes="ghost" Content="上一步" Command="{Binding TeachPrevCommand}"/>
+            <Button Grid.Column="2" Classes="primary" Content="下一步" Command="{Binding TeachNextCommand}" IsVisible="{Binding !TeachIsLast}"/>
+            <Button Grid.Column="2" Classes="big" Command="{Binding TeachDoneCommand}" IsVisible="{Binding TeachIsLast}">
+              <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoRefresh}"/><TextBlock Text="插好了，重新檢查"/></StackPanel>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- 新硬體 -->
+      <Border Classes="card" Padding="14" IsVisible="{Binding WiringHasChange}">
+        <Grid ColumnDefinitions="Auto,12,*,Auto">
+          <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoNew}" Stroke="{DynamicResource Accent}"/>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center">
+            <TextBlock Text="{Binding WiringChangeText}" FontSize="16" FontWeight="Bold"/>
+            <TextBlock Text="IP、名稱、參數會自動寫回" Classes="dim"/>
+          </StackPanel>
+          <Button Grid.Column="3" Classes="primary" Padding="16,10" Content="設定新相機" Command="{Binding SetupNewCameraCommand}"/>
+        </Grid>
+      </Border>
+
+      <TextBlock Text="{Binding WiringMessage}" FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource Txt2}"/>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

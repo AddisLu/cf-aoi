@@ -325,6 +325,22 @@ check("稽核記錄：每個請求都有、含來源", log.count("request from")
 check("nmcli 一律以 uuid 指定連線（名稱含冒號也安全）", all(c[c.index("uuid") + 1].startswith("u-")
                                                     for c in NM.calls if "uuid" in c))
 
+print("7a. NETSET 還原：舊 ipv4.method 讀不到（空）→ 不可退成 auto（DHCP）")
+check("_restore_method：有舊位址 → manual", A._restore_method({"method": "", "addresses": "192.168.10.22/24"}) == "manual")
+check("_restore_method：沒位址 → disabled", A._restore_method({"method": "", "addresses": ""}) == "disabled")
+check("_restore_method：有舊 method 照用", A._restore_method({"method": "auto", "addresses": ""}) == "auto"
+      and A._restore_method({"method": "manual", "addresses": "1.2.3.4/24"}) == "manual")
+ctrl = NM.conns["enp13s0"]
+ctrl["ipv4.method"] = ""                               # 模擬 nmcli 讀回空的 method
+r = A.cmd_netset({"_peer": "192.168.10.1", "iface": "enp13s0", "ipv4": "192.168.10.23/24", "apply": True,
+                  "allow_control_iface": True, "rollback_s": 30})
+check("apply 時記下的舊 method 是空值", r["previous"]["method"] == "" and r["previous"]["addresses"] == "192.168.10.22/24", r)
+rb = A.cmd_netset({"action": "rollback"})
+check("rollback → manual + 舊位址（不是 auto）", rb["rolled_back"] and ctrl["ipv4.method"] == "manual"
+      and ctrl["ipv4.addresses"] == "192.168.10.22/24", ctrl)
+check("nmcli 呼叫沒有任何 ipv4.method auto", not any("ipv4.method" in c and c[c.index("ipv4.method") + 1] == "auto"
+                                                     for c in NM.calls), [c for c in NM.calls if "ipv4.method" in c][-2:])
+
 print("7b. 版本：agent_version / tools_rev")
 import hashlib  # noqa: E402
 with open(os.path.join(HERE, "cfaoi_agent.py"), "rb") as f:

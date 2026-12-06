@@ -229,4 +229,50 @@
       </Animation>
     </Style.Animations>
   </Style>
+  <!-- 線條圖示（Styles/Icons.axaml 的 StreamGeometry）：只描邊、跟著字色 -->
+  <Style Selector="Path.ico">
+    <Setter Property="Stroke" Value="{DynamicResource Txt2}"/>
+    <Setter Property="StrokeThickness" Value="2"/>
+    <Setter Property="StrokeLineCap" Value="Round"/>
+    <Setter Property="StrokeJoin" Value="Round"/>
+    <Setter Property="Stretch" Value="Uniform"/>
+    <Setter Property="Width" Value="22"/>
+    <Setter Property="Height" Value="22"/>
+  </Style>
+  <Style Selector="Button.quick">
+    <Setter Property="Background" Value="{DynamicResource Bg3}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="6,10"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+  </Style>
+  <Style Selector="Button.big">
+    <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Padding" Value="14,10"/>
+    <Setter Property="FontSize" Value="16"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Button.big Path.ico">
+    <Setter Property="Stroke" Value="{DynamicResource AccentInk}"/>
+  </Style>
+  <!-- 摺疊區（小助手「為什麼？」、健檢明細）：跟主題色，不用 Fluent 預設亮底 -->
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
+    <Setter Property="Background" Value="{DynamicResource Bg3}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Txt2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+    <Setter Property="Background" Value="{DynamicResource Bg2}"/>
+  </Style>
+  <Style Selector="Expander /template/ Border#ExpanderContent">
+    <Setter Property="Background" Value="{DynamicResource Bg2}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+  </Style>
 </Styles>

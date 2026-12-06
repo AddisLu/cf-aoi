@@ -146,12 +146,22 @@ p.terminate(); p.wait()
 
 print("2. 主 Spark（LOOP_ENABLED=1）")
 _s = socket.socket(); _s.bind(("127.0.0.1", 0)); proxy_port = _s.getsockname()[1]; _s.close()
+kbfile = os.path.join(TMP, "kb_version.txt")
+with open(kbfile, "w") as f:
+    f.write("kb-2026.12.06\n")
+bkdir = os.path.join(TMP, "kb_backup")
+os.makedirs(bkdir)
+with open(os.path.join(bkdir, "kb_20261205.tar.gz"), "w") as f:
+    f.write("x")
+os.utime(os.path.join(bkdir, "kb_20261205.tar.gz"), (1_765_000_000, 1_765_000_000))
 p, port = start_agent({"LOOP_PROXY_LISTEN": f"127.0.0.1:{proxy_port}", "LOOP_ENABLED": "1", "LOOP_URL": f"http://127.0.0.1:{loop_port}",
                        "LOOP_MODEL": "deepseek-v4-flash-256k", "LOOP_PUBLIC_URL": "http://192.168.3.1:4711",
-                       "LOOP_ENV_FILE": envfile})
+                       "LOOP_ENV_FILE": envfile, "LOOP_KB_VERSION_FILE": kbfile, "LOOP_BACKUP_DIR": bkdir})
 try:
     d = call(port, "STATUS")["data"]["loop"]
     check("閒置：服務停止、非診斷模式", d["enabled"] and d["service"] == "inactive" and d["active"] is False, d)
+    check("知識庫版本 / 最新備份時間（健康監看用）", d["kb"] == {"version": "kb-2026.12.06", "backup_at": 1765000000.0,
+                                                    "configured": True}, d.get("kb"))
     with open(state_file, "w") as f:
         f.write("active")
     d = call(port, "STATUS")["data"]["loop"]

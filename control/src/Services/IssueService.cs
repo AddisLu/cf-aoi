@@ -378,4 +378,37 @@ public static class Issues
             S("恢復後到自動調整按「重調未完成的台」", "nav:autotune", "開自動調整"),
         },
     };
+
+    // ── 系統（小助手健康監看，2026-12-06）──────────────────────
+    public static Issue S01(string why) => new()
+    {
+        Key = "S01", Code = "S01", Owner = IssueOwner.Operator,
+        Title = "小助手不能用",
+        What = why,
+        Impact = "不影響生產。問答暫停；網路健檢、幫我修、自我測試照常可用。",
+        Steps = new()
+        {
+            S("先跑網路健檢，看是不是網路問題", "nav:netcheck", "網路健檢"),
+            S("到系統狀態看兩台 Spark 是否綠燈", "nav:settings", "開系統狀態"),
+            S("仍不行 → 收診斷包交給工程師", Diag, "收診斷包"),
+        },
+    };
+
+    public static Issue S02(string why) => new()
+    {
+        Key = "S02", Code = "S02", Owner = IssueOwner.Engineer,
+        Title = "小助手知識庫版本不對",
+        What = why,
+        Impact = "不影響生產。小助手的回答可能是舊資料。",
+        Steps = new() { S("請工程師更新 Spark 上的知識庫") },
+    };
+
+    public static Issue S03(double ageH, double maxH) => new()
+    {
+        Key = "S03", Code = "S03", Owner = IssueOwner.Engineer,
+        Title = "小助手知識庫備份太舊",
+        What = $"最新備份是 {ageH:0} 小時前（上限 {maxH:0} 小時）。",
+        Impact = "不影響生產。Spark 壞掉時知識庫可能救不回來。",
+        Steps = new() { S("請工程師檢查知識庫自動備份") },
+    };
 }

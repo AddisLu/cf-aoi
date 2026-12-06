@@ -125,6 +125,8 @@ public sealed partial class SetupViewModel
     [ObservableProperty] private string netEditCheck = "";
     [ObservableProperty] private bool netEditCanApply;
     [ObservableProperty] private string netEditToken = "";
+    /// <summary>檢查結果：改的是 Control 連這台的網卡、且只改 MTU（位址不變）→ 套用時帶 allow_control_iface。</summary>
+    private bool _netEditAllowCut;
     public bool NetEditPending => NetEditToken.Length > 0;
     partial void OnNetEditTokenChanged(string value) => OnPropertyChanged(nameof(NetEditPending));
 
@@ -133,8 +135,12 @@ public sealed partial class SetupViewModel
         NetEdit = nic;
         NetEditIp = nic.Ip.Split(',').FirstOrDefault()?.Trim() ?? "";
         NetEditMtu = nic.Mtu > 0 ? nic.Mtu.ToString() : "";
-        NetEditCheck = ""; NetEditCanApply = false; NetEditToken = "";
+        NetEditCheck = ""; NetEditCanApply = false; NetEditToken = ""; _netEditAllowCut = false;
     }
+
+    /// <summary>這次編輯有沒有改位址（ipv4 是整組取代：跟目前第一個位址比）。</summary>
+    private bool NetEditIpChanged => NetEdit is not null &&
+        !string.Equals(NetEditIp.Trim(), NetEdit.Ip.Split(',').FirstOrDefault()?.Trim() ?? "", StringComparison.Ordinal);
 
     private JsonObject NetSetParams(bool apply)
     {
@@ -153,7 +159,25 @@ public sealed partial class SetupViewModel
         if (a is null) { NetEditCheck = "✗ 找不到這台主機的節點代理"; return; }
         try
         {
+            _netEditAllowCut = false;
             var r = await a.NetSetAsync(NetSetParams(false));
+            // Control 連這台用的網卡（would_cut_control）：只改 MTU → 帶 allow_control_iface 重新檢查；改位址 → 不能試套用（必定被還原）
+            if ((bool?)r?["would_cut_control"] == true)
+            {
+                var (allow, block) = NetSetPolicy.Decide(true, NetEditIpChanged);
+                if (block != "")
+                {
+                    NetEditCheck = "✗ " + block + "\n" + string.Join("\n", NetSetPolicy.TeachSteps(NetEdit.Name, NetEditIp.Trim()).Select((x, i) => $"{i + 1}. {x}"));
+                    return;
+                }
+                if (allow)
+                {
+                    var p2 = NetSetParams(false);
+                    p2["allow_control_iface"] = true;
+                    r = await a.NetSetAsync(p2);
+                    _netEditAllowCut = true;
+                }
+            }
             var lines = (r?["problems"] as JsonArray ?? new JsonArray()).Select(x => "✕ " + ((string?)x ?? "")).ToList();
             lines.AddRange((r?["warnings"] as JsonArray ?? new JsonArray()).Select(x => "⚠ " + ((string?)x ?? "")));
             bool cut = (bool?)r?["would_cut_control"] ?? false;
@@ -174,7 +198,7 @@ public sealed partial class SetupViewModel
         try
         {
             var p = NetSetParams(true);
-            p["allow_control_iface"] = true;
+            if (_netEditAllowCut) p["allow_control_iface"] = true;   // 只在「Control 的網卡、位址不變」時帶（改位址必定被還原 → 檢查時已擋下）
             var r = await a.NetSetAsync(p);
             NetEditToken = (string?)r?["token"] ?? "";
             NetEditCheck = $"已試套用：{(int?)r?["rollback_in_s"] ?? 120} 秒內按「確認保留」，否則自動還原。先按「連線測試」看看。";
@@ -395,15 +419,6 @@ public sealed class HostNicItem
     public bool Unused { get; }
     public IBrush CheckBrush => Unused ? AtCcdItem.Res("Txt3", "#797E86") : Ok ? AtCcdItem.Res("Ok", "#42C57E") : AtCcdItem.Res("Warn", "#E5B045");
 
-    private static string Purpose(List<string> ips)
-    {
-        string? P(string prefix) => ips.FirstOrDefault(i => i.StartsWith(prefix));
-        if (P("192.168.10.") is not null) return "控制網";
-        if (P("192.168.3.") is not null || P("192.168.17.") is not null) return "RDMA（Grab ↔ IP）";
-        if (P("192.168.5.") is not null) return "相機（上排）";
-        if (P("192.168.4.") is not null) return "相機（下排）";
-        if (P("177.") is not null || P("178.") is not null) return "Spark ↔ Spark";
-        if (ips.Count == 0) return "未設定";
-        return "其他";
-    }
+    /// <summary>用途依網段（NetPurpose.Classify；2026-12-06 修：舊版 P("177.") 永遠比對不到 192.168.177.x）。</summary>
+    internal static string Purpose(List<string> ips) => NetPurpose.Classify(ips);
 }
