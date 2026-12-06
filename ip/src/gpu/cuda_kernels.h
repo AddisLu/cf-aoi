@@ -70,7 +70,7 @@ void launchSubVotingKernel(
 // SUB 前處理（legacy 偵測前）：Ip_Remap(M_FIT_SRC_DATA 對比拉伸) + 高斯 3×3 平滑。
 // d_hist(device int[256]) / h_hist(host int[256]) 供 remap 取 min/max；d_scratch 供平滑 ping-pong。
 // 2026-12-06 逐欄平場校正（線掃暗角）：每欄平均以 window 平滑掉圖樣後，增益 = 全欄平均 / 該欄平滑值，乘回影像。整數累加 → 決定性。
-void launchColumnFlatField(uint8_t* d_img, int width, int height, int window, cudaStream_t stream);
+void launchColumnFlatField(uint8_t* d_img, int width, int height, int window, cudaStream_t stream, int target = 0);
 
 void launchRemapFitSrc(uint8_t* d_img, int width, int height, int* d_hist, int* h_hist,
                        cudaStream_t stream = 0);

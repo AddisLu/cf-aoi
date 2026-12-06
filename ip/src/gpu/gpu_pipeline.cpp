@@ -305,7 +305,7 @@ public:
         // Step 2.5: Lens Shading Correction（可選，預設關閉以保 bit-exact）
         dim3 blockDim(cfg.block_dim_x, cfg.block_dim_y);
         if (cfg.col_flat == 1)   // 逐欄平場校正（線掃暗角），在 LSC / Remap / 平滑之前
-            launchColumnFlatField(gpu_mem.getInputPtr(), w, h, std::max(64, 4 * cfg.pitch_x), stream);
+            launchColumnFlatField(gpu_mem.getInputPtr(), w, h, std::max(64, 4 * cfg.pitch_x), stream, cfg.col_flat_target);
         if (cfg.enable_lsc) {
             LensShadingParams lsc;
             lsc.center_x = w / 2.0f;

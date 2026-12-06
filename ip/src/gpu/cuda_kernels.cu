@@ -1370,7 +1370,7 @@ __global__ void kernelApplyColumnGain(uint8_t* __restrict__ d_img, int width, in
     const int v = __float2int_rn((float)d_img[i] * d_gain[x]);
     d_img[i] = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
 }
-void launchColumnFlatField(uint8_t* d_img, int width, int height, int window, cudaStream_t stream) {
+void launchColumnFlatField(uint8_t* d_img, int width, int height, int window, cudaStream_t stream, int target) {
     static unsigned int* d_sum = nullptr; static unsigned int* h_sum = nullptr;
     static float* d_gain = nullptr; static float* h_gain = nullptr; static int cap = 0;
     if (width > cap) {
@@ -1391,12 +1391,12 @@ void launchColumnFlatField(uint8_t* d_img, int width, int height, int window, cu
     std::vector<double> pre(width + 1, 0.0);
     for (int x = 0; x < width; ++x) pre[x + 1] = pre[x] + (double)h_sum[x] / height;
     const int hw = std::max(1, window / 2);
-    double tot = pre[width] / width;
+    double tot = target > 0 ? (double)target : pre[width] / width;   // 固定目標亮度 or 保留原平均
     for (int x = 0; x < width; ++x) {
         const int a = std::max(0, x - hw), b = std::min(width, x + hw + 1);
         const double sm = (pre[b] - pre[a]) / (b - a);
         double g = sm > 1.0 ? tot / sm : 1.0;
-        h_gain[x] = (float)std::min(4.0, std::max(0.5, g));
+        h_gain[x] = (float)std::min(8.0, std::max(0.25, g));
     }
     CUDA_CHECK(cudaMemcpyAsync(d_gain, h_gain, width * sizeof(float), cudaMemcpyHostToDevice, stream));
     dim3 b2(32, 8), g2((width + 31) / 32, (height + 7) / 8);

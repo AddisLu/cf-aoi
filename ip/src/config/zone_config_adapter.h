@@ -114,6 +114,9 @@ struct ZoneConfig {
     // 2026-12-06 逐欄平場校正（線掃相機暗角只沿 X：實測 TGT_G IP03 兩端只剩中間 32%）：1 = 偵測前把每欄亮度拉平。
     //   配方 <ColFlat>1</ColFlat>，CLI --col-flat 可覆寫。舊版沒有（舊版只有 Remap 整體拉伸）。
     int col_flat = 0;
+    // 平場目標亮度：0 = 拉平後保留這張影像自己的平均（原行為）；> 0 = 每欄都拉到這個固定亮度（例 128）
+    //   → 換線 / 換型號後整體變亮變暗，進到 SUB 的亮度都一樣，SUB 灰階差門檻等於「相對差」，同 DIV 不受亮度影響。配方 <ColFlatTarget>。
+    int col_flat_target = 0;
     bool  lsc_auto_calibrate = false;
 
     // === GPU（內部固定）===
