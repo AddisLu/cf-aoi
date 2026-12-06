@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import cv2
@@ -192,6 +193,8 @@ def main():
     ap.add_argument('--tol', type=int, default=2)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--only', default='', help='只跑這幾組設定（逗號）')
+    ap.add_argument('--tt-ms', type=float, default=17.0, help='每張 GPU 時間預算（L8B 28/27 台分配 ≈ 17 ms）；超過標「TT 不合規」')
+    ap.add_argument('--jobs', type=int, default=6, help='同一台 CCD 的各組設定同時跑幾組（預設 6）')
     ap.add_argument('--fp-target', type=float, default=2.0,
                     help='有 calib 的設定：原圖平均每張誤報 ≤ 此值的最鬆門檻當操作點（同誤報水準下比檢出率）')
     ap.add_argument('--max-fp-per-slice', type=float, default=30.0,
@@ -242,49 +245,57 @@ def main():
             plan[ccd][s] = pts
             cv2.imwrite(os.path.join(inj_dir, os.path.basename(f)), inject(img, pts))
 
-        for c in configs:
-            if time.time() - t_start > a.budget_sec:
-                stopped = '超過時間上限 %.0f s，%s 之後沒跑' % (a.budget_sec, ccd); break
+        def run_config(c):
             st = stats[c['name']]
-            if st['dead']:
-                continue
+            if st['dead'] or time.time() - t_start > a.budget_sec:
+                return
             args = (detect_opts_args(rdir) if c.get('use_detect_opts', True) else []) + c.get('args', [])
             rp = os.path.join(work, ccd, 'recipe_%s.xml' % c['name'])
+            out_clean = os.path.join(work, ccd, 'out_clean_' + c['name'])
+            w2 = 0.0
             try:
-                calib = c.get('calib')            # [[BTH, DTH], …] 由嚴到鬆
+                calib = c.get('calib')            # [[BTH, DTH], …] 由嚴到鬆（越鬆誤報越多 → 單調）
                 clean, w1 = None, 0.0
                 if calib:
-                    chosen = None
-                    for th in calib:
-                        sets = dict(c.get('set', {}), BrightThreshold=th[0], DarkThreshold=th[1])
-                        open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, sets))
-                        cr, w = run_ip(a.ip, clean_dir, rp, os.path.join(work, ccd, 'out_clean_' + c['name']), args, a.budget_sec)
-                        w1 += w
-                        cn = [v['cnt'] for v in cr.values()] or [0]
-                        if max(cn) >= 10000 or sum(cn) / len(cn) > a.fp_target:
-                            break
-                        chosen, clean = th, cr
-                    if chosen is None:
-                        st['dead'] = '不可行：%s 最嚴門檻 %s 原圖平均每張就 %.0f 顆' % (ccd, calib[0], sum(cn) / len(cn))
+                    cache = {}
+                    def probe(k):                 # 回傳 (可行, 結果)
+                        nonlocal w1
+                        if k not in cache:
+                            th = calib[k]
+                            open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, dict(c.get('set', {}), BrightThreshold=th[0], DarkThreshold=th[1])))
+                            cr, w = run_ip(a.ip, clean_dir, rp, out_clean, args, a.budget_sec)
+                            w1 += w
+                            cn = [v['cnt'] for v in cr.values()] or [0]
+                            cache[k] = (max(cn) < 10000 and sum(cn) / len(cn) <= a.fp_target, cr, sum(cn) / len(cn))
+                        return cache[k]
+                    ok0 = probe(0)
+                    if not ok0[0]:
+                        st['dead'] = '不可行：%s 最嚴門檻 %s 原圖平均每張就 %.0f 顆' % (ccd, calib[0], ok0[2])
                         st['wall'] += w1
                         print('[淘汰] %-22s %s' % (c['name'], st['dead']), flush=True)
-                        continue
+                        return
+                    lo, hi = 0, len(calib) - 1    # 二分：找最後一個可行（lo 一定可行）
+                    while lo < hi:
+                        mid = (lo + hi + 1) // 2
+                        if probe(mid)[0]: lo = mid
+                        else: hi = mid - 1
+                    chosen, clean = calib[lo], cache[lo][1]
                     st.setdefault('th', {})[ccd] = chosen
                     open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, dict(c.get('set', {}), BrightThreshold=chosen[0], DarkThreshold=chosen[1])))
-                    print('[校準] %-22s %s 門檻 %s' % (c['name'], ccd, chosen), flush=True)
+                    print('[校準] %-22s %s 門檻 %s（試 %d 次）' % (c['name'], ccd, chosen, len(cache)), flush=True)
                 else:
                     open(rp, 'w', encoding='utf-8').write(set_tags(base_xml, c.get('set', {})))
-                    clean, w1 = run_ip(a.ip, clean_dir, rp, os.path.join(work, ccd, 'out_clean_' + c['name']), args, a.budget_sec)
+                    clean, w1 = run_ip(a.ip, clean_dir, rp, out_clean, args, a.budget_sec)
                 cnts = [v['cnt'] for v in clean.values()] or [0]
                 avg = sum(cnts) / len(cnts)
                 if max(cnts) >= 10000 or avg > a.max_fp_per_slice:
                     st['dead'] = '不可行：%s 原圖平均每張 %.0f 顆（最多 %d）' % (ccd, avg, max(cnts))
                     st['wall'] += w1
                     print('[淘汰] %-22s %s' % (c['name'], st['dead']), flush=True)
-                    continue
+                    return
                 injr, w2 = run_ip(a.ip, inj_dir, rp, os.path.join(work, ccd, 'out_inj_' + c['name']), args, a.budget_sec)
             except Exception as e:
-                st['err'] = str(e)[:400]; print('[錯誤] %s %s：%s' % (c['name'], ccd, st['err'])); continue
+                st['err'] = str(e)[:400]; print('[錯誤] %s %s：%s' % (c['name'], ccd, st['err'])); return
             st['wall'] += w1 + w2
             for s, pts in plan[ccd].items():
                 cd = clean.get(s, dict(dets=[], ms=0)); idet = injr.get(s, dict(dets=[], ms=0))
@@ -306,6 +317,12 @@ def main():
                     if not any(overlaps(d, e, 3) for e in cd['dets']):
                         st['fp_new'] += 1
             print('[完成] %-22s %s  %.1f s' % (c['name'], ccd, w1 + w2), flush=True)
+
+        # 各組設定平行跑（GPU 用量小、時間多在讀圖與 IP 啟動；Addis：「請根據第一輪經驗加快驗證速度」）
+        with ThreadPoolExecutor(max_workers=max(1, a.jobs)) as ex:
+            list(ex.map(run_config, configs))
+        if time.time() - t_start > a.budget_sec:
+            stopped = '超過時間上限 %.0f s（%s 之後沒跑）' % (a.budget_sec, ccd)
         if stopped: break
 
     # ── 彙總 ──
@@ -330,7 +347,9 @@ def main():
         row += [pct(lambda l, s, con, p, C=C: abs(con - C) < 1e-6)[0] for C in contrasts]
         row += [pct(lambda l, s, con, p: s in ('2x1', '1x2', '2x2'))[0]]
         ms = [m for m in st['ms'] if m] or [0]
-        row += [str(st['fp_clean']), str(st['fp_new']), '%.2f' % (sum(ms) / len(ms)), (st['dead'] or st['err'])[:60]]
+        avg_ms = sum(ms) / len(ms)
+        tt = ('TT 不合規（%.0f > %.0f ms）' % (avg_ms, a.tt_ms)) if avg_ms > a.tt_ms else ''
+        row += [str(st['fp_clean']), str(st['fp_new']), '%.2f' % avg_ms, '；'.join(x for x in (st['dead'], st['err'][:60], tt) if x)]
         lines.append('| %s | %s |' % (c['name'], ' | '.join(row)))
         miss = sorted(((st['n'][k] - st['hit'][k], k) for k in st['n'] if st['hit'][k] < st['n'][k]), reverse=True)[:12]
         summary[c['name']] = dict(stats=st, worst_miss=miss)
