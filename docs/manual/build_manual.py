@@ -7,12 +7,16 @@
 
 內容來源（同一份內容也給 Claude Design 畫布用，見 build_canvas.py）：
   manual_template.html   章節與文字（{{SVG:x}} {{SHOT:x}} {{CODES}} {{CHANGES}} {{VERSION}} 佔位）
+                         {{NAV}} 導覽頁、{{CHAPTERS}} 目錄卡（都由 data-ch 自動產生，新增章節自動帶入）
+                         {{PHOTO:名稱|說明}} 現場照片框：截圖資料夾有 <名稱>.png 就嵌入，沒有顯示待補框
+                         所有 href="#id" 在 build 時檢查，指到不存在的頁就失敗（不輸出）
   parts/svg/*.svg        流程圖 / 示意圖（顏色用 svg.css 的 s-* class → 跟著淺色 / 深色 token）
   parts/callouts.json    截圖 ①–⑧ 標註框（比例座標）與操作步驟
   parts/manual.css       外框、token、元件；parts/content.css 本手冊專用元件；parts/deck.css 16:9 全螢幕頁面與 A4 橫式列印
   parts/deck.js          等比縮放、翻頁（← → PageUp PageDown）、頁碼；?only=N 只顯示第 N 頁（截圖用）
   parts/toolbar.html + parts/manual.js   搜尋、代碼查詢、返回、頂端、深色、列印
   parts/svg/gen_svg_ops.py             圖解頁 SVG（三段網路、小助手、網路健檢、接線、備援、既有頁改圖）
+  parts/svg/gen_svg_hw.py              「認識機器背面」：依原廠官方文件重畫的背板線稿（來源頁碼見檔頭）
   parts/three_pages.js + vendor/three-0.158.0.min.js   3D 互動頁（機台 3D、接線 3D）；three.js r158 內嵌，
                                        授權 vendor/LICENSE-three.js.txt（MIT）；WebGL 不能用時顯示 SVG 平面圖
 """
@@ -32,12 +36,12 @@ THREE_FILE = "three-0.158.0.min.js"   # cdnjs 官方 three.js 0.158.0（來源�
 CODES = [
     # 代碼, 你看到, 系統會自動, 你要做的, 類別(auto/op/eng)
     ("S01", "掃描時一台 Grab 的相機全部沒有", "列出是哪台 Grab 沒回應", "系統狀態看該 Grab → 重新啟動 → 30 秒後再掃；仍不行查主機電源與網路線", "op"),
-    ("S02", "掃描少了幾台相機", "格子標出沒掃到的編號", "電源燈 → 網路線兩端燈號 → 換線 / 換埠 → 再掃；燈都亮仍沒有 → 換一台相機試", "op"),
-    ("S03", "新相機在別的網段", "套用時自動搬到正確 IP", "直接綁定、套用", "auto"),
-    ("S04", "名稱或 IP 撞到別台", "擋下，指出撞到哪台", "先把那台改到別的編號或暫時 IP（例 .101）", "op"),
+    ("S02", "掃描少了幾台相機", "格子標出沒掃到的編號", "電源燈 → 網路線兩端燈號 → 換線 / 換交換機右區另一個孔 → 再掃；燈都亮仍沒有 → 換一台相機試", "op"),
+    ("S03", "新相機的位址不在本機網段", "套用時自動改成正確位址（IP）", "直接綁定、套用", "auto"),
+    ("S04", "名稱或位址（IP）撞到別台", "擋下，指出撞到哪台", "先把那台改到別的編號或暫時位址（例 .101）", "op"),
     ("S05", "相機取像中不能改", "擋下", "確認沒在跑片 → 「暫停這台 Grab 並設定」（設完自動恢復）", "op"),
     ("S06", "Spark 負載超過 100%", "標紅、算出掃描完要多久才出完", "「依負載平衡」或手動搬幾台；仍超過 → 降級或加 Spark", "op"),
-    ("S08", "送圖路由套用了但沒生效", "提醒要重啟哪台 Grab", "系統狀態把該 Grab「重新啟動」", "op"),
+    ("S08", "送圖設定套用了但沒生效", "提醒要重啟哪台 Grab", "系統狀態把該 Grab「重新啟動」", "op"),
     ("T01", "沒有原圖 / 有缺張", "列出缺哪幾台；中間缺張的台這輪不參與", "開存原圖 → 再跑一片", "op"),
     ("T02", "自動調整：影像太暗", "這台略過", "查光源、曝光 → 重調這台", "op"),
     ("T03", "自動調整：找不到晶片", "這台略過", "查對焦、視野、鏡頭蓋", "op"),
@@ -50,13 +54,13 @@ CODES = [
     ("P02", "相機開不起來 / 被其他程式佔用", "這片不取像，回報上位機原因（少哪台 / 被佔用）", "掃描找少的台查線；被佔用 → 關掉一鍵取像 / pylon Viewer；急 → 降級停用缺的相機", "op"),
     ("P03", "取像中某台相機斷線", "其他台照常，這台這片回報「待確認」", "查那台電源與網路線；反覆斷 → 收診斷包", "op"),
     ("P04", "某台對位找不到 Mark", "這台用原位置檢測，這片回報「待確認」", "看現場圖 → 重新定位 / 清潔；連續失敗 → 重選 Mark", "op"),
-    ("P05", "這片有缺張", "這台這片回報「待確認」；下一片正常自動解除", "偶爾不用處理；每片都缺 → 查網路線 / 交換機埠", "auto"),
+    ("P05", "這片有缺張", "這台這片回報「待確認」；下一片正常自動解除", "偶爾不用處理；每片都缺 → 查網路線 / 換交換機右區另一個孔", "auto"),
     ("P06", "某台缺陷爆量（達 10000）", "這片判 NG（不會當 PASS）", "剛換型號 → 重新自動調整；否則查鏡頭髒污、光源", "op"),
-    ("P07", "配方被拒載", "保留上一個配方，這片不跑，回報原因", "確認配方名 → 重新套用自動調整結果；仍拒 → 收診斷包", "eng"),
+    ("P07", "配方載入被拒", "保留上一個配方，這片不跑，回報原因", "確認配方名 → 重新套用自動調整結果；仍拒 → 收診斷包", "eng"),
     ("P08", "取不到檢測結果", "回報上位機「結果取得失敗」（不會當 0 缺陷）", "看 Spark 是否斷線；恢復後請上位機重送這片", "eng"),
     ("P09", "上位機問「就緒」：未就緒", "主控台顯示原因", "照原因處理（某台未連線 / 診斷模式中 / 剛恢復正在重送配方）", "op"),
     ("P10", "Spark 重新啟動過", "自動重送目前配方", "不用處理；一天多次 → 收診斷包", "auto"),
-    ("P11", "候選點異常多（提醒）", "只提醒，這片結果照常回報上位機（不改判）", "剛換型號 → 確認 Pitch / 對位；沒換 → 查鏡頭、光源、玻璃放置；連續多片 → 收診斷包", "op"),
+    ("P11", "候選點異常多（提醒）", "只提醒，這片結果照常回報上位機（不改判）", "剛換型號 → 確認晶片間距（Pitch）/ 對位；沒換 → 查鏡頭、光源、玻璃放置；連續多片 → 收診斷包", "op"),
 ]
 
 # 代碼 → 相關章節（故障排除表「詳見」欄）
@@ -69,6 +73,15 @@ GROUPS = [("S", "S　裝機設定", "掃描相機、綁定 IP、運算分配時"
           ("P", "P　生產", "上位機送料、取像、檢測時")]
 
 CHANGES = """
+<div class="card"><b>2026-12-06（看得懂實體孔）</b>
+<ul>
+<li>新增「導覽」頁（封面後第一頁）：依要做的事 / 症狀一點就跳；每頁右上「⌂ 回導覽」，Home 鍵也回導覽。</li>
+<li>新增第 5 章「認識機器背面」：DGX Spark、上 / 下 Grab、HPE 5945 正面與背面、Control 電腦、上排 / 下排相機，背板依原廠官方文件重畫，圖下註明來源；加「讓網口燈閃」找孔 SOP、現場照片框。</li>
+<li>網路圖、接線頁、3D 頁改用實體位置（例：Spark 背面左 QSFP、網卡印 1 的孔、交換機右區），系統名稱移到「給工程師」摺疊區。</li>
+<li>交換機：右區小孔相機哪個孔都可以；在右區裡換孔不算錯。</li>
+<li>小助手改為只在 spark-03 一台載入模型（約 5 分鐘，第一次約 18 分鐘）；spark-02 放同一份當備援。</li>
+<li>新增「名詞小卡」；全手冊逐頁檢查英文縮寫、介面名、位址說明。</li>
+</ul></div>
 <div class="card"><b>2026-12-06（圖解改版）</b>
 <ul>
 <li>新增章節：三段網路、維運小助手、網路健檢、接線與換硬體、備援；既有文字 / 表格頁改成圖解。</li>
@@ -95,6 +108,105 @@ CHANGES = """
 """
 
 CIRCLED = "⓪①②③④⑤⑥⑦⑧⑨⑩"
+
+# ── 導覽頁（{{NAV}}）：依「我現在要做什麼」分組的大卡片。目標用頁 id（#頁名），build 時檢查一定存在。
+#    章節列（{{CHAPTERS}}）由 manual_template.html 的 data-ch 自動產生 → 新增章節導覽與目錄頁自動帶入。
+NAV_TASKS = [
+    # (圖示, 一行字, 一句提示, 目標頁 id)
+    ("power", "開機・關機", "先開交換機與相機", "sec-power"),
+    ("tune", "換型號・自動調整", "先開存原圖", "sec-autotune"),
+    ("alarm", "紅燈・異常卡", "照卡片 1-2-3 做", "sec-issue"),
+    ("net", "網路不通", "先按「網路健檢」", "sec-netcheck"),
+    ("plug", "接錯線・換新硬體", "接線 → 看燈 → 自動設定", "sec-wiring"),
+    ("chat", "開小助手", "先停線再按", "sec-assist"),
+    ("back", "認識機器背面", "哪個孔接什麼", "sec-hw"),
+    ("degrade", "機台停了・降級跑貨", "先按「檢查」", "sub-degrade"),
+    ("spare", "備援", "Spark 掛了看這裡", "sec-dr"),
+    ("tool", "給工程師", "工具・狀態・規格", "sec-tools"),
+]
+# 依症狀找：(症狀, 代碼 or "", 目標頁 id)。代碼會連到故障排除表那一列（#code-Xnn）。
+SYMPTOMS = [
+    ("主控台紅燈：Grab / Spark 離線", "P01", "sec-offline"),
+    ("相機開不起來、說被佔用", "P02", "code-P02"),
+    ("掃描相機少了幾台", "S02", "code-S02"),
+    ("這片有缺張、回報「待確認」", "P05", "code-P05"),
+    ("某台缺陷爆量", "P06", "code-P06"),
+    ("上位機問就緒：未就緒", "P09", "code-P09"),
+    ("Spark 負載超過 100%", "S06", "sub-setup-colors"),
+    ("自動調整找不到對位 Mark", "T07", "sub-autotune-state"),
+    ("100G 粗線插反、上下對調", "", "sub-wiring-swap"),
+    ("相機插到別的孔", "", "sub-wiring-port"),
+    ("不知道線該插哪個孔", "", "sub-hw-blink"),
+    ("spark-03 掛了", "", "sub-dr-spark03"),
+]
+HOT_CH = {"9", "10", "11", "12"}   # 目錄卡上醒目標示的章（異常卡、小助手、網路健檢、接線）
+
+# 導覽卡圖示（64×64 線條圖，顏色跟著字色 currentColor）
+NAV_ICONS = {
+    "power": '<path d="M32 10v20"/><path d="M20 18a18 18 0 1 0 24 0"/>',
+    "tune": '<path d="M12 20h40M12 32h40M12 44h40"/><circle cx="24" cy="20" r="5"/><circle cx="40" cy="32" r="5"/><circle cx="28" cy="44" r="5"/>',
+    "alarm": '<path d="M32 10 56 52H8z"/><path d="M32 26v12"/><circle cx="32" cy="45" r="1.5"/>',
+    "net": '<rect x="24" y="8" width="16" height="12" rx="2"/><rect x="8" y="44" width="16" height="12" rx="2"/><rect x="40" y="44" width="16" height="12" rx="2"/><path d="M32 20v12M16 44V32h32v12"/>',
+    "plug": '<rect x="18" y="8" width="28" height="22" rx="3"/><path d="M26 30v8h12v-8M32 38v18"/><path d="M24 14v8M40 14v8"/>',
+    "chat": '<path d="M10 14h44v28H28l-10 10V42h-8z"/><path d="M20 26h24M20 33h14"/>',
+    "back": '<rect x="6" y="18" width="52" height="28" rx="4"/><rect x="12" y="26" width="8" height="12" rx="2"/><rect x="24" y="28" width="10" height="8"/><rect x="38" y="26" width="14" height="12" rx="1"/>',
+    "degrade": '<path d="M10 16h20l6 10h18"/><path d="M10 48h44"/><path d="M44 20l10 6-10 6"/><circle cx="18" cy="40" r="4"/>',
+    "spare": '<rect x="8" y="12" width="22" height="18" rx="3"/><rect x="34" y="34" width="22" height="18" rx="3"/><path d="M30 21h10a6 6 0 0 1 6 6v7M42 30l4 4 4-4"/>',
+    "tool": '<path d="M40 8a12 12 0 0 0-12 16L10 42l12 12 18-18A12 12 0 0 0 56 24l-8 4-8-8 4-8z"/>',
+}
+
+
+def nav_icon(name, label):
+    return (f'<svg class="nav-ic" viewBox="0 0 64 64" role="img" aria-label="{html.escape(label)}圖示" fill="none" '
+            f'stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">{NAV_ICONS[name]}</svg>')
+
+
+def chapters(body):
+    """[(章號, 章名, 第一頁 id)]，依 manual_template.html 順序（封面、導覽不算）。"""
+    out, seen = [], set()
+    for m in SEC_RE.finditer(body):
+        a = m.group(1)
+        ch = attr(a, "data-ch")
+        if not ch or ch in seen or attr(a, "data-raw") or attr(a, "data-nav"):
+            continue
+        seen.add(ch)
+        out.append((ch, html.unescape(attr(a, "data-title")), attr(a, "id")))
+    return out
+
+
+def chapters_html(body, cls="toc-grid"):
+    cards = "".join(f'<a href="#{sid}" class="toc-card{" hot" if ch in HOT_CH else ""}"><b>{html.escape(ch)}</b>'
+                    f'<span>{html.escape(t)}</span></a>' for ch, t, sid in chapters(body) if ch != "1")
+    return f'<div class="{cls}">{cards}</div>'
+
+
+def nav_html(body):
+    tasks = "".join(
+        f'<a class="nav-card" href="#{sid}">{nav_icon(ic, t)}<b>{html.escape(t)}</b><span>{html.escape(h)}</span></a>'
+        for ic, t, h, sid in NAV_TASKS)
+    sym = "".join(
+        f'<li><a href="#{sid}">{html.escape(t)}</a>'
+        + (f'<a class="nav-code tag {dict((c[0], c[4]) for c in CODES).get(code, "op")}" href="#code-{code}" title="故障排除表 {code}">{code}</a>' if code else "")
+        + '</li>' for t, code, sid in SYMPTOMS)
+    chs = "".join(f'<a href="#{sid}"><b>{html.escape(ch)}</b>{html.escape(t)}</a>' for ch, t, sid in chapters(body))
+    return (f'<div class="nav-grid">{tasks}</div>'
+            f'<div class="nav-low"><div class="nav-sym"><div class="nav-h">依症狀找</div><ol>{sym}</ol></div>'
+            f'<div class="nav-ch"><div class="nav-h">全部章節</div><div class="nav-chips">{chs}</div></div></div>')
+
+
+def photo_html(name, label, src):
+    """現場照片框：shots/<name>.png 存在就嵌入，不存在顯示「Addis 週一拍」待補框。"""
+    if src:
+        return f'<figure class="photo"><img src="{src}" alt="{html.escape(label)}" loading="lazy"><figcaption>現場照片：{html.escape(label)}</figcaption></figure>'
+    return (f'<figure class="photo todo"><div><b>現場照片待補</b><span>{html.escape(label)}</span>'
+            f'<small class="mono">放到 docs/manual/shots/{html.escape(name)}.png 重建即自動嵌入</small></div></figure>')
+
+
+def check_links(t):
+    """所有 href="#id" 都要找得到 id；找不到 → 回傳清單（build 失敗）。"""
+    ids = set(re.findall(r'\sid="([^"]+)"', t))
+    bad = sorted({h for h in re.findall(r'href="#([^"]+)"', t) if h not in ids and not h.startswith(("co-",))})
+    return bad
 
 
 def read(path, default=""):
@@ -226,8 +338,9 @@ def wrap_slides(body):
             stage = f'<div class="stage cover-stage">{inner}</div>'
         else:
             ch, title, sub = attr(attrs, "data-ch"), attr(attrs, "data-title"), attr(attrs, "data-sub")
+            to_nav = "" if attr(attrs, "data-nav") else '<a class="to-nav" href="#sec-nav" title="回導覽（Home 鍵）">⌂ 回導覽</a>'
             head = (f'<header class="page-head"><span class="page-no">{ch}</span><div class="ttl"><h2>{title}</h2>'
-                    + (f'<span class="page-sub">{sub}</span>' if sub else "") + '</div></header>')
+                    + (f'<span class="page-sub">{sub}</span>' if sub else "") + f'</div>{to_nav}</header>')
             foot = (f'<footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ {ch}. {title}</span>'
                     f'<span class="pg">{n} / {total}</span></footer>')
             stage = f'<div class="stage">{head}{inner}{foot}</div>'
@@ -268,8 +381,13 @@ def render_body(template, svgs, callouts, shot_src, missing):
             missing.append(name + ".png")
         return shot_html(name, src, callouts.get(name, {}))
 
-    t = re.sub(r"\{\{SVG:([A-Za-z0-9_]+)\}\}", svg_sub, template)
+    def photo_sub(m):
+        return photo_html(m.group(1), m.group(2), shot_src(m.group(1)))
+
+    t = template.replace("{{NAV}}", nav_html(template)).replace("{{CHAPTERS}}", chapters_html(template))
+    t = re.sub(r"\{\{SVG:([A-Za-z0-9_]+)\}\}", svg_sub, t)
     t = re.sub(r"\{\{SHOT:([A-Za-z0-9_]+)\}\}", shot_sub, t)
+    t = re.sub(r"\{\{PHOTO:([A-Za-z0-9_]+)\|([^}]*)\}\}", photo_sub, t)
     t = re.sub(r"\{\{CODES:([A-Z0-9-]+)\}\}", lambda m: codes_html(m.group(1)), t)
     t = t.replace("{{CHANGES}}", CHANGES)
     t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
@@ -322,6 +440,10 @@ def main():
     lic = lic.split("-" * 20)[-1].strip().lstrip("-").strip()   # 只留 MIT 全文
     t = t.replace("{{THREE_LICENSE}}", lic.replace("</script", "<\\/script"))
     t = t.replace("{{THREE_LIB}}", three.replace("</script", "<\\/script"))
+    bad = check_links(t)
+    if bad:
+        print("錯誤：這些 #連結找不到對應的頁 / 元素（導覽、目錄、症狀表要指到存在的頁）：" + "、".join(bad))
+        return 1
     with open(out, "w", encoding="utf-8") as f:
         f.write(t)
     print(f"完成 → {out}（{os.path.getsize(out) / 1e6:.2f} MB）" + (f"；缺：{', '.join(missing)}" if missing else ""))

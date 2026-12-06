@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 820" class="s-fig" role="img" aria-label="Basler racer（raL8192，上排 CCD01–37）背面（依 racer GigE 手冊 Fig. 16 重畫）：左上 6 針圓形接頭 = 電源，右上 12 針圓形接頭 = I/O（觸發），左中 RJ45 = 網路（1G，接交換機右區），RJ45 下方綠燈 = 有連線、黃燈 = 有在傳資料；RJ45 下方 FE = 接地螺絲。" font-family="inherit">
+<title id="hk-title">Basler racer（raL8192，上排 CCD01–37）背面（依 racer GigE 手冊 Fig. 16 重畫）：左上 6 針圓形接頭 = 電源，右上 12 針圓形接頭 = I/O（觸發），左中 RJ45 = 網路（1G，接交換機右區），RJ45 下方綠燈 = 有連線、黃燈 = 有在傳資料；RJ45 下方 FE = 接地螺絲。</title>
+<defs><marker id="hk-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hk-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hk-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hk-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hk-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hk-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hk-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hk-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="44.0" class="s-txt s-z28 s-b">racer 背面（上排相機）</text>
+<rect x="360.0" y="18.0" width="146.0" height="36.0" rx="18.0" class="s-s-ok"/>
+<text x="433.0" y="41.0" class="s-txt s-z20 s-b s-mid">依官方背面圖</text>
+<rect x="80.0" y="100.0" width="520.0" height="600.0" rx="18" class="s-box"/>
+<circle cx="104.0" cy="124.0" r="10" class="s-k-ink"/>
+<path d="M98.0,124.0 L110.0,124.0" class="s-line"/>
+<circle cx="576.0" cy="124.0" r="10" class="s-k-ink"/>
+<path d="M570.0,124.0 L582.0,124.0" class="s-line"/>
+<circle cx="104.0" cy="676.0" r="10" class="s-k-ink"/>
+<path d="M98.0,676.0 L110.0,676.0" class="s-line"/>
+<circle cx="576.0" cy="676.0" r="10" class="s-k-ink"/>
+<path d="M570.0,676.0 L582.0,676.0" class="s-line"/>
+<circle cx="230.0" cy="220.0" r="54" class="s-k-ink"/>
+<circle cx="230.0" cy="220.0" r="42.120000000000005" class="s-box2"/>
+<circle cx="257.0" cy="220.0" r="3.7800000000000002" class="s-f-ink2"/>
+<circle cx="243.5" cy="243.4" r="3.7800000000000002" class="s-f-ink2"/>
+<circle cx="216.5" cy="243.4" r="3.7800000000000002" class="s-f-ink2"/>
+<circle cx="203.0" cy="220.0" r="3.7800000000000002" class="s-f-ink2"/>
+<circle cx="216.5" cy="196.6" r="3.7800000000000002" class="s-f-ink2"/>
+<circle cx="243.5" cy="196.6" r="3.7800000000000002" class="s-f-ink2"/>
+<circle cx="440.0" cy="220.0" r="66" class="s-k-ink"/>
+<circle cx="440.0" cy="220.0" r="51.480000000000004" class="s-box2"/>
+<circle cx="473.0" cy="220.0" r="4.62" class="s-f-ink2"/>
+<circle cx="468.6" cy="236.5" r="4.62" class="s-f-ink2"/>
+<circle cx="456.5" cy="248.6" r="4.62" class="s-f-ink2"/>
+<circle cx="440.0" cy="253.0" r="4.62" class="s-f-ink2"/>
+<circle cx="423.5" cy="248.6" r="4.62" class="s-f-ink2"/>
+<circle cx="411.4" cy="236.5" r="4.62" class="s-f-ink2"/>
+<circle cx="407.0" cy="220.0" r="4.62" class="s-f-ink2"/>
+<circle cx="411.4" cy="203.5" r="4.62" class="s-f-ink2"/>
+<circle cx="423.5" cy="191.4" r="4.62" class="s-f-ink2"/>
+<circle cx="440.0" cy="187.0" r="4.62" class="s-f-ink2"/>
+<circle cx="456.5" cy="191.4" r="4.62" class="s-f-ink2"/>
+<circle cx="468.6" cy="203.5" r="4.62" class="s-f-ink2"/>
+<rect x="130.0" y="391.6" width="150.0" height="98.4" rx="3" class="s-f-ink2"/>
+<rect x="175.0" y="370.0" width="60.0" height="26.4" rx="2" class="s-f-ink2"/>
+<rect x="157.0" y="420.4" width="96.0" height="50.4" rx="2" class="s-f-card2"/>
+<rect x="142.0" y="500.0" width="40.0" height="14.0" rx="3" class="s-f-ok"/>
+<rect x="228.0" y="500.0" width="40.0" height="14.0" rx="3" class="s-f-warn"/>
+<circle cx="140.0" cy="570.0" r="9" class="s-k-ink"/>
+<path d="M134.6,570.0 L145.4,570.0" class="s-line"/>
+<text x="164.0" y="578.0" class="s-txt2 s-z20 s-mono">FE</text>
+<rect x="340.0" y="360.0" width="220.0" height="190.0" rx="8" class="s-box2"/>
+<text x="450.0" y="400.0" class="s-txt2 s-z22 s-b s-mid">BASLER</text>
+<text x="450.0" y="436.0" class="s-txt2 s-z18 s-mid">型號／序號標籤</text>
+<path d="M205.0,430.0 L720.0,440.0" class="s-line s-c-info s-w3"/>
+<circle cx="205.0" cy="430.0" r="7" class="s-f-info"/>
+<circle cx="720.0" cy="440.0" r="24" class="s-f-info"/>
+<text x="720.0" y="449.4" class="s-on s-z26 s-b s-mid">1</text>
+<text x="754.0" y="449.0" class="s-txt s-z26 s-b">RJ45 網路孔</text>
+<text x="754.0" y="481.0" class="s-txt2 s-z22">網路線 → 交換機右區任一孔</text>
+<path d="M230.0,220.0 L720.0,200.0" class="s-line s-c-warn s-w3"/>
+<circle cx="230.0" cy="220.0" r="7" class="s-f-warn"/>
+<circle cx="720.0" cy="200.0" r="24" class="s-f-warn"/>
+<text x="720.0" y="209.4" class="s-on s-z26 s-b s-mid">2</text>
+<text x="754.0" y="209.0" class="s-txt s-z26 s-b">6 針圓形：電源</text>
+<text x="754.0" y="241.0" class="s-txt2 s-z22">12–24 V 電源線</text>
+<path d="M440.0,220.0 L720.0,320.0" class="s-line s-c-ink2 s-w3"/>
+<circle cx="440.0" cy="220.0" r="7" class="s-f-ink2"/>
+<circle cx="720.0" cy="320.0" r="24" class="s-f-ink2"/>
+<text x="720.0" y="329.4" class="s-on s-z26 s-b s-mid">3</text>
+<text x="754.0" y="329.0" class="s-txt s-z26 s-b">12 針圓形：I/O</text>
+<text x="754.0" y="361.0" class="s-txt2 s-z22">觸發線（光學／機台）</text>
+<rect x="680.0" y="540.0" width="520.0" height="180.0" rx="14" class="s-box2"/>
+<circle cx="716.0" cy="590.0" r="24.7" class="s-glow-ok"/>
+<circle cx="716.0" cy="590.0" r="13" class="s-f-ok"/>
+<text x="744.0" y="598.0" class="s-txt s-z24 s-b">綠燈亮 = 網路有接通</text>
+<circle cx="716.0" cy="650.0" r="24.7" class="s-glow-warn"/>
+<circle cx="716.0" cy="650.0" r="13" class="s-f-warn"/>
+<text x="744.0" y="658.0" class="s-txt s-z24 s-b">黃燈亮 = 有在傳影像</text>
+<text x="40.0" y="790.0" class="s-t-ok s-z24 s-b">相機的名字（CCD 編號）和 IP 存在相機裡：換交換機孔不用重設</text>
+</svg>

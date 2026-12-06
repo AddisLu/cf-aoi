@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 820" class="s-fig" role="img" aria-label="下排相機 Basler L803k（依 L800k 手冊 Fig. 2-2 重畫）背面：6 針圓形電源、狀態燈、26 針 MDR 影像接頭；影像線（Camera Link）接到 Pleora iPORT CL-GigE（示意，官方 datasheet 只列接頭：SDR-26 影像、RJ45 網路、12 針 GPIO／電源），iPORT 的 RJ45 再用網路線接交換機右區任一孔。L803k 燈號：橘燈恆亮 = 正常；紅燈閃 = 過電壓；橘燈閃 = 錯誤。" font-family="inherit">
+<title id="hi-title">下排相機 Basler L803k（依 L800k 手冊 Fig. 2-2 重畫）背面：6 針圓形電源、狀態燈、26 針 MDR 影像接頭；影像線（Camera Link）接到 Pleora iPORT CL-GigE（示意，官方 datasheet 只列接頭：SDR-26 影像、RJ45 網路、12 針 GPIO／電源），iPORT 的 RJ45 再用網路線接交換機右區任一孔。L803k 燈號：橘燈恆亮 = 正常；紅燈閃 = 過電壓；橘燈閃 = 錯誤。</title>
+<defs><marker id="hi-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hi-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hi-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hi-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hi-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hi-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hi-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hi-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="44.0" class="s-txt s-z28 s-b">下排相機：L803k ＋ iPORT 轉接盒</text>
+<rect x="60.0" y="100.0" width="400.0" height="400.0" rx="14" class="s-box"/>
+<circle cx="80.0" cy="120.0" r="8" class="s-k-ink"/>
+<path d="M75.2,120.0 L84.8,120.0" class="s-line"/>
+<circle cx="440.0" cy="120.0" r="8" class="s-k-ink"/>
+<path d="M435.2,120.0 L444.8,120.0" class="s-line"/>
+<circle cx="80.0" cy="480.0" r="8" class="s-k-ink"/>
+<path d="M75.2,480.0 L84.8,480.0" class="s-line"/>
+<circle cx="440.0" cy="480.0" r="8" class="s-k-ink"/>
+<path d="M435.2,480.0 L444.8,480.0" class="s-line"/>
+<circle cx="330.0" cy="250.0" r="44" class="s-k-ink"/>
+<circle cx="330.0" cy="250.0" r="34.32" class="s-box2"/>
+<circle cx="352.0" cy="250.0" r="3.08" class="s-f-ink2"/>
+<circle cx="341.0" cy="269.1" r="3.08" class="s-f-ink2"/>
+<circle cx="319.0" cy="269.1" r="3.08" class="s-f-ink2"/>
+<circle cx="308.0" cy="250.0" r="3.08" class="s-f-ink2"/>
+<circle cx="319.0" cy="230.9" r="3.08" class="s-f-ink2"/>
+<circle cx="341.0" cy="230.9" r="3.08" class="s-f-ink2"/>
+<circle cx="170.0" cy="310.0" r="12" class="s-f-warn"/>
+<rect x="180.0" y="370.0" width="180.0" height="50.0" rx="6" class="s-f-ink2"/>
+<rect x="194.0" y="382.0" width="152.0" height="26.0" rx="3" class="s-f-card2"/>
+<circle cx="166.0" cy="395.0" r="7" class="s-k-ink"/>
+<path d="M161.8,395.0 L170.2,395.0" class="s-line"/>
+<circle cx="374.0" cy="395.0" r="7" class="s-k-ink"/>
+<path d="M369.8,395.0 L378.2,395.0" class="s-line"/>
+<rect x="560.0" y="18.0" width="266.0" height="36.0" rx="18.0" class="s-s-ok"/>
+<text x="693.0" y="41.0" class="s-txt s-z20 s-b s-mid">L803k 依官方背面圖</text>
+<rect x="700.0" y="140.0" width="440.0" height="260.0" rx="14" class="s-ghostbox"/>
+<text x="920.0" y="180.0" class="s-txt s-z26 s-b s-mid">iPORT CL-GigE</text>
+<rect x="740.0" y="230.0" width="150.0" height="46.0" rx="6" class="s-f-ink2"/>
+<text x="815.0" y="306.0" class="s-txt2 s-z18 s-mid">影像（SDR-26）</text>
+<rect x="930.0" y="231.9" width="80.0" height="54.1" rx="3" class="s-f-ink2"/>
+<rect x="954.0" y="220.0" width="32.0" height="14.5" rx="2" class="s-f-ink2"/>
+<rect x="944.4" y="247.7" width="51.2" height="27.7" rx="2" class="s-f-card2"/>
+<text x="970.0" y="306.0" class="s-txt2 s-z18 s-mid">RJ45</text>
+<circle cx="1070.0" cy="252.0" r="30" class="s-k-ink"/>
+<circle cx="1070.0" cy="252.0" r="23.400000000000002" class="s-box2"/>
+<circle cx="1085.0" cy="252.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1083.0" cy="259.5" r="2.2" class="s-f-ink2"/>
+<circle cx="1077.5" cy="265.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1070.0" cy="267.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1062.5" cy="265.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1057.0" cy="259.5" r="2.2" class="s-f-ink2"/>
+<circle cx="1055.0" cy="252.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1057.0" cy="244.5" r="2.2" class="s-f-ink2"/>
+<circle cx="1062.5" cy="239.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1070.0" cy="237.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1077.5" cy="239.0" r="2.2" class="s-f-ink2"/>
+<circle cx="1083.0" cy="244.5" r="2.2" class="s-f-ink2"/>
+<text x="1070.0" y="306.0" class="s-txt2 s-z18 s-mid">12 針</text>
+<rect x="780.0" y="340.0" width="254.0" height="35.0" rx="17.5" class="s-s-warn"/>
+<text x="907.0" y="362.0" class="s-txt s-z19 s-b s-mid">示意：排列待現場照片確認</text>
+<path d="M270,395 C510,430 600,253 740,253" class="s-line s-c-lower s-w9"/>
+<text x="540.0" y="480.0" class="s-t-lower s-z22 s-b s-mid">影像線（Camera Link，粗扁頭）</text>
+<path d="M970,286 L970,470" class="s-line s-c-info s-w5"/>
+<text x="990.0" y="470.0" class="s-t-info s-z22 s-b">網路線 → 交換機右區</text>
+<path d="M330.0,250.0 L520.0,150.0" class="s-line s-c-warn s-w3"/>
+<circle cx="330.0" cy="250.0" r="7" class="s-f-warn"/>
+<circle cx="520.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="520.0" y="159.4" class="s-on s-z26 s-b s-mid">1</text>
+<text x="554.0" y="159.0" class="s-txt s-z24 s-b">6 針：電源</text>
+<path d="M170.0,310.0 L110.0,580.0" class="s-line s-c-warn s-w3"/>
+<circle cx="170.0" cy="310.0" r="7" class="s-f-warn"/>
+<circle cx="110.0" cy="580.0" r="24" class="s-f-warn"/>
+<text x="110.0" y="589.4" class="s-on s-z26 s-b s-mid">2</text>
+<text x="144.0" y="589.0" class="s-txt s-z24 s-b">狀態燈</text>
+<path d="M270.0,420.0 L300.0,580.0" class="s-line s-c-lower s-w3"/>
+<circle cx="270.0" cy="420.0" r="7" class="s-f-lower"/>
+<circle cx="300.0" cy="580.0" r="24" class="s-f-lower"/>
+<text x="300.0" y="589.4" class="s-on s-z26 s-b s-mid">3</text>
+<text x="334.0" y="589.0" class="s-txt s-z24 s-b">26 針：影像線</text>
+<rect x="640.0" y="560.0" width="580.0" height="200.0" rx="14" class="s-box2"/>
+<text x="664.0" y="600.0" class="s-txt s-z24 s-b">L803k 狀態燈</text>
+<circle cx="690.0" cy="644.0" r="22.799999999999997" class="s-glow-warn"/>
+<circle cx="690.0" cy="644.0" r="12" class="s-f-warn"/>
+<text x="716.0" y="652.0" class="s-txt s-z23">橘燈恆亮 = 有電、正常</text>
+<circle cx="690.0" cy="694.0" r="22.799999999999997" class="s-glow-bad"/>
+<circle cx="690.0" cy="694.0" r="12" class="s-f-bad"/>
+<text x="716.0" y="702.0" class="s-txt s-z23">紅燈一直閃 = 電壓過高</text>
+<text x="716.0" y="744.0" class="s-txt s-z23">橘燈一直閃 = 錯誤（找工程師）</text>
+<text x="40.0" y="800.0" class="s-t-ok s-z24 s-b">iPORT 的名字（CCD38–55）和 IP 存在 iPORT 裡：換交換機孔不用重設</text>
+</svg>

@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 900" class="s-fig" role="img" aria-label="下 Grab（DownGrab）背面：上方是主機板背板（ADLINK IMB-M47，依官方 Figure 2 重畫：左到右 LAN3＋2 USB、COM1＋HDMI＋DP、COM2＋VGA、LAN2＋USB＋Type-C、LAN1＋2 USB、音源 3 孔）；下方是 ConnectX-6 Dx 雙孔網卡擋板（官方擋板圖印 1、2，擋板直立時 1 在上）。網卡 ① 孔粗線接 spark-03 左邊 QSFP；② 孔粗線接交換機中間大孔；主機板三個網口其中一個是控制網（用閃燈找）。另有 4 孔與 2 孔 PoE 網卡（調機用模組相機，示意）。" font-family="inherit">
+<title id="hd-title">下 Grab（DownGrab）背面：上方是主機板背板（ADLINK IMB-M47，依官方 Figure 2 重畫：左到右 LAN3＋2 USB、COM1＋HDMI＋DP、COM2＋VGA、LAN2＋USB＋Type-C、LAN1＋2 USB、音源 3 孔）；下方是 ConnectX-6 Dx 雙孔網卡擋板（官方擋板圖印 1、2，擋板直立時 1 在上）。網卡 ① 孔粗線接 spark-03 左邊 QSFP；② 孔粗線接交換機中間大孔；主機板三個網口其中一個是控制網（用閃燈找）。另有 4 孔與 2 孔 PoE 網卡（調機用模組相機，示意）。</title>
+<defs><marker id="hd-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hd-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hd-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hd-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hd-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hd-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hd-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hd-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="44.0" class="s-txt s-z28 s-b">① 主機板背板 I/O</text>
+<rect x="300.0" y="18.0" width="146.0" height="36.0" rx="18.0" class="s-s-ok"/>
+<text x="373.0" y="41.0" class="s-txt s-z20 s-b s-mid">依官方背板圖</text>
+<rect x="40.0" y="80.0" width="1160.0" height="232.0" rx="8" class="s-box"/>
+<rect x="60.2" y="110.8" width="121.0" height="76.1" rx="3" class="s-f-ink2"/>
+<rect x="96.5" y="94.1" width="48.4" height="20.4" rx="2" class="s-f-ink2"/>
+<rect x="82.0" y="133.1" width="77.5" height="39.0" rx="2" class="s-f-card2"/>
+<rect x="53.2" y="87.1" width="135.0" height="106.8" rx="6" class="s-k-acc"/>
+<rect x="51.2" y="85.1" width="139.0" height="110.8" rx="7" class="s-k-acc"/>
+<rect x="68.2" y="205.1" width="104.9" height="36.3" rx="2" class="s-f-ink2"/>
+<rect x="73.2" y="209.1" width="94.9" height="5.0" rx="1" class="s-f-card2"/>
+<rect x="68.2" y="253.5" width="104.9" height="36.3" rx="2" class="s-f-ink2"/>
+<rect x="73.2" y="257.5" width="94.9" height="5.0" rx="1" class="s-f-card2"/>
+<polygon points="231.7,104.2 383.0,104.2 376.0,168.8 238.7,168.8" class="s-f-ink2"/>
+<circle cx="222.7" cy="136.5" r="5" class="s-k-ink"/>
+<circle cx="392.0" cy="136.5" r="5" class="s-k-ink"/>
+<polygon points="211.5,231.3 302.3,231.3 302.3,256.3 286.9,271.7 226.8,271.7 211.5,256.3" class="s-f-ink2"/>
+<rect x="219.5" y="238.3" width="74.8" height="12.9" rx="2" class="s-f-card2"/>
+<rect x="322.4" y="227.3" width="90.8" height="46.4" rx="3" class="s-f-ink2"/>
+<rect x="332.5" y="237.4" width="70.6" height="20.2" rx="2" class="s-f-card2"/>
+<polygon points="463.7,104.2 615.0,104.2 608.0,168.8 470.7,168.8" class="s-f-ink2"/>
+<circle cx="454.7" cy="136.5" r="5" class="s-k-ink"/>
+<circle cx="624.0" cy="136.5" r="5" class="s-k-ink"/>
+<polygon points="463.7,215.2 615.0,215.2 608.0,279.7 470.7,279.7" class="s-f-ink2"/>
+<circle cx="454.7" cy="247.4" r="5" class="s-k-ink"/>
+<circle cx="624.0" cy="247.4" r="5" class="s-k-ink"/>
+<rect x="685.6" y="110.8" width="121.0" height="76.1" rx="3" class="s-f-ink2"/>
+<rect x="721.9" y="94.1" width="48.4" height="20.4" rx="2" class="s-f-ink2"/>
+<rect x="707.4" y="133.1" width="77.5" height="39.0" rx="2" class="s-f-card2"/>
+<rect x="678.6" y="87.1" width="135.0" height="106.8" rx="6" class="s-k-acc"/>
+<rect x="676.6" y="85.1" width="139.0" height="110.8" rx="7" class="s-k-acc"/>
+<rect x="693.6" y="205.1" width="104.9" height="36.3" rx="2" class="s-f-ink2"/>
+<rect x="698.6" y="209.1" width="94.9" height="5.0" rx="1" class="s-f-card2"/>
+<rect x="713.8" y="257.5" width="64.6" height="24.2" rx="12.104347826086956" class="s-f-ink2"/>
+<rect x="867.1" y="110.8" width="121.0" height="76.1" rx="3" class="s-f-ink2"/>
+<rect x="903.4" y="94.1" width="48.4" height="20.4" rx="2" class="s-f-ink2"/>
+<rect x="888.9" y="133.1" width="77.5" height="39.0" rx="2" class="s-f-card2"/>
+<rect x="860.1" y="87.1" width="135.0" height="106.8" rx="6" class="s-k-acc"/>
+<rect x="858.1" y="85.1" width="139.0" height="110.8" rx="7" class="s-k-acc"/>
+<rect x="875.2" y="205.1" width="104.9" height="36.3" rx="2" class="s-f-ink2"/>
+<rect x="880.2" y="209.1" width="94.9" height="5.0" rx="1" class="s-f-card2"/>
+<rect x="875.2" y="253.5" width="104.9" height="36.3" rx="2" class="s-f-ink2"/>
+<rect x="880.2" y="257.5" width="94.9" height="5.0" rx="1" class="s-f-card2"/>
+<circle cx="1109.2" cy="130.4" r="24.208695652173912" class="s-k-ink"/>
+<circle cx="1109.2" cy="130.4" r="9.683478260869565" class="s-f-ink2"/>
+<circle cx="1109.2" cy="195.0" r="24.208695652173912" class="s-k-ink"/>
+<circle cx="1109.2" cy="195.0" r="9.683478260869565" class="s-f-ink2"/>
+<circle cx="1109.2" cy="259.5" r="24.208695652173912" class="s-k-ink"/>
+<circle cx="1109.2" cy="259.5" r="9.683478260869565" class="s-f-ink2"/>
+<text x="120.7" y="73.9" class="s-txt2 s-z18 s-b s-mono s-mid">LAN3</text>
+<text x="746.1" y="73.9" class="s-txt2 s-z18 s-b s-mono s-mid">LAN2</text>
+<text x="927.7" y="73.9" class="s-txt2 s-z18 s-b s-mono s-mid">LAN1</text>
+<text x="620.0" y="336.0" class="s-t-acc s-z24 s-b s-mid">三個網口其中一個 = 控制網（細網路線）→ 用「閃燈」找是哪一個</text>
+<text x="620.0" y="368.0" class="s-txt2 s-z20 s-mid">網口燈：一顆 亮 = 有接通、閃 = 有資料；另一顆 橘 = 1G、綠 = 2.5G</text>
+<text x="40.0" y="420.0" class="s-txt s-z28 s-b">② ConnectX-6 Dx 網卡擋板（插在背面擴充槽）</text>
+<rect x="40.0" y="436.0" width="296.0" height="34.0" rx="17.0" class="s-s-ok"/>
+<text x="188.0" y="457.0" class="s-txt s-z18 s-b s-mid">擋板依官方圖（印 1 / 2）</text>
+<rect x="101.4" y="480.0" width="108.0" height="14.0" rx="3" class="s-box2"/>
+<circle cx="178.4" cy="487.0" r="6" class="s-k-ink"/>
+<path d="M174.8,487.0 L182.0,487.0" class="s-line"/>
+<rect x="110.0" y="490.0" width="72.0" height="360.0" rx="6" class="s-box"/>
+<rect x="131.6" y="850.0" width="28.8" height="18.0" rx="3" class="s-box2"/>
+<rect x="120.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="138.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="156.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="120.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="138.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="115.5" y="592.0" width="56.6" height="98.4" rx="6" class="s-k-lower"/>
+<rect x="114.5" y="591.0" width="58.6" height="100.4" rx="7" class="s-k-lower"/>
+<rect x="121.5" y="598.0" width="44.6" height="86.4" rx="3" class="s-f-ink2"/>
+<rect x="125.1" y="613.6" width="37.5" height="55.3" rx="2" class="s-f-card2"/>
+<text x="174.8" y="650.2" class="s-txt s-z22 s-b s-mono s-mid">1</text>
+<rect x="115.5" y="700.0" width="56.6" height="98.4" rx="6" class="s-k-info"/>
+<rect x="114.5" y="699.0" width="58.6" height="100.4" rx="7" class="s-k-info"/>
+<rect x="121.5" y="706.0" width="44.6" height="86.4" rx="3" class="s-f-ink2"/>
+<rect x="125.1" y="721.6" width="37.5" height="55.3" rx="2" class="s-f-card2"/>
+<text x="174.8" y="758.2" class="s-txt s-z22 s-b s-mono s-mid">2</text>
+<path d="M143.8,641.2 L300.0,530.0" class="s-line s-c-lower s-w3"/>
+<circle cx="143.8" cy="641.2" r="7" class="s-f-lower"/>
+<circle cx="300.0" cy="530.0" r="24" class="s-f-lower"/>
+<text x="300.0" y="539.4" class="s-on s-z26 s-b s-mid">1</text>
+<text x="334.0" y="539.0" class="s-txt s-z26 s-b">印「1」的孔（上）</text>
+<text x="334.0" y="571.0" class="s-txt2 s-z22">粗線 → spark-03 左 QSFP</text>
+<path d="M143.8,749.2 L300.0,660.0" class="s-line s-c-info s-w3"/>
+<circle cx="143.8" cy="749.2" r="7" class="s-f-info"/>
+<circle cx="300.0" cy="660.0" r="24" class="s-f-info"/>
+<text x="300.0" y="669.4" class="s-on s-z26 s-b s-mid">2</text>
+<text x="334.0" y="669.0" class="s-txt s-z26 s-b">印「2」的孔（下）</text>
+<text x="334.0" y="701.0" class="s-txt2 s-z22">粗線 → 交換機中間大孔左起第 2 個上面（27）</text>
+<text x="300.0" y="768.0" class="s-txt2 s-z21">擋板直立、螺絲片在上：1 在上、2 在下</text>
+<text x="300.0" y="798.0" class="s-t-warn s-z21 s-b">1／2 對應系統名稱：待閃燈確認</text>
+<text x="300.0" y="838.0" class="s-txt2 s-z19">燈：綠亮 = 接通・黃亮 = 接通但較慢・黃慢閃 = 閃燈點到</text>
+<text x="300.0" y="866.0" class="s-txt2 s-z19">　　黃快閃 = 錯誤・旁邊小綠燈閃 = 有資料</text>
+<text x="740.0" y="470.0" class="s-txt s-z24 s-b">③ 調機用 PoE 網卡（生產不用）</text>
+<rect x="770.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-box2"/>
+<circle cx="854.1" cy="517.0" r="6" class="s-k-ink"/>
+<path d="M850.5,517.0 L857.7,517.0" class="s-line"/>
+<rect x="780.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-box"/>
+<rect x="803.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-box2"/>
+<rect x="791.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="811.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="830.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="791.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="811.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="792.5" y="616.6" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
+<rect x="807.0" y="610.0" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
+<rect x="801.2" y="625.3" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
+<rect x="792.5" y="663.1" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
+<rect x="807.0" y="656.5" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
+<rect x="801.2" y="671.8" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
+<rect x="792.5" y="709.6" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
+<rect x="807.0" y="703.0" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
+<rect x="801.2" y="718.3" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
+<rect x="792.5" y="756.1" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
+<rect x="807.0" y="749.5" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
+<rect x="801.2" y="764.8" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
+<rect x="950.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-box2"/>
+<circle cx="1034.1" cy="517.0" r="6" class="s-k-ink"/>
+<path d="M1030.5,517.0 L1037.7,517.0" class="s-line"/>
+<rect x="960.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-box"/>
+<rect x="983.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-box2"/>
+<rect x="971.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="991.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="1010.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="971.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="991.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="972.5" y="618.7" width="48.4" height="39.7" rx="3" class="s-f-ink2"/>
+<rect x="987.0" y="610.0" width="19.3" height="10.6" rx="2" class="s-f-ink2"/>
+<rect x="981.2" y="630.3" width="31.0" height="20.3" rx="2" class="s-f-card2"/>
+<rect x="972.5" y="677.1" width="48.4" height="39.7" rx="3" class="s-f-ink2"/>
+<rect x="987.0" y="668.4" width="19.3" height="10.6" rx="2" class="s-f-ink2"/>
+<rect x="981.2" y="688.7" width="31.0" height="20.3" rx="2" class="s-f-card2"/>
+<text x="819.0" y="870.0" class="s-txt2 s-z22 s-b s-mid">4 孔</text>
+<text x="999.0" y="870.0" class="s-txt2 s-z22 s-b s-mid">2 孔</text>
+<rect x="1060.0" y="600.0" width="66.0" height="36.0" rx="18.0" class="s-s-warn"/>
+<text x="1093.0" y="623.0" class="s-txt s-z20 s-b s-mid">示意</text>
+<text x="1060.0" y="680.0" class="s-txt2 s-z21">模組相機一鍵取像</text>
+<text x="1060.0" y="708.0" class="s-txt2 s-z21">外觀待現場照片確認</text>
+</svg>

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；已停線顯示 B（啟動約 3 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。" font-family="inherit">
-<title id="ao-title">開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；已停線顯示 B（啟動約 3 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；已停線顯示 B（在 spark-03 一台載入模型，約 5 分鐘；第一次約 18 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。" font-family="inherit">
+<title id="ao-title">開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；已停線顯示 B（在 spark-03 一台載入模型，約 5 分鐘；第一次約 18 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。</title>
 <defs><marker id="ao-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ao-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ao-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ao-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ao-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ao-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ao-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ao-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="30.0" width="760.0" height="70.0" rx="12" class="s-f-ink2"/>
 <text x="64.0" y="74.0" class="s-on s-z24 s-b">CF-AOI Control</text>
@@ -31,13 +31,14 @@
 <rect x="80.0" y="580.0" width="280.0" height="56.0" rx="28.0" class="s-s-ok"/>
 <text x="220.0" y="616.6" class="s-txt s-z24 s-b s-mid">網路健檢（可跑）</text>
 <text x="220.0" y="680.0" class="s-txt2 s-z20 s-mid">小助手會用掉</text>
-<text x="220.0" y="707.0" class="s-txt2 s-z20 s-mid">Spark 大部分記憶體</text>
+<text x="220.0" y="707.0" class="s-txt2 s-z20 s-mid">spark-03 大部分記憶體</text>
 <rect x="440.0" y="260.0" width="360.0" height="470.0" rx="16" class="s-s-info"/>
 <text x="620.0" y="318.0" class="s-txt s-z30 s-b s-mid">B　啟動中</text>
-<text x="620.0" y="410.0" class="s-t-info s-z44 s-b s-mid">約 3 分鐘</text>
+<text x="620.0" y="400.0" class="s-t-info s-z44 s-b s-mid">約 5 分鐘</text>
+<text x="620.0" y="444.0" class="s-txt2 s-z22 s-mid">第一次約 18 分鐘・spark-03</text>
 <circle cx="544.0" cy="482.0" r="14" class="s-f-ok"/>
 <path d="M537.7,482.0 L542.6,487.6 L551.0,476.4" class="s-on-stroke"/>
-<text x="568.0" y="490.0" class="s-txt s-z26">停 IP</text>
+<text x="568.0" y="490.0" class="s-txt s-z26">停檢測程式</text>
 <circle cx="544.0" cy="532.0" r="14" class="s-f-ok"/>
 <path d="M537.7,532.0 L542.6,537.6 L551.0,526.4" class="s-on-stroke"/>
 <text x="568.0" y="540.0" class="s-txt s-z26">知識庫</text>

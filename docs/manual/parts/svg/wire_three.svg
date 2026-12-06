@@ -38,7 +38,7 @@
 <rect x="300.0" y="495.0" width="146.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="330.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M323.2,523.0 L328.5,529.0 L337.5,517.0" class="s-on-stroke"/>
-<text x="356.0" y="533.0" class="s-txt s-z26 s-b">IP</text>
+<text x="356.0" y="533.0" class="s-txt s-z26 s-b">位址</text>
 <rect x="464.0" y="495.0" width="146.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="494.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M487.2,523.0 L492.5,529.0 L501.5,517.0" class="s-on-stroke"/>
@@ -50,7 +50,7 @@
 <rect x="848.0" y="495.0" width="202.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="878.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M871.2,523.0 L876.5,529.0 L885.5,517.0" class="s-on-stroke"/>
-<text x="904.0" y="533.0" class="s-txt s-z26 s-b">送圖路由</text>
+<text x="904.0" y="533.0" class="s-txt s-z26 s-b">送圖設定</text>
 <rect x="1068.0" y="495.0" width="202.0" height="56.0" rx="28" class="s-s-ok"/>
 <circle cx="1098.0" cy="523.0" r="15" class="s-f-ok"/>
 <path d="M1091.2,523.0 L1096.5,529.0 L1105.5,517.0" class="s-on-stroke"/>

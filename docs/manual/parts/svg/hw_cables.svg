@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、Spark 左右 QSFP、交換機中間大孔；細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。" font-family="inherit">
+<title id="hx-title">三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、Spark 左右 QSFP、交換機中間大孔；細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。</title>
+<defs><marker id="hx-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hx-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hx-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hx-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hx-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hx-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hx-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hx-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="500.0" height="640.0" rx="18" class="s-s-acc"/>
+<text x="290.0" y="76.0" class="s-txt s-z36 s-b s-mid">粗線（100G）</text>
+<text x="290.0" y="120.0" class="s-txt2 s-z24 s-mid">QSFP：頭很大、有拉環</text>
+<rect x="140.0" y="190.0" width="200.0" height="110.0" rx="10" class="s-f-ink2"/>
+<rect x="160.0" y="210.0" width="160.0" height="70.0" rx="6" class="s-f-card2"/>
+<path d="M340,245 C420,245 420,330 460,360" class="s-cable s-c-acc"/>
+<path d="M140,220 C60,220 60,270 140,270" class="s-line s-c-acc s-w7"/>
+<text x="90.0" y="330.0" class="s-t-acc s-z22 s-b s-mid">拉環</text>
+<circle cx="90.0" cy="432.0" r="13" class="s-f-ok"/>
+<path d="M84.2,432.0 L88.7,437.2 L96.5,426.8" class="s-on-stroke"/>
+<text x="116.0" y="440.0" class="s-txt s-z26">Grab 網卡 ① ② 孔</text>
+<circle cx="90.0" cy="496.0" r="13" class="s-f-ok"/>
+<path d="M84.2,496.0 L88.7,501.2 L96.5,490.8" class="s-on-stroke"/>
+<text x="116.0" y="504.0" class="s-txt s-z26">Spark 左 / 右 QSFP</text>
+<circle cx="90.0" cy="560.0" r="13" class="s-f-ok"/>
+<path d="M84.2,560.0 L88.7,565.2 L96.5,554.8" class="s-on-stroke"/>
+<text x="116.0" y="568.0" class="s-txt s-z26">交換機中間大孔</text>
+<rect x="560.0" y="20.0" width="500.0" height="640.0" rx="18" class="s-s-info"/>
+<text x="810.0" y="76.0" class="s-txt s-z36 s-b s-mid">細網路線</text>
+<text x="810.0" y="120.0" class="s-txt2 s-z24 s-mid">RJ45：水晶頭、有卡榫</text>
+<rect x="720.0" y="200.0" width="140.0" height="90.0" rx="8" class="s-f-ink2"/>
+<rect x="740.0" y="180.0" width="60.0" height="26.0" rx="4" class="s-f-ink2"/>
+<rect x="730.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="745.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="760.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="775.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="790.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="805.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="820.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<rect x="835.0" y="270.0" width="8.0" height="16.0" rx="1" class="s-f-warn"/>
+<path d="M860,245 C940,245 940,330 980,360" class="s-cable s-c-info"/>
+<circle cx="610.0" cy="432.0" r="13" class="s-f-ok"/>
+<path d="M604.1,432.0 L608.7,437.2 L616.5,426.8" class="s-on-stroke"/>
+<text x="636.0" y="440.0" class="s-txt s-z26">控制網（Control、Grab、spark-03）</text>
+<circle cx="610.0" cy="496.0" r="13" class="s-f-ok"/>
+<path d="M604.1,496.0 L608.7,501.2 L616.5,490.8" class="s-on-stroke"/>
+<text x="636.0" y="504.0" class="s-txt s-z26">相機 → 交換機右區</text>
+<rect x="1080.0" y="20.0" width="500.0" height="640.0" rx="18" class="s-s-warn"/>
+<text x="1330.0" y="76.0" class="s-txt s-z36 s-b s-mid">1G 小模組</text>
+<text x="1330.0" y="120.0" class="s-txt2 s-z24 s-mid">SFP：插在交換機右區</text>
+<rect x="1190.0" y="200.0" width="160.0" height="70.0" rx="6" class="s-box2"/>
+<rect x="1350.0" y="210.0" width="70.0" height="50.0" rx="4" class="s-f-ink2"/>
+<rect x="1354.0" y="217.4" width="60.0" height="42.6" rx="3" class="s-f-ink2"/>
+<rect x="1372.0" y="208.0" width="24.0" height="11.4" rx="2" class="s-f-ink2"/>
+<rect x="1364.8" y="229.8" width="38.4" height="21.8" rx="2" class="s-f-card2"/>
+<rect x="1190.0" y="200.0" width="30.0" height="70.0" rx="3" class="s-f-line"/>
+<circle cx="1130.0" cy="432.0" r="13" class="s-f-ok"/>
+<path d="M1124.2,432.0 L1128.7,437.2 L1136.5,426.8" class="s-on-stroke"/>
+<text x="1156.0" y="440.0" class="s-txt s-z26">先插模組、再插網路線</text>
+<circle cx="1130.0" cy="496.0" r="13" class="s-f-ok"/>
+<path d="M1124.2,496.0 L1128.7,501.2 L1136.5,490.8" class="s-on-stroke"/>
+<text x="1156.0" y="504.0" class="s-txt s-z26">目前裝在 33、35…43 號孔</text>
+<rect x="40.0" y="680.0" width="1520.0" height="70.0" rx="12" class="s-s-warn"/>
+<circle cx="74.0" cy="715.0" r="18" class="s-f-warn"/>
+<text x="74.0" y="724.0" class="s-on s-z26 s-b s-mid">!</text>
+<text x="106.0" y="725.1" class="s-txt s-z28">粗線插不進去 → 翻面（拉環朝上）；不要硬推</text>
+</svg>

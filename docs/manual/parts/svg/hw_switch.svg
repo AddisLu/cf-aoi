@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 900" class="s-fig" role="img" aria-label="HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上 Grab、第 2 欄上面（27）接下 Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。" font-family="inherit">
+<title id="hw-title">HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上 Grab、第 2 欄上面（27）接下 Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。</title>
+<defs><marker id="hw-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hw-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hw-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hw-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hw-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hw-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hw-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hw-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="44.0" class="s-txt s-z28 s-b">正面（有很多孔那面）</text>
+<rect x="330.0" y="18.0" width="146.0" height="36.0" rx="18.0" class="s-s-ok"/>
+<text x="403.0" y="41.0" class="s-txt s-z20 s-b s-mid">依官方正面圖</text>
+<rect x="20.0" y="90.0" width="1200.0" height="168.0" rx="8" class="s-box"/>
+<rect x="36.0" y="118.8" width="428.0" height="128.0" rx="8" class="s-f-card2"/>
+<rect x="480.0" y="118.8" width="244.0" height="128.0" rx="8" class="s-s-acc"/>
+<rect x="736.0" y="118.8" width="472.0" height="128.0" rx="8" class="s-s-info"/>
+<rect x="46.4" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="50.8" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="46.4" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="50.8" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="80.7" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="85.2" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="80.7" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="85.2" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="115.1" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="119.5" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="115.1" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="119.5" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="149.4" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="153.8" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="149.4" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="153.8" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="183.7" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="188.2" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="183.7" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="188.2" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="218.1" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="222.5" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="218.1" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="222.5" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="252.4" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="256.8" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="252.4" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="256.8" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="286.7" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="291.2" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="286.7" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="291.2" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="321.1" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="325.5" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="321.1" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="325.5" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="355.4" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="359.8" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="355.4" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="359.8" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="389.7" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="394.2" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="389.7" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="394.2" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="424.1" y="134.8" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="428.5" y="144.7" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="424.1" y="187.6" width="29.5" height="44.8" rx="2" class="s-box2"/>
+<rect x="428.5" y="197.5" width="20.7" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="746.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-s-info"/>
+<rect x="751.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-ink2"/>
+<rect x="746.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="751.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="784.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-s-info"/>
+<rect x="789.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-ink2"/>
+<rect x="784.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="789.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="822.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-s-info"/>
+<rect x="827.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-ink2"/>
+<rect x="822.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="827.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="860.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-s-info"/>
+<rect x="865.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-ink2"/>
+<rect x="860.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="865.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="898.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-s-info"/>
+<rect x="903.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-ink2"/>
+<rect x="898.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="903.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="936.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-s-info"/>
+<rect x="941.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-ink2"/>
+<rect x="936.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="941.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="974.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="979.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="974.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="979.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1012.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1017.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1012.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1017.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1050.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1055.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1050.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1055.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1088.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1093.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1088.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1093.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1126.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1131.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1126.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1131.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1164.4" y="134.8" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1169.4" y="144.7" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="1164.4" y="187.6" width="33.2" height="44.8" rx="2" class="s-box2"/>
+<rect x="1169.4" y="197.5" width="23.2" height="25.1" rx="1" class="s-f-card2"/>
+<rect x="482.0" y="125.6" width="61.6" height="61.6" rx="6" class="s-k-upper"/>
+<rect x="481.0" y="124.6" width="63.6" height="63.6" rx="7" class="s-k-upper"/>
+<rect x="488.0" y="131.6" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="492.0" y="140.5" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="488.0" y="190.8" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="492.0" y="199.7" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="536.4" y="125.6" width="61.6" height="61.6" rx="6" class="s-k-lower"/>
+<rect x="535.4" y="124.6" width="63.6" height="63.6" rx="7" class="s-k-lower"/>
+<rect x="542.4" y="131.6" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="546.4" y="140.5" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="542.4" y="190.8" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="546.4" y="199.7" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="608.0" y="131.6" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="612.0" y="140.5" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="608.0" y="190.8" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="612.0" y="199.7" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="662.4" y="131.6" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="666.4" y="140.5" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<rect x="662.4" y="190.8" width="49.6" height="49.6" rx="3" class="s-f-ink2"/>
+<rect x="666.4" y="199.7" width="41.7" height="31.7" rx="2" class="s-f-card2"/>
+<text x="44.0" y="114.0" class="s-txt2 s-z18 s-mono">△1  2▽</text>
+<text x="456.0" y="114.0" class="s-txt2 s-z18 s-mono s-end">△23  24▽</text>
+<text x="488.0" y="114.0" class="s-txt2 s-z18 s-mono">△25</text>
+<text x="660.0" y="114.0" class="s-txt2 s-z18 s-mono s-end">32▽</text>
+<text x="744.0" y="114.0" class="s-txt2 s-z18 s-mono">△33  34▽</text>
+<text x="1200.0" y="114.0" class="s-txt2 s-z18 s-mono s-end">△55  56▽</text>
+<text x="249.6" y="290.0" class="s-txt2 s-z26 s-b s-mid">左區：目前空著（預留）</text>
+<text x="601.6" y="290.0" class="s-t-acc s-z26 s-b s-mid">中間：100G 粗線</text>
+<text x="601.6" y="322.0" class="s-t-acc s-z22 s-mid">接上 Grab、下 Grab</text>
+<text x="972.0" y="290.0" class="s-t-info s-z26 s-b s-mid">右區：相機 1G</text>
+<text x="972.0" y="322.0" class="s-t-info s-z22 s-b s-mid">哪個孔都可以</text>
+<rect x="750.0" y="350.0" width="470.0" height="230.0" rx="16" class="s-s-info"/>
+<circle cx="784.0" cy="396.0" r="20" class="s-f-ok"/>
+<path d="M775.0,396.0 L782.0,404.0 L794.0,388.0" class="s-on-stroke"/>
+<text x="814.0" y="406.0" class="s-txt s-z30 s-b">相機：哪個孔都可以</text>
+<text x="770.0" y="456.0" class="s-txt2 s-z23">認相機的名字和 MAC，不看幾號孔</text>
+<text x="770.0" y="494.0" class="s-txt2 s-z23">上排、下排相機都插這區</text>
+<text x="770.0" y="532.0" class="s-txt2 s-z23">先插「1G 轉網路線」小模組，再插網路線</text>
+<path d="M512.8,138.4 L390.0,400.0" class="s-line s-c-upper s-w3"/>
+<circle cx="512.8" cy="138.4" r="7" class="s-f-upper"/>
+<circle cx="390.0" cy="400.0" r="24" class="s-f-upper"/>
+<text x="390.0" y="409.4" class="s-on s-z26 s-b s-mid">1</text>
+<text x="424.0" y="409.0" class="s-txt s-z26 s-b">左起第 1 個・上面（印 25）</text>
+<text x="424.0" y="441.0" class="s-txt2 s-z22">粗線 → 上 Grab 網卡 ②</text>
+<path d="M567.2,138.4 L390.0,500.0" class="s-line s-c-lower s-w3"/>
+<circle cx="567.2" cy="138.4" r="7" class="s-f-lower"/>
+<circle cx="390.0" cy="500.0" r="24" class="s-f-lower"/>
+<text x="390.0" y="509.4" class="s-on s-z26 s-b s-mid">2</text>
+<text x="424.0" y="509.0" class="s-txt s-z26 s-b">左起第 2 個・上面（印 27）</text>
+<text x="424.0" y="541.0" class="s-txt2 s-z22">粗線 → 下 Grab 網卡 ②</text>
+<text x="356.0" y="600.0" class="s-txt2 s-z23">中間其他大孔：空著</text>
+<rect x="20.0" y="640.0" width="1200.0" height="200.0" rx="14" class="s-box2"/>
+<text x="44.0" y="682.0" class="s-txt s-z26 s-b">孔旁的燈（面板上印的）</text>
+<circle cx="70.0" cy="732.0" r="24.7" class="s-glow-ok"/>
+<circle cx="70.0" cy="732.0" r="13" class="s-f-ok"/>
+<text x="96.0" y="740.0" class="s-txt s-z24">小孔：綠 = 25G、黃 = 10G</text>
+<circle cx="70.0" cy="786.0" r="24.7" class="s-glow-ok"/>
+<circle cx="70.0" cy="786.0" r="13" class="s-f-ok"/>
+<text x="96.0" y="794.0" class="s-txt s-z24">大孔：綠 = 100G、黃 = 40 / 10G</text>
+<text x="640.0" y="740.0" class="s-t-warn s-z23">相機是 1G：燈色面板沒印，</text>
+<text x="640.0" y="780.0" class="s-t-warn s-z23">以現場為準（有亮 = 有接上）</text>
+<text x="20.0" y="880.0" class="s-txt2 s-z23 s-b">每欄上下兩孔：單號在上、雙號在下（面板絲印 △1 2▽）</text>
+</svg>

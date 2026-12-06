@@ -21,13 +21,13 @@
 <text x="58.0" y="444.0" class="s-txt s-md s-b s-mid">Spark ×2</text>
 <rect x="134.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
 <text x="191.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_LOAD_RECIPE</text>
-<text x="191.0" y="122.0" class="s-txt2 s-sm s-mid">配方名 + 片號</text>
+<text x="191.0" y="122.0" class="s-txt2 s-sm s-mid">載配方：配方名 + 片號</text>
 <rect x="262.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
 <text x="319.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_GRAB_START</text>
-<text x="319.0" y="122.0" class="s-txt2 s-sm s-mid">開始掃描</text>
+<text x="319.0" y="122.0" class="s-txt2 s-sm s-mid">開始取像</text>
 <rect x="774.0" y="76.0" width="114.0" height="78.0" rx="8" class="s-box"/>
 <text x="831.0" y="102.0" class="s-txt s-sm s-b s-mid s-mono">CF_GET_RESULT</text>
-<text x="831.0" y="122.0" class="s-txt2 s-sm s-mid">缺陷數</text>
+<text x="831.0" y="122.0" class="s-txt2 s-sm s-mid">取結果：缺陷數</text>
 <rect x="134.0" y="184.0" width="114.0" height="78.0" rx="8" class="s-s-acc"/>
 <text x="191.0" y="210.0" class="s-txt s-md s-b s-mid">轉送</text>
 <text x="191.0" y="230.0" class="s-txt2 s-sm s-mid">配方全送</text>
@@ -46,13 +46,13 @@
 <text x="319.0" y="338.0" class="s-txt2 s-sm s-mid">63 張 / 台</text>
 <text x="319.0" y="355.0" class="s-txt2 s-sm s-mid">0.392 s / 張</text>
 <rect x="390.0" y="292.0" width="114.0" height="78.0" rx="8" class="s-s-upper"/>
-<text x="447.0" y="318.0" class="s-txt s-md s-b s-mid">RDMA</text>
+<text x="447.0" y="318.0" class="s-txt s-md s-b s-mid">粗線直送</text>
 <text x="447.0" y="338.0" class="s-txt2 s-sm s-mid">每張即送</text>
 <rect x="134.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
 <text x="191.0" y="426.0" class="s-txt s-md s-b s-mid">載配方</text>
-<text x="191.0" y="446.0" class="s-txt2 s-sm s-mid">每台 CCD</text>
+<text x="191.0" y="446.0" class="s-txt2 s-sm s-mid">每台相機</text>
 <rect x="518.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
-<text x="575.0" y="426.0" class="s-txt s-md s-b s-mid">找 Mark</text>
+<text x="575.0" y="426.0" class="s-txt s-md s-b s-mid">找對位記號</text>
 <text x="575.0" y="446.0" class="s-txt2 s-sm s-mid">算平移</text>
 <rect x="646.0" y="400.0" width="114.0" height="78.0" rx="8" class="s-s-lower"/>
 <text x="703.0" y="426.0" class="s-txt s-md s-b s-mid">檢測</text>

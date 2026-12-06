@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。" font-family="inherit">
-<title id="ed-title">設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。" font-family="inherit">
+<title id="ed-title">設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。</title>
 <defs><marker id="ed-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ed-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ed-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ed-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ed-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ed-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ed-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ed-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-acc"/>
 <rect x="68.4" y="53.6" width="83.2" height="57.2" rx="5" class="s-f-acc"/>
@@ -7,8 +7,8 @@
 <rect x="104.8" y="110.8" width="10.4" height="11.7" rx="1" class="s-f-ink2"/>
 <rect x="86.6" y="121.2" width="46.8" height="7.8" rx="2" class="s-f-ink2"/>
 <text x="170.0" y="104.0" class="s-txt s-z34 s-b">上位機</text>
-<text x="70.0" y="190.0" class="s-txt s-z28">送 CF_ 命令</text>
-<text x="70.0" y="245.0" class="s-txt s-z26 s-b s-mono">→ Control :8787</text>
+<text x="70.0" y="190.0" class="s-txt s-z28">產線主控電腦</text>
+<text x="70.0" y="245.0" class="s-txt s-z26 s-b s-mono">送命令給 Control</text>
 <rect x="432.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-acc"/>
 <rect x="460.4" y="53.6" width="83.2" height="57.2" rx="5" class="s-f-acc"/>
 <rect x="468.2" y="61.4" width="67.6" height="41.6" rx="3" class="s-f-card"/>
@@ -45,7 +45,7 @@
 <rect x="338.5" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
 <text x="366.0" y="404.0" class="s-txt s-z34 s-b">5945</text>
 <text x="266.0" y="490.0" class="s-txt s-z28">相機交換機</text>
-<text x="266.0" y="545.0" class="s-txt s-z26 s-b s-mono">相機插任一埠</text>
+<text x="266.0" y="545.0" class="s-txt s-z26 s-b s-mono">相機插右區任一孔</text>
 <rect x="628.0" y="320.0" width="370.0" height="270.0" rx="16" class="s-s-upper"/>
 <rect x="659.0" y="356.2" width="78.0" height="67.6" rx="10" class="s-f-upper"/>
 <circle cx="679.8" cy="379.6" r="5.2" class="s-f-card"/>

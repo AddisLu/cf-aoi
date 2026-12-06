@@ -92,3 +92,11 @@ svg.s-fig text{font-family:inherit}
 .s-cable{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
 .s-c-ok{stroke:var(--ok)}.s-c-bad{stroke:var(--bad)}.s-c-acc{stroke:var(--acc)}.s-c-info{stroke:var(--info)}
 .s-c-upper{stroke:var(--upper)}.s-c-lower{stroke:var(--lower)}.s-c-ink2{stroke:var(--ink2)}.s-c-warn{stroke:var(--warn)}
+
+/* ===== 實體外觀線稿（gen_svg_hw.py）補充 ===== */
+.s-k-ink2{fill:none;stroke:var(--ink2);stroke-width:2}
+.s-k-line{fill:none;stroke:var(--line);stroke-width:2}
+.s-k-upper,.s-k-lower,.s-k-info,.s-k-acc,.s-k-ok,.s-k-warn,.s-k-bad{stroke-width:3}
+.s-w9{stroke-width:9}
+.s-z16{font-size:16px}.s-z18{font-size:18px}.s-z19{font-size:19px}.s-z21{font-size:21px}.s-z23{font-size:23px}.s-z25{font-size:25px}.s-z38{font-size:38px}.s-z48{font-size:48px}
+.s-c-line{stroke:var(--line)}

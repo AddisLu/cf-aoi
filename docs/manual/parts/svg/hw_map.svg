@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。" font-family="inherit">
+<title id="hm-title">認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。</title>
+<defs><marker id="hm-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hm-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hm-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hm-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hm-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hm-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hm-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hm-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<a href="#sub-hw-spark">
+<rect x="40.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="125.0" y="88.0" width="120.0" height="104.0" rx="10" class="s-f-acc"/>
+<circle cx="157.0" cy="124.0" r="8.0" class="s-f-card"/>
+<circle cx="157.0" cy="156.0" r="8.0" class="s-f-card"/>
+<circle cx="185.0" cy="124.0" r="8.0" class="s-f-card"/>
+<circle cx="185.0" cy="156.0" r="8.0" class="s-f-card"/>
+<circle cx="213.0" cy="124.0" r="8.0" class="s-f-card"/>
+<circle cx="213.0" cy="156.0" r="8.0" class="s-f-card"/>
+<text x="185.0" y="270.0" class="s-txt s-z32 s-b s-mid">DGX Spark ×2</text>
+</a>
+<a href="#sub-hw-upgrab">
+<rect x="350.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="435.0" y="84.0" width="120.0" height="112.0" rx="6" class="s-f-acc"/>
+<rect x="451.0" y="102.0" width="64.0" height="14.0" rx="2" class="s-f-card"/>
+<rect x="451.0" y="132.0" width="64.0" height="14.0" rx="2" class="s-f-card"/>
+<rect x="451.0" y="162.0" width="64.0" height="14.0" rx="2" class="s-f-card"/>
+<circle cx="531.0" cy="110.0" r="8.0" class="s-f-ok"/>
+<text x="495.0" y="270.0" class="s-txt s-z32 s-b s-mid">上 Grab</text>
+</a>
+<a href="#sub-hw-downgrab">
+<rect x="660.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="745.0" y="84.0" width="120.0" height="112.0" rx="6" class="s-f-acc"/>
+<rect x="761.0" y="102.0" width="64.0" height="14.0" rx="2" class="s-f-card"/>
+<rect x="761.0" y="132.0" width="64.0" height="14.0" rx="2" class="s-f-card"/>
+<rect x="761.0" y="162.0" width="64.0" height="14.0" rx="2" class="s-f-card"/>
+<circle cx="841.0" cy="110.0" r="8.0" class="s-f-ok"/>
+<text x="805.0" y="270.0" class="s-txt s-z32 s-b s-mid">下 Grab</text>
+</a>
+<a href="#sub-hw-switch">
+<rect x="970.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="1039.0" y="108.0" width="152.0" height="64.0" rx="5" class="s-f-acc"/>
+<rect x="1055.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1077.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1099.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1121.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1143.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1165.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<text x="1115.0" y="270.0" class="s-txt s-z32 s-b s-mid">交換機正面</text>
+</a>
+<a href="#sub-hw-switch-rear">
+<rect x="1280.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="1349.0" y="108.0" width="152.0" height="64.0" rx="5" class="s-f-acc"/>
+<rect x="1365.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1387.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1409.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1431.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1453.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1475.0" y="128.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<text x="1425.0" y="270.0" class="s-txt s-z32 s-b s-mid">交換機背面</text>
+</a>
+<a href="#sub-hw-control">
+<rect x="40.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="121.0" y="414.0" width="128.0" height="88.0" rx="5" class="s-f-acc"/>
+<rect x="133.0" y="426.0" width="104.0" height="64.0" rx="3" class="s-f-card"/>
+<rect x="177.0" y="502.0" width="16.0" height="18.0" rx="1" class="s-f-ink2"/>
+<rect x="149.0" y="518.0" width="72.0" height="12.0" rx="2" class="s-f-ink2"/>
+<text x="185.0" y="600.0" class="s-txt s-z32 s-b s-mid">Control 電腦</text>
+</a>
+<a href="#sub-hw-racer">
+<rect x="350.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="459.0" y="442.0" width="60.0" height="56.0" rx="4" class="s-f-acc"/>
+<rect x="519.0" y="452.0" width="18.0" height="36.0" rx="2" class="s-f-acc"/>
+<circle cx="489.0" cy="470.0" r="14.0" class="s-f-card"/>
+<text x="495.0" y="600.0" class="s-txt s-z32 s-b s-mid">上排相機</text>
+</a>
+<a href="#sub-hw-iport">
+<rect x="660.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="769.0" y="442.0" width="60.0" height="56.0" rx="4" class="s-f-acc"/>
+<rect x="829.0" y="452.0" width="18.0" height="36.0" rx="2" class="s-f-acc"/>
+<circle cx="799.0" cy="470.0" r="14.0" class="s-f-card"/>
+<text x="805.0" y="600.0" class="s-txt s-z32 s-b s-mid">下排相機</text>
+</a>
+<a href="#sub-hw-blink">
+<rect x="970.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-s-ok"/>
+<circle cx="1115.0" cy="470.0" r="64.6" class="s-glow-warn"/>
+<circle cx="1115.0" cy="470.0" r="34" class="s-f-warn"/>
+<text x="1115.0" y="600.0" class="s-txt s-z32 s-b s-mid">找孔：讓燈閃</text>
+</a>
+</svg>

@@ -18,7 +18,7 @@
 <text x="334.0" y="107.0" class="s-txt s-md s-b s-mid s-mono">IP</text>
 <circle cx="366.0" cy="128.0" r="16" class="s-f-bad"/>
 <rect x="356.1" y="125.3" width="19.8" height="5.4" rx="2" class="s-on"/>
-<text x="340.0" y="202.0" class="s-txt s-md s-b s-mid">跑片中不改 IP</text>
+<text x="340.0" y="202.0" class="s-txt s-md s-b s-mid">跑片中不改位址</text>
 <text x="340.0" y="230.0" class="s-txt2 s-sm s-mid">先請上位機</text>
 <text x="340.0" y="250.0" class="s-txt2 s-sm s-mid">暫停送片</text>
 <rect x="456.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-warn"/>
