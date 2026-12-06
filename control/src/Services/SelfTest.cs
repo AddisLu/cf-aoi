@@ -2034,6 +2034,7 @@ public static partial class SelfTest
                       back.Contains("<PitchTableW>8160</PitchTableW>") && back.Contains("<RowStatFloor>3</RowStatFloor>") &&
                       !back.Contains("RowStatK") && !back.Contains("RowStatSigmaK") && !back.Contains("nil");
             Console.WriteLine($"{(wr ? "✓" : "✗")} RowStat 配方送給 IP 的 XML 不掉欄、沒寫的欄不多寫"); ok &= wr;
+            File.WriteAllText(Path.Combine(root, "rs_roundtrip.xml"), back);   // 給 IP 的 gate_verify 當參數：確認 Control 送出的 XML IP 載得進去
             svc.SaveCamRecipeXml("RS_T", 5, rsXml);
             bool cam = svc.LoadCamRecipeXmls("RS_T").Count == 1 && svc.MissingCamGoldens("RS_T").Count == 0;
             Console.WriteLine($"{(cam ? "✓" : "✗")} RowStat 每台配方可存、CF_LOAD_RECIPE 的樣板檢查不誤擋"); ok &= cam;
