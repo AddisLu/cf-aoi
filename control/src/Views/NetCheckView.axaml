@@ -1,0 +1,107 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CfAoiControl.ViewModels"
+             x:Class="CfAoiControl.Views.NetCheckView"
+             x:DataType="vm:AssistantViewModel">
+  <!-- ② 網路健檢（不靠大模型；斷網 / 生產中都能跑）：拓樸圖 → 一句結論 + 幫我修 → 明細摺疊 -->
+  <ScrollViewer>
+    <StackPanel Margin="22" Spacing="16" MaxWidth="1100">
+      <Grid ColumnDefinitions="Auto,10,Auto,12,Auto,*,Auto">
+        <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoNet}" Stroke="{DynamicResource Accent}"/>
+        <TextBlock Grid.Column="2" Classes="h1" Text="網路健檢" VerticalAlignment="Center"/>
+        <Border Grid.Column="4" Background="{DynamicResource Bg3}" CornerRadius="999" Padding="10,3" VerticalAlignment="Center"
+                ToolTip.Tip="不需要大模型，斷網、生產中都能用">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <Path Classes="ico" Width="13" Height="13" Data="{StaticResource IcoShield}" Stroke="{DynamicResource Ok}"/>
+            <TextBlock Text="離線可用" FontSize="12" Foreground="{DynamicResource Ok}"/>
+          </StackPanel>
+        </Border>
+        <Button Grid.Column="6" Classes="ghost" Padding="10,6" Command="{Binding RecheckCommand}" ToolTip.Tip="重新檢查" IsEnabled="{Binding !NetBusy}">
+          <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoRefresh}"/><TextBlock Text="重新檢查"/></StackPanel>
+        </Button>
+      </Grid>
+
+      <TextBlock IsVisible="{Binding NetBusy}" Text="檢查中…" FontSize="16" Classes="dim"/>
+
+      <!-- 拓樸：Control → 交換機 → 四台 -->
+      <Border Classes="card" Padding="20" IsVisible="{Binding HasReport}">
+        <StackPanel Spacing="14">
+          <Grid ColumnDefinitions="200,60,190,60,*">
+            <Border BorderBrush="{Binding ControlCard.Ink}" BorderThickness="2" CornerRadius="10" Padding="12" VerticalAlignment="Center">
+              <StackPanel Spacing="4">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Path Classes="ico" Data="{StaticResource IcoMonitorX}" Stroke="{Binding ControlCard.Ink}"/>
+                  <TextBlock Text="Control" FontWeight="Bold" FontSize="15"/>
+                </StackPanel>
+                <TextBlock Text="{Binding ControlCard.Sub}" Classes="mono" FontSize="14" Foreground="{Binding ControlCard.Ink}"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="1" Height="3" Background="{Binding ControlCard.Ink}" VerticalAlignment="Center"/>
+            <Border Grid.Column="2" BorderBrush="{Binding SwitchCard.Ink}" BorderThickness="2" CornerRadius="10" Padding="12" VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Path Classes="ico" Data="{StaticResource IcoSwitch}" Stroke="{Binding SwitchCard.Ink}"/>
+                <TextBlock Text="控制網交換機" FontWeight="Bold"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Column="3" Height="3" Background="{Binding SwitchCard.Ink}" VerticalAlignment="Center"/>
+            <ItemsControl Grid.Column="4" ItemsSource="{Binding NetTargetsCards}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:NetNodeCard">
+                  <Border BorderBrush="{Binding Ink}" BorderThickness="2" CornerRadius="10" Padding="10,7">
+                    <Grid ColumnDefinitions="Auto,8,Auto,10,*,Auto">
+                      <Path Classes="ico" Data="{StaticResource IcoServer}" Stroke="{Binding Ink}"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Label}" FontWeight="Bold" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="4" Text="{Binding Sub}" Classes="mono dim" FontSize="12" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="5" Text="{Binding Mark}" Foreground="{Binding Ink}" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <StackPanel Orientation="Horizontal" Spacing="18">
+            <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="10" Height="10" Fill="{DynamicResource Ok}"/><TextBlock Text="正常" FontSize="12"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="10" Height="10" Fill="{DynamicResource Bad}"/><TextBlock Text="這裡壞" FontSize="12"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="5"><Ellipse Width="10" Height="10" Fill="{DynamicResource Txt3}"/><TextBlock Text="上一層壞了，先不測" FontSize="12"/></StackPanel>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- 一句結論 + 主按鈕 -->
+      <Border Classes="card" Padding="18" IsVisible="{Binding HasReport}">
+        <Grid ColumnDefinitions="Auto,14,*,Auto,10,Auto">
+          <Panel>
+            <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoAlert}" Stroke="{DynamicResource Bad}" IsVisible="{Binding !NetOk}"/>
+            <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoDone}" Stroke="{DynamicResource Ok}" IsVisible="{Binding NetOk}"/>
+          </Panel>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3">
+            <TextBlock Text="{Binding NetPrimaryTitle}" FontSize="20" FontWeight="Bold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding NetPrimarySub}" FontSize="15" Foreground="{DynamicResource Ok}" Classes="mono"/>
+          </StackPanel>
+          <Button Grid.Column="3" Classes="big" MinWidth="150" IsVisible="{Binding NetHasFix}" Command="{Binding FixFromNetPageCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoWrench}"/><TextBlock Text="幫我修"/></StackPanel>
+          </Button>
+          <Button Grid.Column="5" Classes="ghost" Padding="12,10" Command="{Binding AskAboutNetCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="18" Height="18" Data="{StaticResource IcoBot}"/><TextBlock Text="問小助手"/></StackPanel>
+          </Button>
+        </Grid>
+      </Border>
+
+      <Expander Header="{Binding NetDetailTitle}" IsVisible="{Binding HasReport}" HorizontalAlignment="Stretch">
+        <ItemsControl ItemsSource="{Binding NetDetails}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:NetDetailRow">
+              <Grid ColumnDefinitions="24,200,260,*" Margin="0,3">
+                <TextBlock Text="{Binding Mark}" Foreground="{Binding Ink}" FontWeight="Bold"/>
+                <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="2" Text="{Binding Value}" Classes="mono" FontSize="12" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="3" Text="{Binding Fix}" Classes="dim" FontSize="12" TextWrapping="Wrap"/>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Expander>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

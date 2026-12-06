@@ -269,14 +269,21 @@ public sealed partial class AssistantViewModel : ObservableObject
         NetNodes.Clear();
         NetNodes.Add(new NetNodeCard("Control", rep.ControlAddr + (rep.ControlState == NetState.Err ? " ✕" : ""), rep.ControlState));
         NetNodes.Add(new NetNodeCard("控制網交換機", "", rep.SwitchState));
+        NetTargetsCards.Clear();
         foreach (var t in targets)
-            NetNodes.Add(new NetNodeCard(t.Label, t.Host, rep.TargetStates.TryGetValue(t.Key, out var s) ? s : NetState.Skip));
+        {
+            var c = new NetNodeCard(t.Label, t.Host, rep.TargetStates.TryGetValue(t.Key, out var s) ? s : NetState.Skip);
+            NetNodes.Add(c); NetTargetsCards.Add(c);
+        }
+        ControlCard = NetNodes[0]; SwitchCard = NetNodes[1];
         NetDetails.Clear();
         foreach (var i in rep.Items) NetDetails.Add(new NetDetailRow(i));
         ShowWiring(rep.Wiring);
     }
 
-    public IEnumerable<NetNodeCard> NetTargetsCards => NetNodes.Skip(2);
+    public ObservableCollection<NetNodeCard> NetTargetsCards { get; } = new();
+    [ObservableProperty] private NetNodeCard controlCard = new("Control", "", NetState.Skip);
+    [ObservableProperty] private NetNodeCard switchCard = new("控制網交換機", "", NetState.Skip);
 
     [RelayCommand] private Task RecheckAsync() => RunNetCheckAsync();
     [RelayCommand] private void FixFromNetPage() { if (Report?.Primary is { } p) BeginFix(CardFrom(p, Report)); IsOpen = true; }

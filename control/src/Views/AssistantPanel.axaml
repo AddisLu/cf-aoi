@@ -1,0 +1,268 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CfAoiControl.ViewModels"
+             xmlns:sys="using:System"
+             x:Class="CfAoiControl.Views.AssistantPanel"
+             x:DataType="vm:AssistantViewModel"
+             x:Name="PanelRoot">
+  <!-- 維運小助手面板（設計稿 ①③）：頂列 → 四個大圖示 → 開啟狀態卡 → 對話 → 輸入列。字少、圖示多、一個主按鈕。 -->
+  <Border Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" BorderThickness="1,0,0,0">
+    <DockPanel>
+      <!-- 頂列 -->
+      <Border DockPanel.Dock="Top" Padding="14,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="Auto,8,Auto,8,Auto,*,Auto,6,Auto">
+          <Path Classes="ico" Data="{StaticResource IcoBot}" Stroke="{DynamicResource Accent}"/>
+          <TextBlock Grid.Column="2" Text="小助手" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+            <Ellipse Width="9" Height="9" Fill="{Binding StatusBrush}"/>
+            <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource Txt3}"/>
+          </StackPanel>
+          <Button Grid.Column="6" Classes="ghost" Padding="8,4" Command="{Binding ToggleDisabledCommand}"
+                  ToolTip.Tip="一鍵停用：立刻停掉小助手所有自動操作">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoPower}"/>
+              <Panel>
+                <TextBlock Text="停用" FontSize="12" IsVisible="{Binding !Disabled}"/>
+                <TextBlock Text="已停用" FontSize="12" Foreground="{DynamicResource Bad}" IsVisible="{Binding Disabled}"/>
+              </Panel>
+            </StackPanel>
+          </Button>
+          <Button Grid.Column="8" Classes="ghost" Padding="6" Command="{Binding ToggleCommand}" ToolTip.Tip="收合">
+            <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoChevron}"/>
+          </Button>
+        </Grid>
+      </Border>
+
+      <!-- 四個大圖示快捷 -->
+      <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="12,12,12,6">
+        <Button Classes="quick" Margin="0,0,6,0" Command="{Binding QuickNetCheckCommand}" ToolTip.Tip="不靠大模型，生產中也能跑">
+          <StackPanel Spacing="5"><Path Classes="ico" Width="26" Height="26" Data="{StaticResource IcoNet}" Stroke="{DynamicResource Accent}"/>
+            <TextBlock Text="網路健檢" FontSize="12" HorizontalAlignment="Center"/></StackPanel>
+        </Button>
+        <Button Classes="quick" Margin="3,0" Command="{Binding QuickSelfTestCommand}">
+          <StackPanel Spacing="5"><Path Classes="ico" Width="26" Height="26" Data="{StaticResource IcoTest}" Stroke="{DynamicResource Accent}"/>
+            <TextBlock Text="自我測試" FontSize="12" HorizontalAlignment="Center"/></StackPanel>
+        </Button>
+        <Button Classes="quick" Margin="3,0" Command="{Binding QuickIssuesCommand}">
+          <StackPanel Spacing="5"><Path Classes="ico" Width="26" Height="26" Data="{StaticResource IcoAlert}" Stroke="{DynamicResource Warn}"/>
+            <TextBlock Text="看異常卡" FontSize="12" HorizontalAlignment="Center"/></StackPanel>
+        </Button>
+        <Button Classes="quick" Margin="6,0,0,0" Command="{Binding QuickDiagCommand}">
+          <StackPanel Spacing="5"><Path Classes="ico" Width="26" Height="26" Data="{StaticResource IcoBox}" Stroke="{DynamicResource Accent}"/>
+            <TextBlock Text="收診斷包" FontSize="12" HorizontalAlignment="Center"/></StackPanel>
+        </Button>
+      </UniformGrid>
+
+      <!-- 輸入列 -->
+      <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+        <StackPanel Spacing="8">
+          <!-- 確認列（幫我修一律先確認）-->
+          <Border IsVisible="{Binding AwaitingConfirm}" Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}"
+                  BorderThickness="1" CornerRadius="8" Padding="10,8">
+            <Grid ColumnDefinitions="*,Auto,6,Auto">
+              <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource WarnTx}"/>
+              <Button Grid.Column="1" Classes="primary" Content="確定" Command="{Binding ConfirmFixCommand}"/>
+              <Button Grid.Column="3" Classes="ghost" Content="取消" Command="{Binding CancelFixCommand}"/>
+            </Grid>
+          </Border>
+          <!-- 保留倒數 -->
+          <Border IsVisible="{Binding KeepVisible}" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="10,8">
+            <Grid ColumnDefinitions="Auto,8,*,Auto">
+              <Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoClock}" Stroke="{DynamicResource Warn}"/>
+              <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="{Binding KeepSecondsLeft, StringFormat='{}{0} 秒內按保留，否則自動復原'}"/>
+              <Button Grid.Column="3" Classes="primary" Content="保留" Command="{Binding KeepCommand}"/>
+            </Grid>
+          </Border>
+          <Border IsVisible="{Binding HasAttachment}" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="6" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Image Source="{Binding AttachedPreview}" MaxHeight="60" MaxWidth="120"/>
+              <Button Classes="ghost" Padding="4" Command="{Binding ClearAttachmentCommand}" ToolTip.Tip="拿掉截圖">
+                <Path Classes="ico" Width="12" Height="12" Data="{StaticResource IcoX}"/>
+              </Button>
+            </StackPanel>
+          </Border>
+          <Grid ColumnDefinitions="Auto,8,*,8,Auto">
+            <Button x:Name="BtnAttach" Classes="ghost" Padding="8" ToolTip.Tip="附截圖（或 Ctrl+V 貼上）">
+              <Path Classes="ico" Data="{StaticResource IcoCamera}"/>
+            </Button>
+            <TextBox Grid.Column="2" x:Name="AskBox" Text="{Binding Input}" Watermark="說出問題，或 Ctrl+V 貼圖" VerticalContentAlignment="Center"/>
+            <Button Grid.Column="4" Classes="primary" Padding="10,8" Command="{Binding SendCommand}" IsEnabled="{Binding !Busy}" ToolTip.Tip="送出">
+              <Path Classes="ico" Data="{StaticResource IcoSend}" Stroke="{DynamicResource AccentInk}"/>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <ScrollViewer x:Name="ChatScroll" Padding="12,4,12,12">
+        <StackPanel Spacing="10">
+          <!-- 停用提示 -->
+          <Border IsVisible="{Binding Disabled}" Background="{DynamicResource WarnBg}" CornerRadius="8" Padding="10,8">
+            <TextBlock Text="已停用：不自動跑工具、不修、不問答。四個按鈕照常。" TextWrapping="Wrap" Foreground="{DynamicResource WarnTx}"/>
+          </Border>
+
+          <!-- ③ 開啟狀態卡 -->
+          <Border IsVisible="{Binding ShowStateCard}" Classes="card" Padding="16">
+            <Panel>
+              <!-- Off：可開 -->
+              <StackPanel IsVisible="{Binding IsOff}" Spacing="10">
+                <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoBot}" Stroke="{DynamicResource Txt3}" HorizontalAlignment="Center"/>
+                <TextBlock Text="小助手沒開" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="健檢、自我測試隨時可用" Classes="dim" HorizontalAlignment="Center"/>
+                <Button Classes="big" Command="{Binding AskStartCommand}" IsVisible="{Binding !AwaitingStart}">
+                  <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoPower}"/><TextBlock Text="開啟小助手"/></StackPanel>
+                </Button>
+                <Grid IsVisible="{Binding AwaitingStart}" ColumnDefinitions="*,6,*">
+                  <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="確定開啟" Command="{Binding StartModelCommand}"/>
+                  <Button Grid.Column="2" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="取消" Command="{Binding CancelStartCommand}"/>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                  <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoBulb}" Stroke="{DynamicResource Warn}"/>
+                  <TextBlock Text="約 3 分鐘，會用掉 Spark 大部分記憶體" FontSize="12" Classes="dim"/>
+                </StackPanel>
+              </StackPanel>
+              <!-- A 生產中 -->
+              <StackPanel IsVisible="{Binding IsProduction}" Spacing="10">
+                <TextBlock Text="A　生產中" FontSize="11" Classes="dim"/>
+                <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoFactory}" Stroke="{DynamicResource Accent}" HorizontalAlignment="Center"/>
+                <TextBlock Text="正在跑貨" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="先停線，才能開小助手" Classes="dim" HorizontalAlignment="Center"/>
+                <Button Classes="big" Command="{Binding QuickNetCheckCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoNet}"/><TextBlock Text="網路健檢（可以跑）"/></StackPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                  <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoBulb}" Stroke="{DynamicResource Warn}"/>
+                  <TextBlock Text="小助手會用掉 Spark 大部分記憶體" FontSize="12" Classes="dim"/>
+                </StackPanel>
+              </StackPanel>
+              <!-- B 啟動中 -->
+              <StackPanel IsVisible="{Binding IsStarting}" Spacing="10">
+                <TextBlock Text="B　啟動中" FontSize="11" Classes="dim"/>
+                <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoClock}" Stroke="{DynamicResource Warn}" HorizontalAlignment="Center"/>
+                <TextBlock Text="小助手啟動中" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding StartProgress}" Height="10" CornerRadius="5"/>
+                <TextBlock Text="{Binding StartRemain}" FontSize="14" HorizontalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                  <Border Background="{DynamicResource Bg3}" CornerRadius="999" Padding="8,2"><TextBlock Text="✓ 停 IP" FontSize="12" Foreground="{DynamicResource Ok}"/></Border>
+                  <Border Background="{DynamicResource Bg3}" CornerRadius="999" Padding="8,2">
+                    <Panel><TextBlock Text="✓ 知識庫" FontSize="12" Foreground="{DynamicResource Ok}" IsVisible="{Binding KbReady}"/>
+                           <TextBlock Text="… 知識庫" FontSize="12" Classes="dim" IsVisible="{Binding !KbReady}"/></Panel>
+                  </Border>
+                  <Border Background="{DynamicResource Bg3}" CornerRadius="999" Padding="8,2"><TextBlock Text="… 載入模型" FontSize="12" Classes="dim"/></Border>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                  <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoBulb}" Stroke="{DynamicResource Warn}"/>
+                  <TextBlock Text="等的時候可以先跑網路健檢" FontSize="12" Classes="dim"/>
+                </StackPanel>
+              </StackPanel>
+              <!-- C 連不到 -->
+              <StackPanel IsVisible="{Binding IsUnreachable}" Spacing="10">
+                <TextBlock Text="C　連不到 Spark" FontSize="11" Classes="dim"/>
+                <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoPlugOff}" Stroke="{DynamicResource Bad}" HorizontalAlignment="Center"/>
+                <TextBlock Text="小助手連不上" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock Text="多半是網路問題，先健檢" Classes="dim" HorizontalAlignment="Center"/>
+                <Button Classes="big" Command="{Binding QuickNetCheckCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoNet}"/><TextBlock Text="網路健檢"/></StackPanel>
+                </Button>
+                <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding OpenManualDocCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoBook}"/><TextBlock Text="看離線處理手冊"/></StackPanel>
+                </Button>
+              </StackPanel>
+              <!-- D 解決了 -->
+              <Grid IsVisible="{Binding IsSolved}" ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,10,Auto">
+                <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoDone}" Stroke="{DynamicResource Ok}"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <TextBlock Text="D　問題解決了" FontSize="17" FontWeight="Bold"/>
+                  <TextBlock Text="自動重測全部綠燈" Classes="dim"/>
+                </StackPanel>
+                <Button Grid.Row="2" Grid.ColumnSpan="3" Classes="big" Command="{Binding EndProductionCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoFactory}"/><TextBlock Text="結束並回生產"/></StackPanel>
+                </Button>
+              </Grid>
+            </Panel>
+          </Border>
+
+          <!-- 對話 -->
+          <ItemsControl ItemsSource="{Binding Messages}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ChatItem">
+                <Panel>
+                  <!-- 使用者 -->
+                  <Border IsVisible="{Binding IsUser}" HorizontalAlignment="Right" MaxWidth="300" Background="{DynamicResource AccentSoft}"
+                          CornerRadius="12,12,2,12" Padding="10,8">
+                    <StackPanel Spacing="6">
+                      <Border IsVisible="{Binding HasImage}" Background="{DynamicResource Bg3}" CornerRadius="6" Padding="6" HorizontalAlignment="Right">
+                        <Panel>
+                          <Image Source="{Binding Image}" MaxHeight="120" MaxWidth="260"/>
+                          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ImageLabel, Converter={StaticResource NotEmptyToBool}}">
+                            <Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoImage}"/>
+                            <TextBlock Text="{Binding ImageLabel}" FontSize="12" Classes="dim"/>
+                          </StackPanel>
+                        </Panel>
+                      </Border>
+                      <TextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14"/>
+                    </StackPanel>
+                  </Border>
+                  <!-- ✓ chips -->
+                  <ItemsControl IsVisible="{Binding IsChips}" ItemsSource="{Binding Chips}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="sys:String">
+                        <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="999" Padding="9,3" Margin="0,0,6,6">
+                          <TextBlock Text="{Binding}" FontSize="12" Foreground="{DynamicResource Ok}"/>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <!-- 結論卡 -->
+                  <Border IsVisible="{Binding IsCard}" Classes="card" Padding="14" BorderBrush="{Binding ToneBrush}" BorderThickness="1">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="Auto,10,*">
+                        <Path Classes="ico" Width="26" Height="26" Data="{StaticResource IcoMonitorX}" Stroke="{Binding ToneBrush}"/>
+                        <TextBlock Grid.Column="2" Text="{Binding Title}" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                      </Grid>
+                      <StackPanel IsVisible="{Binding HasWrongRight}" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                        <Border Background="{DynamicResource Bg3}" CornerRadius="6" Padding="8,4">
+                          <TextBlock Text="{Binding Wrong}" Classes="mono" FontSize="14" Foreground="{DynamicResource Bad}" TextDecorations="Strikethrough"/>
+                        </Border>
+                        <Path Classes="ico" Width="18" Height="18" Data="{StaticResource IcoArrow}" VerticalAlignment="Center"/>
+                        <Border Background="{DynamicResource Bg3}" CornerRadius="6" Padding="8,4">
+                          <TextBlock Text="{Binding Right}" Classes="mono" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource Ok}"/>
+                        </Border>
+                      </StackPanel>
+                      <Expander Header="為什麼？" HorizontalAlignment="Stretch" Padding="8">
+                        <TextBlock Text="{Binding Why}" TextWrapping="Wrap" FontSize="13"/>
+                      </Expander>
+                      <TextBlock IsVisible="{Binding HasSteps}" Text="{Binding Steps}" TextWrapping="Wrap" FontSize="14"/>
+                      <Button IsVisible="{Binding HasFix}" Classes="big"
+                              Command="{Binding #PanelRoot.((vm:AssistantViewModel)DataContext).FixCardCommand}" CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ico" Data="{StaticResource IcoWrench}"/><TextBlock Text="幫我修"/></StackPanel>
+                      </Button>
+                      <StackPanel IsVisible="{Binding HasFix}" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                        <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoClock}"/>
+                        <TextBlock Text="{Binding FixHint}" FontSize="12" Classes="dim"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
+                  <!-- 回答 -->
+                  <Border IsVisible="{Binding IsAnswer}" Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                          CornerRadius="12,12,12,2" Padding="10,8" MaxWidth="320" HorizontalAlignment="Left">
+                    <StackPanel Spacing="6">
+                      <SelectableTextBlock Text="{Binding Text}" TextWrapping="Wrap" FontSize="14"/>
+                      <TextBlock IsVisible="{Binding HasSources}" Text="{Binding Sources}" FontSize="11" Classes="dim" TextWrapping="Wrap"/>
+                    </StackPanel>
+                  </Border>
+                  <!-- 提示 -->
+                  <Grid IsVisible="{Binding IsNote}" ColumnDefinitions="Auto,8,*">
+                    <Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoBulb}" Stroke="{Binding ToneBrush}" VerticalAlignment="Top"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Text}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Txt2}"/>
+                  </Grid>
+                </Panel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </DockPanel>
+  </Border>
+</UserControl>

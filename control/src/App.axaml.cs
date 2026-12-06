@@ -59,6 +59,40 @@ public partial class App : Application
                         bmp.Render(win);
                         bmp.Save(System.IO.Path.Combine(dir, name + ".png"));
                     }
+                    // 維運小助手三張（assistant_panel / netcheck / assistant_launch）＋ A/B/D 狀態、接線檢查；示範資料，不連任何主機
+                    async System.Threading.Tasks.Task AssistantShots()
+                    {
+                        var (rep, targets) = await Services.AssistantSnapshotDemo.NetReportAsync();
+                        vm.NavigateCommand.Execute("netcheck");
+                        vm.Assistant.ShowReport(rep, targets);
+                        await Shot("netcheck");
+                        vm.NavigateCommand.Execute("dashboard");
+                        vm.Assistant.IsOpen = true;
+                        await System.Threading.Tasks.Task.Delay(1500);      // 開面板會探一次狀態 → 等它結束再放示範
+                        vm.Assistant.LoadDemo(rep, targets);
+                        vm.Assistant.SetStateForDemo(Services.LaunchState.Ready);
+                        await Shot("assistant_panel");
+                        vm.Assistant.Messages.Clear();
+                        vm.Assistant.SetStateForDemo(Services.LaunchState.Unreachable);
+                        await Shot("assistant_launch");
+                        vm.Assistant.SetStateForDemo(Services.LaunchState.Production);
+                        await Shot("assistant_launch_A");
+                        vm.Assistant.SetStateForDemo(Services.LaunchState.Starting, 55, "約 2 分鐘");
+                        await Shot("assistant_launch_B");
+                        vm.Assistant.SetStateForDemo(Services.LaunchState.Solved);
+                        await Shot("assistant_launch_D");
+                        vm.Assistant.IsOpen = false;
+                        vm.Assistant.ShowWiring(Services.AssistantSnapshotDemo.Wiring());
+                        vm.NavigateCommand.Execute("wiring");
+                        await Shot("wiring");
+                    }
+                    var so = System.Array.IndexOf(args, "--snapshot-only");
+                    if (so >= 0 && so + 1 < args.Length && args[so + 1] == "assistant")
+                    {
+                        await AssistantShots();
+                        desktop.Shutdown();
+                        return;
+                    }
                     // 主控台：等心跳判定（測試設定的節點連不上 → 異常卡）
                     vm.NavigateCommand.Execute("dashboard");
                     await System.Threading.Tasks.Task.Delay(24000);   // 啟動寬限 15 s + 巡檢 5 s + 自動檢查
@@ -96,6 +130,7 @@ public partial class App : Application
                     vm.Setup.GoCommand.Execute("degrade");
                     await vm.Setup.PlanDegradeCommand.ExecuteAsync("spark:IpSpark2");
                     await Shot("setup_d_degrade");
+                    await AssistantShots();
                     desktop.Shutdown();
                 };
             }

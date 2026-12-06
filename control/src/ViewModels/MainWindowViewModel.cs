@@ -29,6 +29,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public SingleCcdSetupViewModel SingleCcdSetup { get; }   // 塊3：單 CCD 設定整合頁
     public CameraWorkbenchViewModel Workbench { get; }       // 相機工作台（操作員五步驟動線）
     public AutotuneViewModel Autotune { get; }
+    public AssistantViewModel Assistant { get; }             // 維運小助手（右側面板）＋ 網路健檢 / 接線檢查頁
     public SetupViewModel Setup { get; }                     // 裝機設定（① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整）
 
     // ===== 異常中心（主控台異常卡；設計稿 Claude Design「CF-AOI 操作流程與異常排除」①）=====
@@ -137,7 +138,11 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsWorkbench))]
     [NotifyPropertyChangedFor(nameof(IsAutotune))]
     [NotifyPropertyChangedFor(nameof(IsSetup))]
+    [NotifyPropertyChangedFor(nameof(IsNetCheck))]
+    [NotifyPropertyChangedFor(nameof(IsWiring))]
     private string currentScreen = "dashboard";
+    public bool IsNetCheck => CurrentScreen == "netcheck";     // 網路健檢（小助手 ②）
+    public bool IsWiring => CurrentScreen == "wiring";         // 接線檢查（小助手 ④）
 
     public bool IsDashboard => CurrentScreen == "dashboard";
     public bool IsStep1 => CurrentScreen == "step1";
@@ -189,6 +194,12 @@ public partial class MainWindowViewModel : ViewModelBase
         Autotune = new AutotuneViewModel(svc);
         Setup = new SetupViewModel(svc);
         Setup.NavigateRequested += s => CurrentScreen = s;    // ③ → 自動調整頁
+        Assistant = new AssistantViewModel(svc)
+        {
+            Navigate = s => CurrentScreen = s,
+            CollectDiag = () => SysSettings.Agents.CollectDiagCommand.Execute(null),
+            OpenManual = () => OpenManualCommand.Execute(null),
+        };
         svc.Issues.Changed += () => Dispatcher.UIThread.Post(RefreshIssues);
         RefreshIssues();
         // （2026-07-31 導覽收斂）舊「設定頁點槽 → 跳單 CCD 頁」master→detail 已移除：
@@ -229,6 +240,17 @@ public partial class MainWindowViewModel : ViewModelBase
         var mon = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         mon.Tick += async (_, _) => { try { await _monitor.TickAsync(); } catch (Exception ex) { _log.Warn($"巡檢失敗：{ex.Message}"); } };
         mon.Start();
+        // 小助手：健康監看每分鐘（可用性 / 知識庫版本 / 備份）；面板開著時每 10 秒更新開啟狀態
+        var health = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        health.Tick += async (_, _) =>
+        {
+            try { if (await Assistant.Service.TickHealthAsync() is { } info) Assistant.ApplyInfo(info); }
+            catch (Exception ex) { _log.Warn($"小助手健康監看失敗：{ex.Message}"); }
+        };
+        health.Start();
+        var st = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+        st.Tick += async (_, _) => { if (Assistant.IsOpen) await Assistant.RefreshStateAsync(); };
+        st.Start();
     }
 
     private static void Append(ObservableCollection<LogEntry> col, LogEntry e)
