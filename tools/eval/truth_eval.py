@@ -82,6 +82,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=6)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--tt-ms', type=float, default=17.0)
+    ap.add_argument('--max-avg', type=float, default=30.0, help='抓齊時每張平均缺陷數上限（超過 = 誤報過多，淘汰）')
     a = ap.parse_args()
     t0 = time.time()
     images = os.path.expanduser(a.images)
@@ -154,7 +155,8 @@ def main():
             calib = c.get('calib')
             if not calib:
                 r = evaluate(c, None)
-                results[c['name']] = dict(status='可行' if not r['miss'] else '淘汰：漏 %d 顆' % len(r['miss']), **r); return
+                st = ('淘汰：漏 %d 顆' % len(r['miss'])) if r['miss'] else ('可行' if r['avg_cnt'] <= a.max_avg else '淘汰：每張 %.0f 顆（誤報過多）' % r['avg_cnt'])
+                results[c['name']] = dict(status=st, **r); return
             cache = {}
             def ev(k):
                 if k not in cache: cache[k] = evaluate(c, calib[k])
@@ -178,7 +180,8 @@ def main():
                 if not ev(mid)['miss']: hi = mid
                 else: lo = mid + 1
             r = ev(lo)
-            results[c['name']] = dict(status='可行', tries=len(cache), **r)
+            st = '可行' if r['avg_cnt'] <= a.max_avg else '淘汰：抓齊時每張 %.0f 顆（誤報過多 > %.0f）' % (r['avg_cnt'], a.max_avg)
+            results[c['name']] = dict(status=st, tries=len(cache), **r)
         except Exception as e:
             results[c['name']] = dict(status='錯誤：' + str(e)[:200])
         print('[完成] %-22s %s' % (c['name'], results[c['name']]['status']), flush=True)
