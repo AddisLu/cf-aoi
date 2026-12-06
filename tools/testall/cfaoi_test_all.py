@@ -110,6 +110,7 @@ PY_BP = {
     'node_agent/test_agent_chat.py': ['node agent', '降級'],
     'node_agent/test_agent_loop.py': ['node agent'],
     'node_agent/test_agent_net.py': ['node agent', '降級'],
+    'node_agent/test_agent_plant.py': ['node agent', '相機與交換機'],
     'plant/test_offline.py': ['相機與交換機'],
     'triage/test_triage.py': ['相機與交換機', 'RDMA', '降級'],
     'triage/test_daily_digest.py': ['紀錄'],

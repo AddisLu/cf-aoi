@@ -23,6 +23,7 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
   LOOP_MODEL=<Loop 本地模型 id>  LOOP_PUBLIC_URL=http://192.168.3.1:4711（Windows 開的網址）
   LOOP_ENV_FILE=<LoopEngineering .env，讀 LOOP_API_TOKEN>
   LOOP_CHAT_URL=<小助手問答用的 Loop>（選填；預設 = LOOP_URL，之後可指到訓練好的副本）
+  PLANTCTL=<plantctl.py 路徑>（選填；預設 $REPO/tools/plant/plantctl.py，接線檢查 PLANT 用）
   LOOP_KB_VERSION_FILE=<知識庫版本檔>  LOOP_BACKUP_DIR=<知識庫備份資料夾>（選填；STATUS loop.kb 回報，Control 健康監看用）
   LOOP_PROXY_LISTEN=192.168.3.1:4711  Loop 只聽 127.0.0.1 → 代理在 RDMA 網段開轉送口給 Windows（只放行 ALLOW；
                                       不改 Loop 本身的設定，Tailscale 存取照舊）
@@ -520,6 +521,65 @@ def cmd_routes(p):
         return {"file": ROUTE_FILE, "cams": len(cams), "grab_uses_file": _grab_uses_route_file(),
                 "note": "Grab 重啟（或下次開機）後生效"}
     raise ValueError("action 須為 get / set")
+
+
+# ── 接線檢查（PLANT；只在 Grab，2026-12-06；設計稿「維運小助手」④）──────────────
+# 一律在 repo 裡跑 python3 tools/plant/plantctl.py（PLANTCTL 環境變數可覆寫，測試用），回 plantctl 的 JSON。
+# apply 會改交換機 / 相機設定 → 參數必須帶 confirm=true（= Control 端人員按過確認）才送，而且加 --yes。
+PLANTCTL = os.path.expanduser(os.environ.get("PLANTCTL", os.path.join(REPO, "tools", "plant", "plantctl.py")))
+PLANT_CHECK_TIMEOUT_S, PLANT_APPLY_TIMEOUT_S = 60, 300
+_PLANT_FIX = {"wiring": ["--fix", "wiring"], "new_camera": ["--fix", "new_camera"]}
+_PLANT_LOCK = threading.Lock()
+
+
+def _plant_args(p):
+    action = p.get("action", "check_wiring")
+    fix = p.get("fix", "wiring")
+    if fix not in _PLANT_FIX:
+        raise ValueError("fix 須為 wiring / new_camera")
+    fixargs = list(_PLANT_FIX[fix])
+    ccd = p.get("ccd")
+    if ccd is not None:
+        if not isinstance(ccd, str) or not re.fullmatch(r"CCD\d{2}", ccd):
+            raise ValueError("ccd 須為 CCDnn")
+        fixargs += ["--ccd", ccd]
+    if action == "check_wiring":
+        return ["check", "--layer", "wiring", "--json"], PLANT_CHECK_TIMEOUT_S
+    if action == "plan":
+        return ["plan"] + fixargs + ["--json"], PLANT_CHECK_TIMEOUT_S
+    if action == "apply_dryrun":
+        return ["apply"] + fixargs + ["--dry-run", "--json"], PLANT_CHECK_TIMEOUT_S
+    if action == "apply":
+        if p.get("confirm") is not True:
+            raise ValueError("apply 會改設定：須由 Control 端人員按確認後帶 confirm=true")
+        return ["apply"] + fixargs + ["--yes", "--json"], PLANT_APPLY_TIMEOUT_S
+    if action == "detect_changes":
+        return ["detect-changes", "--json"], PLANT_CHECK_TIMEOUT_S
+    raise ValueError("action 須為 check_wiring / plan / apply_dryrun / apply / detect_changes")
+
+
+def cmd_plant(p):
+    if ROLE != "grab":
+        raise ValueError("接線檢查在 Grab 主機上執行")
+    args, timeout = _plant_args(p)
+    if not os.path.isfile(PLANTCTL):
+        raise RuntimeError(f"這台沒有 plantctl（{PLANTCTL}）→ 更新 tools/plant")
+    if not _PLANT_LOCK.acquire(timeout=5):
+        raise RuntimeError("另一個接線檢查 / 設定正在執行，請稍候")
+    try:
+        proc = subprocess.run(["python3", PLANTCTL] + args, capture_output=True, text=True, timeout=timeout, cwd=REPO)
+        rc, out, err = proc.returncode, proc.stdout, proc.stderr
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"plantctl {args[0]} 逾時（{timeout} 秒）") from None
+    finally:
+        _PLANT_LOCK.release()
+    try:
+        data = json.loads(out)
+    except ValueError:
+        tail = (err or out).strip()[-300:]
+        raise RuntimeError(f"plantctl {args[0]} 沒有回 JSON（rc={rc}）：{tail}") from None
+    # check 有差異時 rc 可能非 0 → 照樣回 JSON，rc 一併帶回讓 Control 判斷
+    return {"rc": rc, "args": args, "result": data}
 
 
 # ── 小助手問答 / 截圖辨識（LOOP chat / ocr；2026-12-06）──────────────────
@@ -2276,6 +2336,7 @@ COMMANDS = {
     "LOOP": cmd_loop,
     "TRIAGE": cmd_triage,
     "CAMNET": cmd_camnet,
+    "PLANT": cmd_plant,
     "ROUTES": cmd_routes,
 }
 
