@@ -1199,7 +1199,8 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             rs_sides = (seg_l ? 0 : 1) | (seg_r ? 0 : 2);
         }
         if (z.algo_mode == 3) {
-            const int m = (z.rowstat_edge ? 6 : 3) * (z.pitch_x + 1) + 8;
+            // 取樣相位否決要取到左右 8 個週期（同相位的那一格最遠是第 8 格）
+            const int m = (z.rowstat_veto ? 8 : (z.rowstat_edge ? 6 : 3)) * (z.pitch_x + 1) + 8;
             const int nx0 = std::max(0, r.x - m), nx1 = std::min(gray.cols, r.x + r.width + m);
             rs_act_x0 = r.x - nx0;
             rs_act_x1 = rs_act_x0 + r.width;

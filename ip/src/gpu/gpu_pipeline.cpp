@@ -399,6 +399,7 @@ public:
             params.rs_k = cfg.rowstat_k;
             params.rs_floor = cfg.rowstat_floor;
             params.rs_sigma_k = cfg.rowstat_sigma_k;
+            params.rs_veto = cfg.rowstat_veto;
             params.rs_cc_a = cfg.colcal_a; params.rs_cc_b = cfg.colcal_b; params.rs_cc_w = cfg.colcal_w;
             params.rs_edge = cfg.rowstat_edge ? (cfg.rs_sides & 3) : 0;   // bit0 = 左、bit1 = 右
             if (cfg.pitch_table_n > 0) {

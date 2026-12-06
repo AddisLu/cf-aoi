@@ -7,6 +7,27 @@ from rowstat_ref import prep16, table_pitch_q16, blobs, detect_zone
 from rowstat_proto import est_pitch
 
 BAND = 64
+PREP_BOX = os.environ.get('RS_PREP') == 'box'      # 3×3 均勻視窗（能量守恆：次像素位置不同時，尖銳小亮點的值不變）取代二項式
+K3_VETO = os.environ.get('RS_K3', 'veto') == 'veto'         # 6 點規則照舊；另取一組相位相同的鄰點當「否決」：中心和它們也要差一半以上才算
+K3_ADD = os.environ.get('RS_K3') == 'add'           # 另外加一組相位相同的鄰點（共 8 點，仍容許 1 個不同）
+K3_AUTO = os.environ.get('RS_K3') == 'auto'        # 第三組鄰點改取「取樣相位相同」的那一格（k·週期最接近整數；3–8 格內）
+
+def k3_of(p, kmin=3):
+    """每欄相位相同鄰點的格數：k = kmin..8 中讓 k·p 的小數部分最小的（略偏好近的）。p：Q16。與 CUDA 相同的整數算法。"""
+    p = p.astype(np.int64)
+    best = np.full(len(p), kmin, np.int64); cost = np.full(len(p), 0x7FFFFFFF, np.int64)
+    for k in range(kmin, 9):
+        f = (k * p) & 0xFFFF
+        cs = np.minimum(f, 65536 - f) + 655 * k
+        upd = cs < cost
+        best = np.where(upd, k, best); cost = np.where(upd, cs, cost)
+    return best
+
+def box_from_binom_input(v):
+    """v：整數影像（×16 或原值）；回傳 3×3 總和（邊界以最近像素補）。"""
+    p = np.pad(v, 1, mode='edge'); h, w = v.shape
+    return (p[0:h, 0:w] + p[0:h, 1:w + 1] + p[0:h, 2:w + 2] + p[1:h + 1, 0:w] + p[1:h + 1, 1:w + 1] + p[1:h + 1, 2:w + 2]
+            + p[2:h + 2, 0:w] + p[2:h + 2, 1:w + 1] + p[2:h + 2, 2:w + 2])
 VP = 2.5        # dummy 區上下比只做轉換區最內側幾個週期
 PN_V = 26       # （原型用固定值；CUDA 用該欄的週期）
 GUARD = 2
@@ -184,11 +205,17 @@ def detect_range(blk, p, cols, lo, hi, P, sig_cols=None):
     pc = p[cols]
     lo_q, hi_q = lo << 16, (hi - 1) << 16
     vs, ok = [], np.ones(len(cols), bool)
+    k3c = k3_of(pc) if K3_AUTO else None
     for j in range(6):
         k = (j >> 1) + 1; sgn = 1 if (j & 1) else -1
-        pos = xq + sgn * k * pc
-        oob = (pos < lo_q) | (pos > hi_q)
-        pos = np.where(oob, xq - sgn * (k + 3) * pc, pos)
+        if K3_AUTO and k == 3:
+            pos = xq + sgn * k3c * pc
+            oob = (pos < lo_q) | (pos > hi_q)
+            pos = np.where(oob, xq - sgn * 2 * k3c * pc, pos)
+        else:
+            pos = xq + sgn * k * pc
+            oob = (pos < lo_q) | (pos > hi_q)
+            pos = np.where(oob, xq - sgn * (k + 3) * pc, pos)
         bad = (pos < lo_q) | (pos > hi_q)
         ok &= ~bad
         vs.append(frac_gather(blk, np.where(bad, lo_q, pos)))
@@ -196,6 +223,34 @@ def detect_range(blk, p, cols, lo, hi, P, sig_cols=None):
     c = blk[:, cols] * 256
     lo2, hi2 = st[1], st[4]
     base = ((st[2] + st[3]) >> 1).astype(np.int64) + 8 * 4096
+    veto = None
+    if K3_VETO:
+        k4c = k3_of(pc, 4)
+        ex, ok8 = [], np.ones(len(cols), bool)
+        for sgn in (-1, 1):
+            pos = xq + sgn * k4c * pc
+            oob = (pos < lo_q) | (pos > hi_q)
+            pos = np.where(oob, xq - sgn * 2 * k4c * pc, pos)
+            bad = (pos < lo_q) | (pos > hi_q)
+            ok8 &= ~bad
+            ex.append(frac_gather(blk, np.where(bad, lo_q, pos)))
+        veto = (np.maximum(ex[0], ex[1]), np.minimum(ex[0], ex[1]), ok8)
+    if K3_ADD:
+        # 另外加一組「取樣相位相同」的鄰點（k = 4..8 中 k·週期最接近整數的那一格；出界改另一側 2k）：共 8 點、仍容許 1 個不同。
+        # 這一組取不到的欄（窄 zone）維持 6 點。與 CUDA 相同的整數算法。
+        k4c = k3_of(pc, 4)
+        ex, ok8 = [], np.ones(len(cols), bool)
+        for sgn in (-1, 1):
+            pos = xq + sgn * k4c * pc
+            oob = (pos < lo_q) | (pos > hi_q)
+            pos = np.where(oob, xq - sgn * 2 * k4c * pc, pos)
+            bad = (pos < lo_q) | (pos > hi_q)
+            ok8 &= ~bad
+            ex.append(frac_gather(blk, np.where(bad, lo_q, pos)))
+        st8 = np.sort(np.stack(vs + ex, 0), axis=0)
+        u8 = ok8[None, :]
+        lo2 = np.where(u8, st8[1], lo2); hi2 = np.where(u8, st8[6], hi2)
+        base = np.where(u8, ((st8[3] + st8[4]) >> 1).astype(np.int64) + 8 * 4096, base)
     sp = (hi2 - lo2).astype(np.int64) + 4096
     dd = (lo2 - c).astype(np.int64); db = (c - hi2).astype(np.int64)
     fl = P['floor'] * 4096; rq = int(round(P['r'] * 1024)); kq = int(round(P['k'] * 16))
@@ -204,6 +259,13 @@ def detect_range(blk, p, cols, lo, hi, P, sig_cols=None):
         fl = np.where(sig_cols > 0, np.maximum(fl, (ksq * sig_cols) >> 4), fl)[None, :]
     dark = (dd >= fl) & (dd * 1024 >= rq * base) & (dd * 16 >= kq * sp) & ok[None, :]
     bright = (db >= fl) & (db * 1024 >= rq * base) & (db * 16 >= kq * sp) & ok[None, :] & ~dark
+    if veto is not None:
+        # 否決：取樣相位相同的兩個鄰點（k·週期最接近整數的那一格）也要和中心差一半以上。
+        # 尖銳的小亮點在「剛好對齊像素格」的那一格特別亮，隔 1–3 格的鄰點都比較暗（取樣造成，不是缺陷）；相位相同的鄰點會一樣亮 → 否決。
+        mx, mn, ok8 = veto
+        u = ok8[None, :]
+        bright &= ~u | ((c - mx).astype(np.int64) * 2 >= db)
+        dark &= ~u | ((mn - c).astype(np.int64) * 2 >= dd)
     return dark, bright
 
 def est_py(strip, nominal=18.0):
@@ -359,9 +421,18 @@ def run(path, zones, P, mode, ptab=None, inject=None, gain=None):
         x0, y0, x1, y1 = max(0, z[0]), max(0, zy0), min(W - 1, z[2]), min(H - 1, zy1)
         if x1 < x0 or y1 < y0:
             continue
-        m = 170 if mode == 'dyn' else 89
+        m = (8 * 27 + 8 if (K3_AUTO or K3_ADD or K3_VETO) else 170) if mode == 'dyn' else 89
         nx0, nx1 = max(0, x0 - m), min(W, x1 + 1 + m)
-        if gain is None:
+        if PREP_BOX:
+            subi = img[y0:y1 + 1, nx0:nx1]
+            if gain is not None and gain.ndim == 2:
+                aq = np.rint(gain[0][nx0:nx1].astype(np.float32) * np.float32(16.0)).astype(np.int64)
+                ib = np.rint(16384.0 / gain[1][nx0:nx1].astype(np.float64)).astype(np.int64)
+                v16 = np.maximum(((subi.astype(np.int64) * 16 - aq[None, :]) * ib[None, :]) >> 14, 0)
+            else:
+                v16 = subi.astype(np.int64) * 16
+            s16 = ((box_from_binom_input(v16) * 2 + 9) // 18).astype(np.int32)        # ÷ 9（四捨五入），單位仍是灰階 ×16
+        elif gain is None:
             s16 = prep16(img[y0:y1 + 1, nx0:nx1])
         elif gain.ndim == 2:                                    # [偏移 a, 增益 b]：f' = (f − a) / b（整數算法同 CUDA）
             s16 = prep16cal(img[y0:y1 + 1, nx0:nx1], gain[0][nx0:nx1], gain[1][nx0:nx1])

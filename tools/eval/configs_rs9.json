@@ -154,5 +154,32 @@
   },
   "args": [],
   "pitch_table": true
+ },
+ {
+  "name": "rs9_r10_f8_cal_noveto",
+  "note": "對照：R=0.10、下限 8、逐欄校正、關閉取樣相位否決；K=2、動態 ROI、週期表",
+  "use_detect_opts": false,
+  "col_cal": true,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "SmoothTimes2": 1,
+   "RowStatEdge": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "RowStatFloor": 8,
+   "RowStatSigmaK": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "RowStatPhaseVeto": 0
+  },
+  "args": [],
+  "pitch_table": true
  }
 ]

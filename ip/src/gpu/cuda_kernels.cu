@@ -1913,7 +1913,7 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
                               const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256,
                               unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap,
                               const int act_x0, const int act_x1, const int* __restrict__ d_edge,
-                              const int* __restrict__ d_sigma, const int nbx, const int ksig_q4)
+                              const int* __restrict__ d_sigma, const int nbx, const int ksig_q4, const int phase_veto)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1965,6 +1965,30 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
                     res = 128;
                 else if (db >= fl && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
                     res = 255;
+                // 取樣相位否決：週期不是整數 → 圖樣裡尖銳的小亮點在「剛好對齊像素格」的那一格特別亮，隔 1–3 格的鄰點都跨在兩個像素之間、
+                // 比較暗（取樣造成，不是缺陷；TGT_PS IP05 週期 25.75，每 4 格對齊一次，下限 8 每張 27–45 顆）。
+                // 另取一組「取樣相位相同」的鄰點（k = 4..8 中 k × 週期最接近整數的那一格，左右各一；出界改另一側 2k）：
+                // 中心和這兩點的差也要有 6 點差的一半以上才算。這組取不到（窄 zone）就不否決。只有候選像素才算，不影響速度。
+                if (res && phase_veto) {
+                    int kb = 4, cb = 0x7FFFFFFF;
+                    for (int k = 4; k <= 8; ++k) {
+                        const int f = (int)(((long long)k * p) & 0xFFFF);
+                        const int cost = min(f, 65536 - f) + 655 * k;
+                        if (cost < cb) { cb = cost; kb = k; }
+                    }
+                    const long long off = (long long)kb * p;
+                    long long pa = xq - off, pb = xq + off;
+                    if (pa < lo_q || pa > hi_q) pa = xq + 2 * off;
+                    if (pb < lo_q || pb > hi_q) pb = xq - 2 * off;
+                    if (pa >= lo_q && pa <= hi_q && pb >= lo_q && pb <= hi_q) {
+                        const int ia = (int)(pa >> 16), aa = (int)((pa >> 8) & 0xFF);
+                        const int ib = (int)(pb >> 16), ab = (int)((pb >> 8) & 0xFF);
+                        const int ea = (int)row[ia] * (256 - aa) + (int)row[ia + 1] * aa;
+                        const int eb = (int)row[ib] * (256 - ab) + (int)row[ib + 1] * ab;
+                        if (res == 255) { if ((long long)(c - max(ea, eb)) * 2 < (long long)db) res = 0; }
+                        else            { if ((long long)(min(ea, eb) - c) * 2 < (long long)dd) res = 0; }
+                    }
+                }
             }
         }
     }
@@ -2289,7 +2313,7 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
                                          rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
                                          cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP,
                                          act0, act1, any_edge ? g_rs.d_edge : nullptr,
-                                         use_sigma ? g_rs.d_sigma : nullptr, nbx, ksig_q4);
+                                         use_sigma ? g_rs.d_sigma : nullptr, nbx, ksig_q4, params.rs_veto ? 1 : 0);
     CUDA_CHECK(cudaGetLastError());
     // ③ 轉換區（dummy 欄）：同欄上下比。先校準 Y 週期（圖樣區中間取 64 欄）；量不到清楚的週期 → 這張的轉換區不判。
     if (any_edge && params.pitch_y >= 2) {
