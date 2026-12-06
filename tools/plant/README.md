@@ -91,7 +91,12 @@ MAC 是哪台主機哪張網卡」認對端；arping 不受網段限制，線對
 
 宣告檔為此新增的欄位：`nic.peer = {host, iface}`（直連對端，lint 檢查雙向對稱）、`nic.mac`、
 `host.agent` / `host.grab`（代理 8300 / Grab 8100）、`host.camera_kinds`（這台取像程式收哪種相機）、
-`camera.link.port`（沒寫 = 任一埠都可）、`switch.serial`、`switch.row_host` / `switch.port_groups`（埠屬哪一排）。
+`camera.link.port`（沒寫 = 任一埠都可）、`camera.link.zone`（只宣告區、不宣告孔）、`switch.serial`、`switch.row_host` / `switch.port_groups`（有 `host` = 埠屬哪一排；有 `id` = 分區，見下）。
+
+**交換機分區（`switch.port_groups[]` 有 `id` 的組）**：`{id, label, short?, ports[], use}`，`use` = `camera` / `uplink100g` / `spare`。
+5945（SW1）：`left` 左邊小孔 WGE1/0/1–24（spare）、`mid` 中間大孔 HGE1/0/25–32（uplink100g；UpGrab 25、DownGrab 27）、`right` 右邊小孔 WGE1/0/33–56（camera）。
+比對規則（Addis 2026-12-06「右邊 1G 隨便插」）：交換機有分區時**以區為準**——相機在宣告的那一區任一孔都對（靠 CCD 名稱 / MAC 認相機）；宣告了孔但換到同區別孔 → `cameras[].moved=true` + `note`「CCD05 在右邊換了孔」，**不算 finding、plan / apply 不產生動作**；插到別區或別台交換機 → `cam_wrong_zone`（只能改線，A：改插正確區任一空孔）。相機宣告區的順序：`link.zone` → `link.port` 所在的區 → 這台交換機唯一的相機區。交換機沒分區 → 照舊逐埠比（`cam_port_moved`）。
+lint 檢查：分區 id 重複 / 埠重疊 / 缺 label / use 寫錯；`link.zone` 不存在、不是相機區、沒寫 `link.switch`、`link.port` 不在 `link.zone` 裡；只寫 `link.port` 而那孔在非相機區。
 Spark 兩台與 Control 也列進 `hosts`（`role: ip` / `control`；Control `collect: false` 只用來認控制網對端）。
 
 ### 接線對帳 JSON（`check --layer wiring --json`）
@@ -103,8 +108,9 @@ Spark 兩台與 Control 也列進 `hosts`（`role: ip` / `control`；Control `co
 | `ok` | bool | 接線與硬體全部一致 |
 | `summary` | string | 一句話（只有一項時就是那一項的結論，例「CCD12 插在 WGE1/0/33，宣告在 /35」） |
 | `links[]` | `{grab, grab_label, expected_peer, expected_label, actual_peer, actual_label, ok}` | **只放 Grab↔Spark 100G**；peer = 主機名（`spark-02`）。對調時兩條互為對方的 `expected_peer`（Control 畫紅色交叉）。沒 link → `actual_peer` 空字串 |
-| `cameras[]` | `{ccd, switch, expected_port, actual_port, ok}` | 接交換機的相機；沒宣告埠的 `expected_port` 空字串、`ok=true` |
+| `cameras[]` | `{ccd, switch, expected_port, actual_port, ok, zone_expected, zone_actual, moved, note, actual_switch, fix_a}` | 接交換機的相機；沒宣告埠的 `expected_port` 空字串。`zone_*` = 分區 label（交換機沒分區 → 空字串）；`moved=true` = 同區換了孔（`ok=true`、`note` 一句話、不用處理）；`actual_switch` = 實際所在交換機；`fix_a` = 插錯區時「改插右邊小孔任一空孔」 |
 | `switch_ports` | `{switch, ports[]}` | 第一台（目前階段）交換機上出現過的相機埠，照埠號排序 |
+| `switch_zones[]` | `{switch, id, label, short, use, ports[], cameras_present[]}` | 目前階段每台有分區的交換機、每一區（Control 畫左 / 中 / 右三區）；`cameras_present` = 現在插在這區的宣告相機 |
 | `changes[]` | `{ccd, kind, old_serial, new_serial}` | **只放相機 / iPORT**；`kind` = `serial_changed`（`check` 只會出這個）/ `new` / `missing`（後兩者只有 `detect-changes` 出） |
 | `can_auto_fix` | bool | 有結論、而且每一項都有 B 方案 →「自動設定好」可按 |
 | `teach_steps[]` | `{text, from_port, to_port}` | A 方案教學，一步一條線（沒有圖，`image_png_base64` 不給） |
@@ -115,11 +121,12 @@ Spark 兩台與 Control 也列進 `hosts`（`role: ip` / `control`；Control `co
 |---|---|
 | `connections[]` | 每條宣告有另一頭的線：`{a:{host,iface}, b_expected:{host,iface}\|{switch,port}, b_actual, status: ok/swapped/moved/down/unknown, use}`，含 Spark↔Spark、控制網、Grab 上行 |
 | `port_grid[]` | `{switch, port, expected, actual, status: ok/moved/down/unexpected/unknown}`（expected / actual 是 `CCD12` 或 `UpGrab/enp1s0f1np1`） |
-| `findings[]` | `{id, kind, kind_label, summary, subjects, data, fix_a_steps[], teach_steps[], fix_b_available, fix_b_reason, level, level_label}` |
+| `findings[]` | `{id, kind, kind_label, summary, subjects, data, fix_a_steps[], teach_steps[], fix_b_available, fix_b_reason, level, level_label}`；`cam_wrong_zone` 另有 `fix_a`（一句話） |
+| `notes[]` | 同區換孔的說明（不是 finding）：`["CCD05 在右邊換了孔"]` |
 | `hardware[]` | 換過的硬體（含網卡 / 交換機）：`{kind: camera/iport/nic/switch, id, change, old_serial, new_serial, …}`；網卡的「序號」是 MAC |
 
 `findings[].kind`：`rdma_swapped` / `grab_ports_swapped` / `control_wrong_port` / `spark_link_swapped` / `nic_swapped` /
-`p2p_wrong_port` / `cam_port_moved` / `cam_wrong_row` / `cam_nic_moved` / `cam_missing` / `link_down` / `host_unreachable` /
+`p2p_wrong_port` / `cam_port_moved`（交換機沒分區才有）/ `cam_wrong_row` / `cam_wrong_zone` / `cam_nic_moved` / `cam_missing` / `link_down` / `host_unreachable` /
 `uplink_port_moved` / `uplink_wrong_switch`。`id` = `<kind>:<主體>`（例 `cam_port_moved:CCD12`），可給 `apply --finding`。
 
 `level`（B 方案裡最高的動作等級；B 不可行 = `forbidden`）：`readonly` 唯讀 / `reversible` 可還原 / `production` 影響生產 / `forbidden` 禁止。

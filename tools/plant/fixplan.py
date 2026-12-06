@@ -141,6 +141,19 @@ def _plan_cam_port_moved(f, plant, obs):
     return a, t, b
 
 
+def _plan_cam_wrong_zone(f, plant, obs):
+    """相機插到錯的區（左邊備用 / 中間 100G / 別台交換機）：只能改線，插到正確區任一空孔就好（不用找原本那一孔）。"""
+    d = f['data']
+    cid, where = d['camera'], d['where']
+    to = (f' {d["switch_expected"]} ' if d.get('other_switch') else '') + d['zone_expected_label']
+    a = [f'把 {cid} 的線從{where}（{d["port"]}）拔下', f'插到{to}任一空孔（哪一孔都可以，系統靠相機名稱 / MAC 認）',
+         '看那一孔的燈亮（約 5 秒），按「重新檢查」']
+    t = [teach(f'把 {cid} 的線從{where}拔下，插到{to}任一空孔', where, to.strip())]
+    if d.get('other_switch'):
+        return a, t, f'{cid} 插在另一台交換機 {d["switch"]}（另一排的相機網）→ 只能改線'
+    return a, t, f'{where}不是相機區（交換機那幾孔的設定和相機區不同）→ 只能改線'
+
+
 def _row_ip(plant, host, kind, cid):
     """相機在新那一排應有的 IP：CCDnn 照型號規則；主機相機網卡要有那個網段才算可行。"""
     ip = Plant.default_ip(cid, kind)
@@ -365,6 +378,7 @@ def _plan_manual_only(f, plant, obs):
 PLANNERS = {
     'cam_port_moved': _plan_cam_port_moved,
     'cam_wrong_row': _plan_cam_wrong_row,
+    'cam_wrong_zone': _plan_cam_wrong_zone,
     'cam_nic_moved': _plan_cam_nic_moved,
     'rdma_swapped': _plan_rdma_swapped,
     'grab_ports_swapped': _plan_swap_same_host,

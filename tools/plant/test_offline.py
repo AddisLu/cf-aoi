@@ -254,9 +254,11 @@ check('相機換到同排別的埠 → cam_port_moved', kinds(rep) == ['cam_port
 check('「CCD12 插在 WGE1/0/33，宣告在 /35」',
       rep['findings'][0]['summary'] == 'CCD12 插在 WGE1/0/33，宣告在 /35', rep['findings'][0]['summary'])
 cc = {c['ccd']: c for c in rep['cameras']}
+_OLD_CAM_KEYS = ('ccd', 'switch', 'expected_port', 'actual_port', 'ok')   # 分區欄位是後加的，既有欄位不變
 check('Control cameras[]：CCD12 expected /35、actual /33、ok=false；CCD13 ok',
-      cc['CCD12'] == {'ccd': 'CCD12', 'switch': 'SW1', 'expected_port': 'WGE1/0/35', 'actual_port': 'WGE1/0/33',
-                      'ok': False} and cc['CCD13']['ok'], str(rep['cameras']))
+      {k: cc['CCD12'][k] for k in _OLD_CAM_KEYS} == {'ccd': 'CCD12', 'switch': 'SW1', 'expected_port': 'WGE1/0/35',
+                                                    'actual_port': 'WGE1/0/33', 'ok': False}
+      and cc['CCD13']['ok'], str(rep['cameras']))
 check('Control switch_ports：SW1 的埠照編號排序',
       rep['switch_ports'] == {'switch': 'SW1', 'ports': ['WGE1/0/33', 'WGE1/0/35', 'WGE1/0/36', 'WGE1/0/40']},
       str(rep['switch_ports']))
@@ -799,6 +801,192 @@ ln = hwchange.learn(p, o)
 check('--learn：宣告檔空白的 MAC / 序號從現場補（只補空的）',
       any(path[-1] == 'mac' and path[1] == {'name': 'UpGrab'} for path, _ in ln) and
       not any(path[0] == 'switches' for path, _ in ln), str(ln[:2]))
+
+# ══════════════════════════════════════════════════════════════════════════
+# 交換機分區（Addis 2026-12-06：5945 右邊整排「1G 隨便插」）
+#   同區換孔 → ok、moved、不算錯、不用修；別區 / 別台交換機 → cam_wrong_zone
+# ══════════════════════════════════════════════════════════════════════════
+print('\n交換機分區（相機插到錯的區）')
+ZONE_PASS0 = PASS
+
+sw1 = next(s for s in REAL['switches'] if s['id'] == 'SW1')
+zg = {g['id']: g for g in sw1.get('port_groups', [])}
+check('plant.json SW1 三區：左 WGE1/0/1-24 備用、中 HGE1/0/25-32 100G、右 WGE1/0/33-56 相機',
+      {k: (g['label'], g['ports'], g['use']) for k, g in zg.items()} ==
+      {'left': ('左邊小孔', ['WGE1/0/1-24'], 'spare'), 'mid': ('中間大孔', ['HGE1/0/25-32'], 'uplink100g'),
+       'right': ('右邊小孔', ['WGE1/0/33-56'], 'camera')}, str(zg))
+rp = Plant(copy.deepcopy(REAL), profile='production')
+ups = {(h['name'], n['uplink']['port']) for h in rp.hosts for n in h.get('nics', [])
+       if (n.get('uplink') or {}).get('switch') == 'SW1'}
+check('plant.json 兩台 Grab 的 100G 上行（HGE1/0/25 / 27）都在中間大孔',
+      ups and all((rp.zone_of('SW1', p) or {}).get('id') == 'mid' for _, p in ups), str(ups))
+check('plant.json 三區合起來 56 孔、不重疊',
+      sum(len(wiring.expand_ports(g['ports'])) for g in zg.values()) == 56 and rp.problems == [], str(rp.problems))
+check('plant.json 正式相機只宣告區（link.zone = right）',
+      all((c.get('link') or {}).get('zone') == 'right' for c in REAL['cameras']['production']))
+
+
+def zplant(mutate=None, sw2=False):
+    """分區測試用：實際 plant.json（SW1 三區）+ CCD05 宣告孔 /35、CCD12 只宣告區、CCD38 宣告孔 /40。"""
+    def m(d):
+        d['cameras']['production'] = [
+            {'id': 'CCD05', 'kind': 'basler', 'mac': '00:30:53:00:00:05', 'serial': '2556005',
+             'link': {'host': 'UpGrab', 'switch': 'SW1', 'port': 'WGE1/0/35'}},
+            {'id': 'CCD12', 'kind': 'basler', 'mac': '00:30:53:00:00:12', 'serial': '2556012',
+             'link': {'host': 'UpGrab', 'switch': 'SW1', 'zone': 'right'}},
+            {'id': 'CCD38', 'kind': 'iport', 'mac': '00:11:1c:00:00:38', 'serial': 'IP38',
+             'link': {'host': 'DownGrab', 'switch': 'SW1', 'port': 'WGE1/0/40'}},
+        ]
+        d['switches'][0]['serial'] = 'SER-SW1'
+        if sw2:
+            s2 = copy.deepcopy(d['switches'][0])
+            s2.update(id='SW2', serial='SER-SW2', console='/dev/ttyUSB1', ports={})
+            d['switches'].append(s2)
+        if mutate:
+            mutate(d)
+    d = copy.deepcopy(REAL)
+    d['profiles']['active'] = 'production'
+    m(d)
+    return Plant(d)
+
+
+def zrun(name='healthy', sw2=False, **kw):
+    p = zplant(sw2=sw2)
+    s, _ = simulate.scenario(p, name, **kw)
+    o = s.obs()
+    return p, o, wiring.analyze(p, o)
+
+
+p, o, rep = zrun()
+check('分區測試宣告檔過 lint', p.problems == [], str(p.problems))
+cz = {c['ccd']: c for c in rep['cameras']}
+check('照宣告接 → 沒有結論、ok=true', rep['findings'] == [] and rep['ok'] is True, str(rep['findings']))
+check('只宣告區的 CCD12 → 模擬插在右邊第一個空孔 WGE1/0/33，ok',
+      cz['CCD12']['actual_port'] == 'WGE1/0/33' and cz['CCD12']['ok'] and cz['CCD12']['moved'] is False, str(cz['CCD12']))
+check('cameras[] 帶 zone_expected / zone_actual（label 字串）/ moved（bool）',
+      all(isinstance(c['zone_expected'], str) and isinstance(c['zone_actual'], str) and isinstance(c['moved'], bool)
+          for c in rep['cameras'])
+      and cz['CCD05']['zone_expected'] == cz['CCD05']['zone_actual'] == '右邊小孔', str(cz['CCD05']))
+zz = {(z['switch'], z['id']): z for z in rep['switch_zones']}
+check('switch_zones[]：SW1 三區，欄位 switch / id / label / use / ports[] / cameras_present[]',
+      set(zz) == {('SW1', 'left'), ('SW1', 'mid'), ('SW1', 'right')}
+      and all(set(z) >= {'switch', 'id', 'label', 'use', 'ports', 'cameras_present'} for z in rep['switch_zones'])
+      and len(zz[('SW1', 'right')]['ports']) == 24 and zz[('SW1', 'right')]['ports'][0] == 'WGE1/0/33'
+      and zz[('SW1', 'mid')]['ports'] == [f'HGE1/0/{i}' for i in range(25, 33)], str(rep['switch_zones'])[:300])
+check('switch_zones[]：右邊小孔有 CCD05 / CCD12 / CCD38，左邊 / 中間沒有相機',
+      zz[('SW1', 'right')]['cameras_present'] == ['CCD05', 'CCD12', 'CCD38']
+      and not zz[('SW1', 'left')]['cameras_present'] and not zz[('SW1', 'mid')]['cameras_present'])
+check('報告可以 JSON 序列化（給 Control）', bool(json.dumps(rep, ensure_ascii=False)))
+
+# ── 同區換孔：不算錯 ──
+p, o, rep = zrun('cam_move', cam='CCD05', port='WGE1/0/50')
+c5 = {c['ccd']: c for c in rep['cameras']}['CCD05']
+check('同區換孔（CCD05 /35 → /50）→ 沒有 finding、ok=true', rep['findings'] == [] and rep['ok'] is True,
+      str(rep['findings']))
+check('同區換孔 → cameras[] ok=true、moved=true、note「CCD05 在右邊換了孔」',
+      c5['ok'] is True and c5['moved'] is True and c5['note'] == 'CCD05 在右邊換了孔'
+      and c5['actual_port'] == 'WGE1/0/50' and c5['zone_actual'] == '右邊小孔', str(c5))
+check('同區換孔 → summary 帶「不用處理」、notes[] 一筆', rep['notes'] == ['CCD05 在右邊換了孔'] and '不用處理' in rep['summary'],
+      rep['summary'])
+check('同區換孔 → 埠格子不標錯（/35 不是 moved、/50 不是 unexpected）',
+      all(g['status'] == 'ok' for g in rep['port_grid'] if g['port'] in ('WGE1/0/35', 'WGE1/0/50')),
+      str([g for g in rep['port_grid'] if g['port'] in ('WGE1/0/35', 'WGE1/0/50')]))
+plans = fixplan.annotate(rep, p, o)
+check('同區換孔 → plan 沒有任何動作、can_auto_fix=false、teach_steps 空',
+      plans == [] and rep['can_auto_fix'] is False and rep['teach_steps'] == [] and rep['ok'] is True)
+ex = FakeEx(p)
+r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=None, plant_path=None)
+check('同區換孔 → apply 不叫代理、不下指令', not ex.calls and not ex.cmds and not r.get('items'), str(r)[:200])
+
+p, o, rep = zrun('cam_move', cam='CCD12', port='WGE1/0/56')
+c12 = {c['ccd']: c for c in rep['cameras']}['CCD12']
+check('只宣告區的相機換到右邊最後一孔 → ok、moved=false（本來就沒宣告孔）',
+      rep['findings'] == [] and c12['ok'] and c12['moved'] is False and c12['note'] == '', str(c12))
+p, o, rep = zrun('cam_swap', cams=['CCD05', 'CCD38'])
+check('兩台相機在右邊互換孔 → 沒有 finding（兩台都 moved）',
+      rep['findings'] == [] and all(c['moved'] for c in rep['cameras'] if c['ccd'] in ('CCD05', 'CCD38')),
+      str(kinds(rep)))
+
+# ── 插到別區 ──
+p, o, rep = zrun('cam_move', cam='CCD05', port='WGE1/0/5')
+c5 = {c['ccd']: c for c in rep['cameras']}['CCD05']
+f = rep['findings'][0] if rep['findings'] else {}
+check('插到左邊小孔 → 一項 cam_wrong_zone、ok=false', kinds(rep) == ['cam_wrong_zone'] and rep['ok'] is False,
+      str(kinds(rep)))
+check('cam_wrong_zone：fix_a「改插右邊小孔任一空孔」、summary 一句話',
+      f.get('fix_a') == '改插右邊小孔任一空孔' and f['summary'] == 'CCD05 插在左邊小孔（WGE1/0/5）→ 改插右邊小孔任一空孔',
+      f.get('summary', ''))
+check('插到左邊 → cameras[] ok=false、zone_actual 左邊小孔、moved=false',
+      c5['ok'] is False and c5['zone_actual'] == '左邊小孔' and c5['zone_expected'] == '右邊小孔' and c5['moved'] is False,
+      str(c5))
+zz = {(z['switch'], z['id']): z for z in rep['switch_zones']}
+check('插到左邊 → switch_zones 左邊小孔 cameras_present = [CCD05]',
+      zz[('SW1', 'left')]['cameras_present'] == ['CCD05'] and 'CCD05' not in zz[('SW1', 'right')]['cameras_present'])
+plans = fixplan.annotate(rep, p, o)
+check('插到左邊 → B 不可行（只能改線）、can_auto_fix=false', not plans[0]['fix_b']['available']
+      and rep['can_auto_fix'] is False and '相機區' in plans[0]['fix_b']['reason'], plans[0]['fix_b']['reason'])
+check('插到左邊 → 教學「把 CCD05 的線從左邊小孔拔下，插到右邊小孔任一空孔」',
+      rep['teach_steps'] == [{'text': '把 CCD05 的線從左邊小孔拔下，插到右邊小孔任一空孔', 'from_port': '左邊小孔',
+                              'to_port': '右邊小孔'}], str(rep['teach_steps']))
+ex = FakeEx(p)
+r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=None, plant_path=None)
+check('插到左邊 → apply 什麼都不動', not ex.calls and not ex.cmds and r['items'][0]['status'] == 'not_available')
+
+p, o, rep = zrun('cam_move', cam='CCD12', port='HGE1/0/30')
+f = rep['findings'][0] if rep['findings'] else {}
+check('只宣告區的相機插到中間大孔 → cam_wrong_zone、zone_actual 中間大孔',
+      kinds(rep) == ['cam_wrong_zone'] and f['data']['zone_actual_label'] == '中間大孔', str(rep['findings']))
+
+# ── 插到另一台交換機 ──
+p, o, rep = zrun('cam_move', sw2=True, cam='CCD05', switch='SW2', port='WGE1/0/40')
+c5 = {c['ccd']: c for c in rep['cameras']}['CCD05']
+f = rep['findings'][0] if rep['findings'] else {}
+check('插到另一台交換機（SW2 右邊）→ cam_wrong_zone，即使區名相同也算錯',
+      kinds(rep) == ['cam_wrong_zone'] and f['data']['other_switch'] is True, str(rep['findings']))
+check('另一台交換機 → summary 講 SW2、fix_a「改插 SW1 右邊小孔任一空孔」',
+      '另一台交換機 SW2' in f['summary'] and f['fix_a'] == '改插 SW1 右邊小孔任一空孔', f.get('summary', ''))
+check('另一台交換機 → cameras[] ok=false、actual_switch SW2、switch 仍是宣告的 SW1',
+      c5['ok'] is False and c5['actual_switch'] == 'SW2' and c5['switch'] == 'SW1', str(c5))
+check('另一台交換機 → switch_zones 有 SW2 三區、CCD05 列在 SW2 右邊',
+      [z['cameras_present'] for z in rep['switch_zones'] if (z['switch'], z['id']) == ('SW2', 'right')] == [['CCD05']])
+plans = fixplan.annotate(rep, p, o)
+check('另一台交換機 → B 不可行、理由講另一台交換機', not plans[0]['fix_b']['available']
+      and '另一台交換機' in plans[0]['fix_b']['reason'], plans[0]['fix_b']['reason'])
+
+# ── 沒分區的交換機照舊逐埠比（SN2201 / 測試 wplant 的舊寫法）──
+check('沒分區的交換機 → camera_zone = None（照舊逐埠比）',
+      wplant().camera_zone({'link': {'switch': 'SW1', 'port': 'WGE1/0/35'}}) is None)
+check('分排的舊寫法（只有 host）不算分區', wplant().zones('SW1') == [])
+
+# ── lint ──
+def zprob(mut, sw2=False):
+    return [m for _, m in zplant(mutate=mut, sw2=sw2).problems]
+
+
+def _cam(d, cid):
+    return next(c for c in d['cameras']['production'] if c['id'] == cid)
+
+
+pr = zprob(lambda d: _cam(d, 'CCD12')['link'].update(zone='rihgt'))
+check('lint：link.zone 打錯（rihgt）→ 擋下並列出有哪些區', any('rihgt' in m and 'right' in m for m in pr), str(pr))
+pr = zprob(lambda d: _cam(d, 'CCD12')['link'].update(zone='left'))
+check('lint：link.zone 指到備用區（left）→ 不是相機區', any('不是相機區' in m for m in pr), str(pr))
+pr = zprob(lambda d: _cam(d, 'CCD12')['link'].pop('switch'))
+check('lint：寫了 link.zone 沒寫 link.switch → 擋下', any('link.switch' in m for m in pr), str(pr))
+pr = zprob(lambda d: _cam(d, 'CCD12')['link'].update(port='WGE1/0/10'))
+check('lint：link.port 不在 link.zone 裡 → 擋下', any('不在 link.zone' in m for m in pr), str(pr))
+pr = zprob(lambda d: _cam(d, 'CCD05')['link'].update(port='HGE1/0/26'))
+check('lint：只寫 port、port 在中間大孔 → 不是相機區', any('不是相機區' in m and '中間大孔' in m for m in pr), str(pr))
+pr = zprob(lambda d: d['switches'][0]['port_groups'].append(
+    {'id': 'right', 'label': '重複', 'ports': ['WGE1/0/20-40'], 'use': 'camera'}))
+check('lint：分區 id 重複、埠重疊 → 擋下', any('id 重複' in m for m in pr) and any('重疊' in m for m in pr), str(pr))
+pr = zprob(lambda d: d['switches'][0]['port_groups'][0].update(use='相機'))
+check('lint：分區 use 不是 camera / uplink100g / spare → 擋下', any('use 要是' in m for m in pr), str(pr))
+pr = zprob(lambda d: d['switches'][0]['port_groups'].append({'ports': ['WGE1/0/1']}))
+check('lint：port_groups 一組沒有 id 也沒有 host → 擋下', any('要有 id' in m for m in pr), str(pr))
+pr = zprob(lambda d: d['switches'][0]['port_groups'][2].pop('label'))
+check('lint：分區沒有 label → 擋下', any('label' in m for m in pr), str(pr))
+print(f'  （分區新增 {PASS - ZONE_PASS0} 項）')
 
 print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)

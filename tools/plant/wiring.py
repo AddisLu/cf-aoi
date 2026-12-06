@@ -22,7 +22,7 @@ import ipaddress
 import json
 import socket
 
-from model import norm_mac
+from model import expand_ports, norm_mac, port_key
 
 # ── 情境代碼（findings[].kind）────────────────────────────────────────────
 KINDS = {
@@ -32,6 +32,7 @@ KINDS = {
     'cam_port_moved': '相機換到同排別的埠',
     'cam_nic_moved': '相機換到同台主機別的網口',
     'cam_wrong_row': '相機插到另一排',
+    'cam_wrong_zone': '相機插到錯的區',
     'rdma_swapped': 'Grab↔Spark 100G 對調',
     'grab_ports_swapped': 'Grab 相機口與 RDMA 口插反',
     'control_wrong_port': '控制網線插錯口',
@@ -88,27 +89,20 @@ def p2p_links(plant):
 
 
 def port_row_host(plant, sw_id, port):
-    """交換機埠屬於哪一排（= 哪台 Grab）。switch.port_groups 優先，再看 switch.row_host；不知道 → None。"""
+    """交換機埠屬於哪一排（= 哪台 Grab）。switch.port_groups 有 host 的組優先，再看 switch.row_host；不知道 → None。"""
     sw = plant.switch(sw_id) or {}
     for g in sw.get('port_groups') or []:
-        if port in _expand_ports(g.get('ports', [])):
-            return g.get('host')
+        if g.get('host') and port in _expand_ports(g.get('ports', [])):
+            return g['host']
     return sw.get('row_host')
 
 
-def _expand_ports(spec):
-    """['WGE1/0/1-24', 'HGE1/0/25'] → 展開成集合。"""
-    out = set()
-    for s in spec if isinstance(spec, list) else [spec]:
-        s = str(s)
-        head, _, last = s.rpartition('/')
-        if '-' in last and head:
-            lo, hi = last.split('-', 1)
-            if lo.isdigit() and hi.isdigit():
-                out.update(f'{head}/{i}' for i in range(int(lo), int(hi) + 1))
-                continue
-        out.add(s)
-    return out
+_expand_ports = expand_ports
+
+
+def zone_short(z):
+    """分區的短稱（「右邊」）；沒寫 short 用 label。"""
+    return (z or {}).get('short') or (z or {}).get('label') or (z or {}).get('id') or ''
 
 
 def short_port(port, against):
@@ -629,6 +623,10 @@ def analyze(plant, obs):
 
     # ── 5. 交換機埠格子 ──
     switch_ports = _switch_ports(cx, cam_rows)
+    switch_zones = _switch_zones(cx, cam_rows)
+    for f in findings:
+        if f['kind'] == 'cam_wrong_zone':
+            f['fix_a'] = f['data']['fix_a']
 
     try:
         from hwchange import detect as hw_detect  # 換硬體偵測與接線共用一份觀測
@@ -650,6 +648,9 @@ def analyze(plant, obs):
         # 完整資料（所有線 / 埠格子 / 每個情境）—— 給 plan / apply 與人看的摘要
         'connections': [links[k] for k in sorted(links)],
         'port_grid': switch_ports,
+        'switch_zones': switch_zones,
+        # 同區換孔：不是 finding、不用修，只告訴人「系統知道了」
+        'notes': [r['note'] for r in cam_rows if r.get('note')],
         'findings': findings,
         'hardware': new_hw,
     }
@@ -676,7 +677,11 @@ def to_control(rep, plant, cam_rows=None):
                 continue
             cams.append({'ccd': r['id'], 'switch': exp[0] or act[0] or '',
                          'expected_port': exp[1] or '', 'actual_port': act[1] or '',
-                         'ok': r['status'] in ('ok', 'unknown')})
+                         'ok': r['status'] in ('ok', 'unknown'),
+                         # 分區（交換機沒分區 → 空字串，Control 照舊逐埠畫）
+                         'zone_expected': r.get('zone_expected', ''), 'zone_actual': r.get('zone_actual', ''),
+                         'moved': bool(r.get('moved')), 'note': r.get('note', ''),
+                         'actual_switch': act[0] or '', 'fix_a': r.get('fix_a', '')})
         rep['cameras'] = cams
         sw = next((s['id'] for s in plant.switches), '')
         ports = {c['expected_port'] for c in cams if c['switch'] == sw} | \
@@ -705,6 +710,8 @@ def to_control(rep, plant, cam_rows=None):
     rep['ok'] = n == 0
     if n == 0:
         rep['summary'] = '接線與硬體都和宣告一致'
+        if rep.get('notes'):
+            rep['summary'] += f'（{"、".join(rep["notes"])}，不用處理）'
     elif len(rep['findings']) == 1 and not rep['hardware']:
         rep['summary'] = rep['findings'][0]['summary']
     else:
@@ -781,6 +788,10 @@ def _analyze_cameras(cx, add):
                 continue
             if loc is None:
                 continue                  # 探索得到、交換機沒資料 → 無從比埠，不算錯
+            zexp = plant.camera_zone(cam)
+            if zexp is not None:          # 交換機有分區 → 以區為準（同區任一孔都對，身分在相機裡）
+                _zone_check(plant, add, cam, row, link, loc, zexp)
+                continue
             row_host = port_row_host(plant, loc[0], loc[1])
             if row_host and link.get('host') and row_host != link['host']:
                 row['status'] = 'moved'
@@ -831,12 +842,64 @@ def _analyze_cameras(cx, add):
     return rows
 
 
+def _zone_check(plant, add, cam, row, link, loc, zexp):
+    """相機實際所在的區 vs 宣告的區。
+      同一台交換機、同一個相機區 → ok；宣告的孔不同就標 moved + note（不算 finding，也不用修）
+      別區 / 別台交換機 → cam_wrong_zone，fix_a「改插 <正確區> 任一空孔」"""
+    cid = cam['id']
+    sw_exp, z = zexp
+    zact = plant.zone_of(loc[0], loc[1])
+    row['zone_expected'] = z.get('label') or z['id']
+    row['zone_expected_id'] = z['id']
+    row['zone_actual'] = (zact or {}).get('label') or ''
+    row['zone_actual_id'] = (zact or {}).get('id') or ''
+    if loc[0] == sw_exp and zact is not None and zact['id'] == z['id']:
+        if link.get('port') and loc[1] != link['port']:
+            row['moved'] = True
+            row['note'] = f'{cid} 在{zone_short(z)}換了孔'
+        return
+    row['status'] = 'moved'
+    other_sw = loc[0] != sw_exp
+    if other_sw:
+        where = f'另一台交換機 {loc[0]}' + (f'（{zact.get("label") or zact["id"]}）' if zact else '')
+    elif zact:
+        where = zact.get('label') or zact['id']
+    else:
+        where = f'{loc[1]}（不在任何分區）'
+    to = f' {sw_exp} {row["zone_expected"]}' if other_sw else row['zone_expected']
+    fix_a = f'改插{to}任一空孔'
+    add('cam_wrong_zone', [cid], f'{cid} 插在{where}（{loc[1]}）→ {fix_a}',
+        camera=cid, switch=loc[0], port=loc[1], switch_expected=sw_exp,
+        zone_expected=z['id'], zone_expected_label=row['zone_expected'],
+        zone_actual=row['zone_actual_id'], zone_actual_label=row['zone_actual'], where=where,
+        other_switch=other_sw, fix_a=fix_a)
+    # Control 與人看的摘要都要的那一句，直接掛在 finding 上
+    row['fix_a'] = fix_a
+
+
+def _switch_zones(cx, cam_rows):
+    """Control 畫三區用：[{switch, id, label, use, ports[], cameras_present[]}]（只列有分區的在線交換機）。"""
+    plant = cx.plant
+    out = []
+    for sw in plant.switches:
+        for g in plant.zones(sw['id']):
+            ports = sorted(expand_ports(g.get('ports', [])), key=port_key)
+            pset = set(ports)
+            present = sorted(r['id'] for r in cam_rows if r['actual'] and r['actual'][0] == sw['id']
+                             and r['actual'][1] in pset)
+            out.append({'switch': sw['id'], 'id': g['id'], 'label': g.get('label') or g['id'],
+                        'short': zone_short(g), 'use': g.get('use') or '', 'ports': ports,
+                        'cameras_present': present})
+    return out
+
+
 def _switch_ports(cx, cam_rows):
     """交換機埠格子：[{switch, port, expected, actual, status}]。"""
     plant = cx.plant
     exp, act = {}, {}
     for r in cam_rows:
-        if r['expected'] and r['expected'][1]:
+        # 以區為準的相機：宣告的孔只是參考，不佔埠格子的「應為」
+        if r['expected'] and r['expected'][1] and 'zone_expected' not in r:
             exp[r['expected']] = r['id']
         if r['actual']:
             act[r['actual']] = r['id']
@@ -864,7 +927,9 @@ def _switch_ports(cx, cam_rows):
             st = 'down' if sw.get('reachable') else 'unknown'
         elif e is None and a is not None:
             # 沒指定埠的相機（相機可亂插，身分在相機裡）→ 不算錯
-            free = any(r['id'] == a and not (r['expected'] and r['expected'][1]) for r in cam_rows)
+            # 以區為準的相機：在對的區就不算錯
+            free = any(r['id'] == a and (r['status'] == 'ok' if 'zone_expected' in r
+                                         else not (r['expected'] and r['expected'][1])) for r in cam_rows)
             st = 'ok' if free else 'unexpected'
         else:
             st = 'moved'
@@ -893,6 +958,12 @@ def summary_text(rep):
         lines.append(f'交換機埠：{len(rep["port_grid"])} 格，{len(sp)} 格不對')
         for p in sp:
             lines.append(f'  {p["switch"]} {p["port"]}：應為 {p["expected"] or "(空)"}，實際 {p["actual"] or "(空)"}')
+    if rep.get('switch_zones'):
+        lines.append('交換機分區（相機插對區就好，哪一孔都可以）：')
+    for z in rep.get('switch_zones') or []:
+        lines.append(f'  {z["switch"]} {z["label"]}（{z["use"]}）：{"、".join(z["cameras_present"]) or "沒有相機"}')
+    for n in rep.get('notes') or []:
+        lines.append(f'  ✓ {n} → 已自動更新（不用處理）')
     if rep['findings']:
         lines.append(f'\n結論（{len(rep["findings"])} 項）：')
         for i, f in enumerate(rep['findings'], 1):
