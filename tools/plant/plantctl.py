@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 
 import actual                      # noqa: E402
 import csv_import                  # noqa: E402
+import wiring                      # noqa: E402
 from model import Plant, PlantError, norm_mac   # noqa: E402
 
 OK, DIFF, MISS, EXTRA = '一致', '不同', '缺少', '多出'
@@ -63,6 +64,8 @@ def check_grab(plant, only_host=None):
         name = h.get('name')
         if only_host and name != only_host:
             continue
+        if h.get('role', 'grab') != 'grab':
+            continue                     # Spark / Control 只在接線對帳（--layer wiring）用到
         ssh = h.get('ssh')
         local = name == _hostname()
         try:
@@ -216,9 +219,15 @@ def cmd_import(args, plant):
 
 def cmd_show(args, plant):
     rc = 0
+    if args.layer == 'wiring':
+        obs = _observe(args, plant)
+        print(json.dumps(obs, ensure_ascii=False, indent=1))
+        return 0
     if args.layer in ('all', 'grab'):
         section('Grab：實際網卡')
         for h in plant.hosts:
+            if h.get('role', 'grab') != 'grab':
+                continue
             ssh = None if h.get('name') == _hostname() else h.get('ssh')
             if h.get('name') != _hostname() and not ssh:
                 continue
@@ -257,7 +266,42 @@ def cmd_show(args, plant):
     return rc
 
 
+def _observe(args, plant):
+    """接線觀測：--obs 給檔就讀檔（離線重放 / 模擬），否則掃現場；--save-obs 存一份。"""
+    if getattr(args, 'obs', None):
+        obs = json.loads(Path(args.obs).read_text(encoding='utf-8'))
+    else:
+        obs = wiring.collect(plant, local_name=_hostname())
+    if getattr(args, 'save_obs', None):
+        Path(args.save_obs).write_text(json.dumps(obs, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+    return obs
+
+
+def wiring_report(args, plant, obs=None):
+    """check --layer wiring 的完整報告（含每個情境的修法摘要，給 Control 畫圖與兩個按鈕用）。"""
+    obs = obs if obs is not None else _observe(args, plant)
+    rep = wiring.analyze(plant, obs)
+    try:
+        import fixplan
+    except ImportError:
+        return rep, obs
+    fixplan.annotate(rep, plant, obs)
+    return rep, obs
+
+
+def cmd_check_wiring(args, plant):
+    rep, _ = wiring_report(args, plant)
+    if args.json:
+        print(json.dumps(rep, ensure_ascii=False, indent=1))
+    else:
+        section('接線：宣告 vs 實際')
+        print(wiring.summary_text(rep))
+    return 1 if rep['findings'] or rep['hardware'] else 0
+
+
 def cmd_check(args, plant):
+    if args.layer == 'wiring':
+        return cmd_check_wiring(args, plant)
     total = 0
     if plant.problems:
         section('宣告檔本身')
@@ -316,6 +360,12 @@ def cmd_plan(args, plant):
     return 0
 
 
+def _obs_args(p):
+    p.add_argument('--json', action='store_true', help='輸出 JSON（給 Control）')
+    p.add_argument('--obs', help='接線觀測檔（不掃現場，離線重放 / 模擬）')
+    p.add_argument('--save-obs', help='把這次掃到的接線觀測存檔')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description='Switch / Grab / Camera 三層網路設定對帳')
     ap.add_argument('--file', default=str(HERE / 'plant.json'), help='宣告檔（預設 tools/plant/plant.json）')
@@ -326,7 +376,9 @@ def main(argv=None):
                           ('check', cmd_check, True), ('plan', cmd_plan, True)):
         p = sub.add_parser(name)
         if lay:
-            p.add_argument('--layer', choices=['all', 'switch', 'grab', 'camera'], default='all')
+            p.add_argument('--layer', choices=['all', 'switch', 'grab', 'camera', 'wiring'], default='all',
+                           help='all = switch+grab+camera；wiring（接線對帳）要明講')
+            _obs_args(p)
         p.set_defaults(func=fn)
 
     p = sub.add_parser('import-csv')

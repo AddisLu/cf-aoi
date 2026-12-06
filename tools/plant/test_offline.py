@@ -141,5 +141,219 @@ if ex.exists():
 else:
     check('plant.example.json 存在', False)
 
-print(f'\n{PASS} 通過 / {FAIL} 失敗')
+BASE_PASS = PASS
+
+# ══════════════════════════════════════════════════════════════════════════
+# 接線對帳 / 修法 / 套用 / 換硬體 —— 全部用 simulate.py 造的假觀測（假 MAC 表、假網卡、假鄰居表）
+# ══════════════════════════════════════════════════════════════════════════
+import copy                                          # noqa: E402
+import drivers                                       # noqa: E402
+import simulate                                      # noqa: E402
+import wiring                                        # noqa: E402
+
+REAL = json.loads((HERE / 'plant.json').read_text(encoding='utf-8'))
+
+
+def wplant(profile='production', mutate=None):
+    """測試用宣告檔：實際的 plant.json + production 段補三台有宣告埠的相機 + SW1 分排。"""
+    d = copy.deepcopy(REAL)
+    d['profiles']['active'] = profile
+    d['cameras']['production'] = [
+        {'id': 'CCD12', 'kind': 'basler', 'mac': '00:30:53:00:00:12', 'serial': '2556012',
+         'link': {'host': 'UpGrab', 'switch': 'SW1', 'port': 'WGE1/0/35'}},
+        {'id': 'CCD13', 'kind': 'basler', 'mac': '00:30:53:00:00:13', 'serial': '2556013',
+         'link': {'host': 'UpGrab', 'switch': 'SW1', 'port': 'WGE1/0/36'}},
+        {'id': 'CCD38', 'kind': 'iport', 'mac': '00:11:1c:00:00:38', 'serial': 'IP38',
+         'link': {'host': 'DownGrab', 'switch': 'SW1', 'port': 'WGE1/0/40'}},
+    ]
+    d['switches'][0]['port_groups'] = [{'host': 'UpGrab', 'ports': ['WGE1/0/1-36']},
+                                       {'host': 'DownGrab', 'ports': ['WGE1/0/37-48']}]
+    d['switches'][0]['serial'] = 'SER-SW1'
+    if mutate:
+        mutate(d)
+    return Plant(d)
+
+
+def run_sc(name, profile='production', mutate=None, obs_mut=None, **kw):
+    p = wplant(profile, mutate)
+    s, _ = simulate.scenario(p, name, **kw)
+    o = s.obs()
+    if obs_mut:
+        obs_mut(o)
+    return p, o, wiring.analyze(p, o)
+
+
+def kinds(rep):
+    return [f['kind'] for f in rep['findings']]
+
+
+def link_of(rep, host, iface):
+    return next((l for l in rep['connections'] if l['a'] == {'host': host, 'iface': iface}), None)
+
+
+print('\n接線對帳（check --layer wiring）')
+p, o, rep = run_sc('healthy')
+check('測試宣告檔本身沒問題', p.problems == [], str(p.problems))
+check('照宣告接 → 沒有任何結論', rep['findings'] == [], str(rep['findings']))
+check('照宣告接 → 每條線都 ok', all(l['status'] == 'ok' for l in rep['connections']),
+      str([(l['a'], l['status']) for l in rep['connections'] if l['status'] != 'ok']))
+check('JSON 頂層欄位對齊 Control（WiringReport.cs）',
+      all(isinstance(rep.get(k), list) for k in ('links', 'cameras', 'changes', 'teach_steps'))
+      and isinstance(rep['ok'], bool) and isinstance(rep['can_auto_fix'], bool) and rep['summary']
+      and set(rep['switch_ports']) == {'switch', 'ports'})
+l = link_of(rep, 'UpGrab', 'enp1s0f0np0')
+check('links 欄位：a / b_expected / b_actual / status',
+      l and l['b_expected'] == {'host': 'spark-02', 'iface': 'enp1s0f0np0'} and
+      l['b_actual'] == {'host': 'spark-02', 'iface': 'enp1s0f0np0'}, str(l))
+
+p, o, rep = run_sc('rdma_swap')
+check('100G 對調 → rdma_swapped', kinds(rep) == ['rdma_swapped'], str(kinds(rep)))
+check('100G 對調 → 一句話講清楚',
+      rep['findings'] and 'UpGrab enp1s0f0np0 的對端是 spark-03' in rep['findings'][0]['summary']
+      and '應為 spark-02' in rep['findings'][0]['summary'], rep['findings'][0]['summary'] if rep['findings'] else '')
+l = link_of(rep, 'UpGrab', 'enp1s0f0np0')
+check('100G 對調 → links 標 swapped、實際對端 spark-03',
+      l['status'] == 'swapped' and l['b_actual']['host'] == 'spark-03', str(l))
+cl = {x['grab']: x for x in rep['links']}
+check('Control links[]：兩條都 ok=false 且互為對方的 expected_peer（Control 畫紅色交叉）',
+      set(cl) == {'UpGrab', 'DownGrab'} and not cl['UpGrab']['ok'] and
+      cl['UpGrab']['actual_peer'] == cl['DownGrab']['expected_peer'] == 'spark-03' and
+      cl['DownGrab']['actual_peer'] == cl['UpGrab']['expected_peer'] == 'spark-02', str(rep['links']))
+check('Control ok=false、summary 就是那一句結論', rep['ok'] is False and rep['summary'] == rep['findings'][0]['summary'])
+
+
+def _drop_down(o):
+    o['hosts']['DownGrab'] = {'reachable': False, 'error': '模擬', 'ifaces': {}, 'neigh': []}
+    o['hosts']['spark-03']['neigh'] = []
+    o['hosts']['spark-02']['neigh'] = []
+
+
+p, o, rep = run_sc('rdma_swap', obs_mut=_drop_down)
+check('100G 對調、只看得到 UpGrab 這一端 → 仍判 rdma_swapped', 'rdma_swapped' in kinds(rep), str(kinds(rep)))
+
+p, o, rep = run_sc('grab_ports_swap')
+check('Grab 相機口 / RDMA 口插反 → grab_ports_swapped', kinds(rep) == ['grab_ports_swapped'], str(rep['findings']))
+sp = [x for x in rep['port_grid'] if x['port'] == 'HGE1/0/25'][0]
+check('插反時交換機 HGE1/0/25 上是 RDMA 口的 MAC', sp['actual'] == 'UpGrab/enp1s0f0np0' and sp['status'] != 'ok',
+      str(sp))
+p, o, rep = run_sc('grab_ports_swap', host='DownGrab')
+check('DownGrab 插反也認得出來', kinds(rep) == ['grab_ports_swapped'] and 'DownGrab' in rep['findings'][0]['summary'],
+      str(rep['findings']))
+
+p, o, rep = run_sc('control_wrong_port')
+check('控制網線插錯口 → control_wrong_port', kinds(rep) == ['control_wrong_port'], str(rep['findings']))
+check('控制網線插錯口 → 「插在 enp4s0（應為 enp3s0）」',
+      'UpGrab 控制網線插在 enp4s0（應為 enp3s0）' in rep['findings'][0]['summary'], rep['findings'][0]['summary'])
+
+p, o, rep = run_sc('spark_cross')
+check('Spark↔Spark 直連接錯 → 只報一項 spark_link_swapped', kinds(rep) == ['spark_link_swapped'],
+      str(kinds(rep)))
+
+p, o, rep = run_sc('cam_move', cam='CCD12', port='WGE1/0/33')
+check('相機換到同排別的埠 → cam_port_moved', kinds(rep) == ['cam_port_moved'], str(kinds(rep)))
+check('「CCD12 插在 WGE1/0/33，宣告在 /35」',
+      rep['findings'][0]['summary'] == 'CCD12 插在 WGE1/0/33，宣告在 /35', rep['findings'][0]['summary'])
+cc = {c['ccd']: c for c in rep['cameras']}
+check('Control cameras[]：CCD12 expected /35、actual /33、ok=false；CCD13 ok',
+      cc['CCD12'] == {'ccd': 'CCD12', 'switch': 'SW1', 'expected_port': 'WGE1/0/35', 'actual_port': 'WGE1/0/33',
+                      'ok': False} and cc['CCD13']['ok'], str(rep['cameras']))
+check('Control switch_ports：SW1 的埠照編號排序',
+      rep['switch_ports'] == {'switch': 'SW1', 'ports': ['WGE1/0/33', 'WGE1/0/35', 'WGE1/0/36', 'WGE1/0/40']},
+      str(rep['switch_ports']))
+g = {(x['port']): x for x in rep['port_grid']}
+check('埠格子：/35 應為 CCD12 實際空 → moved；/33 實際 CCD12',
+      g['WGE1/0/35']['expected'] == 'CCD12' and g['WGE1/0/35']['status'] == 'moved'
+      and g['WGE1/0/33']['actual'] == 'CCD12', str(g.get('WGE1/0/35')) + str(g.get('WGE1/0/33')))
+
+p, o, rep = run_sc('cam_swap', cams=['CCD12', 'CCD13'])
+check('兩台相機互換埠 → 兩項 cam_port_moved', kinds(rep) == ['cam_port_moved', 'cam_port_moved'], str(kinds(rep)))
+
+p, o, rep = run_sc('cam_move', cam='CCD12', port='WGE1/0/41')
+check('相機插到另一排 → cam_wrong_row', kinds(rep) == ['cam_wrong_row'], str(rep['findings']))
+
+p, o, rep = run_sc('cam_nic_move', profile='bench-module', cam='M6_1', host='DownGrab', iface='enp2s0f2')
+check('調機站相機換網口 → cam_nic_moved', 'cam_nic_moved' in kinds(rep), str(kinds(rep)))
+mm = [f for f in rep['findings'] if f['kind'] == 'cam_missing']
+check('被擠掉的那台 → 「網口現在接的是 M6_1」', mm and 'M6_1' in mm[0]['summary'], str(mm))
+
+p, o, rep = run_sc('unplug', host='UpGrab', iface='enp1s0f0np0')
+check('100G 拔線 → 一項 link_down（兩端合併）', kinds(rep) == ['link_down'], str(rep['findings']))
+check('拔線 → links 標 down', link_of(rep, 'UpGrab', 'enp1s0f0np0')['status'] == 'down')
+
+p, o, rep = run_sc('cam_unplug', cam='CCD13')
+check('相機拔線 → cam_missing', kinds(rep) == ['cam_missing'], str(kinds(rep)))
+
+
+def _sw_dead(o):
+    o['switches']['SW1'] = {'reachable': False, 'error': 'x', 'macs': {}, 'ports': {}}
+
+
+p, o, rep = run_sc('healthy', obs_mut=_sw_dead)
+check('交換機 console 不通、相機探索正常 → 不誤報', not [k for k in kinds(rep) if k.startswith('cam')], str(kinds(rep)))
+
+
+def _no_spark_ssh(d):
+    for h in d['hosts']:
+        if h.get('role') == 'ip':
+            h.pop('ssh', None)
+
+
+p, o, rep = run_sc('healthy', mutate=_no_spark_ssh)
+check('Spark 沒有鄰居表（只有代理）→ Grab↔Spark 由 Grab 端判斷仍 ok',
+      link_of(rep, 'spark-02', 'enp1s0f0np0')['status'] == 'ok' and rep['findings'] == [], str(rep['findings']))
+
+
+def _uplink26(o):
+    m = o['hosts']['UpGrab']['ifaces']['enp1s0f1np1']['mac']
+    o['switches']['SW1']['macs'][m] = 'HGE1/0/26'
+
+
+p, o, rep = run_sc('healthy', obs_mut=_uplink26)
+check('Grab 上行換到交換機別的 100G 埠 → uplink_port_moved', kinds(rep) == ['uplink_port_moved'], str(kinds(rep)))
+
+
+def _down_unreach(o):
+    o['hosts']['DownGrab'] = {'reachable': False, 'error': 'timeout', 'ifaces': {}, 'neigh': []}
+
+
+p, o, rep = run_sc('healthy', obs_mut=_down_unreach)
+check('主機連不到 → host_unreachable，並提示先看 Power 燈',
+      'host_unreachable' in kinds(rep) and 'Power' in rep['findings'][0]['summary'], str(rep['findings']))
+
+st = wiring.parse_ip_addr(json.dumps([
+    {'ifname': 'lo', 'address': '00:00:00:00:00:00', 'operstate': 'UNKNOWN', 'flags': [], 'addr_info': []},
+    {'ifname': 'enp3s0', 'address': 'AA:BB:CC:00:11:22', 'operstate': 'UP', 'flags': ['UP'], 'mtu': 1500,
+     'addr_info': [{'family': 'inet', 'local': '192.168.10.21', 'prefixlen': 24}]}]))
+check('解析 ip -j addr：MAC 正規化、carrier、位址',
+      st == {'enp3s0': {'mac': 'aa:bb:cc:00:11:22', 'carrier': True, 'up': True,
+                        'addrs': ['192.168.10.21/24'], 'mtu': 1500}}, str(st))
+nb = wiring.parse_neigh(json.dumps([
+    {'dst': '192.168.3.1', 'dev': 'enp1s0f0np0', 'lladdr': 'AA:00:00:00:00:01', 'state': ['REACHABLE']},
+    {'dst': '192.168.3.9', 'dev': 'enp1s0f0np0', 'state': ['FAILED']}]))
+check('解析 ip -j neigh：沒有 lladdr 的（FAILED）略過',
+      nb == [{'iface': 'enp1s0f0np0', 'ip': '192.168.3.1', 'mac': 'aa:00:00:00:00:01', 'state': 'REACHABLE'}], str(nb))
+check('解析 display device manuinfo → 機身序號',
+      drivers.parse_manuinfo_serial('Slot 1 CPU 0:\nDEVICE_NAME : 5945\nDEVICE_SERIAL_NUMBER : 210235A2J5H19000\n'
+                                    'Power 1:\nDEVICE_SERIAL_NUMBER : PSU999\n') == '210235A2J5H19000')
+sc = wiring.probe_script(['192.168.3.1', '192.168.17.1'])
+check('探測指令只有唯讀動作（arping / ping6 / ip），不用 sudo',
+      'sudo' not in sc and 'arping' in sc and 'ff02::1' in sc and 'nmcli' not in sc)
+
+
+def _asym(d):
+    for h in d['hosts']:
+        if h['name'] == 'spark-02':
+            h['nics'][0]['peer'] = {'host': 'DownGrab', 'iface': 'enp1s0f0np0'}
+
+
+check('宣告檔 peer 不對稱 → lint 擋下', any('不對稱' in m for _, m in wplant(mutate=_asym).problems))
+
+
+def _badpeer(d):
+    d['hosts'][0]['nics'][0]['peer'] = {'host': 'spark-02', 'iface': 'eth9'}
+
+
+check('peer 指到對端沒有的網卡 → lint 擋下', any('沒有的網卡' in m for _, m in wplant(mutate=_badpeer).problems))
+
+print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)

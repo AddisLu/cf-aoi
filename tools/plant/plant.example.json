@@ -60,7 +60,10 @@
       "port_defaults": {
         "speed": "1000",
         "stp_edged": true
-      }
+      },
+      "serial": "",
+      "_rows": "interim 一台吃兩排：沒有 port_groups → 不判「插到另一排」，只判換埠。要分排就加 \"port_groups\": [{\"host\": \"UpGrab\", \"ports\": [\"WGE1/0/1-24\"]}, …]",
+      "config_backup": "cfaoi_triage.py --save-baseline 存的交換機設定基準（switch_cfg）"
     },
     {
       "id": "SN2201-UP",
@@ -68,7 +71,9 @@
       "model": "NVIDIA SN2201",
       "driver": "sn2201",
       "_todo": "未到貨。到貨後實作 tools/plant/drivers.py 的 Sn2201Driver，並把 topology.active_phase 改成 target。",
-      "ports": {}
+      "ports": {},
+      "serial": "",
+      "row_host": "UpGrab"
     },
     {
       "id": "SN2201-DOWN",
@@ -76,7 +81,9 @@
       "model": "NVIDIA SN2201",
       "driver": "sn2201",
       "_todo": "同上。",
-      "ports": {}
+      "ports": {},
+      "serial": "",
+      "row_host": "DownGrab"
     }
   ],
   "hosts": [
@@ -92,7 +99,12 @@
             "192.168.3.2/24"
           ],
           "mtu": 9000,
-          "peer": "spark-02"
+          "peer": {
+            "host": "spark-02",
+            "iface": "enp1s0f0np0"
+          },
+          "mac": "",
+          "_mac_note": "ConnectX-5 f0（docs：…:CC:18），完整 MAC 待 detect-changes --learn"
         },
         {
           "iface": "enp1s0f1np1",
@@ -106,7 +118,8 @@
           "uplink": {
             "switch": "SW1",
             "port": "HGE1/0/25"
-          }
+          },
+          "mac": ""
         },
         {
           "iface": "enp3s0",
@@ -114,8 +127,16 @@
           "addrs": [
             "192.168.10.21/24"
           ],
-          "mtu": 1500
+          "mtu": 1500,
+          "peer": {
+            "host": "Control"
+          }
         }
+      ],
+      "agent": "192.168.10.21:8300",
+      "grab": "192.168.10.21:8100",
+      "camera_kinds": [
+        "basler"
       ]
     },
     {
@@ -132,7 +153,10 @@
             "192.168.17.2/24"
           ],
           "mtu": 9000,
-          "peer": "spark-03",
+          "peer": {
+            "host": "spark-03",
+            "iface": "enp1s0f0np0"
+          },
           "_note": "下排 RDMA 2026-12-03 改為 192.168.17.0/24（原訂 192.168.6.0/24 與第 1 槽模組相機撞段）；spark-03 port0 = 192.168.17.1"
         },
         {
@@ -146,6 +170,18 @@
             "switch": "SW1",
             "port": "HGE1/0/27"
           }
+        },
+        {
+          "iface": "enp3s0",
+          "use": "control",
+          "addrs": [
+            "192.168.10.22/24"
+          ],
+          "mtu": 1500,
+          "peer": {
+            "host": "Control"
+          },
+          "_verify": "介面名比照 UpGrab 板載 enp3s0，待實機核對；fab 經控制網交換器（非網管）接 Control"
         },
         {
           "iface": "enp2s0f0",
@@ -251,6 +287,135 @@
           "slot": 9,
           "_todo": "尚未接線、尚未設定"
         }
+      ],
+      "agent": "192.168.10.22:8300",
+      "grab": "192.168.10.22:8100",
+      "camera_kinds": [
+        "iport"
+      ],
+      "_camera_kinds_note": "生產取像以 --camera ebus 啟動，只開 iPORT；調機站直插網口的 raL8192 走調機工具，不受此限"
+    },
+    {
+      "name": "spark-02",
+      "role": "ip",
+      "agent": "192.168.3.1:8300",
+      "ssh": "auo001@192.168.3.1",
+      "_note": "上排 37 CCD 的 IP（Tailscale spark-3961）。沒有 ssh 欄位 → 只經代理拿網卡、拿不到鄰居表（由 Grab 端鄰居表判斷對端）",
+      "nics": [
+        {
+          "iface": "enp1s0f0np0",
+          "use": "rdma",
+          "addrs": [
+            "192.168.3.1/24"
+          ],
+          "mtu": 9000,
+          "peer": {
+            "host": "UpGrab",
+            "iface": "enp1s0f0np0"
+          },
+          "routes": [
+            "192.168.10.0/24 via 192.168.3.2"
+          ]
+        },
+        {
+          "iface": "enp1s0f1np1",
+          "use": "p2p",
+          "addrs": [
+            "192.168.177.12/24"
+          ],
+          "mtu": 9000,
+          "peer": {
+            "host": "spark-03",
+            "iface": "enp1s0f1np1"
+          }
+        },
+        {
+          "iface": "enP2p1s0f1np1",
+          "use": "p2p",
+          "addrs": [
+            "192.168.178.12/24"
+          ],
+          "mtu": 9000,
+          "peer": {
+            "host": "spark-03",
+            "iface": "enP2p1s0f1np1"
+          },
+          "_verify": "177/178 與兩個 netdev 的對應待實機核對（docs/CLAUDE.md 只寫 port1 = 177.x / 178.x）"
+        }
+      ]
+    },
+    {
+      "name": "spark-03",
+      "role": "ip",
+      "agent": "192.168.10.12:8300",
+      "ssh": "auo001@192.168.10.12",
+      "_ssh_verify": "帳號比照 spark-02（tools/archive 用 auo001），待實機核對；控制網 RJ45 未接時連不到 → 只能由 DownGrab 端鄰居表判斷",
+      "_note": "下排 18 CCD 的 IP（Tailscale spark-010f）。控制網 RJ45 enP7s7 = 192.168.10.12（fab 經控制網交換器）",
+      "nics": [
+        {
+          "iface": "enP7s7",
+          "use": "control",
+          "addrs": [
+            "192.168.10.12/24"
+          ],
+          "mtu": 1500,
+          "peer": {
+            "host": "Control"
+          }
+        },
+        {
+          "iface": "enp1s0f0np0",
+          "use": "rdma",
+          "addrs": [
+            "192.168.17.1/24"
+          ],
+          "mtu": 9000,
+          "peer": {
+            "host": "DownGrab",
+            "iface": "enp1s0f0np0"
+          }
+        },
+        {
+          "iface": "enp1s0f1np1",
+          "use": "p2p",
+          "addrs": [
+            "192.168.177.13/24"
+          ],
+          "mtu": 9000,
+          "peer": {
+            "host": "spark-02",
+            "iface": "enp1s0f1np1"
+          }
+        },
+        {
+          "iface": "enP2p1s0f1np1",
+          "use": "p2p",
+          "addrs": [
+            "192.168.178.13/24"
+          ],
+          "mtu": 9000,
+          "peer": {
+            "host": "spark-02",
+            "iface": "enP2p1s0f1np1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Control",
+      "role": "control",
+      "collect": false,
+      "_note": "Windows 上位機。不蒐集；只用來認「控制網的對端」（arping 192.168.10.1）",
+      "nics": [
+        {
+          "iface": "lan",
+          "use": "control",
+          "addrs": [
+            "192.168.10.1/24"
+          ],
+          "mtu": 1500,
+          "mac": ""
+        }
       ]
     }
   ],
@@ -355,5 +520,6 @@
         }
       }
     ]
-  }
+  },
+  "_wiring": "接線對帳（plantctl check --layer wiring）：nic.peer = 直連對端 {host, iface}；nic.uplink = 交換機埠；camera.link.port = 相機宣告在哪個埠（沒寫 = 任一埠都可，身分在相機裡）。nic.mac / camera.serial / switch.serial 是換硬體偵測（detect-changes）的基準，空白可用 detect-changes --learn --yes 從現場補。"
 }

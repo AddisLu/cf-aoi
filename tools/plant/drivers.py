@@ -75,6 +75,10 @@ class _ComwareSession:
     def macs(self):
         return self.sw.macs()
 
+    def serial(self):
+        """機身序號（display device manuinfo；唯讀）。換交換機偵測用。"""
+        return parse_manuinfo_serial(self.sw.cmd('display device manuinfo', 6))
+
     def port_config(self, port):
         return self.sw.cmd(f'display current-configuration interface {_long(port)}', 6)
 
@@ -91,6 +95,14 @@ class _ComwareSession:
     def save(self):
         out = self.sw.cmd('save force', 8)
         return out
+
+
+def parse_manuinfo_serial(text):
+    """Comware `display device manuinfo` → 第一個（機身 / 主控板）DEVICE_SERIAL_NUMBER；找不到回 ''。
+    電源、風扇、光模組也各有序號，排在機身後面 → 只取第一個。"""
+    import re
+    m = re.search(r'DEVICE_SERIAL_NUMBER\s*:\s*(\S+)', text or '')
+    return m.group(1) if m and m.group(1).upper() not in ('NONE', 'N/A') else ''
 
 
 def _long(port):
