@@ -16,6 +16,14 @@
   L800k 背面 / 燈        Basler L800k User's Manual Fig. 2-1 / 2-2 p.2-3 / 2-4（PDF 17 / 20）；Table 6-1 p.6-1（PDF 153）
   iPORT CL-GigE          Pleora DS-0014 Datasheet p.2 Connectors 表（無外觀圖 → 示意）
 
+2026-12-06（第二版）外觀再對照原廠產品圖（docs/manual/vendor_img/，來源見 SOURCES.md）調整材質與比例：
+  DGX Spark 金色機身        nvidia_dgx-spark_rear.png（孔位）＋ nvidia_dgx-spark_front.jpg / _stack.jpg（金色、疊放）
+  IMB-M47 背板              adlink_imb-m47_io.png（銀色 I/O 擋片、藍色 USB、彩色音源孔）
+  ConnectX-5 / 6 Dx 擋板    nvidia_cx5_dual_bracket.png、nvidia_cx6dx_dual_bracket.png（銀色金屬、散熱孔、印 1 / 2）
+  HPE 5945 正面 / 背面       hpe_5945_front.png、hpe_5945_rear.png（黑色 1U、三區、背面 5 風扇 2 電源）
+  racer / L803k / iPORT      basler_racer_fig16.png、basler_l800k_fig2-1.png、pleora_iport_cl-gige.png（iPORT 黑色機殼）
+材質 class（svg.css）：s-gold / s-gold2 / s-goldmesh、s-chassis / s-chassis2、s-metal、s-cage、s-ondark —— 固定實物色，不跟深淺色主題變。
+
 用法：由 gen_svg_ops.py 一起產生（python3 docs/manual/parts/svg/gen_svg_ops.py）。
 """
 import os
@@ -162,10 +170,10 @@ def spark_rear(s, ox, oy, W, hl=None, name=None, tone="ink2"):
     X = lambda v: ox + v * k
     Y = lambda v: oy + v * k
     H = SPARK["H"] * k
-    s.rect(ox, oy, W, H, "s-box", 10)
-    s.rect(ox + 60 * k, oy + 4, W - 120 * k, H * 0.5, "s-f-card2", 6)       # 上半部散熱網（簡化）
+    s.rect(ox, oy, W, H, "s-gold", 10)
+    s.rect(ox + 60 * k, oy + 4, W - 120 * k, H * 0.5, "s-goldmesh", 6)       # 上半部散熱網（簡化）
     px, py, pw, ph = SPARK["plate"]
-    s.rect(X(px), Y(py), pw * k, ph * k, "s-box2", 40 * k)
+    s.rect(X(px), Y(py), pw * k, ph * k, "s-gold2", 40 * k)
     c = {}
     x, y, w, h = SPARK["onoff"]
     s.rect(X(x), Y(y), w * k, h * k, "s-k-ink", 12 * k)
@@ -187,7 +195,7 @@ def spark_rear(s, ox, oy, W, hl=None, name=None, tone="ink2"):
     s.rect(X(x), Y(y), w * k, h * k, "s-f-ink2", 6)
     for i, (x, y, w, h) in enumerate(SPARK["qsfp"]):
         key = "qL" if i == 0 else "qR"
-        s.rect(X(x), Y(y), w * k, h * k, "s-f-card2", 2)
+        s.rect(X(x), Y(y), w * k, h * k, "s-cage", 2)
         s.rect(X(x + 14), Y(y + 14), (w - 28) * k, (h - 28) * k, "s-f-ink2", 2)
         if key in hl:
             s.rect(X(x) - 8, Y(y) - 8, w * k + 16, h * k + 16, f"s-k-{hl[key]}", 6)
@@ -245,7 +253,7 @@ def imb_io(s, ox, oy, W, hl=None):
     k = W / 1150.0
     X = lambda v: ox + v * k
     Y = lambda v: oy + v * k
-    s.rect(ox, oy, W, 230 * k, "s-box", 8)
+    s.rect(ox, oy, W, 230 * k, "s-metal", 8)
     c = {}
 
     def lan(name, x, y):
@@ -288,12 +296,12 @@ def nic_bracket(s, x, y, h, ports=2, label_nums=True, hl=None, kind="qsfp", w=No
     kind = qsfp（ConnectX，官方擋板圖印 1 / 2）或 rj45（多埠 PoE 卡，示意）。"""
     hl = hl or {}
     w = w or h * 0.2
-    s.rect(x - w * 0.12, y - 10, w * 1.5, 14, "s-box2", 3)              # 上方 L 形螺絲片
+    s.rect(x - w * 0.12, y - 10, w * 1.5, 14, "s-metal", 3)              # 上方 L 形螺絲片
     screw(s, x + w * 0.95, y - 3, 6)
-    s.rect(x, y, w, h, "s-box", 6)
-    s.rect(x + w * 0.3, y + h, w * 0.4, 18, "s-box2", 3)               # 下方插槽舌片
+    s.rect(x, y, w, h, "s-metal", 6)
+    s.rect(x + w * 0.3, y + h, w * 0.4, 18, "s-metal", 3)               # 下方插槽舌片
     for j in range(5):                                                   # 散熱孔
-        s.rect(x + w * 0.15 + (j % 3) * w * 0.25, y + h * 0.18 + (j // 3) * 14, w * 0.18, 9, "s-f-line", 2)
+        s.rect(x + w * 0.15 + (j % 3) * w * 0.25, y + h * 0.18 + (j // 3) * 14, w * 0.18, 9, "s-hole", 2)
     centers = []
     if kind == "qsfp":
         top0 = y + h * 0.3
@@ -382,14 +390,14 @@ def switch_front(s, ox, oy, W, zones=True, mark=None, small=False):
     X = lambda v: ox + v * k
     Y = lambda v: oy + v * k
     H = 210 * k
-    s.rect(ox, oy, W, H, "s-box", 8)
+    s.rect(ox, oy, W, H, "s-chassis", 8)
     pos = {}
     # 區塊位置（官方圖比例：左 12 欄、中 2 組 ×2 欄、右 12 欄）
     zl = (30, 545)
     zm = (585, 870)
     zr = (905, 1475)
     if zones:
-        s.rect(X(zl[0] - 10), Y(36), (zl[1] - zl[0] + 20) * k, 160 * k, "s-f-card2", 8)
+        s.rect(X(zl[0] - 10), Y(36), (zl[1] - zl[0] + 20) * k, 160 * k, "s-chassis2", 8)
         s.rect(X(zm[0] - 10), Y(36), (zm[1] - zm[0] + 20) * k, 160 * k, "s-s-acc", 8)
         s.rect(X(zr[0] - 10), Y(36), (zr[1] - zr[0] + 20) * k, 160 * k, "s-s-info", 8)
     # 左右 SFP：每欄上下兩孔（奇上偶下）
@@ -401,7 +409,7 @@ def switch_front(s, ox, oy, W, zones=True, mark=None, small=False):
                 x = X(a + col * cw + 3)
                 y = Y(56 + row * 66)
                 tone = mark.get(n)
-                sfp(s, x, y, (cw - 6) * k, 56 * k, tone=tone, filled=bool(tone))
+                sfp(s, x, y, (cw - 6) * k, 56 * k, cls="s-cage", tone=tone, filled=bool(tone))
                 pos[n] = (x + (cw - 6) * k / 2, y + 28 * k)
     # 中間 QSFP：2 組 × 2 欄 × 上下（25 26 | 27 28 || 29 30 | 31 32）
     qx = [zm[0], zm[0] + 68, zm[0] + 150, zm[0] + 218]
@@ -414,12 +422,12 @@ def switch_front(s, ox, oy, W, zones=True, mark=None, small=False):
             pos[n] = (x + 31 * k, y + 31 * k)
     if not small:
         z = 18
-        T(s, X(zl[0]), Y(30), "△1  2▽", z, "s-txt2", mono=True)
-        T(s, X(zl[1]), Y(30), "△23  24▽", z, "s-txt2", "e", mono=True)
-        T(s, X(zm[0]), Y(30), "△25", z, "s-txt2", mono=True)
-        T(s, X(zm[1] - 70), Y(30), "32▽", z, "s-txt2", "e", mono=True)
-        T(s, X(zr[0]), Y(30), "△33  34▽", z, "s-txt2", mono=True)
-        T(s, X(zr[1]), Y(30), "△55  56▽", z, "s-txt2", "e", mono=True)
+        T(s, X(zl[0]), Y(30), "△1  2▽", z, "s-ondark", mono=True)
+        T(s, X(zl[1]), Y(30), "△23  24▽", z, "s-ondark", "e", mono=True)
+        T(s, X(zm[0]), Y(30), "△25", z, "s-ondark", mono=True)
+        T(s, X(zm[1] - 70), Y(30), "32▽", z, "s-ondark", "e", mono=True)
+        T(s, X(zr[0]), Y(30), "△33  34▽", z, "s-ondark", mono=True)
+        T(s, X(zr[1]), Y(30), "△55  56▽", z, "s-ondark", "e", mono=True)
     return pos
 
 
@@ -698,10 +706,11 @@ def hw_blink():
 # ════════════════════════════════════════════════════════════════════
 def hw_map():
     s = S("hm", 1600, 700, "認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、"
-                          "Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。")
+                          "Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；正式上線用的 SN2201（尚未到貨）；最後一頁教你用「閃燈」找孔。每台設備都有原廠產品圖加編號，下一頁是插拔注意與線材。")
     items = [("DGX Spark ×2", "sub-hw-spark", "spark"), ("上 Grab", "sub-hw-upgrab", "server"), ("下 Grab", "sub-hw-downgrab", "server"),
              ("交換機正面", "sub-hw-switch", "switch"), ("交換機背面", "sub-hw-switch-rear", "switch"), ("Control 電腦", "sub-hw-control", "pc"),
-             ("上排相機", "sub-hw-racer", "cam"), ("下排相機", "sub-hw-iport", "cam"), ("找孔：讓燈閃", "sub-hw-blink", "blink")]
+             ("上排相機", "sub-hw-racer", "cam"), ("下排相機", "sub-hw-iport", "cam"), ("SN2201（未到貨）", "sub-hw-sn2201", "switch"),
+             ("找孔：讓燈閃", "sub-hw-blink", "blink")]
     from gen_svg_ops import ICONS
     for i, (t, href, ic) in enumerate(items):
         r, c = divmod(i, 5)

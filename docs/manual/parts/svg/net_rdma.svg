@@ -2,16 +2,16 @@
 <title id="nr-title">取像直連（RDMA，粗線 100G）：上 Grab 網卡印「1」的孔（上面）接 spark-02 背面左邊的 QSFP 孔；下 Grab 網卡印「1」的孔接 spark-03 背面左邊的 QSFP 孔；網卡印「2」的孔接交換機中間大孔；兩台 Spark 背面右邊的 QSFP 孔互接，只給小助手用。①↔左 QSFP 這條線不能插錯。位址：上 192.168.3.2 ↔ 192.168.3.1，下 192.168.17.2 ↔ 192.168.17.1。</title>
 <defs><marker id="nr-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nr-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nr-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nr-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nr-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nr-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nr-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nr-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <text x="60.0" y="40.0" class="s-t-upper s-z28 s-b">上 Grab 網卡</text>
-<rect x="154.0" y="60.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="154.0" y="60.0" width="75.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="207.5" cy="67.0" r="6" class="s-k-ink"/>
 <path d="M203.9,67.0 L211.1,67.0" class="s-line"/>
-<rect x="160.0" y="70.0" width="50.0" height="250.0" rx="6" class="s-box"/>
-<rect x="175.0" y="320.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
-<rect x="167.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="115.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="192.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="167.5" y="129.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="129.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="160.0" y="70.0" width="50.0" height="250.0" rx="6" class="s-metal"/>
+<rect x="175.0" y="320.0" width="20.0" height="18.0" rx="3" class="s-metal"/>
+<rect x="167.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="115.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="192.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="167.5" y="129.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="129.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="162.0" y="139.0" width="43.0" height="72.0" rx="6" class="s-k-upper"/>
 <rect x="161.0" y="138.0" width="45.0" height="74.0" rx="7" class="s-k-upper"/>
 <rect x="168.0" y="145.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
@@ -24,9 +24,9 @@
 <text x="205.0" y="259.0" class="s-txt s-z22 s-b s-mono s-mid">2</text>
 <text x="130.0" y="185.0" class="s-t-upper s-z30 s-b s-mid">①</text>
 <text x="130.0" y="260.0" class="s-t-info s-z30 s-b s-mid">②</text>
-<rect x="820.0" y="60.0" width="700.0" height="214.4" rx="10" class="s-box"/>
-<rect x="841.3" y="64.0" width="657.5" height="107.2" rx="6" class="s-f-card2"/>
-<rect x="871.4" y="178.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-box2"/>
+<rect x="820.0" y="60.0" width="700.0" height="214.4" rx="10" class="s-gold"/>
+<rect x="841.3" y="64.0" width="657.5" height="107.2" rx="6" class="s-goldmesh"/>
+<rect x="871.4" y="178.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-gold2"/>
 <rect x="890.9" y="193.6" width="14.9" height="41.8" rx="4.253164556962025" class="s-k-ink"/>
 <circle cx="898.3" cy="214.5" r="2.481012658227848" class="s-f-ink2"/>
 <rect x="926.3" y="192.7" width="18.4" height="44.3" rx="9.215189873417721" class="s-f-ink2"/>
@@ -46,11 +46,11 @@
 <rect x="1197.3" y="195.7" width="24.4" height="10.7" rx="2" class="s-f-ink2"/>
 <rect x="1190.0" y="216.1" width="39.0" height="20.4" rx="2" class="s-f-card2"/>
 <rect x="1271.9" y="192.9" width="178.3" height="45.4" rx="6" class="s-f-ink2"/>
-<rect x="1276.5" y="200.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1276.5" y="200.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1281.5" y="205.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1268.5" y="192.0" width="95.4" height="49.7" rx="6" class="s-k-upper"/>
 <rect x="1266.5" y="190.0" width="99.4" height="53.7" rx="7" class="s-k-upper"/>
-<rect x="1365.1" y="200.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1365.1" y="200.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1370.1" y="205.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1357.1" y="192.0" width="95.4" height="49.7" rx="6" class="s-k-ink2"/>
 <rect x="1355.1" y="190.0" width="99.4" height="53.7" rx="7" class="s-k-ink2"/>
@@ -63,16 +63,16 @@
 <path d="M183.5,250.0 L273.5,250.0 L273.5,320" class="s-line s-c-info s-w5"/>
 <text x="287.5" y="320.0" class="s-t-info s-z22 s-b">→ 交換機中間大孔（印 25）</text>
 <text x="60.0" y="400.0" class="s-t-lower s-z28 s-b">下 Grab 網卡</text>
-<rect x="154.0" y="420.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="154.0" y="420.0" width="75.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="207.5" cy="427.0" r="6" class="s-k-ink"/>
 <path d="M203.9,427.0 L211.1,427.0" class="s-line"/>
-<rect x="160.0" y="430.0" width="50.0" height="250.0" rx="6" class="s-box"/>
-<rect x="175.0" y="680.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
-<rect x="167.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="475.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="192.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="167.5" y="489.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="489.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="160.0" y="430.0" width="50.0" height="250.0" rx="6" class="s-metal"/>
+<rect x="175.0" y="680.0" width="20.0" height="18.0" rx="3" class="s-metal"/>
+<rect x="167.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="475.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="192.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="167.5" y="489.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="489.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="162.0" y="499.0" width="43.0" height="72.0" rx="6" class="s-k-lower"/>
 <rect x="161.0" y="498.0" width="45.0" height="74.0" rx="7" class="s-k-lower"/>
 <rect x="168.0" y="505.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
@@ -85,9 +85,9 @@
 <text x="205.0" y="619.0" class="s-txt s-z22 s-b s-mono s-mid">2</text>
 <text x="130.0" y="545.0" class="s-t-lower s-z30 s-b s-mid">①</text>
 <text x="130.0" y="620.0" class="s-t-info s-z30 s-b s-mid">②</text>
-<rect x="820.0" y="420.0" width="700.0" height="214.4" rx="10" class="s-box"/>
-<rect x="841.3" y="424.0" width="657.5" height="107.2" rx="6" class="s-f-card2"/>
-<rect x="871.4" y="538.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-box2"/>
+<rect x="820.0" y="420.0" width="700.0" height="214.4" rx="10" class="s-gold"/>
+<rect x="841.3" y="424.0" width="657.5" height="107.2" rx="6" class="s-goldmesh"/>
+<rect x="871.4" y="538.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-gold2"/>
 <rect x="890.9" y="553.6" width="14.9" height="41.8" rx="4.253164556962025" class="s-k-ink"/>
 <circle cx="898.3" cy="574.5" r="2.481012658227848" class="s-f-ink2"/>
 <rect x="926.3" y="552.7" width="18.4" height="44.3" rx="9.215189873417721" class="s-f-ink2"/>
@@ -107,11 +107,11 @@
 <rect x="1197.3" y="555.7" width="24.4" height="10.7" rx="2" class="s-f-ink2"/>
 <rect x="1190.0" y="576.1" width="39.0" height="20.4" rx="2" class="s-f-card2"/>
 <rect x="1271.9" y="552.9" width="178.3" height="45.4" rx="6" class="s-f-ink2"/>
-<rect x="1276.5" y="560.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1276.5" y="560.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1281.5" y="565.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1268.5" y="552.0" width="95.4" height="49.7" rx="6" class="s-k-lower"/>
 <rect x="1266.5" y="550.0" width="99.4" height="53.7" rx="7" class="s-k-lower"/>
-<rect x="1365.1" y="560.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1365.1" y="560.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1370.1" y="565.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1357.1" y="552.0" width="95.4" height="49.7" rx="6" class="s-k-ink2"/>
 <rect x="1355.1" y="550.0" width="99.4" height="53.7" rx="7" class="s-k-ink2"/>

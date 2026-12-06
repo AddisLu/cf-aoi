@@ -1,0 +1,67 @@
+/* ===== 設備頁（第 5 章）：原廠產品圖 + SVG 註解（build_manual.py pimg_html / device_html / devcare_html） ===== */
+.pimg { margin: 0; width: var(--dw, 100%); max-width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.pimg-box { position: relative; width: 100%; overflow: hidden; border-radius: 14px; background: #fff; border: 2px solid var(--line); }
+.pimg-box > img { position: absolute; max-width: none; height: auto; display: block; }
+.pimg-ov { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.stage .pimg figcaption { font-size: 20px; color: var(--ink2); text-align: left; }
+.pm-box { fill: none; }
+.pm-box.pm-acc, .pm-lead.pm-acc { stroke: var(--brand, #14b8cc); }
+.pm-box.pm-main, .pm-lead.pm-main { stroke: #0f1720; }
+.pm-box.pm-warn, .pm-lead.pm-warn { stroke: #b45309; }
+.pm-lead { stroke-linecap: round; }
+.pm-dot.pm-acc { fill: var(--brand, #14b8cc); } .pm-dot.pm-main { fill: #0f1720; } .pm-dot.pm-warn { fill: #b45309; }
+.pm-n circle { stroke: #fff; }
+.pm-n.pm-acc circle { fill: #0b7d8c; } .pm-n.pm-main circle { fill: #0f1720; } .pm-n.pm-warn circle { fill: #b45309; }
+.pm-n text { fill: #fff; font-weight: 900; font-family: inherit; }
+.pimg-thumbs { display: flex; gap: 16px; align-items: flex-start; }
+
+.dev { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 32px; }
+.dev-left { grid-column: 1 / span 7; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+.dev-figs { display: flex; flex-wrap: wrap; gap: 16px 22px; align-items: flex-start; align-content: flex-start; flex: 1 1 auto; min-height: 0; }
+.dev-figs .photo.site { width: 300px; margin: 0; }
+.dev-figs .photo.site img { width: 100%; border-radius: 12px; }
+.stage .dev-src { font-size: 18px; color: var(--ink2); margin: 0; line-height: 1.35; }
+.dev-tips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.dtip { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; font-size: 20px; line-height: 1.35; }
+.dtip .ic { width: 26px; height: 26px; flex: none; }
+.dtip-warn { background: var(--tip-y, #fff8e6); color: var(--tip-y-ink, #7a4a05); }
+.dtip-acc { background: var(--tip-c, #e6f7f9); color: var(--tip-c-ink, #075e69); }
+.dtip-info { background: var(--card2); color: var(--ink); }
+.dev-right { grid-column: 8 / span 5; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.dcards { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+.dcard { display: grid; grid-template-columns: 50px 1fr; gap: 16px; align-items: start; padding: 12px 18px; border-radius: 16px; background: var(--card); border: 2px solid var(--line); }
+.dcard .dnum { width: 50px; height: 50px; border-radius: 50%; background: #0f1720; color: #fff; font-size: 27px; font-weight: 900; display: flex; align-items: center; justify-content: center; }
+.dcard-acc .dnum { background: #0b7d8c; }
+.dcard-warn { background: var(--tip-y, #fff8e6); border-color: #f2d39a; }
+.dcard-warn .dnum { background: #b45309; }
+.dcard .dbody { display: flex; flex-direction: column; gap: 2px; font-size: 20px; line-height: 1.35; color: var(--ink2); }
+.dcard .dbody b { font-size: 24px; color: var(--ink); }
+.dcard .dbody i { font-style: normal; display: inline-block; min-width: 2.6em; margin-right: 8px; padding: 0 6px; border-radius: 6px; background: var(--card2); color: var(--ink); font-size: 18px; font-weight: 700; text-align: center; }
+.dev-right details.eng { margin-top: auto; }
+
+/* 設備第二頁：插拔注意 / 看到狀況 / 線材辨識 */
+.care { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 20px 32px; }
+.stage .care h3 { font-size: 28px; margin: 0 0 10px; padding: 0; }
+.care-do { grid-column: 1 / span 5; }
+.care-trb { grid-column: 6 / span 7; }
+.care-cab { grid-column: 1 / -1; }
+.care-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.care-list li { display: flex; gap: 14px; align-items: flex-start; font-size: 20px; line-height: 1.4; padding: 8px 14px; border-radius: 12px; background: var(--card2); }
+.care-list .ic { width: 28px; height: 28px; flex: none; color: #0b7d8c; margin-top: 2px; }
+.stage table.trb { font-size: 21px; width: 100%; }
+.stage table.trb td, .stage table.trb th { vertical-align: middle; padding: 8px 14px; }
+table.trb a.go { white-space: nowrap; display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 10px; background: #0f1720; color: #fff; text-decoration: none; font-weight: 700; font-size: 20px; }
+.cab-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.cab-grid.all { grid-template-columns: repeat(4, minmax(0, 1fr)); flex: 1 1 auto; align-content: start; }
+.cab-card { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: start; padding: 12px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); }
+.cab-grid.all .cab-card { grid-template-columns: 1fr; }
+.cab-pic { width: 100%; }
+.cab-pic .pimg-box { border-width: 1px; }
+.cab-ic { color: var(--ink); background: var(--card2); border-radius: 12px; display: flex; align-items: center; justify-content: center; aspect-ratio: 4/3; }
+.cab-ic svg { width: 60%; height: 80%; }
+.cab-grid.all .cab-pic .pimg-box, .cab-grid.all .cab-ic { height: 130px; aspect-ratio: auto !important; display: flex; align-items: center; justify-content: center; }
+.cab-grid.all .cab-pic .pimg-box img { position: static; width: auto !important; max-width: 100%; height: auto; max-height: 100%; }
+.cab-txt b { font-size: 22px; display: block; }
+.cab-txt ul { margin: 4px 0; padding-left: 22px; font-size: 20px; line-height: 1.35; }
+.stage .cab-txt .src { font-size: 17px; color: var(--ink2); }
+details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }

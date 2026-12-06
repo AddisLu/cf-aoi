@@ -29,7 +29,7 @@
 <polygon points="796.0,440.0 840.0,392.0 872.0,426.0 900.0,404.0 980.0,440.0" class="s-f-line"/>
 <text x="888.0" y="486.0" class="s-txt s-z24 s-b s-mid">下排不能跑</text>
 <rect x="584.0" y="520.0" width="330.0" height="110.0" rx="14" class="s-s-ok"/>
-<text x="604.0" y="560.0" class="s-txt s-z24 s-b">Control 網路沒設好</text>
+<text x="604.0" y="560.0" class="s-txt s-z24 s-b">上 Grab 相機網口 MTU 不對</text>
 <rect x="604.0" y="578.0" width="160.0" height="40.0" rx="20.0" class="s-f-ok"/>
 <text x="684.0" y="605.9" class="s-on s-z22 s-b s-mid">幫我修</text>
 <rect x="584.0" y="656.0" width="432.0" height="64.0" rx="32" class="s-box2"/>

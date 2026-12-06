@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。" font-family="inherit">
-<title id="hm-title">認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；正式上線用的 SN2201（尚未到貨）；最後一頁教你用「閃燈」找孔。每台設備都有原廠產品圖加編號，下一頁是插拔注意與線材。" font-family="inherit">
+<title id="hm-title">認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；正式上線用的 SN2201（尚未到貨）；最後一頁教你用「閃燈」找孔。每台設備都有原廠產品圖加編號，下一頁是插拔注意與線材。</title>
 <defs><marker id="hm-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hm-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hm-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hm-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hm-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hm-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hm-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hm-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <a href="#sub-hw-spark">
 <rect x="40.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
@@ -74,10 +74,21 @@
 <circle cx="799.0" cy="470.0" r="14.0" class="s-f-card"/>
 <text x="805.0" y="600.0" class="s-txt s-z32 s-b s-mid">下排相機</text>
 </a>
+<a href="#sub-hw-sn2201">
+<rect x="970.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="1039.0" y="438.0" width="152.0" height="64.0" rx="5" class="s-f-acc"/>
+<rect x="1055.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1077.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1099.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1121.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1143.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1165.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<text x="1115.0" y="600.0" class="s-txt s-z32 s-b s-mid">SN2201（未到貨）</text>
+</a>
 <a href="#sub-hw-blink">
-<rect x="970.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-s-ok"/>
-<circle cx="1115.0" cy="470.0" r="64.6" class="s-glow-warn"/>
-<circle cx="1115.0" cy="470.0" r="34" class="s-f-warn"/>
-<text x="1115.0" y="600.0" class="s-txt s-z32 s-b s-mid">找孔：讓燈閃</text>
+<rect x="1280.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-s-ok"/>
+<circle cx="1425.0" cy="470.0" r="64.6" class="s-glow-warn"/>
+<circle cx="1425.0" cy="470.0" r="34" class="s-f-warn"/>
+<text x="1425.0" y="600.0" class="s-txt s-z32 s-b s-mid">找孔：讓燈閃</text>
 </a>
 </svg>

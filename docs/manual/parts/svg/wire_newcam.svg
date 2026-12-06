@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="換新相機：1 裝上新相機、接線、看 Power 燈；2 小助手偵測「CCD07 序號變了」；3 按「設定新相機」；4 IP、名稱、參數自動寫回，並自動驗證連線。" font-family="inherit">
-<title id="wn-title">換新相機：1 裝上新相機、接線、看 Power 燈；2 小助手偵測「CCD07 序號變了」；3 按「設定新相機」；4 IP、名稱、參數自動寫回，並自動驗證連線。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="換新相機：1 裝上新相機、接線、看 Power 燈；2 小助手偵測「CCD07 序號變了」；3 按「設定新相機」→ 確認框按「確定」（最多等 5 分鐘）；4 IP、名稱、參數自動寫回，並自動驗證連線。" font-family="inherit">
+<title id="wn-title">換新相機：1 裝上新相機、接線、看 Power 燈；2 小助手偵測「CCD07 序號變了」；3 按「設定新相機」→ 確認框按「確定」（最多等 5 分鐘）；4 IP、名稱、參數自動寫回，並自動驗證連線。</title>
 <defs><marker id="wn-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="wn-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="wn-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="wn-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="wn-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="wn-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="wn-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="wn-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="30.0" width="350.0" height="560.0" rx="16" class="s-box"/>
 <circle cx="80.0" cy="70.0" r="24" class="s-f-acc"/>
@@ -14,7 +14,7 @@
 <rect x="820.0" y="30.0" width="350.0" height="560.0" rx="16" class="s-box"/>
 <circle cx="860.0" cy="70.0" r="24" class="s-f-acc"/>
 <text x="860.0" y="80.1" class="s-on s-z28 s-b s-mid">3</text>
-<text x="896.0" y="80.0" class="s-txt s-z30 s-b">按一下</text>
+<text x="896.0" y="80.0" class="s-txt s-z30 s-b">按一下＋確定</text>
 <path d="M1174.0,310.0 L1204.0,310.0" class="s-line s-w5" marker-end="url(#wn-ah-ink)"/>
 <rect x="1210.0" y="30.0" width="350.0" height="560.0" rx="16" class="s-s-ok"/>
 <circle cx="1250.0" cy="70.0" r="24" class="s-f-ok"/>

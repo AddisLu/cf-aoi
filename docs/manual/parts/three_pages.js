@@ -131,6 +131,16 @@
     return new T.MeshStandardMaterial(o);
   }
   function boxMesh(T, w, h, d, color) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat(T, color)); }
+  /* 實物材質（依 vendor_img/ 原廠產品圖取色；不跟深淺色主題變）：
+     DGX Spark 金色機身（nvidia_dgx-spark_front.jpg / _stack.jpg）、HPE 5945 黑色 1U（hpe_5945_front.png）、
+     網卡擋板與 QSFP 籠銀色金屬（nvidia_cx5_dual_bracket.png / nvidia_cx6dx_dual_bracket.png）、DAC 黑線藍拉環（nvidia_mcp1600_dac.jpg） */
+  var REAL = { gold: 0xe0c48a, goldDark: 0x9c8250, black: 0x1f2328, panel: 0x2c3138, metal: 0xc4c9cf, port: 0x15181c,
+    grab: 0x3b4148, dac: 0x202326, tab: 0x2f5bd3 };
+  function realMesh(T, w, h, d, key, extra) {
+    var o = { metalness: key === 'gold' || key === 'metal' ? 0.25 : 0.1, roughness: key === 'gold' ? 0.5 : 0.6 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return new T.Mesh(new T.BoxGeometry(w, h, d), mat(T, REAL[key], o));
+  }
 
   /* ── 機台 3D：上排 37、下排 18 台相機、玻璃、機櫃 ── */
   function buildMachine(box) {
@@ -182,12 +192,24 @@
       ['spark-03', 'lo', -2.8, 1.0, { name: 'spark-03（下排檢測）', ip: '192.168.10.12', role: '下排檢測；小助手主力（只在這台跑）', lamp: '背面左 QSFP 接下 Grab、右 QSFP 接 spark-02、RJ45 接控制網' }]];
     var rack = add(boxMesh(T, 4.4, 10.6, 3.2, C.line), 'line'); rack.position.set(rx, 0.4, -4);
     rack.material.transparent = true; rack.material.opacity = 0.35;
+    // 尺寸比例：5945 = 1U 黑色機架式（寬 44 cm、高 4.4 cm）；Grab = 工業主機（深灰）；Spark = 15×15×5 cm 金色小盒，兩台疊放
+    var dims = { '5945 交換機': [3.8, 0.38, 2.6, 'black'], '上 Grab': [3.8, 1.4, 2.6, 'grab'], '下 Grab': [3.8, 1.4, 2.6, 'grab'],
+      'spark-02': [1.3, 0.44, 1.3, 'gold'], 'spark-03': [1.3, 0.44, 1.3, 'gold'] };
     items.forEach(function (it) {
-      var m = boxMesh(T, 3.8, it[3], 2.6, C[it[1]]); m.position.set(rx, it[2], -4);
-      m.userData.info = it[4]; add(m, it[1]); V.pick.push(m);
-      var led = add(new T.Mesh(new T.SphereGeometry(0.16, 12, 12), mat(T, C.ok, { emissive: new T.Color(C.ok), emissiveIntensity: 0.8 })), 'ok');
-      led.position.set(rx - 1.5, it[2], -2.68);
-      V.label(it[0], [rx + 2.6, it[2], -4], 'side');
+      var d = dims[it[0]], y = it[0] === 'spark-02' ? -1.6 : it[0] === 'spark-03' ? -2.06 : it[2];
+      var m = realMesh(T, d[0], d[1], d[2], d[3]); m.position.set(rx, y, -4);
+      m.userData.info = it[4]; add(m); V.pick.push(m);
+      if (it[0] === '5945 交換機') {          // 正面三區：左 1–24、中間大孔 25–32、右 33–56（hpe_5945_front.png）
+        [[-1.05, 1.55, 'panel'], [0.05, 0.6, 'metal'], [1.15, 1.45, 'panel']].forEach(function (z) {
+          var f = add(realMesh(T, z[1], 0.24, 0.04, z[2])); f.position.set(rx + z[0] - 0.08, y, -2.68);
+        });
+      }
+      if (d[3] === 'gold') {                   // 金色機身正面的 NVIDIA 標誌板（示意）
+        var lg = add(realMesh(T, 0.18, 0.3, 0.02, 'goldDark')); lg.position.set(rx - 0.45, y, -3.34);
+      }
+      var led = add(new T.Mesh(new T.SphereGeometry(0.1, 12, 12), mat(T, C.ok, { emissive: new T.Color(C.ok), emissiveIntensity: 0.8 })), 'ok');
+      led.position.set(rx - 1.5 + (d[3] === 'gold' ? 0.9 : 0), y, d[3] === 'gold' ? -3.34 : -2.68);
+      V.label(it[0], [rx + 2.6, y, -4], 'side');
     });
     // Control
     var desk = add(boxMesh(T, 4, 0.3, 2.4, C.ink2), 'ink2'); desk.position.set(rx, -2.2, 6);
@@ -234,13 +256,25 @@
     floor.rotation.x = -Math.PI / 2; floor.position.y = -5;
 
     var ports = {};
-    function dev(name, key, x, y, info, portDefs) {
-      var m = boxMesh(T, 6, 1.6, 4, C[key]); m.position.set(x, y, 0); m.userData.info = info;
-      add(m, key); V.pick.push(m);
+    // 外觀依原廠產品圖：Spark 金色 15×15×5 cm，背面由左到右 ON/OFF、電源 USB-C、USB-C ×3、HDMI、RJ45、左 QSFP、右 QSFP
+    // （nvidia_dgx-spark_rear.png：孔位比例 = 機身寬的 16% / 21–31% / 42% / 56% / 71% / 84%）；
+    // Grab 背面的網卡擋板銀色直立、印 1 在上 2 在下（nvidia_cx5_dual_bracket.png）
+    function dev(name, key, x, y, info, portDefs, kind) {
+      var spark = kind === 'spark', W = spark ? 4.5 : 6, H = spark ? 1.5 : 1.6;
+      var m = realMesh(T, W, H, spark ? 4.5 : 4, spark ? 'gold' : 'grab'); m.position.set(x, y, 0); m.userData.info = info;
+      add(m); V.pick.push(m);
       V.label(name, [x, y + 1.1, -1.6], key === 'up' ? 'up' : 'lo');
+      var face = spark ? 2.25 : 2.0;
+      if (spark) {   // 不用接的孔（灰色小塊）：電源 USB-C、USB-C ×3、HDMI
+        [[-1.53, 0.16, 0.42], [-1.08, 0.16, 0.42], [-0.86, 0.16, 0.42], [-0.64, 0.16, 0.42], [-0.37, 0.5, 0.22]].forEach(function (q) {
+          var d0 = add(realMesh(T, q[1], q[2], 0.06, 'port')); d0.position.set(x + q[0], y - 0.15, face + 0.03);
+        });
+      } else {       // 網卡擋板（銀色直立）
+        var br = add(realMesh(T, 0.5, 1.5, 0.05, 'metal')); br.position.set(x + 2.2, y, face + 0.03);
+      }
       portDefs.forEach(function (p) {
-        var pm = add(boxMesh(T, p[4] || 0.9, 0.5, 0.3, C.ink2), 'ink2');
-        var px = x + p[1], py = y + (p[3] || 0), pz = 2.1;
+        var pm = add(realMesh(T, p[4] || 0.7, spark ? 0.42 : 0.5, 0.25, p[0].indexOf('QSFP') >= 0 || p[0].indexOf('網卡') === 0 ? 'metal' : 'port'));
+        var px = x + p[1], py = y + (p[3] || (spark ? -0.15 : 0)), pz = face + 0.1;
         pm.position.set(px, py, pz);
         pm.userData.info = { name: name + '：' + p[0], role: p[2] };
         V.pick.push(pm);
@@ -249,14 +283,14 @@
         V.label(p[0], [px + lo[0], py + lo[1], pz + 0.3], 'port');
       });
     }
-    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.8, [-1.3, -0.25]]]);
-    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.8, [-1.3, -0.25]]]);
-    dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測）', role: '由左到右：RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -2.3, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.0, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-03 右 QSFP（小助手用）']]);
-    dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測）', role: '由左到右：RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -2.3, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.0, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-02 右 QSFP（小助手用）']]);
+    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
+      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.4, [-1.3, -0.25]]]);
+    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
+      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.4, [-1.3, -0.25]]]);
+    dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', 0.25, '沒接（控制網經上 Grab 轉送）', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接上 Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 spark-03 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
+    dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', 0.25, '細網路線：接控制網', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接下 Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 spark-02 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
 
     function cable(a, b, key, info, lift) {
       var p0 = ports[a], p1 = ports[b], mid = p0.clone().lerp(p1, 0.5); mid.z += lift || 3;

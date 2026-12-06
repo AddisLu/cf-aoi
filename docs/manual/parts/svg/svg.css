@@ -100,3 +100,14 @@ svg.s-fig text{font-family:inherit}
 .s-w9{stroke-width:9}
 .s-z16{font-size:16px}.s-z18{font-size:18px}.s-z19{font-size:19px}.s-z21{font-size:21px}.s-z23{font-size:23px}.s-z25{font-size:25px}.s-z38{font-size:38px}.s-z48{font-size:48px}
 .s-c-line{stroke:var(--line)}
+
+/* 實物材質（依 vendor_img/ 原廠產品圖取色；固定色，淺色 / 深色相同）—— gen_svg_hw.py */
+.s-gold{fill:#c9ad72;stroke:#8a6d2f;stroke-width:1.5}
+.s-gold2{fill:#b5965a;stroke:#8a6d2f;stroke-width:1.5}
+.s-goldmesh{fill:#d9c393;stroke:none}
+.s-chassis{fill:#23272d;stroke:#0b0d10;stroke-width:1.5}
+.s-chassis2{fill:#30353c;stroke:#4a5058;stroke-width:1.2}
+.s-metal{fill:#c9ced4;stroke:#7b828a;stroke-width:1.5}
+.s-cage{fill:#9aa1a9;stroke:#5d646c;stroke-width:1}
+.s-hole{fill:#2a2f35}
+.s-ondark{fill:#e8ecf2}

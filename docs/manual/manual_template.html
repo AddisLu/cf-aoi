@@ -17,21 +17,26 @@
 <main id="content">
 
 <!-- ═════════ 封面 ═════════ -->
-<section class="page" id="sec-cover" data-title="封面" data-raw="cover">
+<section class="page" id="sec-cover" data-title="封面" data-raw="cover" data-type="cover">
   <div class="cover-left">
-    <div class="cover-kicker">CF-AOI 彩色濾光片 AOI 檢測系統</div>
-    <h1>Control<br>操作手冊</h1>
-    <div class="cover-sub">主控台・裝機設定・自動調整・異常處理・降級運轉</div>
-    <div class="cover-meta2">
-      <b>版本</b><span class="mono">{{VERSION}}</span>
-      <b>適用</b><span>CF-AOI Control 程式・L8B 55 台相機機台</span>
-      <b>對象</b><span>線上操作員・設備工程師</span>
-      <b>開啟</b><span>Control 左側選單「操作手冊」・離線可用</span>
+    <div class="cover-brand"><span class="cover-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h10"/></svg></span><span>CF-AOI ・ L8B</span></div>
+    <div class="cover-mid">
+      <div class="cover-kicker">彩色濾光片 AOI 檢測機</div>
+      <h1>操作手冊</h1>
+      <div class="cover-sub">看圖就會做：開機、換型號、網路、接線、異常處理</div>
     </div>
+    <div class="cover-meta"><span>版本 <span class="mono">{{VERSION}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span><i></i><span>Control 左側選單「操作手冊」</span></div>
   </div>
   <div class="cover-right">
-    <figure class="diagram">{{SVG:overview_iso}}</figure>
-    <div class="tip"><b>不知道從哪看：</b>下一頁「導覽」點一下就跳到要的頁；任何一頁按右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span> 回來。<br><b>只記一件事：</b>異常都會出現在主控台的「異常卡」。照卡片上的 <b>1-2-3</b> 做；做不完按 <span class="kbd">收診斷包</span> 交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
+    <div class="cover-h">從這裡開始</div>
+    <a class="cover-go" href="#sec-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span><b>導覽</b><span>我現在要做什麼？點一下就跳過去</span></span></a>
+    <div class="cover-keys">
+      <div><span>鍵盤</span><b>← → 翻頁</b></div>
+      <div><span>任何一頁</span><b>Home 回導覽</b></div>
+      <div><span>看到代碼</span><b>P05 → 代碼查詢</b></div>
+      <div><span>網路不通</span><b>先按網路健檢</b></div>
+    </div>
+    <div class="cover-note">異常都會出現在主控台的「異常卡」：照卡片上的 <b>1-2-3</b> 做；做不完按「收診斷包」交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
   </div>
 </section>
 
@@ -46,8 +51,8 @@
   <div class="body">
     {{CHAPTERS}}
     <div class="cols">
-      <div class="card"><b>導覽</b>：右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span>。<b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span> 或 <span class="kbd">PageUp</span> <span class="kbd">PageDown</span>；右下角是頁碼。右上 <span class="kbd">☰</span> 開目錄。</div>
-      <div class="card"><b>查找</b>：右上「搜尋」打關鍵字、Enter 跳下一筆；「代碼」打 <b>P02</b> 直接跳到處理方法；<span class="kbd">↶ 返回</span> 回剛才那頁。</div>
+      <div class="card"><b>導覽</b>：每頁右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span>。<b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span>，或頁尾右下的 ‹ › 鈕。每章第一頁是章節首頁，列出本章各頁。</div>
+      <div class="card"><b>查找</b>：導覽頁上方搜尋框，或畫面下方工具列「搜尋」「代碼」（打 <b>P02</b> 直接跳到處理方法）；<span class="kbd">↶ 返回</span> 回剛才那頁；<span class="kbd">☰</span> 開目錄。</div>
     </div>
   </div>
 </section>
@@ -83,7 +88,7 @@
       <div><b>MTU</b><span>網路封包大小（工程師設定：9000 / 1500）</span></div>
       <div><b>配方</b><span>每台相機的檢測設定；換型號要換配方</span></div>
       <div><b>ROI・Mark</b><span>ROI = 檢測框；Mark = 對位記號</span></div>
-      <div><b>P01・S02・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
+      <div><b>P01・S12・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
       <div><b>節點代理</b><span>每台主機上的管理小程式（重啟、收診斷用）</span></div>
       <div><b>給工程師 ▸</b><span>頁面上的摺疊區，放系統名稱；人員不用看</span></div>
     </div>
@@ -191,136 +196,89 @@
   </div>
 </section>
 
-<section class="page" id="sub-hw-cables" data-ch="5" data-title="認識機器背面" data-sub="三種線一眼認：粗線、網路線、1G 小模組">
+<section class="page" id="sub-hw-cables" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="線一眼認：粗線、網路線、1G 小模組、電源線">
   <div class="body">
-    <figure class="diagram">{{SVG:hw_cables}}</figure>
-    <div class="note">線皮顏色依現場而定（本手冊圖上的顏色只是分類）。建議兩頭貼同樣的標籤，例如「上 Grab ① ↔ spark-02 左」。</div>
+    {{CABLES:all}}
+    <div class="tip">圖上的顏色、粗細以原廠規格為準；網路線線皮顏色依現場（未盤點）。建議線兩頭貼同樣的標籤，例如「上 Grab ① ↔ spark-02 左」。</div>
   </div>
 </section>
 
-<section class="page" id="sub-hw-spark" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark ×2 背面：右 QSFP 兩台互接、左 QSFP 接 Grab">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_spark}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_spark_rear|Addis 週一拍：DGX Spark 背面（兩台疊放）}}
-        <div class="tip">哪台在上、哪台在下：看機身貼的名稱（spark-02 / spark-03）。<b>QSFP 孔的燈號官方文件沒寫</b> → 用 <a href="#sub-hw-blink">讓燈閃</a> 或拔插法確認。</div>
-        <p class="src">來源：NVIDIA DGX Spark User Guide §2.3.3.1 Rear Panel p.13–14（背板排列）；§2.5.3.1.2 QSFP Ports p.25（左 = 靠近網路孔那個、拉環朝上）；Table 4 p.28（左 / 右 ↔ 系統名稱）。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>左 QSFP</td><td><span class='mono'>enp1s0f0np0 + enP2p1s0f0np0</span>（Port 0）｜spark-02 192.168.3.1、spark-03 192.168.17.1</td><td><span class="st-doc">文件確定</span></td></tr><tr><td>右 QSFP</td><td><span class='mono'>enp1s0f1np1 + enP2p1s0f1np1</span>（Port 1）｜192.168.177.12 / 178.12（spark-02）、.13（spark-03）</td><td><span class="st-doc">文件確定</span></td></tr><tr><td>RJ45</td><td><span class='mono'>enP7s7</span>（Realtek 10GbE）｜spark-03 192.168.10.12；spark-02 沒接</td><td><span class="st-doc">文件確定</span>（背板只有 1 個 RJ45）</td></tr></table><p class="src">盤點 2026-12-06：spark-02 右 QSFP 兩個介面都在線（177/178）、左 QSFP 兩個介面 DOWN → 上 Grab ↔ spark-02 這條粗線目前沒接。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-spark" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark ×2 背面：左 QSFP 接 Grab、右 QSFP 兩台互接">
+  <div class="body">{{DEVICE:spark}}</div>
+</section>
+<section class="page" id="sub-hw-spark-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:spark}}</div>
 </section>
 
-<section class="page" id="sub-hw-upgrab" data-ch="5" data-title="認識機器背面" data-sub="上 Grab 背面：主機板網口＋ConnectX-5 網卡">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_grab_up}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_upgrab_rear|Addis 週一拍：上 Grab 背面（含網卡擋板）}}
-        <div class="tip">網卡 <b>①（印 1）</b> 粗線 → spark-02 <b>左</b> QSFP；<b>②（印 2）</b> 粗線 → 交換機中間大孔（印 25）。主機板三個網口哪個是控制網：<a href="#sub-hw-blink">讓燈閃</a> 找。</div>
-        <p class="src">來源：ADLINK IMB-M47 User's Manual Rev 1.2 Figure 2 p.9（背板）、§4.1.5 p.17（網口燈）；NVIDIA ConnectX-5 EN User Manual Dual-port Tall Bracket p.88（擋板印 1 / 2）、LED Interface p.15。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>網卡印 1（上）</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.3.2 → spark-02</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>網卡印 2（下）</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.5.200、192.168.4.2 → HGE1/0/25</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>主機板 LAN1 / 2 / 3</td><td><span class='mono'>enp3s0 / enp4s0 / enp5s0</span>；控制網 = enp3s0（192.168.10.21）</td><td><span class="st-blink">待閃燈確認</span>（手冊只有 LAN1–3）</td></tr></table><p class="src">網卡 ConnectX-5 MCX516A-CCAT（lspci）。盤點 2026-12-06：enp1s0f0np0 No cable、enp1s0f1np1 100G 連線中、enp3s0/4s0/5s0 都沒接線。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-upgrab" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="上 Grab 背面：ConnectX-5 網卡＋主機板網口">
+  <div class="body">{{DEVICE:upgrab}}</div>
+</section>
+<section class="page" id="sub-hw-upgrab-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="上 Grab：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:upgrab}}</div>
 </section>
 
-<section class="page" id="sub-hw-downgrab" data-ch="5" data-title="認識機器背面" data-sub="下 Grab 背面：主機板網口＋ConnectX-6 Dx＋調機用 PoE 網卡">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_grab_down}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_downgrab_rear|Addis 週一拍：下 Grab 背面（含三張網卡擋板）}}
-        <div class="tip">網卡 <b>①（印 1）</b> 粗線 → spark-03 <b>左</b> QSFP；<b>②（印 2）</b> 粗線 → 交換機中間大孔（印 27）。PoE 網卡是調機用的模組相機，生產不用。</div>
-        <p class="src">來源：ADLINK IMB-M47 User's Manual Rev 1.2 Figure 2 p.9；NVIDIA ConnectX-6 Dx User Manual §7.9.2 Bracket p.55、§2.3.2 LED Scheme 2 p.17–18；型號 MCX623106AN-CDAT 由 PSID MT_0000000359 查 ConnectX-6 Dx FW RN p.5。PoE 卡無官方外觀圖 → 示意。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>網卡印 1（上）</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.17.2 → spark-03</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>網卡印 2（下）</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.4.3 → HGE1/0/27</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>主機板 LAN1 / 2 / 3</td><td><span class='mono'>enp11s0 / enp12s0 / enp13s0</span>；控制網 = enp13s0（192.168.10.22）</td><td><span class="st-blink">待閃燈確認</span></td></tr><tr><td>4 孔 PoE 卡（I350）</td><td><span class='mono'>enp2s0f0–f3</span>｜192.168.6–9.200｜模組槽 1–4</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr><tr><td>2 孔 PoE 卡（82574L）</td><td><span class='mono'>enp7s0 / enp9s0</span>｜192.168.11.200 / 16.200｜模組槽 5–6</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr></table><p class="src">盤點 2026-12-06：enp1s0f0np0 與 enp1s0f1np1 都 UP（100G）；控制網 enp13s0。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-downgrab" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="下 Grab 背面：ConnectX-6 Dx 網卡＋主機板網口＋調機用 PoE 網卡">
+  <div class="body">{{DEVICE:downgrab}}</div>
+</section>
+<section class="page" id="sub-hw-downgrab-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="下 Grab：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:downgrab}}</div>
 </section>
 
-<section class="page" id="sub-hw-switch" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機 1G 哪個孔都可以、中間大孔接 Grab">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_switch}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_switch_front|Addis 週一拍：HPE 5945 正面（三區）}}
-        <div class="tip"><b>右區小孔</b>：相機哪個孔都可以，在右區裡換孔不算錯。<b>中間大孔</b>：左起第 1 個上面（印 25）= 上 Grab、第 2 個上面（印 27）= 下 Grab。插之前對照面板上印的號碼。</div>
-        <p class="src">來源：HPE 5945 QuickSpecs（a00047323enw）JQ074A 正面圖 p.2：面板絲印 SFP28 △1 2▽…23 24▽、QSFP28 △25…32▽、SFP28 △33 34▽…55 56▽；燈色印「Green=25Gbps, Yellow=10Gbps」「Green=100Gbps, Yellow=40/10Gbps」。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>中間大孔 左起第 1 個上面（印 25）</td><td><span class='mono'>HundredGigE1/0/25</span>｜desc「UpGrab 相機網 100G」</td><td>面板絲印推定，現場對印字</td></tr><tr><td>中間大孔 左起第 2 個上面（印 27）</td><td><span class='mono'>HundredGigE1/0/27</span>｜desc「DownGrab 相機網 100G」</td><td>面板絲印推定，現場對印字</td></tr><tr><td>右區小孔 33–56（單號上、雙號下）</td><td><span class='mono'>Twenty-FiveGigE1/0/33–56</span>（WGE），已設 1G；33、35…43 有模組</td><td>絲印＋盤點</td></tr><tr><td>左區小孔 1–24</td><td><span class='mono'>Twenty-FiveGigE1/0/1–24</span>：未用</td><td>絲印</td></tr></table><p class="src">交換機只是相機進出口：plantctl 對「右區內換埠」只更新宣告檔，不需人員處理。兩條 100G DAC 為 Mellanox MCP1600-C003（交換機回報非 HPE 原廠模組）。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-switch" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機哪個孔都可以、中間大孔 25 / 27 接 Grab">
+  <div class="body">{{DEVICE:switch}}</div>
+</section>
+<section class="page" id="sub-hw-switch-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:switch}}</div>
 </section>
 
-<section class="page" id="sub-hw-switch-rear" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：電源、風扇、console（示意）">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_switch_rear}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_switch_rear|Addis 週一拍：HPE 5945 背面（電源、風扇、console）}}
-        <div class="warn">背面<b>官方圖還沒有</b>（安裝手冊網站擋自動下載）→ 位置是示意，以現場照片為準。數量照 QuickSpecs：電源 2、風扇 5、console 1、管理口 2、1G SFP 2。</div>
-        <p class="src">來源：HPE 5945 QuickSpecs Technical Specifications（I/O ports、電源槽、風扇槽數量）；正面圖沒有 console / 管理口 → 在背面。風向：display fan = Port-to-power（盤點）。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>console 孔</td><td>接 Grab <span class='mono'>/dev/ttyUSB0</span>，9600 8N1</td><td>盤點</td></tr><tr><td>1G SFP ×2</td><td><span class='mono'>GigabitEthernet1/0/57–58</span>：未用</td><td>盤點；位置待照片</td></tr><tr><td>電源 ×2</td><td>JC680A 650W AC ×2</td><td>盤點</td></tr></table><p class="src">盤點發現：機箱風扇 Port-to-power、電源風扇 PowerToPort，方向相反 → 請現場看風扇與電源模組的風向標示。</p></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-switch-rear" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：電源 ×2、風扇 ×5、console">
+  <div class="body">{{DEVICE:switchrear}}</div>
+</section>
+<section class="page" id="sub-hw-switch-rear-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:switchrear}}</div>
 </section>
 
-<section class="page" id="sub-hw-control" data-ch="5" data-title="認識機器背面" data-sub="Control 電腦（上位 PC）：任一網口接控制網（示意）">
+<section class="page" id="sub-hw-sn2201" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="NVIDIA SN2201（正式上線用，尚未到貨）：正面與背面">
+  <div class="body">{{DEVICE:sn2201}}</div>
+</section>
+<section class="page" id="sub-hw-sn2201-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="SN2201：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:sn2201}}</div>
+</section>
+
+<section class="page" id="sub-hw-control" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="Control 電腦（上位 PC）：任一網口接控制網（示意）">
   <div class="body">
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:hw_control}}</figure>
       <div class="hw-side">
-        {{PHOTO:photo_control_rear|Addis 週一拍：Control 電腦背面}}
+        {{PHOTO:photo_control_rear|Control 電腦背面}}
         <div class="tip">這台的網路位址是 <b>192.168.10.1</b>。哪個孔有接：Windows「網路連線」顯示「已連線」那個；或跑 <a href="#sec-netcheck">網路健檢</a> 第 1 層。</div>
-        <p class="src">來源：無（機型未盤點）→ 示意，待現場照片確認。</p>
+        <div class="warn">機型還沒盤點 → 沒有原廠圖，先用示意。拍好照片放 <span class="mono">shots/photo_control_rear.png</span> 會自動出現。</div>
+        <p class="src">來源：無（機型未盤點）→ 示意。</p>
         <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>任一 RJ45</td><td>192.168.10.1/24；<span class='mono'>route -p add 192.168.3.0/24 via 192.168.10.21</span></td><td>設定檔</td></tr></table></div></details>
       </div>
     </div>
   </div>
 </section>
 
-<section class="page" id="sub-hw-racer" data-ch="5" data-title="認識機器背面" data-sub="上排相機 Basler racer 背面：網路孔、電源、I/O">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_cam_racer}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_cam_racer|Addis 週一拍：上排相機背面（含接線）}}
-        <div class="tip">網路線另一頭插<b>交換機右區任一孔</b>（先插 1G 小模組）。網路孔<b>綠燈</b> = 有接通、<b>黃燈</b> = 在傳影像。</div>
-        <p class="src">來源：Basler racer GigE User's Manual AW00118308 §7.1 Fig. 16 p.52–53（接頭位置、綠 / 黃燈意義）；電源 12–24 VDC 見規格表。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>RJ45</td><td>192.168.5.nn（nn = CCD 編號），名稱 CCDnn 存在相機（DeviceUserID + persistent IP）</td><td><span class="st-doc">文件確定</span></td></tr></table></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-racer" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="上排相機 Basler racer 背面：網路孔、燈、電源、I/O">
+  <div class="body">{{DEVICE:racer}}</div>
+</section>
+<section class="page" id="sub-hw-racer-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="上排相機 racer：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:racer}}</div>
 </section>
 
-<section class="page" id="sub-hw-iport" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：影像線、網路線、狀態燈">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_cam_iport}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_cam_iport|Addis 週一拍：下排相機與 iPORT 轉接盒}}
-        <div class="tip">L803k 的影像線接 iPORT；<b>iPORT 的網路線</b>插交換機右區任一孔。L803k <b>橘燈恆亮</b> = 正常；<b>紅燈閃</b> = 電壓過高。</div>
-        <p class="src">來源：Basler L800k User's Manual Fig. 2-1 / 2-2 p.2-3–2-4（背面）、Table 6-1 p.6-1（狀態燈）；Pleora iPORT CL-GigE Datasheet DS-0014 p.2（接頭清單，無外觀圖 → 示意）。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>iPORT RJ45</td><td>192.168.4.nn（nn = CCD 編號），用 <span class='mono'>iport_provision set &lt;SN&gt; CCDnn</span> 寫入</td><td><span class="st-doc">文件確定</span>（接頭）；排列待照片</td></tr></table></div></details>
-      </div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-iport" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：影像線、網路線、狀態燈">
+  <div class="body">{{DEVICE:iport}}</div>
+</section>
+<section class="page" id="sub-hw-iport-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:iport}}</div>
 </section>
 
-<section class="page" id="sub-hw-blink" data-ch="5" data-title="認識機器背面" data-sub="SOP：找出是哪個孔 → 讓網口燈閃">
-  <div class="body">
-    <figure class="diagram">{{SVG:hw_blink}}</figure>
-    <div class="cols">
-      <div class="warn"><b>Control「閃燈」按鈕待實作。</b>現在請工程師在該主機下指令：<span class="mono">sudo ethtool -p &lt;介面&gt; 10</span>（閃 10 秒）。</div>
-      <div class="tip">ConnectX 網卡被點到時是<b>黃燈每秒閃一次</b>（官方 LED 表的 Beacon）。Spark QSFP 孔文件沒寫燈號：看不到燈就拔一頭，看 Control 網口清單哪個變「沒接線」。</div>
-    </div>
-  </div>
+<section class="page" id="sub-hw-blink" data-type="sop" data-ch="5" data-title="認識機器背面" data-sub="找出是哪個孔：讓網口燈閃">
+  <div class="body">{{SOP:blink}}</div>
 </section>
 
-<section class="page" id="sub-hw-map" data-ch="5" data-title="認識機器背面" data-sub="實體孔 ↔ 系統名稱：哪些文件已確定、哪些要現場閃燈">
+<section class="page" id="sub-hw-map" data-type="table" data-ch="5" data-title="認識機器背面" data-sub="實體孔 ↔ 系統名稱：哪些文件已確定、哪些要現場閃燈">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>實體孔（人員看到的）</th><th>系統名稱（工程師）</th><th>現在狀態</th></tr>
@@ -349,7 +307,7 @@
 </section>
 
 <!-- ═════════ 7 開關機 ═════════ -->
-<section class="page" id="sec-power" data-ch="7" data-title="開機 / 關機順序" data-sub="開機">
+<section class="page" id="sec-power" data-type="sop" data-ch="7" data-title="開機 / 關機順序" data-sub="開機">
   <div class="body">
     <figure class="diagram">{{SVG:power_on}}</figure>
     <div class="tip">Grab（取像主機）與 Spark（檢測主機）的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b>電源鍵在哪：看 <a href="#sec-hw">第 5 章</a>。</div>
@@ -362,10 +320,10 @@
   </div>
 </section>
 
-<section class="page" id="sub-power-off" data-ch="7" data-title="開機 / 關機順序" data-sub="關機">
+<section class="page" id="sub-power-off" data-type="sop" data-ch="7" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
-    <div class="warn">關 Grab / Spark 用 <a href="#sec-status">系統狀態</a> 的「重新開機」或主機電源鍵；<b>不要在取像中斷電</b>。</div>
+    <div class="warn">關 Grab / Spark：按<b>主機電源鍵</b>（<a href="#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>不要在取像中斷電</b>。</div>
   </div>
 </section>
 
@@ -389,7 +347,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-issue-steps" data-ch="9" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
+<section class="page" id="sub-issue-steps" data-type="sop" data-ch="9" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
   <div class="body">
     <figure class="diagram">{{SVG:ex_issue_steps}}</figure>
   </div>
@@ -420,9 +378,10 @@
   </div>
 </section>
 
-<section class="page" id="sub-assist-stop" data-ch="10" data-title="維運小助手" data-sub="結束並回生產（一鍵停用）">
+<section class="page" id="sub-assist-stop" data-ch="10" data-title="維運小助手" data-sub="結束並回生產（關小助手、開回檢測程式）">
   <div class="body">
     <figure class="diagram">{{SVG:assist_stop}}</figure>
+    <div class="tip">面板右上的「停用」鈕是另一個功能：只停小助手的自動操作（幫我修），不關大模型、不會開回檢測程式。要回生產一定按「結束並回生產」。</div>
   </div>
 </section>
 
@@ -446,16 +405,16 @@
 </section>
 
 <!-- ═════════ 12 接線與換硬體 ═════════ -->
-<section class="page" id="sec-wiring" data-ch="12" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 自動設定">
+<section class="page" id="sec-wiring" data-ch="12" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 按「自動設定好」">
   <div class="body">
     <figure class="diagram">{{SVG:wire_three}}</figure>
     <div class="tip">哪個孔、Power 燈在哪：看 <a href="#sec-hw">第 5 章認識機器背面</a>；不確定是哪個孔 → <a href="#sub-hw-blink">讓燈閃</a>。</div>
   </div>
 </section>
 
-<section class="page" id="sub-wiring-swap" data-ch="12" data-title="接線與換硬體" data-sub="100G 線對調了">
+<section class="page" id="sub-wiring-swap" data-type="sop" data-ch="12" data-title="接線與換硬體" data-sub="100G 粗線插反了，怎麼辦">
   <div class="body">
-    <figure class="diagram">{{SVG:wire_swap}}</figure>
+    {{SOP:swap}}
     <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">網卡 ① = <span class="mono">enp1s0f0np0</span>（待閃燈確認）；Spark 左 QSFP = <span class="mono">enp1s0f0np0 / enP2p1s0f0np0</span>（文件確定）。上 192.168.3.2 ↔ 3.1、下 192.168.17.2 ↔ 17.1。</div></details>
   </div>
 </section>
@@ -467,9 +426,9 @@
   </div>
 </section>
 
-<section class="page" id="sub-wiring-newcam" data-ch="12" data-title="接線與換硬體" data-sub="換新相機">
+<section class="page" id="sub-wiring-newcam" data-type="sop" data-ch="12" data-title="接線與換硬體" data-sub="換了一台新相機">
   <div class="body">
-    <figure class="diagram">{{SVG:wire_newcam}}</figure>
+    {{SOP:newcam}}
   </div>
 </section>
 
@@ -493,7 +452,7 @@
 </section>
 
 <!-- ═════════ 13 自動調整 ═════════ -->
-<section class="page" id="sec-autotune" data-ch="13" data-title="換型號：自動調整" data-sub="流程（每台約 3–5 分鐘）">
+<section class="page" id="sec-autotune" data-ch="13" data-title="換型號：自動調整" data-sub="流程（每輪約 3–5 分鐘，上限 4 分鐘）">
   <div class="body">
     <figure class="diagram">{{SVG:autotune_flow}}</figure>
   </div>
@@ -523,6 +482,7 @@
 <section class="page" id="sec-setup" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="新機台・換相機・換主機">
   <div class="body">
     <figure class="diagram">{{SVG:setup_flow}}</figure>
+    <div class="note">＊「4 台都線上」的前提：工程師已在 Control 的 appsettings.json 填齊上 / 下 Grab、spark-02 / spark-03（Nodes、Agents、ExtraGrabNodes、ExtraIpNodes）。目前出貨的設定檔只有上排兩台 → 只會看到 2 台。</div>
   </div>
 </section>
 
@@ -553,8 +513,12 @@
 </section>
 
 <!-- ═════════ 15 故障排除表 ═════════ -->
-<section class="page" id="sec-codes" data-ch="15" data-title="故障排除表" data-sub="S　裝機設定（掃描相機、綁定 IP、運算分配時）">
-  <div class="body">{{CODES:S}}</div>
+<section class="page" id="sec-codes" data-ch="15" data-title="故障排除表" data-sub="S　小助手（S01–S03）與裝機設定（S04–S05）">
+  <div class="body">{{CODES:S01-S05}}</div>
+</section>
+
+<section class="page" id="sub-codes-s2" data-ch="15" data-title="故障排除表" data-sub="S　裝機設定（S06–S13：掃描、綁定、分配）">
+  <div class="body">{{CODES:S06-S13}}<div class="note">S04–S13、T01–T07 是手冊索引：畫面上顯示訊息文字，不會顯示代碼；異常卡上的代碼是 S01–S03、T08、P01–P11。</div></div>
 </section>
 <section class="page" id="sub-codes-t" data-ch="15" data-title="故障排除表" data-sub="T　換型號（自動調整）">
   <div class="body">{{CODES:T}}</div>
@@ -572,7 +536,7 @@
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:offline_tree}}</figure>
       <div class="stack">
-        <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–12 秒）。</div>
+        <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–13 秒）。</div>
         <div class="card"><b>恢復</b><br>自動<b>重送配方</b>；好了卡片自己消失。</div>
         <div class="tip">網路問題先跑 <a href="#sec-netcheck">網路健檢</a>。</div>
       </div>
@@ -603,7 +567,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-dr-spark03" data-ch="17" data-title="備援" data-sub="spark-03 掛了：spark-02 接手">
+<section class="page" id="sub-dr-spark03" data-type="sop" data-ch="17" data-title="備援" data-sub="spark-03 掛了：spark-02 接手">
   <div class="body">
     <figure class="diagram">{{SVG:dr_spark03}}</figure>
   </div>
@@ -655,9 +619,9 @@
       <tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm；掃描約 24.7 s；節拍 30 s</td></tr>
       <tr><td>每張處理</td><td>約 11.6 ms</td><td>8 µm 估算；實測 12 µm 平均 8.4 ms</td></tr>
       <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms</td></tr>
-      <tr><td>離線判定</td><td>約 5–12 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
+      <tr><td>離線判定</td><td>約 5–13 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
       <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
-      <tr><td>缺陷上限</td><td>10000 / 張</td><td>達上限判 NG（P06）</td></tr>
+      <tr><td>缺陷爆量</td><td>配方爆點門檻（預設 1000）</td><td>同一台單張達門檻 → 這片判 NG（P06）；10000 = GPU 每張上限</td></tr>
     </table></div>
   </div>
 </section>
@@ -675,8 +639,12 @@
   </div>
 </section>
 
-<section class="page" id="sub-changes" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄">
+<section class="page" id="sub-changes" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄（2026-12-06）">
   <div class="body changes">{{CHANGES}}</div>
+</section>
+
+<section class="page" id="sub-changes-old" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄（2026-12-05）">
+  <div class="body changes">{{CHANGES_OLD}}</div>
 </section>
 
 </main>

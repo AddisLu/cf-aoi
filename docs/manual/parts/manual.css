@@ -32,75 +32,97 @@
    ===================================================================== */
 
 :root {
+  /* ── 設計 token（Claude Design 手冊版型，Addis 2026-12-06 確認「可以，套用」）── */
   color-scheme: light;
-  --bg: #e9ecf1;
-  --card: #ffffff;
-  --card2: #f4f6f9;
-  --ink: #161b24;
-  --ink2: #4a5465;
-  --line: #c3cbd6;
-  --acc: #0a58a8;
-  --acc-soft: #e2edfa;
-  --ok: #1b7436;
-  --ok-soft: #e2f3e7;
-  --warn: #9a4f00;
-  --warn-soft: #fff3d1;
-  --bad: #b3261e;
-  --bad-soft: #fde6e4;
-  --info: #086a74;
-  --info-soft: #ddf2f4;
+  --dark: #0f1720;        /* 深色：頁首章號塊、導覽頁首、章節首頁左欄、主要按鈕 */
+  --bg: #f4f6f8;          /* 底色 */
+  --card: #ffffff;        /* 卡片 */
+  --card2: #eef1f4;       /* 次要卡片 / 灰底提示 */
+  --ink: #0f1720;
+  --ink2: #4b5b68;        /* 次要字 */
+  --ink3: #6b7a87;
+  --line: #e3e8ed;        /* 框線 */
+  --line2: #d5dde4;
+  --brand: #14b8cc;       /* 強調色 */
+  --brand-d: #0b7d8c;     /* 強調色深一階（連結、白底上的強調字）*/
+  --brand-dd: #075e69;
+  --acc: #0b7d8c;
+  --acc-soft: #e6f7f9;
+  --ok: #15803d;
+  --ok-soft: #e7f6ec;
+  --warn: #b45309;
+  --warn-soft: #fff8e6;
+  --bad: #b91c1c;
+  --bad-soft: #fff5f5;
+  --info: #0b7d8c;
+  --info-soft: #e6f7f9;
+  --tip-y: #fff8e6;       /* 提示底色：黃 */
+  --tip-y-ink: #7a4a05;
+  --tip-c: #e6f7f9;       /* 提示底色：青 */
+  --tip-c-ink: #075e69;
   --upper: #6a3cb4;
   --upper-soft: #eee7fb;
   --lower: #a1306a;
   --lower-soft: #fbe6f0;
   --hit: #ffe27a;
   --hit-cur: #ff9d2e;
-  --hit-cur-ink: #161b24;
+  --hit-cur-ink: #0f1720;
 
   /* 輔助（非契約 token） */
-  --tag-auto: #0a58a8;
-  --tag-op: #b04500;
-  --tag-eng: #b3261e;
-  --co: #d0021b;
-  --co-fill: rgba(208, 2, 27, .10);
-  --bar-bg: #1e2a3a;
+  --tag-auto: #0b7d8c;
+  --tag-op: #b45309;
+  --tag-eng: #b91c1c;
+  --co: #b91c1c;
+  --co-fill: rgba(185, 28, 28, .10);
+  --bar-bg: #0f1720;
   --bar-ink: #ffffff;
-  --shadow: 0 1px 2px rgba(20, 30, 50, .10), 0 6px 22px rgba(20, 30, 50, .10);
+  --shadow: 0 1px 2px rgba(15, 23, 32, .08), 0 6px 22px rgba(15, 23, 32, .10);
   --bar-h: 52px;
   --toc-w: 260px;
   --fs: 16px;
-  --font: "Microsoft JhengHei", "微軟正黑體", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
-  --mono: Consolas, "JetBrains Mono", monospace;
+  /* 字體：Noto Sans TC 400/500/700/900；手冊離線不連 Google Fonts → 系統字體堆疊 */
+  --font: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+  --mono: Consolas, "JetBrains Mono", ui-monospace, monospace;
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #10141a;
-  --card: #1a1f28;
-  --card2: #222934;
-  --ink: #e8ecf2;
-  --ink2: #a9b3c2;
-  --line: #3b4553;
-  --acc: #6db3ff;
-  --acc-soft: #18304d;
-  --ok: #62d18d;
-  --ok-soft: #15301f;
-  --warn: #ffb84d;
-  --warn-soft: #382811;
-  --bad: #ff8078;
-  --bad-soft: #3b1a19;
-  --info: #53d3de;
+  --dark: #060a0f;
+  --bg: #0c1218;
+  --card: #151d26;
+  --card2: #1c2631;
+  --ink: #eef3f7;
+  --ink2: #a8b6c2;
+  --ink3: #8696a3;
+  --line: #2a3643;
+  --line2: #364452;
+  --brand: #22c7db;
+  --brand-d: #5fd6e5;
+  --brand-dd: #9be6ef;
+  --acc: #5fd6e5;
+  --acc-soft: #0f3238;
+  --ok: #4ade80;
+  --ok-soft: #12301d;
+  --warn: #fbbf24;
+  --warn-soft: #33270f;
+  --bad: #f87171;
+  --bad-soft: #3a1a1a;
+  --info: #5fd6e5;
   --info-soft: #0f3238;
+  --tip-y: #33270f;
+  --tip-y-ink: #fcd98a;
+  --tip-c: #0f3238;
+  --tip-c-ink: #9be6ef;
   --upper: #bb9eff;
   --upper-soft: #2a2144;
   --lower: #ff8fc8;
   --lower-soft: #3a1a2c;
   --hit: #7a6510;
   --hit-cur: #ffb347;
-  --hit-cur-ink: #10141a;
-  --co: #ff4d5e;
-  --co-fill: rgba(255, 77, 94, .14);
-  --bar-bg: #0b0e13;
+  --hit-cur-ink: #0c1218;
+  --co: #f87171;
+  --co-fill: rgba(248, 113, 113, .14);
+  --bar-bg: #060a0f;
   --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 6px 22px rgba(0, 0, 0, .45);
 }
 
