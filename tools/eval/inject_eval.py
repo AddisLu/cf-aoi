@@ -192,6 +192,8 @@ def main():
     ap.add_argument('--tol', type=int, default=2)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--only', default='', help='只跑這幾組設定（逗號）')
+    ap.add_argument('--max-fp-per-slice', type=float, default=30.0,
+                    help='快速淘汰：原圖（沒植入）平均每張誤報超過此值或觸頂 → 該設定標「不可行」，後面的 CCD 都不跑（Addis：大量檢出就直接回不可行）')
     a = ap.parse_args()
 
     t_start = time.time()
@@ -208,7 +210,7 @@ def main():
 
     plan = {}          # ccd → {slice: pts}
     work = os.path.join(a.out, 'work')
-    stats = {c['name']: dict(hit={}, n={}, fp_clean=0, fp_new=0, ms=[], wall=0.0, err='') for c in configs}
+    stats = {c['name']: dict(hit={}, n={}, fp_clean=0, fp_new=0, ms=[], wall=0.0, err='', dead='') for c in configs}
     stopped = ''
     for ccd in a.ccds.split(','):
         rdir = os.path.join(os.path.expanduser(a.recipes), ccd)
@@ -240,12 +242,21 @@ def main():
             if time.time() - t_start > a.budget_sec:
                 stopped = '超過時間上限 %.0f s，%s 之後沒跑' % (a.budget_sec, ccd); break
             st = stats[c['name']]
+            if st['dead']:
+                continue
             xml = set_tags(base_xml, c.get('set', {}))
             rp = os.path.join(work, ccd, 'recipe_%s.xml' % c['name'])
             open(rp, 'w', encoding='utf-8').write(xml)
             args = (detect_opts_args(rdir) if c.get('use_detect_opts', True) else []) + c.get('args', [])
             try:
                 clean, w1 = run_ip(a.ip, clean_dir, rp, os.path.join(work, ccd, 'out_clean_' + c['name']), args, a.budget_sec)
+                cnts = [v['cnt'] for v in clean.values()] or [0]
+                avg = sum(cnts) / len(cnts)
+                if max(cnts) >= 10000 or avg > a.max_fp_per_slice:
+                    st['dead'] = '不可行：%s 原圖平均每張 %.0f 顆（最多 %d）' % (ccd, avg, max(cnts))
+                    st['wall'] += w1
+                    print('[淘汰] %-22s %s' % (c['name'], st['dead']), flush=True)
+                    continue
                 injr, w2 = run_ip(a.ip, inj_dir, rp, os.path.join(work, ccd, 'out_inj_' + c['name']), args, a.budget_sec)
             except Exception as e:
                 st['err'] = str(e)[:400]; print('[錯誤] %s %s：%s' % (c['name'], ccd, st['err'])); continue
@@ -294,7 +305,7 @@ def main():
         row += [pct(lambda l, s, con, p, C=C: abs(con - C) < 1e-6)[0] for C in contrasts]
         row += [pct(lambda l, s, con, p: s in ('2x1', '1x2', '2x2'))[0]]
         ms = [m for m in st['ms'] if m] or [0]
-        row += [str(st['fp_clean']), str(st['fp_new']), '%.2f' % (sum(ms) / len(ms)), st['err'][:60]]
+        row += [str(st['fp_clean']), str(st['fp_new']), '%.2f' % (sum(ms) / len(ms)), (st['dead'] or st['err'])[:60]]
         lines.append('| %s | %s |' % (c['name'], ' | '.join(row)))
         miss = sorted(((st['n'][k] - st['hit'][k], k) for k in st['n'] if st['hit'][k] < st['n'][k]), reverse=True)[:12]
         summary[c['name']] = dict(stats=st, worst_miss=miss)
