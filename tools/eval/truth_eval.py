@@ -239,10 +239,34 @@ def main():
     with ThreadPoolExecutor(max_workers=a.jobs) as ex:
         list(ex.map(run_config, configs))
 
+    # 速度另外量（Addis：「目前已有標準答案，這個測試應該很快才對」）：校準 / 準確度可以平行跑（結果不受影響），
+    # 只有 GPU 時間會被平行干擾 → 校準完，對每組用它最後的門檻「單獨」再跑一次量真實速度。
+    if a.jobs > 1:
+        for c in configs:
+            r = results.get(c['name'])
+            if not r or 'th' not in r or r.get('status', '').startswith('錯誤'):
+                continue
+            ths = {}
+            for part in str(r['th']).split('；'):
+                m = re.match(r'\s*(\S+)\s+\[(.*?),\s*(.*?)\]', part)
+                if m: ths[m.group(1)] = [m.group(2), m.group(3)]
+            ms = []
+            for ccd in sorted(in_dirs):
+                th = ths.get(ccd) or (next(iter(ths.values())) if ths else None)
+                if th is None:
+                    continue
+                rr = evaluate(c, th, [ccd])
+                ms += rr['ms_list']
+            ms.sort()
+            if ms:
+                r['ms'] = ms[len(ms) // 2]
+                r['ms_solo'] = True
+        print('（速度：各組單獨重跑一次，中位數、去暖機）', flush=True)
+
     nt = sum(1 for t in truth if t['label']); nf = len(truth) - nt
     lines = ['# 標準答案比對（%s）' % os.path.basename(a.truth), '',
              '真缺陷 %d 顆、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻 [亮, 暗] 分開、%s校準：各自取抓齊該極性真缺陷的最嚴值' % (nt, nf, a.recipes or '整張', a.pitch, '每台' if a.per_ccd else '全部台共用'), '',
-             '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張（中位數、去暖機；平行跑會偏高）| TT |', '|---|---|---|---|---|---|---|']
+             '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張（單獨重跑的中位數、去暖機）| TT |', '|---|---|---|---|---|---|---|']
     order = sorted(configs, key=lambda c: (len(results.get(c['name'], {}).get('miss', [])) if 'miss' in results.get(c['name'], {}) else 999,
                                            results.get(c['name'], {}).get('ms', 1e9)))
     for c in order:
