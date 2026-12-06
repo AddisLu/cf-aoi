@@ -339,19 +339,21 @@ def apply_plans(plant, plans, ex, yes=False, allow_production=False, only=None, 
             it['status'] = 'not_available'
             it['note'] = b['reason']
             continue
-        # 等級 >= production 都要 --allow-production（UpGrab 審查 12-06：原本只比「等於 production」，
-        # 方案多一個 forbidden 步驟就讓最高等級變 forbidden → 生產關卡被繞過）
-        if any(s['level'] == 'forbidden' for s in b['steps']):
-            it['status'] = 'blocked'
-            it['note'] = '方案含「禁止自動」的步驟 → 整個方案不自動執行，請照步驟人工處理'
-            continue
         need_prod = fixplan.ORDER.index(b['level']) >= fixplan.ORDER.index('production') and not allow_production
         if not yes:
             it['status'] = 'dry_run'
             it['steps'] = [{'desc': s['desc'], 'level': s['level'], 'manual': s['manual'], 'status': 'dry_run'}
                            for s in b['steps']]
-            if need_prod:
+            if any(s['level'] == 'forbidden' for s in b['steps']):
+                it['note'] = '含「禁止自動」的步驟 → 真的執行時整個方案不會自動跑，只能照步驟人工處理'
+            elif need_prod:
                 it['note'] = '真的執行時要加 --allow-production（含「影響生產」的步驟）'
+            continue
+        # 含 forbidden 步驟 → 整個方案不自動執行（dry-run 仍列出步驟給人看，覆核 F）
+        if any(s['level'] == 'forbidden' for s in b['steps']):
+            it['status'] = 'blocked'
+            it['steps'] = [{'desc': s['desc'], 'level': s['level'], 'manual': True, 'status': 'manual'} for s in b['steps']]
+            it['note'] = '方案含「禁止自動」的步驟 → 整個方案不自動執行，請照步驟人工處理'
             continue
         if need_prod:
             it['status'] = 'blocked'

@@ -79,6 +79,7 @@ tess_args = os.path.join(TMP, "tess_args")
 with open(os.path.join(bindir, "tesseract"), "w") as f:
     f.write(f"""#!/bin/bash
 echo "$*" > {tess_args}
+echo "OMP=$OMP_THREAD_LIMIT ARENA=$MALLOC_ARENA_MAX" > {tess_args}.env
 if [ -f {TMP}/tess_nolang ]; then echo "Error opening data file chi_tra.traineddata" >&2; echo "Failed loading language 'chi_tra'" >&2; exit 1; fi
 echo "IP 169.254.12.7"
 echo "連線逾時"
@@ -155,6 +156,17 @@ try:
             buf += chunk
     rr = json.loads(buf or b"{}")
     check("非 LOOP 命令超過 64 KB → 命令過長（不給每條連線 8 MB 緩衝）", rr.get("status") == "ERR" and "過長" in rr.get("error", ""), rr)
+    dup = '{"cmd": "LOOP", "cmd": "STATUS", "seq": 1, "params": {"pad": "' + "x" * (200 * 1024) + '"}}\n'
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+        c.sendall(dup.encode())
+        buf = b""
+        while not buf.endswith(b"\n"):
+            chunk = c.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    rr = json.loads(buf or b"{}")
+    check("重複鍵騙過 regex（cmd 最後是 STATUS）→ 解析後仍判命令過長", rr.get("status") == "ERR" and "過長" in rr.get("error", ""), rr)
 finally:
     p.terminate(); p.wait()
 
@@ -167,6 +179,8 @@ try:
     check("tesseract 帶 -l chi_tra+eng、輸出 stdout、暫存檔 .png", "-l chi_tra+eng" in args and " stdout " in args
           and ".png" in args, args)
     check("暫存圖片已刪", not os.path.exists(args.split()[0]), args)
+    envl = open(tess_args + ".env").read()
+    check("tesseract 單執行緒、限 malloc arena（OMP_THREAD_LIMIT=1、MALLOC_ARENA_MAX=2）", "OMP=1 ARENA=2" in envl, envl)
     r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(JPG).decode()})
     check("jpg 也收", r["status"] == "OK" and ".jpg" in open(tess_args).read(), r)
     r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(HUGE_PNG).decode()})

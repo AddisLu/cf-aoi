@@ -52,6 +52,7 @@ import ipaddress
 import json
 import os
 import re
+import resource
 import secrets
 import shutil
 import socket
@@ -613,7 +614,7 @@ def _image_size(raw):
 
 
 def _ocr_preexec():
-    import resource
+    # fork 後只做 setrlimit 與寫 /proc（resource 已在模組頂端 import，避免子行程卡 import lock；UpGrab 覆核 C）
     resource.setrlimit(resource.RLIMIT_AS, (OCR_MEM_LIMIT, OCR_MEM_LIMIT))
     try:
         with open("/proc/self/oom_score_adj", "w") as f:
@@ -706,8 +707,10 @@ def loop_ocr(p):
             with os.fdopen(fd, "wb") as f:
                 f.write(raw)
             try:
+                # OMP 單執行緒 + 限 malloc arena：RLIMIT_AS 是虛擬位址上限，多執行緒的 stack / arena 保留會先吃光（UpGrab 覆核 B）
+                env = dict(os.environ, OMP_THREAD_LIMIT="1", MALLOC_ARENA_MAX="2")
                 r = subprocess.run(["tesseract", path, "stdout", "-l", OCR_LANGS], capture_output=True, text=True,
-                                   timeout=OCR_TIMEOUT_S, preexec_fn=_ocr_preexec)
+                                   timeout=OCR_TIMEOUT_S, preexec_fn=_ocr_preexec, env=env)
                 rc, out, err = r.returncode, r.stdout, r.stderr
             except FileNotFoundError:
                 rc, out, err = 127, "", ""
@@ -732,7 +735,8 @@ def loop_ocr(p):
 
 def cmd_loop(p):
     action = p.get("action", "status")
-    if not LOOP_ENABLED:                              # OCR 也只在主 Spark（不讓生產 Grab / Spark 跑 tesseract）
+    if not LOOP_ENABLED:                              # OCR 也只在主 Spark（小助手所在那台；其餘 Grab / Spark 不跑 tesseract）。
+        # 主 Spark 本身也跑 IP：靠 40 MP 上限、RLIMIT_AS 2 GB、單張鎖、oom_score_adj 1000 把影響壓到最小
         raise ValueError("這台沒有設定機況助手（LOOP_ENABLED=0）；Loop 只在主 Spark 上")
     if action == "ocr":                               # 只用本機 tesseract，不需要 Loop
         return loop_ocr(p)
@@ -2427,6 +2431,8 @@ class Handler(socketserver.StreamRequestHandler):
                 req = json.loads(line)
                 seq = req.get("seq", 0)
                 cmd = req.get("cmd", "")
+                if len(line) > SMALL_LINE + 1 and cmd != "LOOP":    # 重複鍵等手法騙過前面的 regex → 解析後再確認（覆核 D）
+                    raise ValueError("命令過長")
                 if cmd not in COMMANDS:
                     raise ValueError(f"不支援的命令：{cmd}")
                 params = req.get("params") or {}

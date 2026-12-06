@@ -320,6 +320,12 @@ public static partial class SelfTest
             Check(!vm.WiringAwaitingConfirm && vm.WiringMessage.Contains("生產中") && !calls.Any(c => c.Contains("\"apply\"")),
                   "生產中：擋住自動設定、不送 apply（與設定頁一致，12-06 審查）");
             svc.LastGrabStartAt = DateTime.MinValue;
+            vm.AutoFixWiringCommand.Execute(null);                 // 停線時開確認框
+            svc.LastGrabStartAt = DateTime.Now;                    // 確認框開著期間開始生產
+            await vm.ConfirmWiringCommand.ExecuteAsync(null);
+            Check(!calls.Any(c => c.Contains("\"apply\"")) && vm.WiringMessage.Contains("生產中"),
+                  "確認框開著期間開始生產 → 按確認也不送 apply（覆核 A：送出當下再判斷）");
+            svc.LastGrabStartAt = DateTime.MinValue;
             vm.AutoFixWiringCommand.Execute(null);
             await vm.ConfirmWiringCommand.ExecuteAsync(null);
             var ap = calls.FirstOrDefault(c => c.Contains("\"apply\"")) ?? "";

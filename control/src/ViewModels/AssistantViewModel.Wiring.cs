@@ -140,6 +140,8 @@ public sealed partial class AssistantViewModel
     {
         var a = WiringAgent();
         if (a is null || Disabled) { WiringMessage = "沒有可用的 Grab 代理"; return; }
+        // 送出當下再判斷一次：確認框可能開著很久，期間開始生產（UpGrab 覆核 12-06 A）
+        if (_svc.InProduction) { WiringMessage = "生產中：先停線再自動設定（可先按「教我把線改回」看步驟）"; return; }
         WiringBusy = true;
         WiringMessage = "設定中…（最多 5 分鐘）";
         try
