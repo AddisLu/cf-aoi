@@ -215,6 +215,28 @@ def agent_call(hostport, cmd, params=None, timeout=30.0):
     return line_json_call(hostport, cmd, params, timeout).get('data') or {}
 
 
+def agent_addrs(h):
+    """一台主機的代理位址清單：agent（生產控制網）在前，agent_alt（實驗室 / 過渡期可達的位址）依序在後。"""
+    out = [h['agent']] if h.get('agent') else []
+    alt = h.get('agent_alt') or []
+    out += [alt] if isinstance(alt, str) else list(alt)
+    return out
+
+
+def agent_any(h, agent, cmd, params=None, timeout=30.0):
+    """依 agent_addrs 順序試，第一個成功的回 (位址, data)；全部失敗丟最後一個錯（附每個位址的原因）。"""
+    errs = []
+    for ap in agent_addrs(h):
+        try:
+            return ap, agent(ap, cmd, params, timeout=timeout) if params is not None else agent(ap, cmd)
+        except Exception as e:                         # noqa: BLE001
+            msg = str(e) or e.__class__.__name__
+            if isinstance(e, (ConnectionResetError, ConnectionAbortedError)) or 'closed' in msg.lower() or msg == '':
+                msg += '（連上就斷線 → 可能 ALLOW 沒放行本機）'
+            errs.append(f'{ap} {msg}')
+    raise RuntimeError('；'.join(errs) or '沒有代理位址')
+
+
 def _netinfo_to_ifaces(data):
     st = {}
     for i in data.get('interfaces', []):
@@ -254,18 +276,19 @@ def collect(plant, local_name=None, run=None, agent=agent_call, switch_state=Non
                     rec['error'] = f'讀網卡 / 鄰居表失敗：{e}'
             else:
                 rec['error'] = (out or '').strip()[-200:]
-        if not rec['reachable'] and h.get('agent'):
+        if not rec['reachable'] and agent_addrs(h):
             try:
-                rec['ifaces'] = _netinfo_to_ifaces(agent(h['agent'], 'NETINFO'))
-                rec.update(reachable=True, source='agent', error='')
+                ap, data = agent_any(h, agent, 'NETINFO')
+                rec['ifaces'] = _netinfo_to_ifaces(data)
+                rec.update(reachable=True, source='agent', error='', agent=ap)
             except Exception as e:                     # noqa: BLE001
                 rec['error'] = (rec['error'] + '；' if rec['error'] else '') + f'代理：{e}'
         obs['hosts'][name] = rec
 
         if cameras and rec['reachable'] and h.get('role') == 'grab':
             try:
-                if h.get('agent') and not local:
-                    devs = agent(h['agent'], 'CAMNET', {'action': 'discover'}, timeout=90).get('devices', [])
+                if agent_addrs(h) and not local:
+                    devs = agent(rec.get('agent') or agent_addrs(h)[0], 'CAMNET', {'action': 'discover'}, timeout=90).get('devices', [])
                 else:
                     import sys
                     sys.path.insert(0, str(actual.REPO / 'tools' / 'cam_align'))

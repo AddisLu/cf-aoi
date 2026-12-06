@@ -48,10 +48,11 @@ class Executor:
         return self._run(cmd, ssh=ssh, timeout=timeout)
 
     def agent(self, host, cmd, params=None, timeout=60):
-        ap = (self.plant.host(host) or {}).get('agent')
-        if not ap:
-            raise RuntimeError(f'{host} 沒有節點代理位址（宣告檔 agent 欄位）')
-        return self._agent(ap, cmd, params or {}, timeout=timeout)
+        import wiring
+        h = self.plant.host(host) or {}
+        if not wiring.agent_addrs(h):
+            raise RuntimeError(f'{host} 沒有節點代理位址（宣告檔 agent / agent_alt 欄位）')
+        return wiring.agent_any(h, self._agent, cmd, params or {}, timeout=timeout)[1]
 
     def grab(self, host, cmd, params=None, timeout=60):
         """Grab 控制埠（8100）：SET_CAM_PARAMS / SET_CAM_MAP。回整個回應。"""

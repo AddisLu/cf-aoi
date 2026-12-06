@@ -134,6 +134,8 @@
         }
       ],
       "agent": "192.168.10.21:8300",
+      "agent_alt": ["192.168.4.2:8300"],
+      "_agent_alt_note": "實驗室過渡期 UpGrab 沒有控制網位址，經相機網 4.2 連代理；要 UpGrab ALLOW 放行 192.168.4.3/32",
       "grab": "192.168.10.21:8100",
       "camera_kinds": [
         "basler"
@@ -172,7 +174,7 @@
           }
         },
         {
-          "iface": "enp3s0",
+          "iface": "enp13s0",
           "use": "control",
           "addrs": [
             "192.168.10.22/24"
@@ -181,7 +183,7 @@
           "peer": {
             "host": "Control"
           },
-          "_verify": "介面名比照 UpGrab 板載 enp3s0，待實機核對；fab 經控制網交換器（非網管）接 Control"
+          "_note": "2026-12-06 實機核對：DownGrab 控制網是板載 I226-LM enp13s0（192.168.10.22）；fab 經控制網交換器（非網管）接 Control"
         },
         {
           "iface": "enp2s0f0",
@@ -274,18 +276,6 @@
           "card": "內建（I226-LM）",
           "slot": 8,
           "_todo": "尚未接線、尚未設定"
-        },
-        {
-          "iface": "enp13s0",
-          "use": "camera",
-          "addrs": [
-            "192.168.14.200/24"
-          ],
-          "mtu": 9000,
-          "rx_ring": 4096,
-          "card": "內建（I226-LM）",
-          "slot": 9,
-          "_todo": "尚未接線、尚未設定"
         }
       ],
       "agent": "192.168.10.22:8300",
@@ -348,6 +338,8 @@
       "name": "spark-03",
       "role": "ip",
       "agent": "192.168.10.12:8300",
+      "agent_alt": ["192.168.17.1:8300"],
+      "_agent_alt_note": "控制網 RJ45 未接時，經下排 RDMA 直連 17.1 連代理（2026-12-06 實測可達）",
       "ssh": "auo001@192.168.10.12",
       "_ssh_verify": "帳號比照 spark-02（tools/archive 用 auo001），待實機核對；控制網 RJ45 未接時連不到 → 只能由 DownGrab 端鄰居表判斷",
       "_note": "下排 18 CCD 的 IP（Tailscale spark-010f）。控制網 RJ45 enP7s7 = 192.168.10.12（fab 經控制網交換器）",
