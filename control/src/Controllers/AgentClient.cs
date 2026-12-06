@@ -37,7 +37,7 @@ public sealed class AgentClient
             await tcp.ConnectAsync(Host, Port, cts.Token);
             var stream = tcp.GetStream();
             var seq = Interlocked.Increment(ref _seq);
-            var req = new JsonObject { ["cmd"] = cmd, ["seq"] = seq, ["params"] = prms ?? new JsonObject() };
+            var req = new JsonObject { ["cmd"] = cmd, ["seq"] = seq, ["params"] = prms?.DeepClone() ?? new JsonObject() };   // 複製：呼叫端可重用同一個 params 物件
             await stream.WriteAsync(Encoding.UTF8.GetBytes(req.ToJsonString() + "\n"), cts.Token);
             string? line;
             try { line = await ReadLineAsync(stream, cts.Token); }

@@ -70,6 +70,7 @@ public sealed class SystemConfigModel
     // ⚠️ 同 RecipeIps：List 綁定是「附加」→ 不可預填預設值
     public List<AgentConfig> Agents { get; set; } = new();          // 節點代理（系統狀態頁）
     public AutotuneConfig Autotune { get; set; } = new();           // 自動調整頁（AutotuneModels.cs）
+    public Services.AssistantConfig Assistant { get; set; } = new();  // 維運小助手（端點順序、知識庫版本、備份上限、停用）
 
     // 額外的 IP 節點（Nodes 的鍵名）：55 台 CCD 平分到兩台 Spark（27/28，2026-12-04）時列第二台。
     // CF_LOAD_RECIPE 同時送 ActiveIp + 這些；CF_GET_RESULT 合併各台結果夾；CF_READY 要全部連上。
