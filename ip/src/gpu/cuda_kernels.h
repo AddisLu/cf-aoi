@@ -21,6 +21,9 @@ struct KernelParams {
     int choose_amount = 1;   // legacy ChooseAmount：≥幾路超 ThB/ThD 才判缺陷
     // 融合 DIV-voting(algo_mode=2)用：BTH/DTH 為比值域(如 1.40/0.60)。
     int dark_eps = 0;        // 暗區棄權門檻(=MeanLowThreshold)：鄰點 < dark_eps 該路不投票(杜絕暗邊界比值爆衝→邊緣 FP)。0=不棄權。
+    // 2026-12-06 舊版邊界比對（舊版對照 B70）：1 = 投票 kernel 在 zone 邊緣一個 pitch 跨距內改用舊版 9 區塊規則
+    // （越界的方向改成反方向加倍距離 / 斜向去掉越界分量），邊緣像素照樣 8×PitchTime 路投票，不再有死區。0 = 原行為。
+    int edge_mode = 0;
 };
 
 // CUDA error checking macro

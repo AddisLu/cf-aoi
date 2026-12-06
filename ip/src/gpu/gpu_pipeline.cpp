@@ -325,6 +325,7 @@ public:
         params.pitch_times   = cfg.pitch_times;
         params.choose_amount = cfg.choose_amount;
         params.dark_eps      = cfg.mean_low_threshold;
+        params.edge_mode     = cfg.edge_mode;
 
         // [手冊 ch3] 三演算法白話對照表＋沙盒（親手拉爆 pitch）；[手冊 ch4] 守門怎麼選到這裡
         // Step 4: 偵測 —— DIV(比例單次) / SUB(灰階差投票,legacy) / DIV-voting(融合:比值逐路投票)

@@ -64,6 +64,9 @@ struct ZoneConfig {
     // 「往內平移 3 pitch 複製的 pattern」（平移 2 pitch 會讓左 2 鄰居落回中心自己），死區落在補的那圈，
     // 原本的邊緣改為單邊比對；補邊區的缺陷丟掉、座標扣回。kernel 本體不動。
     int edge_fill = 0;
+    // 2026-12-06 舊版邊界比對（B70）：1 = 投票模式（SUB / 融合）在 kernel 內用舊版 9 區塊規則比到 zone 邊；
+    //   DIV（mode0）則四邊都補邊（含影像內部的晶片邊）。0 = 原行為（只補碰到影像邊的邊）。配方 <EdgeMode>，CLI --edge-mode 可覆寫。
+    int edge_mode = 0;
     int edge_fill_guard = 2;     // 補過的邊最外 N 列/欄不報（實測 T550 換張處前 1–2 列相位跳動）
     // 偵測參數跟著配方（LOAD_RECIPE detect / cam_detect，2026-12-04）：detect_set = true 時本 zone 的
     // edge_fill / edge_fill_guard / cascade_* 優先於 CLI 全域（--edge-fill / --cascade-* / --edge-fill-guard）。

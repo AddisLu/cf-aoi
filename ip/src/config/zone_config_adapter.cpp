@@ -170,6 +170,8 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
         if (z.blob_min_size < 0) z.blob_min_size = 0;
         if (z.blob_max_size < 0) z.blob_max_size = 0;
         if (z.blob_merge_distance < 0) z.blob_merge_distance = 0;
+        tag_int(blk, "EdgeMode", z.edge_mode);
+        if (z.edge_mode != 1) z.edge_mode = 0;
         tag_int(blk, "BlobBrightMergeDistance", z.blob_bright_merge_distance);
         tag_int(blk, "BlobDarkMergeDistance",   z.blob_dark_merge_distance);
         tag_double_as_float(blk, "BlobElongation", z.blob_elongation);

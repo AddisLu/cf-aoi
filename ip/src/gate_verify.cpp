@@ -356,6 +356,10 @@ static void run_blob_field_cases() {
     bool off = o2.ok && o2.zones.size() == 1 && o2.zones[0].blob_elongation == 0.0f && o2.zones[0].blob_feret_elong == 0.0f &&
                o2.zones[0].blob_bright_merge_distance == 0 && o2.zones[0].blob_dark_merge_distance == 0;
     check("沒寫 Blob 欄位 → 全關（不算形狀，速度不變）", off, "");
+    LoadOutcome o3 = load_xml(recipe({{"Awc_8_Way_Star_Div", "DIV", "0.6", "1.4", 26, 19, "<EdgeMode>1</EdgeMode>\n"}}));
+    LoadOutcome o4 = load_xml(recipe({{"Awc_8_Way_Star_Div", "DIV", "0.6", "1.4", 26, 19, "<EdgeMode>7</EdgeMode>\n"}}));
+    check("EdgeMode 1 讀入、非 0/1 → 0、沒寫 → 0", o3.ok && o3.zones[0].edge_mode == 1 && o4.ok && o4.zones[0].edge_mode == 0 &&
+          o2.zones[0].edge_mode == 0, "");
 }
 
 static void run_reject_cases() {
