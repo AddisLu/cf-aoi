@@ -36,7 +36,8 @@ struct KernelParams {
     int   rs_act_x0 = -1, rs_act_x1 = -1;
     // 動態 ROI（rowstat_edge.h）：1 = 每張找實際的晶片圖樣邊（面板歪斜 / 蛇行讓固定 ROI 對不準），分 圖樣 / dummy 欄 / 空白 三區各自比；
     //   dummy 欄改和同欄上下 1–3 個 Y 週期比。0 = 一律左右對稱（不找邊）。配方 <RowStatEdge>。
-    int   rs_edge = 1;
+    //   位元遮罩：bit0 = 找左側、bit1 = 找右側（main.cpp：外面被另一個 zone 蓋住的那側 = 配方分段，不用找）。
+    int   rs_edge = 3;
 };
 
 // CUDA error checking macro

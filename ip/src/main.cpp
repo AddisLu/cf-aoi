@@ -1147,6 +1147,22 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         // 動態 ROI（RowStatEdge，預設開）：外擴 6 個週期——晶片邊外的空白區只能往外取鄰點（1–6 個週期）。
         // 之後 r 一律當「子圖在影像的位置」用（座標位移），所以直接改 r。
         int rs_act_x0 = -1, rs_act_x1 = -1;
+        int rs_sides = 3;
+        if (z.algo_mode == 3 && z.rowstat_edge) {
+            // 這一側的外面如果被同一份配方的另一個 zone 蓋住（配方分段，同一排、X 相接或重疊）→ 外面是同一片圖樣、
+            // 不是晶片邊 → 不用找邊（spark-02：IP08 每張 5 個 zone、9 側都找要多 5.6 ms，其中 8 側是分段）。
+            bool seg_l = false, seg_r = false;
+            for (const auto& q : zones) {
+                if (&q == &z) continue;
+                const cv::Rect o = zone_rect(q, gray.cols, gray.rows, y_off);
+                if (o.empty()) continue;
+                const int ov = std::min(r.y + r.height, o.y + o.height) - std::max(r.y, o.y);
+                if (ov * 2 < r.height) continue;                 // Y 方向重疊不到一半：不是同一排
+                if (o.x < r.x && o.x + o.width >= r.x) seg_l = true;
+                if (o.x <= r.x + r.width && o.x + o.width > r.x + r.width) seg_r = true;
+            }
+            rs_sides = (seg_l ? 0 : 1) | (seg_r ? 0 : 2);
+        }
         if (z.algo_mode == 3) {
             const int m = (z.rowstat_edge ? 6 : 3) * (z.pitch_x + 1) + 8;
             const int nx0 = std::max(0, r.x - m), nx1 = std::min(gray.cols, r.x + r.width + m);
@@ -1218,6 +1234,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.edge_mode = kernel_edge ? em : 0;  // 只有投票 kernel 吃（mode0 已用四邊補邊處理）
         zc.origin_x = r.x;                    // RowStat 查週期表用（mode 3 不補邊 → 子圖第 0 欄 = r.x）
         zc.act_x0 = rs_act_x0; zc.act_x1 = rs_act_x1;
+        zc.rs_sides = rs_sides;
         if (g_col_flat_override >= 0) zc.col_flat = g_col_flat_override;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
         const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI

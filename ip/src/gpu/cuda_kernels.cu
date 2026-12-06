@@ -2082,9 +2082,10 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         }
         for (int side = 0; side < 2; ++side) {
             const bool left = side == 0;
-            if (left ? act0 <= 0 : act1 >= width) continue;      // 這一側碰到影像邊，沒有外擴 → 不找
+            if (!(params.rs_edge & (left ? 1 : 2))) continue;    // 這一側是配方分段（外面有另一個 zone）→ 不找
             const int bx = left ? act0 : act1;
             const int pn = (int)(g_rs.h_pitch[std::min(std::max(bx, 0), width - 1)] >> 16) + 1;
+            if (left ? act0 < pn : width - act1 < pn) continue;  // 這一側貼著影像邊（外擴不到一個週期）→ 不找
             int x0 = 0, x1 = 0;
             if (!rs_edge::window(width, bx, pn, left, x0, x1)) continue;
             const int nx = x1 - x0;

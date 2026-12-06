@@ -26,13 +26,17 @@ constexpr int GUARD = 2;      // 轉換區兩側各多留 2 欄不當鄰點
 constexpr int OUT_MARGIN = 89;   // 往 zone 邊界外找的範圍（px）
 constexpr int IN_PITCHES = 6;    // 往 zone 邊界內找的範圍（週期數）
 
-inline double median_of(std::vector<double> v)
+// 中位數（偶數個取中間兩個的平均）。會改動 v 的順序（nth_element，O(n)）。
+inline double median_inplace(std::vector<double>& v)
 {
     const size_t n = v.size();
     if (n == 0) return 0.0;
-    std::sort(v.begin(), v.end());
-    return (n % 2) ? v[n / 2] : 0.5 * (v[n / 2 - 1] + v[n / 2]);
+    std::nth_element(v.begin(), v.begin() + n / 2, v.end());
+    const double hi = v[n / 2];
+    if (n % 2) return hi;
+    return 0.5 * (*std::max_element(v.begin(), v.begin() + n / 2) + hi);
 }
+inline double median_of(std::vector<double> v) { return median_inplace(v); }
 
 // 搜尋視窗 [x0, x1)（子圖座標）。bx = zone 邊界（左：act_x0、右：act_x1）；pn = 週期取整 + 1。回傳 false = 視窗太小。
 inline bool window(int width, int bx, int pn, bool left, int& x0, int& x1)
@@ -64,11 +68,11 @@ inline void runs_of(const std::vector<char>& hi, int gap, std::vector<std::pair<
 }
 
 // 取含有「高於高門檻」的片段中最長的一段；沒有 → false
-inline bool longest_strong(const std::vector<double>& e, double thr_lo, double thr_hi, int gap, int& a, int& z)
+inline bool longest_strong(const std::vector<double>& e, double thr_lo, double thr_hi, int gap, int& a, int& z,
+                           std::vector<char>& hi, std::vector<std::pair<int, int>>& runs)
 {
-    std::vector<char> hi(e.size());
+    hi.resize(e.size());
     for (size_t i = 0; i < e.size(); ++i) hi[i] = e[i] > thr_lo;
-    std::vector<std::pair<int, int>> runs;
     runs_of(hi, gap, runs);
     int best = -1;
     for (const auto& r : runs) {
@@ -90,20 +94,27 @@ inline bool find_side(const int* ein, const int* eout, const int* cm, int nb, in
     std::vector<double> r0(nb, -1.0), r1(nb, -1.0);
     std::vector<char> ok(nb, 0);
     std::vector<double> Ei(nx), Eo(nx), mn(nx), lv(nx);
+    std::vector<char> hib;
+    std::vector<std::pair<int, int>> runs;
     int found = 0;
     for (int b = 0; b < nb; ++b) {
         const int* pi = ein + (size_t)b * nx; const int* po = eout + (size_t)b * nx; const int* pc = cm + (size_t)b * nx;
+        // 快速略過（結果不變）：高門檻至少是 1.5 灰階（base + 1.5、base ≥ 0）→ 兩個方向只要有一個整段都沒超過 1.5 灰階，
+        // 就不可能有邊（配方分段的邊界幾乎都走這條，不用算中位數）。
+        int mxi = 0, mxo = 0;
+        for (int i = 0; i < nx; ++i) { mxi = std::max(mxi, pi[i]); mxo = std::max(mxo, po[i]); }
+        if (mxi <= 6144 || mxo <= 6144) continue;                    // 1.5 × 4096
         for (int i = 0; i < nx; ++i) {
             Ei[i] = pi[i] / 4096.0; Eo[i] = po[i] / 4096.0;
             mn[i] = std::min(Ei[i], Eo[i]); lv[i] = pc[i] / 4096.0;
         }
-        const double base = median_of(mn);
-        const double lvl = median_of(lv);
+        const double base = median_inplace(mn);
+        const double lvl = median_inplace(lv);
         const double thr_hi = std::max(std::max(4.0 * base, base + 1.5), 0.12 * (lvl + 8.0));
         const double thr_lo = std::max(2.0 * base, base + 0.5);
         int ai, zi, ao, zo;
-        if (!longest_strong(Ei, thr_lo, thr_hi, pn / 2, ai, zi)) continue;
-        if (!longest_strong(Eo, thr_lo, thr_hi, pn / 2, ao, zo)) continue;
+        if (!longest_strong(Ei, thr_lo, thr_hi, pn / 2, ai, zi, hib, runs)) continue;
+        if (!longest_strong(Eo, thr_lo, thr_hi, pn / 2, ao, zo, hib, runs)) continue;
         if (zi - ai + 1 < 0.9 * pn || zo - ao + 1 < 0.9 * pn) continue;
         int a = left ? ao + x0 : ai + x0;
         int z = left ? zi + x0 : zo + x0;

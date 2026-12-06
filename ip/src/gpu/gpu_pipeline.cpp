@@ -398,7 +398,7 @@ public:
             params.rs_smooth = cfg.smooth_times2 > 0 ? 1 : 0;   // 平滑在 RowStat 內做（16-bit 二項式，不改原圖）
             params.rs_k = cfg.rowstat_k;
             params.rs_floor = cfg.rowstat_floor;
-            params.rs_edge = cfg.rowstat_edge;
+            params.rs_edge = cfg.rowstat_edge ? (cfg.rs_sides & 3) : 0;   // bit0 = 左、bit1 = 右
             if (cfg.pitch_table_n > 0) {
                 params.rs_ptab = cfg.pitch_table; params.rs_ptab_n = cfg.pitch_table_n; params.rs_ptab_w = cfg.pitch_table_w;
             }
