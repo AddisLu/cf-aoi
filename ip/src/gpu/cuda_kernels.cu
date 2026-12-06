@@ -1969,7 +1969,24 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
                 // 比較暗（取樣造成，不是缺陷；TGT_PS IP05 週期 25.75，每 4 格對齊一次，下限 8 每張 27–45 顆）。
                 // 另取一組「取樣相位相同」的鄰點（k = 4..8 中 k × 週期最接近整數的那一格，左右各一；出界改另一側 2k）：
                 // 中心和這兩點的差也要有 6 點差的一半以上才算。這組取不到（窄 zone）就不否決。只有候選像素才算，不影響速度。
-                if (res && phase_veto) {
+                // phase_veto ≥ 2：週期在 8 格內找不到剛好同相位的那一格時（例 25.78），單一組不夠力 → 改看第 4–8 格左右共 10 點
+                // （各格的取樣相位不同，總有幾格接近中心的相位）：有 phase_veto 點以上和中心接近（差不到 6 點差的一半）就不報。
+                if (res && phase_veto >= 2) {
+                    const int dsel = (res == 255) ? db : dd;
+                    int close = 0;
+                    for (int k = 4; k <= 8; ++k) {
+                        const long long off = (long long)k * p;
+                        for (int sg = -1; sg <= 1; sg += 2) {
+                            const long long pe = xq + (long long)sg * off;
+                            if (pe < lo_q || pe > hi_q) continue;
+                            const int ie = (int)(pe >> 16), ae = (int)((pe >> 8) & 0xFF);
+                            const int ev = (int)row[ie] * (256 - ae) + (int)row[ie + 1] * ae;
+                            const int df = (res == 255) ? (c - ev) : (ev - c);
+                            if ((long long)df * 2 < (long long)dsel) ++close;
+                        }
+                    }
+                    if (close >= phase_veto) res = 0;
+                } else if (res && phase_veto) {
                     int kb = 4, cb = 0x7FFFFFFF;
                     for (int k = 4; k <= 8; ++k) {
                         const int f = (int)(((long long)k * p) & 0xFFFF);
@@ -2313,7 +2330,7 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
                                          rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
                                          cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP,
                                          act0, act1, any_edge ? g_rs.d_edge : nullptr,
-                                         use_sigma ? g_rs.d_sigma : nullptr, nbx, ksig_q4, params.rs_veto ? 1 : 0);
+                                         use_sigma ? g_rs.d_sigma : nullptr, nbx, ksig_q4, params.rs_veto);
     CUDA_CHECK(cudaGetLastError());
     // ③ 轉換區（dummy 欄）：同欄上下比。先校準 Y 週期（圖樣區中間取 64 欄）；量不到清楚的週期 → 這張的轉換區不判。
     if (any_edge && params.pitch_y >= 2) {

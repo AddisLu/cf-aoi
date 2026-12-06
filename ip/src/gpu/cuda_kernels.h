@@ -41,7 +41,8 @@ struct KernelParams {
     // 雜訊自適應下限：> 0 → 下限 = max(rs_floor, rs_sigma_k × 每 64×64 區塊量到的雜訊 σ)；0 = 只用固定下限。配方 <RowStatSigmaK>。
     float rs_sigma_k = 0.0f;
     // 取樣相位否決（預設開）：候選像素另外和「取樣相位相同」的左右鄰點（k × 週期最接近整數）比，差不到一半就不報。配方 <RowStatPhaseVeto>。
-    int   rs_veto = 1;
+    //   1 = 只看同相位的那一組（左右各一，任一接近就否決）；≥ 2 = 看第 4–8 格共 10 點，有這麼多點接近就否決（預設 3）。0 = 關。
+    int   rs_veto = 3;
     // 逐欄固定圖樣校正表（感測器每欄的偏移 a 與增益 b，跑一片量一次）：整張影像寬 rs_cc_w 個；v' = (v − a[x]) / b[x]。nullptr = 不校正。
     const float* rs_cc_a = nullptr; const float* rs_cc_b = nullptr; int rs_cc_w = 0;
 };

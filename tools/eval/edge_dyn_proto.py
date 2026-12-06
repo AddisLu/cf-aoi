@@ -8,6 +8,7 @@ from rowstat_proto import est_pitch
 
 BAND = 64
 PREP_BOX = os.environ.get('RS_PREP') == 'box'      # 3×3 均勻視窗（能量守恆：次像素位置不同時，尖銳小亮點的值不變）取代二項式
+VETO_N = int(os.environ.get('RS_VETO_N', '3'))       # > 0：否決改看第 4–8 格左右共 10 點，有 N 點以上和中心接近（差不到一半）就否決
 K3_VETO = os.environ.get('RS_K3', 'veto') == 'veto'         # 6 點規則照舊；另取一組相位相同的鄰點當「否決」：中心和它們也要差一半以上才算
 K3_ADD = os.environ.get('RS_K3') == 'add'           # 另外加一組相位相同的鄰點（共 8 點，仍容許 1 個不同）
 K3_AUTO = os.environ.get('RS_K3') == 'auto'        # 第三組鄰點改取「取樣相位相同」的那一格（k·週期最接近整數；3–8 格內）
@@ -259,7 +260,28 @@ def detect_range(blk, p, cols, lo, hi, P, sig_cols=None):
         fl = np.where(sig_cols > 0, np.maximum(fl, (ksq * sig_cols) >> 4), fl)[None, :]
     dark = (dd >= fl) & (dd * 1024 >= rq * base) & (dd * 16 >= kq * sp) & ok[None, :]
     bright = (db >= fl) & (db * 1024 >= rq * base) & (db * 16 >= kq * sp) & ok[None, :] & ~dark
-    if veto is not None:
+    if veto is not None and VETO_N > 0:
+        # 只在候選像素上算（稀疏）：第 4–8 格左右共 10 點，有 VETO_N 點以上和中心接近（差不到 6 點差的一半）就不報
+        yy, ci = np.nonzero(dark | bright)
+        if len(yy):
+            isb = bright[yy, ci]
+            cv_ = c[yy, ci].astype(np.int64)
+            dsel = np.where(isb, db[yy, ci], dd[yy, ci]).astype(np.int64)
+            close = np.zeros(len(yy), np.int64)
+            xqc = xq[ci]; pcc = pc[ci]
+            for k in range(4, 9):
+                for sgn in (-1, 1):
+                    pos = xqc + sgn * k * pcc
+                    okk = (pos >= lo_q) & (pos <= hi_q)
+                    pos = np.where(okk, pos, lo_q)
+                    i0 = pos >> 16; a8 = (pos >> 8) & 0xFF
+                    e = blk[yy, i0].astype(np.int64) * (256 - a8) + blk[yy, i0 + 1].astype(np.int64) * a8
+                    df = np.where(isb, cv_ - e, e - cv_)
+                    close += (okk & (df * 2 < dsel)).astype(np.int64)
+            kill = close >= VETO_N
+            dark[yy[kill], ci[kill]] = False
+            bright[yy[kill], ci[kill]] = False
+    elif veto is not None:
         # 否決：取樣相位相同的兩個鄰點（k·週期最接近整數的那一格）也要和中心差一半以上。
         # 尖銳的小亮點在「剛好對齊像素格」的那一格特別亮，隔 1–3 格的鄰點都比較暗（取樣造成，不是缺陷）；相位相同的鄰點會一樣亮 → 否決。
         mx, mn, ok8 = veto
