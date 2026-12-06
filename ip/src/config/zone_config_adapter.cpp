@@ -198,6 +198,19 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
         if (is_row) {
             // 同列順序統計：BTH / DTH 是相對對比（0 < 值 < 1）。值域錯配（SUB 灰階差、DIV 比值 > 1）一律拒載。
             z.algo_mode = 3;
+            {   // 週期表
+                std::string pt;
+                z.pitch_table_n = 0;
+                if (extract_tag(blk, "PitchTableX", pt)) {
+                    std::stringstream ss(pt); std::string tok;
+                    while (z.pitch_table_n < 64 && std::getline(ss, tok, ',')) {
+                        try { const float v = std::stof(tok); if (v > 2.0f && v < 1000.0f) z.pitch_table[z.pitch_table_n++] = v; else { z.pitch_table_n = 0; break; } }
+                        catch (...) { z.pitch_table_n = 0; break; }
+                    }
+                }
+                tag_int(blk, "PitchTableW", z.pitch_table_w);
+                if (z.pitch_table_n < 1 || z.pitch_table_w < 16) { z.pitch_table_n = 0; z.pitch_table_w = 0; }
+            }
             tag_double_as_float(blk, "RowStatK", z.rowstat_k);
             tag_int(blk, "RowStatFloor", z.rowstat_floor);
             tag_int(blk, "SmoothTimes2", z.smooth_times2);

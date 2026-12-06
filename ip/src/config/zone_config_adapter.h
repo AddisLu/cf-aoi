@@ -118,6 +118,12 @@ struct ZoneConfig {
     //   每像素比同列 ±1/±2/±3 個小數週期（GPU 每張自動校準）的 6 點；BTH / DTH = 亮 / 暗的相對對比門檻（0–1，例 0.10）。
     float rowstat_k = 2.0f;      // ← RowStatK：灰階差須 ≥ K ×（鄰點離散度 + 1）
     int   rowstat_floor = 3;     // ← RowStatFloor：灰階差下限（灰階）
+    // 週期表（tools/eval/pitch_table.py 跑一片量出來）：<PitchTableX> 逗號分隔的各節點週期（px），節點均勻分布在
+    // <PitchTableW>（整張影像寬）上。有表 → 不做每張校準、也不需要人設 PitchX。最多 64 個節點。
+    float pitch_table[64] = {0};
+    int   pitch_table_n = 0;
+    int   pitch_table_w = 0;
+    int   origin_x = 0;          // 執行期：這張 zone 子圖第 0 欄在整張影像的 X（main.cpp 填）
     int col_flat = 0;
     // 平場目標亮度：0 = 拉平後保留這張影像自己的平均（原行為）；> 0 = 每欄都拉到這個固定亮度（例 128）
     //   → 換線 / 換型號後整體變亮變暗，進到 SUB 的亮度都一樣，SUB 灰階差門檻等於「相對差」，同 DIV 不受亮度影響。配方 <ColFlatTarget>。

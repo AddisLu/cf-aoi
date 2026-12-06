@@ -1623,6 +1623,7 @@ struct RowStatBuffers {
     unsigned int* d_pitch = nullptr; unsigned int* h_pitch = nullptr;       // 每欄週期 Q16
     unsigned long long* d_sad = nullptr; unsigned long long* h_sad = nullptr;
     unsigned short* d_s16 = nullptr;                                          // 平滑後影像（×16，不量化回 8-bit）
+    unsigned int* d_cand = nullptr; int* d_cand_count = nullptr;             // 稀疏候選（像素索引，最高位元 = 亮）
     int cap_w = 0, cap_sad = 0; size_t cap_px = 0;
 };
 static RowStatBuffers g_rs;
@@ -1683,10 +1684,27 @@ __global__ void kernelRowPitchSad(const uint8_t* __restrict__ d_img, const int w
 
 __device__ __forceinline__ void rsCE(int& a, int& b) { const int lo = min(a, b), hi = max(a, b); a = lo; b = hi; }
 
+// 取同列第 j 個鄰點（j = 0..5 → −1p、+1p、−2p、+2p、−3p、+3p；出界改用另一側 4–6 個週期）。回傳灰階 ×4096。
+__device__ __forceinline__ int rsSample(const unsigned short* __restrict__ row, const long long xq, const long long p,
+                                        const long long lim, const int j, bool& ok)
+{
+    const int k = (j >> 1) + 1;
+    const int sgn = (j & 1) ? 1 : -1;
+    long long pos = xq + (long long)(sgn * k) * p;
+    if (pos < 0 || pos > lim) pos = xq - (long long)(sgn * (k + 3)) * p;
+    if (pos < 0 || pos > lim) { ok = false; pos = 0; }
+    const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
+    return (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
+}
+
 // d_img：kernelRowStatPrep 的 16-bit 影像（灰階 ×16）；內插後單位 = 灰階 ×4096。floor256 / m0_256 參數已是 ×4096 單位。
+// d_cand != nullptr → 稀疏輸出（候選像素索引，最高位元 = 亮），不寫 d_binary。
+// 提早跳出（結果不變）：缺陷需要 6 個鄰點至少 5 個與中心差 ≥ floor → ±1 週期的 2 個鄰點至少 1 個要差 ≥ floor；
+//   兩個都在 floor 內 → 一定不是缺陷，不用取其餘 4 點與排序（99.9% 的像素走這條）。
 __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t* __restrict__ d_binary,
                               const int width, const int height, const unsigned int* __restrict__ d_pitch,
-                              const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256)
+                              const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256,
+                              unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1696,47 +1714,57 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
     const long long p = (long long)d_pitch[x];
     const long long xq = (long long)x << 16;
     const long long lim = (long long)(width - 2) << 16;
+    const int c = (int)row[x] * 256;
     int v[6];
     bool ok = true;
-    #pragma unroll
-    for (int j = 0; j < 6; ++j) {
-        const int k = (j >> 1) + 1;
-        const int sgn = (j & 1) ? 1 : -1;
-        long long pos = xq + (long long)(sgn * k) * p;
-        if (pos < 0 || pos > lim) pos = xq - (long long)(sgn * (k + 3)) * p;   // 出界 → 另一側更遠的同相位點
-        if (pos < 0 || pos > lim) { ok = false; pos = 0; }
-        const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
-        v[j] = (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
-    }
+    v[0] = rsSample(row, xq, p, lim, 0, ok);
+    v[1] = rsSample(row, xq, p, lim, 1, ok);
     uint8_t res = 0;
-    if (ok) {
-        // 6 元排序網路（12 個比較器，0-1 原理驗證過）
-        rsCE(v[0], v[5]); rsCE(v[1], v[3]); rsCE(v[2], v[4]);
-        rsCE(v[1], v[2]); rsCE(v[3], v[4]);
-        rsCE(v[0], v[3]); rsCE(v[2], v[5]);
-        rsCE(v[0], v[1]); rsCE(v[2], v[3]); rsCE(v[4], v[5]);
-        rsCE(v[1], v[2]); rsCE(v[3], v[4]);
-        const int c = (int)row[x] * 256;
-        const int lo2 = v[1], hi2 = v[4];
-        const long long base = (long long)((v[2] + v[3]) >> 1) + m0_256;
-        const long long sp = (long long)(hi2 - lo2) + 4096;
-        const int dd = lo2 - c, db = c - hi2;
-        if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
-            res = 128;
-        else if (db >= floor256 && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
-            res = 255;
+    const bool quiet = v[0] < c + floor256 && v[1] < c + floor256 && v[0] > c - floor256 && v[1] > c - floor256;
+    if (ok && !quiet) {
+        v[2] = rsSample(row, xq, p, lim, 2, ok);
+        v[3] = rsSample(row, xq, p, lim, 3, ok);
+        v[4] = rsSample(row, xq, p, lim, 4, ok);
+        v[5] = rsSample(row, xq, p, lim, 5, ok);
+        if (ok) {
+            // 6 元排序網路（12 個比較器，0-1 原理驗證過）
+            rsCE(v[0], v[5]); rsCE(v[1], v[3]); rsCE(v[2], v[4]);
+            rsCE(v[1], v[2]); rsCE(v[3], v[4]);
+            rsCE(v[0], v[3]); rsCE(v[2], v[5]);
+            rsCE(v[0], v[1]); rsCE(v[2], v[3]); rsCE(v[4], v[5]);
+            rsCE(v[1], v[2]); rsCE(v[3], v[4]);
+            const int lo2 = v[1], hi2 = v[4];
+            const long long base = (long long)((v[2] + v[3]) >> 1) + m0_256;
+            const long long sp = (long long)(hi2 - lo2) + 4096;
+            const int dd = lo2 - c, db = c - hi2;
+            if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
+                res = 128;
+            else if (db >= floor256 && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
+                res = 255;
+        }
     }
-    d_binary[rowoff + x] = res;
+    if (d_cand) {
+        if (res) {
+            const int idx = atomicAdd(d_cand_count, 1);
+            if (idx < cand_cap) d_cand[idx] = (unsigned int)(rowoff + x) | (res == 255 ? 0x80000000u : 0u);
+        }
+    } else {
+        d_binary[rowoff + x] = res;
+    }
 }
 
+#define RS_CAND_CAP (1 << 20)
 void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const KernelParams& params,
-                         cudaStream_t stream, float* pitch_min, float* pitch_max)
+                         cudaStream_t stream, float* pitch_min, float* pitch_max,
+                         std::vector<unsigned int>* cands_out, int* cand_total)
 {
+    if (cands_out) cands_out->clear();
+    if (cand_total) *cand_total = 0;
     const int width = params.width, height = params.height;
     if (pitch_min) *pitch_min = 0.0f;
     if (pitch_max) *pitch_max = 0.0f;
     if (width < 16 || height < 1 || params.pitch_x < 2) {
-        CUDA_CHECK(cudaMemsetAsync(d_binary, 0, (size_t)width * height, stream));
+        if (!cands_out) CUDA_CHECK(cudaMemsetAsync(d_binary, 0, (size_t)width * height, stream));
         return;
     }
     const int n_bands = std::max(1, width / 512);
@@ -1764,6 +1792,26 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         dim3 bp(32, 8), gp((width + 31) / 32, (height + 7) / 8);
         kernelRowStatPrep<<<gp, bp, 0, stream>>>(d_input, g_rs.d_s16, width, height, params.rs_smooth ? 1 : 0);
     }
+    const bool have_table = params.rs_ptab && params.rs_ptab_n >= 1 && params.rs_ptab_w > 0;
+    if (have_table) {
+        // 週期表（跑一片量好的）：節點在整張影像上均勻分布，線性內插、兩端持平
+        const int n = params.rs_ptab_n;
+        const double kw = (double)params.rs_ptab_w / n;
+        double lo = 1e18, hi = 0.0;
+        for (int x = 0; x < width; ++x) {
+            const double t = ((double)(params.rs_x0 + x)) / kw - 0.5;
+            int b0 = (int)std::floor(t);
+            double f = t - b0;
+            if (b0 < 0) { b0 = 0; f = 0.0; }
+            if (b0 >= n - 1) { b0 = n - 1; f = 0.0; }
+            const int b1 = std::min(n - 1, b0 + 1);
+            const double pv = (double)params.rs_ptab[b0] * (1.0 - f) + (double)params.rs_ptab[b1] * f;
+            lo = std::min(lo, pv); hi = std::max(hi, pv);
+            g_rs.h_pitch[x] = (unsigned int)std::llround(pv * 65536.0);
+        }
+        if (pitch_min) *pitch_min = (float)lo;
+        if (pitch_max) *pitch_max = (float)hi;
+    } else {
     // ① 週期校準：nominal ± 0.8 px，65 個候選 × 各欄帶
     const int nominal_q16 = params.pitch_x << 16;
     const int p0_q16 = nominal_q16 - (RS_CANDS / 2) * RS_STEP_Q16;
@@ -1812,6 +1860,7 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         const int b1 = std::min(n_bands - 1, b0 + 1);
         g_rs.h_pitch[x] = (unsigned int)std::llround(pb[b0] * (1.0 - f) + pb[b1] * f);
     }
+    }   // have_table
     CUDA_CHECK(cudaMemcpyAsync(g_rs.d_pitch, g_rs.h_pitch, (size_t)width * sizeof(unsigned int),
                                cudaMemcpyHostToDevice, stream));
     // ② 偵測
@@ -1819,9 +1868,30 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     const int rd_q10 = (int)std::lround(params.DTH * 1024.0f);
     const int k_q4 = (int)std::lround(params.rs_k * 16.0f);
     dim3 b2(64, 4), g2((width + 63) / 64, (height + 3) / 4);     // 寬扁 block：同一列的執行緒讀相鄰位址
+    if (cands_out) {
+        if (!g_rs.d_cand) {
+            CUDA_CHECK(cudaMalloc(&g_rs.d_cand, (size_t)RS_CAND_CAP * sizeof(unsigned int)));
+            CUDA_CHECK(cudaMalloc(&g_rs.d_cand_count, sizeof(int)));
+        }
+        CUDA_CHECK(cudaMemsetAsync(g_rs.d_cand_count, 0, sizeof(int), stream));
+    }
     kernelRowStat<<<g2, b2, 0, stream>>>(g_rs.d_s16, d_binary, width, height, g_rs.d_pitch,
-                                         rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096);
+                                         rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
+                                         cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP);
     CUDA_CHECK(cudaGetLastError());
+    if (cands_out) {
+        int total = 0;
+        CUDA_CHECK(cudaMemcpyAsync(&total, g_rs.d_cand_count, sizeof(int), cudaMemcpyDeviceToHost, stream));
+        CUDA_CHECK(cudaStreamSynchronize(stream));
+        if (cand_total) *cand_total = total;
+        const int n = std::min(total, (int)RS_CAND_CAP);
+        cands_out->resize((size_t)n);
+        if (n > 0) {
+            CUDA_CHECK(cudaMemcpyAsync(cands_out->data(), g_rs.d_cand, (size_t)n * sizeof(unsigned int),
+                                       cudaMemcpyDeviceToHost, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+        }
+    }
 }
 
 void launchSubVotingKernel(

@@ -8,7 +8,8 @@
    "x": 5894,
    "y": 725,
    "label": true,
-   "src": "舊機台批次報告"
+   "src": "舊機台批次報告",
+   "tier": "A"
   },
   {
    "ccd": "IP04",
@@ -16,7 +17,8 @@
    "x": 1852,
    "y": 2372,
    "label": true,
-   "src": "2026-10-05 自動調參發現，Addis 確認"
+   "src": "2026-10-05 自動調參發現，Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP02",
@@ -24,7 +26,8 @@
    "x": 7284,
    "y": 511,
    "label": true,
-   "src": "2026-10-06 Addis 確認"
+   "src": "2026-10-06 Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP03",
@@ -32,7 +35,8 @@
    "x": 4038,
    "y": 4741,
    "label": true,
-   "src": "2026-10-06 Addis 確認"
+   "src": "2026-10-06 Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP03",
@@ -40,7 +44,8 @@
    "x": 6189,
    "y": 1496,
    "label": true,
-   "src": "2026-10-06 Addis 確認"
+   "src": "2026-10-06 Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP05",
@@ -48,7 +53,8 @@
    "x": 4714,
    "y": 926,
    "label": true,
-   "src": "2026-10-06 Addis 確認"
+   "src": "2026-10-06 Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP08",
@@ -56,7 +62,8 @@
    "x": 3782,
    "y": 1469,
    "label": true,
-   "src": "2026-10-06 Addis 確認"
+   "src": "2026-10-06 Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP08",
@@ -96,7 +103,8 @@
    "x": 4464,
    "y": 1124,
    "label": true,
-   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
+   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP04",
@@ -104,7 +112,8 @@
    "x": 4549,
    "y": 3001,
    "label": true,
-   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
+   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP04",
@@ -112,7 +121,8 @@
    "x": 6996,
    "y": 4996,
    "label": true,
-   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
+   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認",
+   "tier": "A"
   },
   {
    "ccd": "IP02",
@@ -145,7 +155,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "dark",
-   "contrast": -0.28
+   "contrast": -0.28,
+   "tier": "B"
   },
   {
    "ccd": "IP02",
@@ -167,7 +178,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 3,
    "pol": "dark",
-   "contrast": -0.294
+   "contrast": -0.294,
+   "tier": "B"
   },
   {
    "ccd": "IP03",
@@ -178,7 +190,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 3,
    "pol": "dark",
-   "contrast": -0.291
+   "contrast": -0.291,
+   "tier": "B"
   },
   {
    "ccd": "IP03",
@@ -662,7 +675,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "dark",
-   "contrast": -0.29
+   "contrast": -0.29,
+   "tier": "A"
   },
   {
    "ccd": "IP03",
@@ -772,7 +786,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "bright",
-   "contrast": 0.38
+   "contrast": 0.38,
+   "tier": "B"
   },
   {
    "ccd": "IP03",
@@ -948,7 +963,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 5,
    "pol": "dark",
-   "contrast": -0.287
+   "contrast": -0.287,
+   "tier": "B"
   },
   {
    "ccd": "IP03",
@@ -1036,7 +1052,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "dark",
-   "contrast": -0.273
+   "contrast": -0.273,
+   "tier": "B"
   },
   {
    "ccd": "IP05",
@@ -1047,7 +1064,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "dark",
-   "contrast": -0.316
+   "contrast": -0.316,
+   "tier": "B"
   },
   {
    "ccd": "IP05",
@@ -1058,7 +1076,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "dark",
-   "contrast": -0.328
+   "contrast": -0.328,
+   "tier": "B"
   },
   {
    "ccd": "IP05",
@@ -1069,7 +1088,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 4,
    "pol": "dark",
-   "contrast": -0.318
+   "contrast": -0.318,
+   "tier": "A"
   },
   {
    "ccd": "IP05",
@@ -1080,8 +1100,10 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 2,
    "pol": "dark",
-   "contrast": -0.373
+   "contrast": -0.373,
+   "tier": "A"
   }
  ],
- "note2": "2026-12-06 起加入 Claude 自建標註（src 註明）；交叉處亮點（IP02/IP03 X>7400 縱線×橫帶）為影像結構，判 false。"
+ "note2": "2026-12-06 起加入 Claude 自建標註（src 註明）；交叉處亮點（IP02/IP03 X>7400 縱線×橫帶）為影像結構，判 false。",
+ "note_tier": "tier：A = 必須抓到（Addis 確認 / 舊機台報告，或自建中明顯的：面積 ≥ 5 且灰階差 ≥ 12）；B = 自建的弱缺陷（2–3 px、對比約 0.1），只統計不列入淘汰。"
 }

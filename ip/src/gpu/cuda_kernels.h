@@ -3,6 +3,7 @@
 
 #include <cuda_runtime.h>
 #include <cstdint>
+#include <vector>
 
 #include "defect_info.h"   // struct DefectInfo（抽成 CUDA-free header，位元不變；供 CPU 後處理/單元測試重用）
 
@@ -28,6 +29,9 @@ struct KernelParams {
     float rs_k = 2.0f;       // 灰階差 ≥ K ×（鄰點離散度 + 1）
     int   rs_floor = 3;      // 灰階差下限
     int   rs_smooth = 1;     // 1 = 偵測前 3×3 二項式平滑（16-bit，不量化）
+    // 週期表（跑一片量出來、存在配方 PitchTableX）：n 個節點均勻分布在整張影像寬 rs_ptab_w 上；有表就不做每張校準。
+    const float* rs_ptab = nullptr; int rs_ptab_n = 0; int rs_ptab_w = 0;
+    int   rs_x0 = 0;         // 這張 zone 子圖第 0 欄在整張影像的 X（查週期表用）
 };
 
 // CUDA error checking macro
@@ -65,8 +69,11 @@ void launchFast8WayKernel(
 // ≥choose_amount 路 diff>=BTH→亮(255)、<=DTH→暗(128)。輸出與 DIV kernel 同(下游相容)。
 // 2026-12-06 同列順序統計（RowStat）：每張先在 GPU 校準各欄帶的小數週期，再單趟偵測 → d_binary（0 / 128 暗 / 255 亮）。
 // 回傳校準到的週期範圍（min / max，px）供 log；pitch_min / pitch_max 可為 nullptr。
+// cands_out != nullptr → 稀疏模式：不寫 d_binary，候選像素（索引 = y×width + x，最高位元 = 亮）直接下載到 cands_out，
+// cand_total = GPU 找到的候選總數（> cands_out->size() 表示超過上限被截斷）。之後由主機做連通（免整張 CCL / blob 統計）。
 void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const KernelParams& params,
-                         cudaStream_t stream = 0, float* pitch_min = nullptr, float* pitch_max = nullptr);
+                         cudaStream_t stream = 0, float* pitch_min = nullptr, float* pitch_max = nullptr,
+                         std::vector<unsigned int>* cands_out = nullptr, int* cand_total = nullptr);
 
 void launchSubVotingKernel(
     const uint8_t* d_input,

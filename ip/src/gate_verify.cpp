@@ -374,6 +374,11 @@ static void run_rowstat_cases() {
     expect_reject("RowStat 掛 SUB 灰階差（-16 / +17）→ 拒載", recipe({{"Awc_RowStat", "", "-16", "17"}}), {"DetectRoi[0]", "RowStat"});
     expect_reject("RowStat 掛 DIV 比值（0.6 / 1.4）→ 拒載", recipe({{"Awc_RowStat", "", "0.6", "1.4"}}), {"DetectRoi[0]", "RowStat"});
     expect_reject("RowStat 門檻 0 → 拒載", recipe({{"Awc_RowStat", "", "0", "0.1"}}), {"DetectRoi[0]", "RowStat"});
+    LoadOutcome pt = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10", 26, 18, "<PitchTableX>25.75,25.72,25.64</PitchTableX><PitchTableW>8160</PitchTableW>\n"}}));
+    check("RowStat 週期表讀入（3 節點、寬 8160）", pt.ok && pt.zones[0].pitch_table_n == 3 && pt.zones[0].pitch_table_w == 8160 &&
+          pt.zones[0].pitch_table[0] == 25.75f && pt.zones[0].pitch_table[2] == 25.64f, "");
+    LoadOutcome pb = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10", 26, 18, "<PitchTableX>25.75,abc</PitchTableX><PitchTableW>8160</PitchTableW>\n"}}));
+    check("RowStat 週期表格式錯 → 不用表（退回每張校準）", pb.ok && pb.zones[0].pitch_table_n == 0, "");
     LoadOutcome a4 = load_xml(recipe({{"Awc_4_Way_Arrow_Sub", "", "-8", "9"}}));
     check("legacy Awc_4_Way_Arrow_Sub（含 \"row\" 字樣）仍是 SUB mode1、不被當成 RowStat", a4.ok && a4.zones[0].algo_mode == 1, "");
 }

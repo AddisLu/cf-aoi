@@ -82,6 +82,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=6)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--tt-ms', type=float, default=10.0)
+    ap.add_argument('--pitch-table', default='', help='tools/eval/pitch_table.py 的輸出；RowStat 設定會把該台的週期表寫進配方（不做每張校準）')
     ap.add_argument('--all-truth', action='store_true', help='自建的弱缺陷也列入必須抓到')
     ap.add_argument('--per-ccd', type=int, default=1, help='1 = 每台 CCD 各自校準門檻（預設，同生產）；0 = 全部台共用一組')
     ap.add_argument('--max-avg', type=float, default=30.0, help='抓齊時每張平均缺陷數上限（超過 = 誤報過多，淘汰）')
@@ -92,7 +93,10 @@ def main():
     # 等級：A = Addis 確認 / 舊機台報告（必須抓到）；B = Claude 自建的弱缺陷（2–3 px、對比約 0.1；只統計抓到幾顆，不列入淘汰條件，
     # 除非 --all-truth）。Addis：「後續上線不會用這麼嚴苛的條件(>1x1就檢出)」。
     for t in truth:
-        t['tier'] = 'B' if (t['label'] and 'Claude' in t.get('src', '') and not a.all_truth) else 'A'
+        if a.all_truth or not t['label']:
+            t['tier'] = 'A'
+        elif 'tier' not in t:
+            t['tier'] = 'B' if 'Claude' in t.get('src', '') else 'A'
     configs = json.load(open(a.configs))
     px, py = a.pitch.lower().split('x')
     work = os.path.join(a.out, 'work')
@@ -123,6 +127,16 @@ def main():
         bases[ccd] = open(rp0, encoding='utf-8').read() if rp0 and os.path.exists(rp0) else base
     print('用實際配方 ROI 的台：%s' % ','.join(sorted(c for c in in_dirs if bases[c] is not base)) or '無', flush=True)
 
+    ptabs = json.load(open(a.pitch_table)) if a.pitch_table else {}
+
+    def ptab_sets(ccd):
+        e = ptabs.get(ccd)
+        if not e:
+            return {}
+        n = len(e['knots_x']); W = e['width']
+        vals = [sum(c * ((x / W) ** (2 - i)) for i, c in enumerate(e['fit'])) for x in e['knots_x']]   # 用擬合的平滑曲線
+        return {'PitchTableX': ','.join('%.4f' % v for v in vals), 'PitchTableW': W}
+
     def near(t, dets):
         return any(d[0] - a.tol <= t['x'] <= d[2] + a.tol and d[1] - a.tol <= t['y'] <= d[3] + a.tol for d in dets)
 
@@ -135,7 +149,8 @@ def main():
         for ccd in ccds:
             d = in_dirs[ccd]
             rp = os.path.join(work, 'r_%s_%s.xml' % (tag, ccd))
-            open(rp, 'w').write(set_tags(bases[ccd], sets))
+            per = dict(sets, **ptab_sets(ccd)) if (c.get('pitch_table', True) and 'RowStat' in str(sets.get('M_AlgorithmWayCompare', ''))) else sets
+            open(rp, 'w').write(set_tags(bases[ccd], per))
             out[ccd] = run_ip(a.ip, d, rp, os.path.join(work, 'o_%s_%s' % (tag, ccd)), c.get('args', []), a.budget_sec)
         miss, fhit, tot, ms, hits, b_hit, b_tot = [], 0, [], [], set(), 0, 0
         for ti, t in enumerate(truth):

@@ -1,0 +1,117 @@
+[
+ {
+  "name": "rs3_tab_r10_f8",
+  "note": "週期表 + 稀疏輸出 + 提早跳出；固定 R=0.10、下限 8",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "pitch_table": true
+ },
+ {
+  "name": "rs3_auto_r10_f8",
+  "note": "每張自動校準（不用表）；其餘同上",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "pitch_table": false
+ },
+ {
+  "name": "rs3_tab_r10_f6",
+  "note": "週期表；下限 6",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 6,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "pitch_table": true
+ },
+ {
+  "name": "rs3_tab_r12_f8",
+  "note": "週期表；R=0.12",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.12,
+   "DarkThreshold": 0.12,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "pitch_table": true
+ },
+ {
+  "name": "rs3_tab_r08_f8",
+  "note": "週期表；R=0.08",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.08,
+   "DarkThreshold": 0.08,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "pitch_table": true
+ }
+]

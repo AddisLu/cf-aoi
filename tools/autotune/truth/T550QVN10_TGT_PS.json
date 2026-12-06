@@ -11,7 +11,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 12,
    "pol": "bright",
-   "contrast": 0.46
+   "contrast": 0.46,
+   "tier": "A"
   },
   {
    "ccd": "IP02",
@@ -22,7 +23,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 19,
    "pol": "bright",
-   "contrast": 0.47
+   "contrast": 0.47,
+   "tier": "A"
   },
   {
    "ccd": "IP02",
@@ -55,7 +57,8 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 9,
    "pol": "bright",
-   "contrast": 0.35
+   "contrast": 0.35,
+   "tier": "A"
   },
   {
    "ccd": "IP02",
@@ -121,8 +124,10 @@
    "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
    "size": 3,
    "pol": "bright",
-   "contrast": 0.295
+   "contrast": 0.295,
+   "tier": "B"
   }
  ],
- "note2": "2026-12-06 起加入 Claude 自建標註（src 註明）；交叉處亮點（IP02/IP03 X>7400 縱線×橫帶）為影像結構，判 false。"
+ "note2": "2026-12-06 起加入 Claude 自建標註（src 註明）；交叉處亮點（IP02/IP03 X>7400 縱線×橫帶）為影像結構，判 false。",
+ "note_tier": "tier：A = 必須抓到（Addis 確認 / 舊機台報告，或自建中明顯的：面積 ≥ 5 且灰階差 ≥ 12）；B = 自建的弱缺陷（2–3 px、對比約 0.1），只統計不列入淘汰。"
 }

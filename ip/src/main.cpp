@@ -1204,6 +1204,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.height = sub_cont.rows;
         zc.panel_id = panel_id;
         zc.edge_mode = kernel_edge ? em : 0;  // 只有投票 kernel 吃（mode0 已用四邊補邊處理）
+        zc.origin_x = r.x;                    // RowStat 查週期表用（mode 3 不補邊 → 子圖第 0 欄 = r.x）
         if (g_col_flat_override >= 0) zc.col_flat = g_col_flat_override;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
         const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI

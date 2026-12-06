@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <vector>
 
 #include <cuda_runtime.h>
 
@@ -220,6 +221,64 @@ public:
 };
 
 // ============================================================================
+// RowStat 稀疏候選 → 連通元件（主機端，決定性）。候選 = 像素索引（y×w + x），最高位元 = 亮。
+// 8 連通、亮暗各自連通（同 GPU CCL：只併同類型）；label = 元件內最小像素索引（同 GPU CCL 的 root 慣例）。
+// 輸出依 label 排序。正常每張幾十到幾百個候選像素；上限 2^20 個。
+// ============================================================================
+static void rowstat_build_blobs(std::vector<unsigned int>& cands, const uint8_t* img, int w, int h,
+                                std::vector<DefectInfo>& out)
+{
+    out.clear();
+    const size_t n = cands.size();
+    if (n == 0) return;
+    (void)h;
+    std::sort(cands.begin(), cands.end(), [](unsigned int a, unsigned int b) { return (a & 0x7FFFFFFFu) < (b & 0x7FFFFFFFu); });
+    std::vector<int> parent(n);
+    for (size_t i = 0; i < n; ++i) parent[i] = (int)i;
+    auto find = [&parent](int a) { while (parent[a] != a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+    auto lookup = [&cands, n](unsigned int pix) -> int {            // 二分找像素索引；沒有 → −1
+        size_t lo = 0, hi = n;
+        while (lo < hi) { const size_t mid = (lo + hi) / 2; if ((cands[mid] & 0x7FFFFFFFu) < pix) lo = mid + 1; else hi = mid; }
+        return (lo < n && (cands[lo] & 0x7FFFFFFFu) == pix) ? (int)lo : -1;
+    };
+    for (size_t i = 0; i < n; ++i) {
+        const unsigned int pix = cands[i] & 0x7FFFFFFFu, pol = cands[i] & 0x80000000u;
+        const int x = (int)(pix % (unsigned int)w), y = (int)(pix / (unsigned int)w);
+        const int nx[4] = {x - 1, x - 1, x, x + 1}, ny[4] = {y, y - 1, y - 1, y - 1};   // 已排序 → 只需看前面的鄰點
+        for (int k = 0; k < 4; ++k) {
+            if (nx[k] < 0 || nx[k] >= w || ny[k] < 0) continue;
+            const int j = lookup((unsigned int)ny[k] * (unsigned int)w + (unsigned int)nx[k]);
+            if (j < 0 || (cands[j] & 0x80000000u) != pol) continue;
+            const int ri = find((int)i), rj = find(j);
+            if (ri != rj) { if (ri < rj) parent[rj] = ri; else parent[ri] = rj; }       // 根 = 最小索引
+        }
+    }
+    struct Acc { long long sx = 0, sy = 0, sb = 0; int cnt = 0, x0 = 1 << 30, x1 = -1, y0 = 1 << 30, y1 = -1; };
+    std::vector<Acc> acc(n);
+    for (size_t i = 0; i < n; ++i) {
+        const int r = find((int)i);
+        const unsigned int pix = cands[i] & 0x7FFFFFFFu;
+        const int x = (int)(pix % (unsigned int)w), y = (int)(pix / (unsigned int)w);
+        Acc& a = acc[r];
+        a.sx += x; a.sy += y; a.sb += img[pix]; a.cnt++;
+        a.x0 = std::min(a.x0, x); a.x1 = std::max(a.x1, x); a.y0 = std::min(a.y0, y); a.y1 = std::max(a.y1, y);
+    }
+    for (size_t i = 0; i < n; ++i) {                                 // i 遞增 = label 遞增
+        if (parent[i] != (int)i) continue;
+        const Acc& a = acc[i];
+        DefectInfo d{};
+        d.label = (int)(cands[i] & 0x7FFFFFFFu);
+        d.size = a.cnt;
+        d.center_x = (float)((double)a.sx / a.cnt);
+        d.center_y = (float)((double)a.sy / a.cnt);
+        d.avg_brightness = (float)((double)a.sb / a.cnt);
+        d.min_x = a.x0; d.max_x = a.x1; d.min_y = a.y0; d.max_y = a.y1;
+        d.is_bright = (cands[i] & 0x80000000u) ? 1 : 0;
+        out.push_back(d);
+    }
+}
+
+// ============================================================================
 // GpuPipelineImpl — 自 BatchDefectDetector 改寫（移除 batch/CSV/檔案外殼）
 // ============================================================================
 class GpuPipelineImpl {
@@ -339,6 +398,35 @@ public:
             params.rs_smooth = cfg.smooth_times2 > 0 ? 1 : 0;   // 平滑在 RowStat 內做（16-bit 二項式，不改原圖）
             params.rs_k = cfg.rowstat_k;
             params.rs_floor = cfg.rowstat_floor;
+            if (cfg.pitch_table_n > 0) {
+                params.rs_ptab = cfg.pitch_table; params.rs_ptab_n = cfg.pitch_table_n; params.rs_ptab_w = cfg.pitch_table_w;
+            }
+            params.rs_x0 = cfg.origin_x;
+            // 稀疏模式（預設）：候選像素直接下載、主機做連通 → 免整張 CCL / blob 統計（spark-02 nsys：佔 GPU 時間一半以上）。
+            // 需要整張 binary 的情況走原路：mask_out（兩段式）、AI、形狀特徵（BlobElongation / FeretElong）、CFAOI_RS_DENSE=1（比對用）。
+            static const bool rs_dense_env = std::getenv("CFAOI_RS_DENSE") != nullptr;
+            const bool rs_sparse = !mask_out && !(ai_on && ai_active && ai_classifier) && !rs_dense_env &&
+                                   !(cfg.blob_elongation > 0.0f || cfg.blob_feret_elong > 0.0f);
+            if (rs_sparse) {
+                std::vector<unsigned int> cands;
+                int total = 0;
+                launchRowStatKernel(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(), params, stream, nullptr, nullptr, &cands, &total);
+                CUDA_CHECK(cudaEventRecord(ev_stop, stream));
+                CUDA_CHECK(cudaStreamSynchronize(stream));
+                float rs_ms = 0;
+                CUDA_CHECK(cudaEventElapsedTime(&rs_ms, ev_start, ev_stop));
+                result.process_time_ms = (double)rs_ms;
+                rowstat_build_blobs(cands, img, w, h, result.defects);
+                result.num_defects = (int)result.defects.size();
+                result.raw_blob_count = result.num_defects;
+                result.raw_truncated = total > (int)cands.size();      // 候選超過上限 → 一定判爆量
+                for (const auto& d : result.defects) {
+                    result.raw_pixels += d.size;
+                    if (d.is_bright) result.num_bright++; else result.num_dark++;
+                }
+                result.pass = (result.num_defects == 0);
+                return result;                                          // rowstat_build_blobs 已依 label 排序（canonical）
+            }
             launchRowStatKernel(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(), params, stream);
         } else if (cfg.algo_mode == 1 || cfg.algo_mode == 2) {
             // 前處理（legacy 偵測前順序：Ip_Remap → 3×3 高斯平滑×SmoothTimes2；d_binary 暫作平滑 scratch）
