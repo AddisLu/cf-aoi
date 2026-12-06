@@ -1086,6 +1086,7 @@ public static partial class SelfTest
         var svc = AppServices.Build();
         svc.Config.Grab.BypassCcds = new List<int> { 9 };
         svc.Config.Paths.RecipeDir = System.IO.Path.Combine(tmp, "recipes");
+        svc.Recipes.EnsureRecipeExists("DEFAULT", "IP0");   // 上位機路徑不再自動生成配方 → 先建好（= 人員已建配方）
         await svc.Connection.Ip.ConnectAsync("127.0.0.1", pi);
         await svc.Connection.Grab.ConnectAsync("127.0.0.1", pg);
         var up = new Controllers.UpstreamServer(0);
@@ -1102,7 +1103,7 @@ public static partial class SelfTest
 
         Console.WriteLine("issues：CF_GET_RESULT 結果可信度（P03 / P04 / P05）");
         var r = await up.OnGetResult!();
-        Check(r.Ok && r.FilePaths == "CCD01_000001_DEFAULT,CCD02_000002_DEFAULT", $"只回這一片的結果夾（不含舊片；{r.FilePaths}）");
+        Check(r.Ok && r.FilePaths == "CCD01,CCD02", $"只回這一片、每台一筆（不含舊片；{r.FilePaths}）");
         Check(Controllers.IpClient.PanelHash("LIVE172045") == 0x62bd4bfaU, "片號雜湊與 Grab 相同（實機 LIVE172045 → 0x62bd4bfa）");
         Check(r.NotInspected == "CCD02,CCD03,CCD04,CCD05,CCD09",
               $"第 3 參數 = 略過 + 待確認（{r.NotInspected}）");
@@ -1564,7 +1565,7 @@ public static partial class SelfTest
         var up = new Controllers.UpstreamServer(0);
         Controllers.UpstreamWiring.Bind(up, s1);
         var res = await up.OnGetResult!();
-        Check(res.FilePaths == "CCD01_000000_DEFAULT,CCD02_000001_DEFAULT,CCD30_000000_DEFAULT" && res.DefectCounts == "2,2,2",
+        Check(res.FilePaths == "CCD01,CCD02,CCD30" && res.DefectCounts == "2,2,2",
               $"CF_GET_RESULT 合併兩台結果夾（{res.FilePaths} | {res.DefectCounts}）");
         Check(res.NotInspected == "CCD05", "第 3 參數仍回略過清單");
         a1.Stop(); b1.Stop();
@@ -1683,6 +1684,84 @@ public static partial class SelfTest
         return all ? 0 : 1;
     }
 
+    // 舊版對照 2026-12-06（A#6 命令重入 / A#10 缺對位樣板 / A#20 每台一筆）：不連任何節點
+    private static async Task<bool> UpstreamParityChecks()
+    {
+        bool all = true;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "✓" : "✗")} {what}"); if (!ok) all = false; }
+
+        // A#20：結果夾依台合併
+        var folders = System.Text.Json.Nodes.JsonNode.Parse(
+            "[{\"folder_name\":\"CCD02_000001_R\",\"defect_count\":3},{\"folder_name\":\"CCD01_000001_R\",\"defect_count\":1}," +
+            "{\"folder_name\":\"CCD02_000002_R\",\"defect_count\":4},{\"folder_name\":\"CCD10_000001_R\",\"defect_count\":0}]")!.AsArray();
+        var (pp, cc) = Controllers.UpstreamWiring.PerCamSummary(folders);
+        Check(pp == "CCD01,CCD02,CCD10" && cc == "1,7,0", $"CF_GET_RESULT 每台一筆、缺陷數加總（{pp} | {cc}）");
+
+        // A#10：配方要對位、樣板缺 → CF_LOAD_RECIPE 回失敗並列出哪台；樣板補上 → 不再擋（之後才會送 IP）
+        var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"cfaoi_parity_{Environment.ProcessId}");
+        try
+        {
+            var svc = AppServices.Build();
+            svc.Config.Paths.RecipeDir = System.IO.Path.Combine(tmp, "recipes");
+            svc.Config.ShareSetting.BypassAlignment = false;
+            svc.Config.Grab.BypassCcds = new List<int>();
+            svc.Recipes.EnsureRecipeExists("R1", "IP0");
+            var cam = new Models.RecipeModel();
+            cam.AlignRoi.AlignEnable = true; cam.AlignRoi.PatternPath = "golden.png";
+            svc.Recipes.Save("R1", cam, "IP05");
+            var up = new Controllers.UpstreamServer(0);
+            Controllers.UpstreamWiring.Bind(up, svc);
+            up.LastError = "";
+            bool lr = await up.OnLoadRecipe!("R1", "P1", "");
+            Check(!lr && up.LastError.Contains("align pattern not found: CCD05") && svc.Issues.Has("P07"),
+                  $"配方要對位但 CCD05 樣板缺 → 回失敗 + P07（{up.LastError}）");
+            svc.Config.Grab.BypassCcds = new List<int> { 5 };
+            Check(svc.Recipes.MissingCamGoldens("R1", svc.Config.Grab.BypassCcds).Count == 0, "停用的台不檢查樣板");
+            svc.Config.Grab.BypassCcds = new List<int>();
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(RecipeService.ExpandPath(svc.Config.Paths.RecipeDir), "R1", "IP05", "golden.png"), new byte[] { 1 });
+            Check(svc.Recipes.MissingCamGoldens("R1").Count == 0, "樣板補上 → 不再擋");
+            up.LastError = "";
+            lr = await up.OnLoadRecipe!("NOPE", "P1", "");
+            Check(!lr && up.LastError == "recipe not found: NOPE" && !System.IO.Directory.Exists(System.IO.Path.Combine(svc.Config.Paths.RecipeDir, "NOPE")),
+                  $"配方不存在 → 回失敗、不自動生成（{up.LastError}）");
+        }
+        finally { try { System.IO.Directory.Delete(tmp, true); } catch { } }
+
+        // A#6：命令重入 → 第二則立刻 ERR busy；CF_READY 照回
+        {
+            var fp = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            fp.Start(); int port = ((System.Net.IPEndPoint)fp.LocalEndpoint).Port; fp.Stop();
+            var server = new Controllers.UpstreamServer(port);
+            var gate = new TaskCompletionSource();
+            server.OnLoadRecipe = async (_, _, _) => { await gate.Task; return true; };
+            server.Start();
+            async Task<(System.IO.StreamReader R, System.IO.StreamWriter W, System.Net.Sockets.TcpClient C)> Open()
+            {
+                var c = new System.Net.Sockets.TcpClient();
+                for (int i = 0; i < 40 && !c.Connected; i++) { try { await c.ConnectAsync("127.0.0.1", port); } catch { await Task.Delay(50); } }
+                var st = c.GetStream();
+                return (new System.IO.StreamReader(st, System.Text.Encoding.UTF8),
+                        new System.IO.StreamWriter(st, new System.Text.UTF8Encoding(false)) { AutoFlush = true, NewLine = "\r\n" }, c);
+            }
+            var a = await Open(); var b = await Open();
+            await a.W.WriteLineAsync("CF_LOAD_RECIPE|R|P|||||||0");
+            await Task.Delay(200);
+            await b.W.WriteLineAsync("CF_GET_RESULT");
+            var busy = await b.R.ReadLineAsync() ?? "";
+            await b.W.WriteLineAsync("CF_READY");
+            var ready = await b.R.ReadLineAsync() ?? "";
+            gate.SetResult();
+            var first = await a.R.ReadLineAsync() ?? "";
+            await b.W.WriteLineAsync("CF_GET_RESULT");
+            var after = await b.R.ReadLineAsync() ?? "";
+            a.C.Dispose(); b.C.Dispose(); server.Dispose();
+            Check(busy.StartsWith("ERR") && busy.Contains("busy: already in CF_LOAD_RECIPE"), $"LOAD_RECIPE 執行中送 GET_RESULT → ERR busy（{busy}）");
+            Check(ready.StartsWith("OK"), "執行中 CF_READY 不擋");
+            Check(first.StartsWith("OK") && after.StartsWith("OK"), "第一則完成後下一則正常");
+        }
+        return all;
+    }
+
     private static async Task<int> UpstreamTest()
     {
         // 假 IP server（loopback）：回 CHECK_HEALTH/LOAD_RECIPE OK、LIST_DEFECT_FOLDERS 兩夾
@@ -1736,10 +1815,14 @@ public static partial class SelfTest
         var rDiag   = await Cmd("CF_READY");
         svc.DiagMode.Set(false, "");
         var rBack   = await Cmd("CF_READY");
+        var rCheck0 = await Cmd("CF_CHECK_ALIGN");   // 還沒 LOAD_RECIPE → ERR
         var rLoad   = await Cmd("CF_LOAD_RECIPE|DEFAULT|panelA|2026-06-19-00-00-00|||||||0");
+        var rNoRcp  = await Cmd("CF_LOAD_RECIPE|NO_SUCH_RECIPE_X|panelA|2026-06-19-00-00-00|||||||0");
         var rGet    = await Cmd("CF_GET_RESULT");
         var rCheck  = await Cmd("CF_CHECK_ALIGN");
         var rSet    = await Cmd("CF_SET_ALIGN|Cs_AlignSet|1|2");
+        var rSetBad = await Cmd("CF_SET_ALIGN|Cs_Aligning|1|2");
+        var rSetEmpty = await Cmd("CF_SET_ALIGN||1|2");
         var rStop   = await Cmd("CF_STOP");
         await Task.Delay(50);
         bool lampGreen = svc.Connection.IsUpstreamConnected;   // 連上時 OnConnectedChanged→燈轉綠
@@ -1777,19 +1860,19 @@ public static partial class SelfTest
         bool notReady = rNotReady.StartsWith("ERR") && rNotReady.Contains("Grab 未連線") && rNotReady.Contains("IP 未連線");
         bool ready = rReady.StartsWith("OK");
         bool diag  = rDiag.StartsWith("ERR") && rDiag.Contains("診斷模式") && rBack.StartsWith("OK");
-        bool load  = rLoad.StartsWith("OK");                                          // OnLoadRecipe→假 IP OK
-        bool get   = rGet.StartsWith("OK") && rGet.Contains("IP0_panelA_DEFAULT") && rGet.Contains("3,5"); // path+count 非 JSON
-        bool checkFail = rCheck.StartsWith("ERR");                                    // ★A 誠實失敗(非假 OK)
-        bool setFail   = rSet.StartsWith("ERR");                                      // ★A 誠實失敗(非假 OK)
+        bool load  = rLoad.StartsWith("OK") && rNoRcp.StartsWith("ERR") && rNoRcp.Contains("recipe not found"); // A#9 不存在 → ERR
+        bool get   = rGet.StartsWith("OK|IP0,IP1|3,5|"); // 每台一筆：台名 + 缺陷數（非 JSON）
+        bool checkFail = rCheck.StartsWith("OK|Cs_AlignSet|0|0|");                      // 舊版對照 A#18：各台已自行對位
+        bool setFail   = rSet.StartsWith("OK") && rSetBad.StartsWith("ERR") && rSetEmpty.StartsWith("ERR") && rCheck0.StartsWith("ERR"); // A#19 參數驗證同舊版
         bool stopFail  = rStop.StartsWith("ERR");                                     // #25 ★A 誠實失敗(offline 無取像可停)
 
         Console.WriteLine($"  CF_READY 節點未連線 → ERR+原因: {(notReady ? "PASS" : "FAIL")} (\"{rNotReady}\")");
         Console.WriteLine($"  CF_READY 兩節點連線 → OK: {(ready ? "PASS" : "FAIL")} (\"{rReady}\")");
         Console.WriteLine($"  CF_READY 診斷模式(機況助手開著) → ERR、關掉 → OK: {(diag ? "PASS" : "FAIL")} (\"{rDiag}\" / \"{rBack}\")");
-        Console.WriteLine($"  CF_LOAD_RECIPE → OK(接 IP): {(load ? "PASS" : "FAIL")} (\"{rLoad}\")");
+        Console.WriteLine($"  CF_LOAD_RECIPE → OK(接 IP)、配方不存在 → ERR: {(load ? "PASS" : "FAIL")} (\"{rLoad}\" / \"{rNoRcp}\")");
         Console.WriteLine($"  CF_GET_RESULT → OK|path|count 非JSON: {(get ? "PASS" : "FAIL")} (\"{rGet}\")");
-        Console.WriteLine($"  CF_CHECK_ALIGN → ERR 誠實失敗(非假OK): {(checkFail ? "PASS" : "FAIL")} (\"{rCheck}\")");
-        Console.WriteLine($"  CF_SET_ALIGN → ERR 誠實失敗(非假OK): {(setFail ? "PASS" : "FAIL")} (\"{rSet}\")");
+        Console.WriteLine($"  CF_CHECK_ALIGN 未載配方 → ERR、載後 → OK|Cs_AlignSet|0|0: {(checkFail ? "PASS" : "FAIL")} (\"{rCheck0}\" / \"{rCheck}\")");
+        Console.WriteLine($"  CF_SET_ALIGN 合法 → OK、狀態錯 / P1 空 → ERR: {(setFail ? "PASS" : "FAIL")} (\"{rSet}\" / \"{rSetBad}\" / \"{rSetEmpty}\")");
         Console.WriteLine($"  CF_STOP → ERR 誠實失敗(offline 無取像可停): {(stopFail ? "PASS" : "FAIL")} (\"{rStop}\")");
         Console.WriteLine($"  上位機連線燈轉綠(OnConnectedChanged): {(lampGreen ? "PASS" : "FAIL")}");
         // 第一則 OK、九個 Param 都在且空值不自閉合；第二則未知命令 → ERR + 原因在 Param9；整段沒有任何換行
@@ -1798,8 +1881,9 @@ public static partial class SelfTest
                 && rXml.Contains("<Param9>unknown cmd: CF_NOPE</Param9></Response>")
                 && !rXml.Contains('\n') && !rXml.Contains('\r');
         Console.WriteLine($"  XML 框（無結尾字元、兩則黏包）→ 兩個 <Response>: {(xml ? "PASS" : "FAIL")} (\"{rXml}\")");
-        bool ok = notReady && ready && diag && load && get && checkFail && setFail && stopFail && lampGreen && xml;
-        Console.WriteLine(ok ? "✓ 上位機 CF_：接線啟動+回呼接 IP+9參數交握；align/grab 誠實失敗(非假OK)；燈轉綠 (L2 in-process)"
+        bool parity = await UpstreamParityChecks();
+        bool ok = notReady && ready && diag && load && get && checkFail && setFail && stopFail && lampGreen && xml && parity;
+        Console.WriteLine(ok ? "✓ 上位機 CF_：接線啟動+回呼接 IP+9參數交握；對位接上、缺配方 / 缺樣板 ERR、命令重入 busy、每台一筆；燈轉綠 (L2 in-process)"
                              : "✗ 不符");
         return ok ? 0 : 1;
     }

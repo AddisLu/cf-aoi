@@ -67,10 +67,11 @@ def main():
             send(s, f"CF_LOAD_RECIPE|{a.recipe}|{a.panel}|2026-06-19-00-00-00|||||||0"),
             "OK"))
         results.append(expect("CF_GET_RESULT", send(s, "CF_GET_RESULT"), "OK"))
-        # 對位 offline 未支援 → 誠實失敗（非假 OK）
-        results.append(expect("CF_CHECK_ALIGN (應誠實失敗)", send(s, "CF_CHECK_ALIGN"), "ERR"))
-        results.append(expect("CF_SET_ALIGN (應誠實失敗)",
-                              send(s, "CF_SET_ALIGN|Cs_AlignSet|1|2"), "ERR"))
+        # 對位（2026-12-06 接上，舊版對照 A#18/#19）：各台在 Spark 內自行對位 → CHECK 回 OK|Cs_AlignSet|0|0、SET 回 OK；
+        # SET_ALIGN 狀態不是 Cs_AlignSet / Cs_AlignFail → ERR（同舊版）
+        results.append(expect("CF_CHECK_ALIGN", send(s, "CF_CHECK_ALIGN"), "OK"))
+        results.append(expect("CF_SET_ALIGN", send(s, "CF_SET_ALIGN|Cs_AlignSet|0|0"), "OK"))
+        results.append(expect("CF_SET_ALIGN (狀態錯應 ERR)", send(s, "CF_SET_ALIGN|Cs_Aligning|0|0"), "ERR"))
 
     allok = all(results)
     print("✓ 全部 CF_ 交握符合（格式 L3；真上位機認帳/μm = L4 非本工具能證）"

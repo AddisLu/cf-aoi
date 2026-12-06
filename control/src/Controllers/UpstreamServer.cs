@@ -52,7 +52,8 @@ public sealed class UpstreamServer : IDisposable
     public string LastError { get; set; } = "";
 
     // CHECK_ALIGN 回應：ok=false 代表對位失敗（score 過低），由上位機決策（釘點 3）
-    public sealed record CheckAlignPayload(bool Ok, double ShiftX, double ShiftY, string Error = "");
+    // Status = 回應第 1 參數（舊版 CamStatus 名：Cs_AlignSet / Cs_AlignFail / Cs_AlignError）
+    public sealed record CheckAlignPayload(bool Ok, double ShiftX, double ShiftY, string Error = "", string Status = "Cs_AlignSet");
 
     // (recipe, panelId, detectMode) → 成功與否
     public Func<string, string, string, Task<bool>>? OnLoadRecipe { get; set; }
@@ -60,8 +61,8 @@ public sealed class UpstreamServer : IDisposable
     public Func<Task<GetResultPayload>>? OnGetResult { get; set; }
     // CHECK_ALIGN：裁搜尋 ROI → IP → 回 ShiftX/Y（失敗 ok=false，由上位機決策，釘點 3）
     public Func<Task<CheckAlignPayload>>? OnCheckAlign { get; set; }
-    // SET_ALIGN：把上位機傳來的 shiftX/Y 轉給 IP 套回 zones
-    public Func<double, double, Task>? OnSetAlign { get; set; }
+    // SET_ALIGN：(狀態 Cs_AlignSet/Cs_AlignFail, shiftX, shiftY)；參數格式由 UpstreamServer 先驗（同舊版 MainProc.cs:800-893）
+    public Func<string, double, double, Task>? OnSetAlign { get; set; }
     // STOP（#25）：中斷目前取像/檢測。offline 無取像對象 → 不綁 → 誠實失敗 ERR（決策 A，待 Step4+/相機）
     public Func<Task<bool>>? OnStop { get; set; }
     // READY：系統是否可生產（Grab + IP 皆連線）。null → 一律 OK（舊行為，僅供無接線的測試）。
@@ -210,8 +211,38 @@ public sealed class UpstreamServer : IDisposable
         finally { OnConnectedChanged?.Invoke(false); }
     }
 
+    // 命令重入防呆（舊版對照 A#6，2026-12-06；舊版 MainProc.cs:376-381 等「already in CF_xxx」）：
+    // 每條上位機連線各自並行處理，原本同時進來的 LOAD_RECIPE / GET_RESULT 會互相覆蓋共用狀態（LastError、LastLoad、配方）。
+    // 現在同一時間只執行一則；執行中又收到 → 立刻回 ERR busy（舊版擋下時回 OK + 訊息，上位機會誤以為成功，故改 ERR）。
+    // CF_READY（唯讀查詢）與 CF_STOP（要能中斷進行中的取像）不排隊、不擋。
+    private readonly SemaphoreSlim _cmdLock = new(1, 1);
+    private volatile string _curCmd = "";
+    internal string CurrentCommand => _curCmd;
+
     /// <summary>執行一則命令。p[0]=命令、p[1..9]=Param1..9（兩種框格式共用）。</summary>
     private async Task<Reply> DispatchAsync(string[] p)
+    {
+        var cmd = p[0].Trim().ToUpperInvariant();
+        if (cmd is CF_READY or CF_STOP) return await DispatchCoreAsync(p);
+        if (!_cmdLock.Wait(0))
+        {
+            var cur = _curCmd;
+            _log?.Invoke($"[Upstream] {cmd} 被擋：{cur} 還在執行");
+            return new Reply(false, ErrMsg: $"busy: already in {(cur.Length > 0 ? cur : "another command")}");
+        }
+        try
+        {
+            _curCmd = cmd;
+            return await DispatchCoreAsync(p);
+        }
+        finally
+        {
+            _curCmd = "";
+            _cmdLock.Release();
+        }
+    }
+
+    private async Task<Reply> DispatchCoreAsync(string[] p)
     {
         var cmd = p[0].Trim().ToUpperInvariant();
         string P(int i) => i < p.Length ? p[i] : "";
@@ -239,20 +270,27 @@ public sealed class UpstreamServer : IDisposable
                 if (OnCheckAlign is null)
                     return new Reply(false, ErrMsg: "CHECK_ALIGN 未支援：offline 未執行對位（待 #1/Step4）");
                 var ar = await OnCheckAlign();
-                // 釘點 3：失敗回 ERR，讓上位機決策；成功 p1=camStatus, p2=shiftX, p3=shiftY（對齊 legacy）
-                return ar.Ok
-                    ? new Reply(true, "Cs_AlignSet", ar.ShiftX.ToString("F2"), ar.ShiftY.ToString("F2"))
-                    : new Reply(false, ErrMsg: ar.Error);
+                // 失敗回 ERR，讓上位機決策；成功 p1=CamStatus 名, p2=shiftX, p3=shiftY（對齊 legacy MainProc.cs:766-769）
+                var ic = System.Globalization.CultureInfo.InvariantCulture;
+                return new Reply(ar.Ok, ar.Status, ar.ShiftX.ToString(ic), ar.ShiftY.ToString(ic),
+                                 ErrMsg: ar.Ok ? "" : ar.Error.Replace('|', '/'));
             }
             case CF_SET_ALIGN:
             {
-                // ★A 誠實失敗：未接對位（offline）不再永遠回 OK（假成功）；待 #1/Step4
+                // ★A 誠實失敗：未接對位（offline）不再永遠回 OK（假成功）
                 if (OnSetAlign is null)
-                    return new Reply(false, ErrMsg: "SET_ALIGN 未支援：offline 不套用對位（待 #1/Step4）");
-                // p2=shiftX, p3=shiftY（由上位機在 CF_CHECK_ALIGN 回應後決定是否套回）
-                double.TryParse(P(2), out double sx);
-                double.TryParse(P(3), out double sy);
-                await OnSetAlign(sx, sy);
+                    return new Reply(false, ErrMsg: "SET_ALIGN 未支援：offline 不套用對位");
+                // 舊版 MainProc.cs:820-857：P1 空 → ERR；P1 = Cs_AlignSet / Cs_AlignFail 且 P2/P3 是數字 → OK；其餘 → ERR
+                var st = P(1).Trim();
+                if (st.Length == 0) return new Reply(false, ErrMsg: "Set Align : CamStatus=Cs_AlignFail");
+                var ic = System.Globalization.CultureInfo.InvariantCulture;
+                const System.Globalization.NumberStyles ns = System.Globalization.NumberStyles.Float;
+                if (!double.TryParse(P(2), ns, ic, out double sx) || !double.TryParse(P(3), ns, ic, out double sy))
+                    return new Reply(false, ErrMsg: $"Convert fail : AlignResult={st}, ShiftX={P(2)}, ShiftY={P(3)}".Replace('|', '/'));
+                string? status = st.Equals("Cs_AlignSet", StringComparison.OrdinalIgnoreCase) ? "Cs_AlignSet"
+                               : st.Equals("Cs_AlignFail", StringComparison.OrdinalIgnoreCase) ? "Cs_AlignFail" : null;
+                if (status is null) return new Reply(false, ErrMsg: $"Status error : CamStatus={st}".Replace('|', '/'));
+                await OnSetAlign(status, sx, sy);
                 return new Reply(true);
             }
             case CF_GET_RESULT:

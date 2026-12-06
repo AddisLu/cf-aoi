@@ -262,7 +262,10 @@ dotnet publish -r linux-x64 --self-contained \
    ✅ **狀態：已接線啟動**——2026-06-19 `UpstreamWiring.Bind` + `Start()`（`MainWindowViewModel` ctor）；
    2026-07-21 觸發鏈 CF_LOAD_RECIPE→IP+Grab 預熱、CF_GRAB_START/CF_STOP→真 Grab；2026-07-31 生產迴圈端到端 **L3**。
    驗證：`--selftest upstream`/`grabtrigger` = L2、`scripts/upstream_simulator.py` 端到端 = L3。
-   ⚠️ **真上位機協議認帳（欄位/序列/μm 是否如實機預期）= L4 仍做不了**；CHECK/SET_ALIGN 不綁（誠實 ERR）、#26 BypassAlignment 未做。
+   ⚠️ **真上位機協議認帳（欄位/序列/μm 是否如實機預期）= L4 仍做不了**；#26 BypassAlignment 未做。
+   **2026-12-06 舊版對照修正**（docs/review/legacy_parity_2026-12-06/）：CF_CHECK_ALIGN 回 `OK|Cs_AlignSet|0|0`（各台在 Spark 內自行對位，
+   對位失敗的台由 CF_GET_RESULT 第 3 參數回報）、CF_SET_ALIGN 驗參數同舊版；CF_LOAD_RECIPE 配方不存在 / 要對位但樣板缺 → ERR（不再自動生成）；
+   命令重入 → `ERR busy: already in CF_xxx`（CF_READY / CF_STOP 不擋）；CF_GET_RESULT 每台一筆（P1 = CCDnn、P2 = 該台缺陷加總）。驗證 `--selftest upstream`。
 2. **RecipeInfo.xml 格式凍結**，不可改 Schema（= legacy `Recipe`，閾值欄位 `BrightThreshold`/`DarkThreshold`，
    非 ThB/ThD）。演算法域走**三域守門**（`<M_AlgorithmWayCompare>` 權威：SUB / DIV-voting 融合 / DIV；
    `<AlgorithmCompare>` 為 stale 欄位，無法判定或域值錯配一律拒載）——完整規則見 `docs/CLAUDE.md` §5。

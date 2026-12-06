@@ -176,6 +176,8 @@ GRAB（Linux x86）         IP（Linux RTX2080 開發 / DGX Spark 生產）
 > `OnLoadRecipe`→`IpClient.LoadRecipeAsync`、`OnGetResult`→`ListDefectFoldersAsync`(組「路徑,逗號+缺陷數,逗號」非 JSON)、
 > `OnConnectedChanged`→`SetUpstreamConnected`(上位機燈轉綠)。**決策 A（2026-07-21 後範圍縮小）**：現只剩**對位
 > （CHECK_ALIGN/SET_ALIGN）不綁 → 回誠實失敗 ERR**（不回假 `OK|0|0`，避免上位機誤判已對位；接線待 #1/Step4）；
+> **2026-12-06 更新**：對位兩命令已接上（CHECK 回 `OK|Cs_AlignSet|0|0`、SET 驗參數回 OK）；缺配方 / 缺對位樣板 → ERR；命令重入 → ERR busy；
+> CF_GET_RESULT 改每台一筆（P1 = CCDnn、P2 = 缺陷加總）。見 docs/review/legacy_parity_2026-12-06/。
 > **取像已接真 Grab**——`CF_LOAD_RECIPE`→IP LOAD_RECIPE + Grab 預熱(GRAB_ARM)、`CF_GRAB_START`→GRAB_START
 > （timeout+`Grab.FramesPerPanel`）、`CF_STOP`→GRAB_STOP（2026-07-21 觸發鏈，L2 selftest + 7/31 生產迴圈 L3）。
 > 驗證：`--selftest upstream` = **L2**；`scripts/upstream_simulator.py` ↔ 真 Control ↔ 真 IP 端到端 = **L3 ✓**

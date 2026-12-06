@@ -37,6 +37,33 @@ public static class UpstreamWiring
                 // 人員在相機工作台開過某台（例 IP5）後 SelectedIp 會停在那台 → 原本下一片會把 IP5 當預設送給全部相機。
                 // 每台各自的 IPnn 配方另由 LoadRecipeAllAsync 經 cam_recipes 送（不受影響）。
                 var defPart = svc.RecipeStore.IpNames.Count > 0 ? svc.RecipeStore.IpNames[0] : "IP0";
+                // 舊版對照 A#9（2026-12-06）：配方不存在 → 回 ERR（舊版 MainProc.cs:449-469）。
+                // 原本走 EnsureRecipeExists：上位機打錯名 / 新產品還沒建配方 → 自動生出預設參數配方並回 OK，整批用錯參數跑。
+                // 自動生成只留給人員在畫面上開新配方。
+                if (string.IsNullOrWhiteSpace(recipe) || !System.IO.File.Exists(svc.Recipes.RecipeXmlPath(recipe, defPart)))
+                {
+                    var err = string.IsNullOrWhiteSpace(recipe) ? "上位機沒有給配方名稱"
+                                                                : $"配方 {recipe} 不存在（找不到 {svc.Recipes.RecipeXmlPath(recipe, defPart)}）";
+                    svc.Log.Warn($"CF_LOAD_RECIPE：{err}");
+                    svc.Issues.Raise(Issues.P07(recipe, err));
+                    up.LastError = string.IsNullOrWhiteSpace(recipe) ? "recipe name empty" : $"recipe not found: {recipe}";
+                    return false;
+                }
+                // 舊版對照 A#10：配方要對位但樣板檔不存在 → 回 ERR（舊版 MainProc.cs:452-457）。
+                // 原本只 Warn、該台不送樣板 = 不對位照檢，上位機不知道。停用的台、或 ShareSetting 略過對位時不檢查。
+                if (!svc.Config.ShareSetting.BypassAlignment)
+                {
+                    var noGolden = svc.Recipes.MissingCamGoldens(recipe, svc.Config.Grab.BypassCcds);
+                    if (noGolden.Count > 0)
+                    {
+                        var list = string.Join(",", noGolden.Select(c => $"CCD{c:00}"));
+                        var err = $"配方 {recipe} 要對位，但這幾台的對位樣板檔不存在：{list}";
+                        svc.Log.Warn($"CF_LOAD_RECIPE：{err}");
+                        svc.Issues.Raise(Issues.P07(recipe, err));
+                        up.LastError = $"align pattern not found: {list}";
+                        return false;
+                    }
+                }
                 var ensure = svc.Recipes.EnsureRecipeExists(recipe, defPart);
                 var xml = svc.Recipes.ToXmlString(ensure.Recipe);
                 // #16/#32 + 存圖設定：per-recipe RecipeSaving 經 recipe_saving 一併送 IP
@@ -287,15 +314,32 @@ public static class UpstreamWiring
                 }
                 return new UpstreamServer.GetResultPayload("", "0", notInspected);
             }
-            var paths  = string.Join(",", folders.Select(f => f?["folder_name"]?.GetValue<string>() ?? ""));
-            var counts = string.Join(",", folders.Select(f =>
-            {
-                try { return (f?["defect_count"]?.GetValue<int>() ?? 0).ToString(); } catch { return "0"; }
-            }));
+            var (paths, counts) = PerCamSummary(folders);
             return new UpstreamServer.GetResultPayload(paths, counts, notInspected);
         };
 
-        // OnCheckAlign / OnSetAlign：對位仍不綁 → UpstreamServer 回誠實失敗（決策 A，待 #1/Step4）。
+        // CF_CHECK_ALIGN / CF_SET_ALIGN（舊版對照 A#18/#19，2026-12-06 接上）：
+        //   舊版只有 1 台 IP 做對位，CHECK_ALIGN 回那台的 ShiftX/Y，上位機再用 SET_ALIGN 把偏移發回給所有台，檢測卡在等 SET_ALIGN。
+        //   新版每台在 Spark 內各自用自己的 Mark 對位並直接套用（ip/CLAUDE.md 不變式 25），不需要上位機轉手偏移。
+        //   → CHECK_ALIGN 回 OK|Cs_AlignSet|0|0（偏移已在各台內部套用，給上位機的是 0）；SET_ALIGN 驗參數後回 OK。
+        //   某台對位失敗不在這裡回（那時可能還沒取完像），而是在 CF_GET_RESULT 第 3 參數列為待確認 + P04 卡（PanelHealth）。
+        //   原本兩個命令一律回 ERR → 真上位機流程有這兩步（20261104 現場 log），每片都會判對位失敗。
+        up.OnCheckAlign = () =>
+        {
+            if (svc.LastLoad is null)
+                return Task.FromResult(new UpstreamServer.CheckAlignPayload(false, 0, 0,
+                    "no recipe loaded (send CF_LOAD_RECIPE first)", "Cs_AlignError"));
+            return Task.FromResult(new UpstreamServer.CheckAlignPayload(true, 0, 0));
+        };
+        up.OnSetAlign = (status, sx, sy) =>
+        {
+            if (status == "Cs_AlignFail")
+                svc.Log.Warn($"CF_SET_ALIGN：上位機回 Cs_AlignFail（偏移 {sx},{sy}）——新版各台已自行對位，這片照常檢測；" +
+                             "對位失敗的台會在 CF_GET_RESULT 第 3 參數列為待確認");
+            else if (sx != 0 || sy != 0)
+                svc.Log.Info($"CF_SET_ALIGN：上位機給偏移 {sx},{sy}——新版各台已自行對位，不再套用上位機偏移");
+            return Task.CompletedTask;
+        };
         // OnGrabStart / OnStop 已於上方接真 GrabClient（2026-07-21 觸發鏈）；Grab 離線時自然 ERR。
     }
 
@@ -329,6 +373,29 @@ public static class UpstreamWiring
         var results = await System.Threading.Tasks.Task.WhenAll(tasks);
         var errs = results.Where(r => !r.Item1).Select(r => r.Item2).ToList();
         return (errs.Count == 0, string.Join("；", errs));
+    }
+
+    /// <summary>
+    /// CF_GET_RESULT 第 1 / 2 參數：**每台一筆**（舊版對照 A#20，2026-12-06）。
+    /// 舊版每台 IP-PC 每片回一筆（{IpName}_ResultInfo.xml 路徑 + 缺陷數）；新版 rdma-process 每張圖一個結果夾
+    /// （`CCDnn_序號_配方`），一片 37 台 × 約 30 張 ≈ 1100 筆 → 原本整串回給上位機。
+    /// 現在依結果夾名第一段（CCDnn）合併：P1 = 台名（逗號），P2 = 該台這一片缺陷數加總（逗號），兩者順序一一對應、依台名排序。
+    /// 結果檔在 Spark（Linux）上、上位機本來就讀不到路徑 → P1 給台名；上位機實際怎麼用 P1 仍待真上位機對表（L4）。
+    /// </summary>
+    internal static (string Paths, string Counts) PerCamSummary(JsonArray folders)
+    {
+        var sums = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        foreach (var f in folders)
+        {
+            var name = "";
+            try { name = f?["folder_name"]?.GetValue<string>() ?? ""; } catch { }
+            var cam = name.Split('_')[0];
+            long cnt = 0;
+            try { cnt = f?["defect_count"]?.GetValue<long>() ?? 0; }
+            catch { try { cnt = f?["defect_count"]?.GetValue<int>() ?? 0; } catch { } }   // 程式內建的 JsonValue<int>（selftest）
+            sums[cam] = (sums.TryGetValue(cam, out var s) ? s : 0) + Math.Max(0, cnt);
+        }
+        return (string.Join(",", sums.Keys), string.Join(",", sums.Values));
     }
 
     // 未檢 CCD 清單（CF_GET_RESULT 第 3 參數）：例 "CCD05,CCD12"；沒有略過 = ""。
