@@ -1144,10 +1144,11 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         cv::Rect r = zone_rect(z, gray.cols, gray.rows, y_off);
         if (r.empty()) continue;                           // panel 座標：此 zone 不在本張
         // RowStat：子圖左右各外擴 3 個週期多一點（夾在影像內）給同列鄰點取樣；只有原 zone 的欄會輸出缺陷。
+        // 動態 ROI（RowStatEdge，預設開）：外擴 6 個週期——晶片邊外的空白區只能往外取鄰點（1–6 個週期）。
         // 之後 r 一律當「子圖在影像的位置」用（座標位移），所以直接改 r。
         int rs_act_x0 = -1, rs_act_x1 = -1;
         if (z.algo_mode == 3) {
-            const int m = 3 * (z.pitch_x + 1) + 8;
+            const int m = (z.rowstat_edge ? 6 : 3) * (z.pitch_x + 1) + 8;
             const int nx0 = std::max(0, r.x - m), nx1 = std::min(gray.cols, r.x + r.width + m);
             rs_act_x0 = r.x - nx0;
             rs_act_x1 = rs_act_x0 + r.width;

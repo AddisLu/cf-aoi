@@ -1,0 +1,290 @@
+"""動態 ROI 追邊原型：每 64 列一段，用 E(x) = 同列 |f(x) − f(x ± p)| 找「週期中斷」的欄 → 該段的實際圖樣邊；
+kernel 的鄰點取樣界線改用這個邊（圖樣 / dummy / 空白 三區），不再逐像素猜。"""
+import sys, json, os, time
+import cv2, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from rowstat_ref import prep16, table_pitch_q16, blobs, detect_zone
+from rowstat_proto import est_pitch
+
+BAND = 64
+GUARD = 2
+
+def frac_gather(blk, pos_q16):
+    i0 = (pos_q16 >> 16).astype(np.int64); a = ((pos_q16 >> 8) & 0xFF).astype(np.int32)
+    return blk[:, i0] * (256 - a)[None, :] + blk[:, i0 + 1] * a[None, :]
+
+def _runs(hi, gap):
+    runs, i, n = [], 0, len(hi)
+    while i < n:
+        if hi[i]:
+            j = i
+            while j + 1 < n and (hi[j + 1] or hi[j + 1:j + 1 + gap].any()):
+                j += 1
+            while not hi[j]:
+                j -= 1
+            runs.append((i, j)); i = j + 1
+        else:
+            i += 1
+    return runs
+
+SUBR = 8
+
+def side_window(w, bx, pn, side):
+    x0 = max(2 + pn, bx - 89 + pn) if side == 'L' else max(2 + pn, bx - 6 * pn)
+    x1 = min(w - 3 - pn, bx + 6 * pn) if side == 'L' else min(w - 3 - pn, bx + 89 - pn)
+    return x0, x1
+
+def side_E(s16, p, x0, x1, side):
+    """與 CUDA kernelRowEdgeE 相同的整數算法：每段 64 列分 8 組（各 8 列）取平均，再取各組的中位數（缺陷 / 異物只佔少數列，不影響）。
+    回傳 Ein / Eout / cm：nb × nx（灰階 ×4096）。"""
+    h, w = s16.shape
+    sgn = 1 if side == 'L' else -1
+    xs = np.arange(x0, x1, dtype=np.int64)
+    pin = (xs << 16) + sgn * p[x0:x1]
+    pout = (xs << 16) - sgn * p[x0:x1]
+    nb = int(np.ceil(h / BAND))
+    Ein = np.zeros((nb, x1 - x0), np.int64); Eout = np.zeros_like(Ein); Cm = np.zeros_like(Ein)
+    for b in range(nb):
+        blk = s16[b * BAND:min(h, (b + 1) * BAND)]
+        c = blk[:, x0:x1].astype(np.int64) * 256
+        di = np.abs(c - frac_gather(blk, pin)); do = np.abs(c - frac_gather(blk, pout))
+        ns = int(np.ceil(len(blk) / SUBR))
+        gi = np.stack([di[k * SUBR:(k + 1) * SUBR].sum(axis=0) // len(di[k * SUBR:(k + 1) * SUBR]) for k in range(ns)])
+        go = np.stack([do[k * SUBR:(k + 1) * SUBR].sum(axis=0) // len(do[k * SUBR:(k + 1) * SUBR]) for k in range(ns)])
+        gi.sort(axis=0); go.sort(axis=0)
+        Ein[b] = (gi[(ns - 1) // 2] + gi[ns // 2]) // 2
+        Eout[b] = (go[(ns - 1) // 2] + go[ns // 2]) // 2
+        Cm[b] = c.sum(axis=0) // len(blk)
+    return Ein, Eout, Cm
+
+def _runs(hi, gap):
+    runs, i, n = [], 0, len(hi)
+    while i < n:
+        if hi[i]:
+            j = i
+            while j + 1 < n and (hi[j + 1] or hi[j + 1:j + 1 + gap].any()):
+                j += 1
+            while not hi[j]:
+                j -= 1
+            runs.append((i, j)); i = j + 1
+        else:
+            i += 1
+    return runs
+
+def find_from_E(Ein_i, Eout_i, Cm_i, x0, pn, side):
+    """與 ip/src/gpu/rowstat_edge.h::find_side 相同。回傳每段 (t0, t1) 的清單，或 None。"""
+    nb = Ein_i.shape[0]
+    out = [None] * nb
+    for b in range(nb):
+        Ein = Ein_i[b] / 4096.0; Eout = Eout_i[b] / 4096.0
+        base = float(np.median(np.minimum(Ein, Eout)))
+        lvl = float(np.median(Cm_i[b] / 4096.0))
+        thr_hi = max(4.0 * base, base + 1.5, 0.12 * (lvl + 8.0))   # 有沒有邊：週期中斷的幅度要達亮度的 12%
+        thr_lo = max(2.0 * base, base + 0.5)                       # 邊的範圍：延伸到回到背景為止
+        ri = [r for r in _runs(Ein > thr_lo, pn // 2) if (Ein[r[0]:r[1] + 1] > thr_hi).any()]
+        ro = [r for r in _runs(Eout > thr_lo, pn // 2) if (Eout[r[0]:r[1] + 1] > thr_hi).any()]
+        if not ri or not ro:
+            continue
+        ai, zi = max(ri, key=lambda r: r[1] - r[0]); ao, zo = max(ro, key=lambda r: r[1] - r[0])
+        if zi - ai + 1 < 0.9 * pn or zo - ao + 1 < 0.9 * pn:
+            continue
+        t0, t1 = (ao + x0, zi + x0) if side == 'L' else (ai + x0, zo + x0)
+        if t0 > t1:
+            t0 = t1 = (t0 + t1) // 2
+        out[b] = (t0, t1)
+    found = [o for o in out if o]
+    if len(found) < 0.5 * nb:
+        return None
+    arr = np.array([o if o else (np.nan, np.nan) for o in out], np.float64)
+    sm = np.empty_like(arr)
+    for b in range(nb):
+        win = arr[max(0, b - 2):b + 3]
+        ok = ~np.isnan(win[:, 0])
+        sm[b] = np.median(win[ok], axis=0) if ok.any() else np.nanmedian(arr, axis=0)
+    dev = np.abs(arr[:, 1] - sm[:, 1]); dev = dev[~np.isnan(dev)]
+    if (dev <= 4).sum() < 0.8 * len(found):
+        return None
+    return [(int(np.rint(a)), int(np.rint(b))) for a, b in sm]
+
+DUMP = None      # 設成 list → 每次找邊把 E 與結果記下來（給 C++ 對照測試用）
+
+def find_side(s16, p, bx, side, m=89):
+    """回傳 (每段的 (t0, t1) 清單, 找到比例) 或 None。side = 'L'（圖樣在右）/ 'R'。"""
+    h, w = s16.shape
+    pn = int(p[min(max(bx, 0), w - 1)] >> 16) + 1
+    x0, x1 = side_window(w, bx, pn, side)
+    if x1 - x0 < 2 * pn:
+        return None
+    Ein, Eout, Cm = side_E(s16, p, x0, x1, side)
+    res = find_from_E(Ein, Eout, Cm, x0, pn, side)
+    if DUMP is not None:
+        DUMP.append(dict(side=side, x0=x0, pn=pn, Ein=Ein, Eout=Eout, Cm=Cm, res=res, h=h))
+    return (res, 1.0) if res else None
+
+def detect_range(blk, p, cols, lo, hi, P):
+    """cols：要判的欄；鄰點只能落在 [lo, hi]（同一區）。出界 → 改另一側 k + 3；再出界 → 不判。"""
+    xq = cols.astype(np.int64) << 16
+    pc = p[cols]
+    lo_q, hi_q = lo << 16, (hi - 1) << 16
+    vs, ok = [], np.ones(len(cols), bool)
+    for j in range(6):
+        k = (j >> 1) + 1; sgn = 1 if (j & 1) else -1
+        pos = xq + sgn * k * pc
+        oob = (pos < lo_q) | (pos > hi_q)
+        pos = np.where(oob, xq - sgn * (k + 3) * pc, pos)
+        bad = (pos < lo_q) | (pos > hi_q)
+        ok &= ~bad
+        vs.append(frac_gather(blk, np.where(bad, lo_q, pos)))
+    st = np.sort(np.stack(vs, 0), axis=0)
+    c = blk[:, cols] * 256
+    lo2, hi2 = st[1], st[4]
+    base = ((st[2] + st[3]) >> 1).astype(np.int64) + 8 * 4096
+    sp = (hi2 - lo2).astype(np.int64) + 4096
+    dd = (lo2 - c).astype(np.int64); db = (c - hi2).astype(np.int64)
+    fl = P['floor'] * 4096; rq = int(round(P['r'] * 1024)); kq = int(round(P['k'] * 16))
+    dark = (dd >= fl) & (dd * 1024 >= rq * base) & (dd * 16 >= kq * sp) & ok[None, :]
+    bright = (db >= fl) & (db * 1024 >= rq * base) & (db * 16 >= kq * sp) & ok[None, :] & ~dark
+    return dark, bright
+
+def est_py(strip, nominal=18.0):
+    rows = strip.astype(np.float32)
+    h = rows.shape[0]
+    best = (1e18, nominal)
+    ys = np.arange(60, h - 60, dtype=np.float32)
+    for py in np.arange(nominal - 0.8, nominal + 0.8001, 0.02):
+        yb = ys + 3 * py
+        i0 = np.floor(yb).astype(int); a = (yb - i0)[:, None]
+        ok = i0 + 1 < h
+        e = float(np.abs(rows[60:h - 60][ok] - (rows[i0[ok]] * (1 - a[ok]) + rows[i0[ok] + 1] * a[ok])).mean())
+        if e < best[0]:
+            best = (e, float(py))
+    return best[1]
+
+def detect_v(s16, edges, P, res, act_x0, act_x1, vinfo=None):
+    """dummy / 轉換區 [t0, t1]：水平方向沒有同類鄰點 → 和同一欄的上下 1、2、3 個週期比（先依追到的邊把蛇行拉直）。
+    參考值 = 三組「上下成對平均」的中位數（成對平均會抵銷線性的蛇行與亮度漂移）。"""
+    h, w = s16.shape
+    nb = len(edges)
+    t0s = np.array([e[0] for e in edges], np.float64); t1s = np.array([e[1] for e in edges], np.float64)
+    k = np.ones(5) / 5.0
+    e_sm = np.convolve(np.pad(t1s, 2, mode='edge'), k, mode='valid')          # 蛇行軌跡（每段一個值，平滑成小數）
+    yc = (np.arange(nb) + 0.5) * BAND
+    e_row = np.interp(np.arange(h), yc, e_sm)
+    e_ref = float(np.median(e_sm))
+    wd = float(np.median(t1s - t0s))
+    xa = int(np.floor(e_ref - wd)) - GUARD - 1; xb = int(np.ceil(e_ref)) + GUARD + 1
+    xs = np.arange(xa, xb + 1, dtype=np.float64)
+    # 拉直：每列取 x + (e(y) − e_ref)
+    pos = xs[None, :] + (e_row - e_ref)[:, None]
+    pos = np.clip(pos, 0, w - 2)
+    i0 = np.floor(pos).astype(np.int64); a = pos - i0
+    rr = np.arange(h)[:, None]
+    st = (s16[rr, i0] * (1 - a) + s16[rr, i0 + 1] * a) * 256.0               # 灰階 ×4096
+    py = est_py(st)
+    if vinfo is not None:
+        vinfo['py'] = py; vinfo['strip'] = (xa, xb)
+    ys = np.arange(h, dtype=np.float64)
+    def at(dy):
+        yb = ys + dy
+        bad = (yb < 0) | (yb > h - 2)
+        yb = np.clip(yb, 0, h - 2)
+        j0 = np.floor(yb).astype(np.int64); b = (yb - j0)[:, None]
+        return st[j0] * (1 - b) + st[j0 + 1] * b, bad
+    ms, okr = [], np.ones(h, bool)
+    for kk in (1, 2, 3):
+        u, b1 = at(-kk * py); d, b2 = at(kk * py)
+        # 靠上下邊界：缺一邊就用另一邊（單側）
+        m = np.where(b1[:, None], d, np.where(b2[:, None], u, 0.5 * (u + d)))
+        okr &= ~(b1 & b2)
+        ms.append(m)
+    srt = np.sort(np.stack(ms, 0), axis=0)
+    ref = srt[1]; sp = srt[2] - srt[0] + 4096.0
+    fl = P['floor'] * 4096.0; base = ref + 8 * 4096.0
+    dd = ref - st; db = st - ref
+    dark = (dd >= fl) & (dd >= P['r'] * base) & (dd >= P['k'] * sp) & okr[:, None]
+    bright = (db >= fl) & (db >= P['r'] * base) & (db >= P['k'] * sp) & okr[:, None]
+    # 寫回原座標（最近像素），只寫 dummy 區、而且在 zone 輸出範圍內
+    xo = np.rint(pos).astype(np.int64)
+    inz = (xo >= max(act_x0, 2)) & (xo < min(act_x1, w - 2))
+    for mask, val in ((dark, 128), (bright, 255)):
+        yy, xx = np.nonzero(mask & inz)
+        res[yy, xo[yy, xx]] = val
+
+def detect_dyn(s16, p, act_x0, act_x1, P, info=None):
+    h, w = s16.shape
+    L = find_side(s16, p, act_x0, 'L') if act_x0 > 0 else None
+    R = find_side(s16, p, act_x1, 'R') if act_x1 < w else None
+    if info is not None:
+        info.append(dict(L=(L[1], L[0][len(L[0]) // 2]) if L else None, R=(R[1], R[0][len(R[0]) // 2]) if R else None))
+    res = np.zeros((h, w), np.uint8)
+    nb = int(np.ceil(h / BAND))
+    xs = np.arange(w)
+    outm = (xs >= max(act_x0, 2)) & (xs < min(act_x1, w - 2))
+    for b in range(nb):
+        y0, y1 = b * BAND, min(h, (b + 1) * BAND)
+        blk = s16[y0:y1]
+        ranges = []
+        pl, pr = 0, w - 1
+        if L:
+            t0, t1 = L[0][b]
+            ranges.append((0, t0 - 1 - GUARD)); pl = t1 + 1 + GUARD
+        if R:
+            t0, t1 = R[0][b]
+            ranges.append((t1 + 1 + GUARD, w - 1)); pr = t0 - 1 - GUARD
+        ranges.append((pl, pr))
+        for lo, hi in ranges:
+            if hi - lo < 16:
+                continue
+            cols = xs[(xs >= lo) & (xs <= hi) & outm]
+            if len(cols) == 0:
+                continue
+            dark, bright = detect_range(blk, p, cols, lo, hi, P)
+            sub = res[y0:y1]
+            sub[:, cols] = np.where(dark, 128, np.where(bright, 255, 0)).astype(np.uint8)
+    if P.get('v'):
+        for E in (L, R):
+            if E:
+                vi = {}
+                detect_v(s16, E[0], P, res, act_x0, act_x1, vi)
+                if info is not None:
+                    info[-1].setdefault('v', []).append(vi)
+    return res, L, R
+
+def run(path, zones, P, mode, ptab=None, inject=None):
+    img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    H, W = img.shape
+    sl = int(os.path.basename(path)[-10:-4])
+    if inject:
+        img = img.copy(); inject(img)
+    dets, info = [], []
+    panel = any(z[3] >= H for z in zones)
+    f = cv2.GaussianBlur(img.astype(np.float32), (3, 3), 0)
+    pcol = None
+    for z in zones:
+        zy0, zy1 = (z[1] - sl * H, z[3] - sl * H) if panel else (z[1], z[3])
+        x0, y0, x1, y1 = max(0, z[0]), max(0, zy0), min(W - 1, z[2]), min(H - 1, zy1)
+        if x1 < x0 or y1 < y0:
+            continue
+        m = 170 if mode == 'dyn' else 89
+        nx0, nx1 = max(0, x0 - m), min(W, x1 + 1 + m)
+        s16 = prep16(img[y0:y1 + 1, nx0:nx1])
+        if ptab:
+            p = table_pitch_q16(ptab['vals'], ptab['w'], nx0, nx1 - nx0)
+        else:
+            if pcol is None:
+                pcol, _ = est_pitch(f, 26)
+            p = np.rint(pcol[nx0:nx1].astype(np.float64) * 65536).astype(np.int64)
+        a0, a1 = x0 - nx0, x0 - nx0 + (x1 - x0 + 1)
+        if mode == 'dyn':
+            res, L, R = detect_dyn(s16, p, a0, a1, P, info)
+        else:
+            res = detect_zone(s16, p, a0, a1, P['r'], P['r'], P['k'], P['floor'], mode)
+        dets += blobs(res, 2, nx0, y0)
+        if mode == 'dyn' and (L or R):
+            info[-1]['off'] = nx0
+            info[-1]['Lall'] = [(a + nx0, b + nx0) for a, b in L[0]] if L else None
+            info[-1]['Rall'] = [(a + nx0, b + nx0) for a, b in R[0]] if R else None
+            info[-1]['act'] = (x0, x1)
+            info[-1]['Lb'] = [L[0][i] for i in range(0, len(L[0]), max(1, len(L[0]) // 8))] if L else None
+            info[-1]['Rb'] = [R[0][i] for i in range(0, len(R[0]), max(1, len(R[0]) // 8))] if R else None
+    return dets, info

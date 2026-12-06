@@ -75,6 +75,20 @@ def detect(path, nominal, ks, r_loose=0.08, d_loose=3.0, m0=8.0):
     else:
         f = cv2.GaussianBlur(img.astype(np.float32), (3, 3), 0)   # ≥2 px 缺陷的匹配濾波，同時壓 1×1 雜訊（3×3 二項式）
     pcol, pb = est_pitch(f, nominal)
+    if os.environ.get('RS_ENV') == '1':
+        # 亮度包絡正規化：欄平均 → 以「剛好一個週期」的小數寬度做移動平均去掉圖樣 = 亮度包絡 E(x)；
+        # 再除以更平滑的包絡（16 個週期）→ 只拿掉中等尺度的亮度彎曲（暗帶、暗角轉折），整體亮度不變（雜訊不被放大）
+        C = f.mean(axis=0).astype(np.float64)
+        w = len(C)
+        S = np.concatenate([[0.0], np.cumsum(C)])
+        xs = np.arange(w, dtype=np.float64) + 0.5
+        lo = np.clip(xs - pcol / 2.0, 0, w); hi = np.clip(xs + pcol / 2.0, 0, w)
+        Si = lambda t: np.interp(t, np.arange(w + 1, dtype=np.float64), S)
+        E = (Si(hi) - Si(lo)) / np.maximum(hi - lo, 1e-6)
+        k = int(16 * nominal) | 1
+        Es = cv2.blur(E.reshape(1, -1).astype(np.float32), (k, 1), borderType=cv2.BORDER_REPLICATE).ravel()
+        g = np.clip(Es / np.maximum(E, 1e-3), 0.5, 2.0).astype(np.float32)
+        f = f * g[None, :]
     nb = neighbors(f, pcol, ks)
     nb.sort(axis=0)
     n = nb.shape[0]

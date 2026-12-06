@@ -371,6 +371,9 @@ static void run_rowstat_cases() {
     check("RowStat（Awc_RowStat，0.10 / 0.12）→ mode3、K / Floor / 平滑讀入", ok, o.ok ? "" : ("被拒：" + o.err));
     LoadOutcome d = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10"}}));
     check("RowStat 沒寫 K / Floor → 預設 2 / 3", d.ok && d.zones[0].rowstat_k == 2.0f && d.zones[0].rowstat_floor == 3, "");
+    check("RowStat 沒寫 RowStatEdge → 預設 1（動態 ROI）", d.ok && d.zones[0].rowstat_edge == 1, "");
+    LoadOutcome e0 = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10", 26, 18, "<RowStatEdge>0</RowStatEdge>\n"}}));
+    check("RowStatEdge 0 → 關閉動態 ROI", e0.ok && e0.zones[0].rowstat_edge == 0, e0.ok ? "" : ("被拒：" + e0.err));
     expect_reject("RowStat 掛 SUB 灰階差（-16 / +17）→ 拒載", recipe({{"Awc_RowStat", "", "-16", "17"}}), {"DetectRoi[0]", "RowStat"});
     expect_reject("RowStat 掛 DIV 比值（0.6 / 1.4）→ 拒載", recipe({{"Awc_RowStat", "", "0.6", "1.4"}}), {"DetectRoi[0]", "RowStat"});
     expect_reject("RowStat 門檻 0 → 拒載", recipe({{"Awc_RowStat", "", "0", "0.1"}}), {"DetectRoi[0]", "RowStat"});

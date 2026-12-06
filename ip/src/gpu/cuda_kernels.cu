@@ -24,6 +24,7 @@
 #include <vector>
 #include <cmath>
 #include <algorithm>
+#include "rowstat_edge.h"   // RowStat 動態 ROI：主機端找邊（CUDA-free，可單獨測）
 
 // Maximum number of unique labels we expect (should be much smaller than 40M)
 // This enables sparse buffer optimization: 65K elements vs 40M elements
@@ -1625,7 +1626,14 @@ struct RowStatBuffers {
     unsigned short* d_s16 = nullptr;                                          // 平滑後影像（×16，不量化回 8-bit）
     unsigned int* d_cand = nullptr; int* d_cand_count = nullptr;             // 稀疏候選（像素索引，最高位元 = 亮）
     int cap_w = 0, cap_sad = 0; size_t cap_px = 0;
+    // 動態 ROI（rowstat_edge.h）
+    int* d_edge = nullptr; int* h_edge = nullptr; int cap_nb = 0;            // 每段 4 個：左 t0 / t1、右 t0 / t1（−1 = 這側沒有邊）
+    int* d_e3 = nullptr; int* h_e3 = nullptr; size_t cap_e3 = 0;             // Ein / Eout / 亮度（各 nb × nx）
+    int* d_erow = nullptr; int* h_erow = nullptr; int cap_h = 0;             // 蛇行軌跡（每列 Q8；左、右各一份）
+    unsigned long long* d_sady = nullptr; unsigned long long* h_sady = nullptr;   // Y 週期校準（RS_CANDS 個）
 };
+#define RS_EDGE_NX 640       // 找邊視窗最多幾欄（89 + 5 個週期；週期 > 110 px 就不找邊）
+#define RS_GUARD 2           // = rs_edge::GUARD
 static RowStatBuffers g_rs;
 
 // 3×3 二項式平滑（1-2-1 × 1-2-1，總和 16）→ 16-bit（×16）。原型實測：舊的十字形 /8 平滑量化回 8-bit 後誤報多 5 倍。
@@ -1684,39 +1692,113 @@ __global__ void kernelRowPitchSad(const uint8_t* __restrict__ d_img, const int w
 
 __device__ __forceinline__ void rsCE(int& a, int& b) { const int lo = min(a, b), hi = max(a, b); a = lo; b = hi; }
 
-// 取同列第 j 個鄰點（j = 0..5 → −1p、+1p、−2p、+2p、−3p、+3p；出界改用另一側 4–6 個週期）。回傳灰階 ×4096。
+// 取同列第 j 個鄰點（j = 0..5 → −1p、+1p、−2p、+2p、−3p、+3p）。鄰點只能落在 [lo_q, hi_q]（同一區：圖樣 / 空白）；
+// 出界改用另一側 4–6 個週期，再出界 → ok = false。回傳灰階 ×4096。
 __device__ __forceinline__ int rsSample(const unsigned short* __restrict__ row, const long long xq, const long long p,
-                                        const long long lim, const int j, bool& ok)
+                                        const long long lo_q, const long long hi_q, const int j, bool& ok)
 {
     const int k = (j >> 1) + 1;
     const int sgn = (j & 1) ? 1 : -1;
     long long pos = xq + (long long)(sgn * k) * p;
-    if (pos < 0 || pos > lim) pos = xq - (long long)(sgn * (k + 3)) * p;
-    if (pos < 0 || pos > lim) { ok = false; pos = 0; }
-    const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
-    return (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
-}
-
-// 取同列、距離 ks 個週期（可正可負）的點；出界 → ok = false。回傳灰階 ×4096。
-__device__ __forceinline__ int rsAt(const unsigned short* __restrict__ row, const long long xq, const long long p,
-                                    const long long lim, const int ks, bool& ok)
-{
-    long long pos = xq + (long long)ks * p;
-    if (pos < 0 || pos > lim) { ok = false; pos = 0; }
+    if (pos < lo_q || pos > hi_q) pos = xq - (long long)(sgn * (k + 3)) * p;
+    if (pos < lo_q || pos > hi_q) { ok = false; pos = lo_q; }
     const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
     return (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
 }
 __device__ __forceinline__ int rsMed3(const int a, const int b, const int c) { return max(min(a, b), min(max(a, b), c)); }
 
+// 動態 ROI：每段每欄的「週期中斷量」。每個執行緒 = 一段（64 列）的一欄；8 列一組取平均、再取各組的中位數
+// （邊緣上的缺陷 / 異物只佔少數列，不影響邊的位置）。輸出灰階 ×4096。視窗（x0, nx）保證 x ± 一個週期都在界內。
+__global__ void kernelRowEdgeE(const unsigned short* __restrict__ d_img, const int width, const int height,
+                               const unsigned int* __restrict__ d_pitch, const int x0, const int nx, const int sgn,
+                               int* __restrict__ d_ein, int* __restrict__ d_eout, int* __restrict__ d_cm)
+{
+    const int xi = blockIdx.x * blockDim.x + threadIdx.x;
+    const int b = blockIdx.y;
+    if (xi >= nx) return;
+    const int x = x0 + xi;
+    const long long p = (long long)d_pitch[x];
+    const long long xq = (long long)x << 16;
+    const long long pin = xq + (long long)sgn * p, pout = xq - (long long)sgn * p;
+    const int i0 = (int)(pin >> 16), a0 = (int)((pin >> 8) & 0xFF);
+    const int i1 = (int)(pout >> 16), a1 = (int)((pout >> 8) & 0xFF);
+    int si[8], so[8];
+    long long csum = 0;
+    int ns = 0, rows = 0;
+    const int yb = b * 64;
+    for (int g = 0; g < 8; ++g) {
+        const int ys = yb + g * 8;
+        if (ys >= height) break;
+        const int ye = min(height, ys + 8);
+        long long ai = 0, ao = 0;
+        for (int y = ys; y < ye; ++y) {
+            const unsigned short* row = d_img + (size_t)y * width;
+            const int c = (int)row[x] * 256;
+            const int vi = (int)row[i0] * (256 - a0) + (int)row[i0 + 1] * a0;
+            const int vo = (int)row[i1] * (256 - a1) + (int)row[i1 + 1] * a1;
+            ai += abs(c - vi); ao += abs(c - vo); csum += c; ++rows;
+        }
+        si[ns] = (int)(ai / (ye - ys)); so[ns] = (int)(ao / (ye - ys)); ++ns;
+    }
+    if (ns == 0) return;
+    for (int i = 1; i < ns; ++i) {                       // 插入排序（ns ≤ 8）
+        const int vi = si[i]; int j = i - 1;
+        while (j >= 0 && si[j] > vi) { si[j + 1] = si[j]; --j; }
+        si[j + 1] = vi;
+        const int vo = so[i]; j = i - 1;
+        while (j >= 0 && so[j] > vo) { so[j + 1] = so[j]; --j; }
+        so[j + 1] = vo;
+    }
+    const size_t o = (size_t)b * nx + xi;
+    d_ein[o] = (si[(ns - 1) / 2] + si[ns / 2]) / 2;
+    d_eout[o] = (so[(ns - 1) / 2] + so[ns / 2]) / 2;
+    d_cm[o] = (int)(csum / rows);
+}
+
+// Y 週期校準（dummy 區上下比較用）：每個 block = 一個候選週期；圖樣區取 ncols 欄（間隔 cstep）× 每 2 列取 1 列，
+// |f(x, y) − f(x, y + 3·py)| 的總和（定點、整數 → 決定性）。列只取到 ymax（所有候選都不出界 → 各候選樣本數相同）。
+__global__ void kernelColPitchSad(const unsigned short* __restrict__ d_img, const int width,
+                                  const int cx0, const int cstep, const int ncols, const int ymax, const int p0_q16,
+                                  unsigned long long* __restrict__ d_sad)
+{
+    __shared__ unsigned long long ssum[256];
+    const int cand = blockIdx.x;
+    const long long sh = 3LL * ((long long)p0_q16 + (long long)cand * RS_STEP_Q16);
+    const int nrows = ymax / 2 + 1;
+    const int n = ncols * nrows;
+    unsigned long long acc = 0;
+    for (int i = threadIdx.x; i < n; i += blockDim.x) {
+        const int r = i / ncols, x = cx0 + (i - r * ncols) * cstep;
+        const int y = 2 * r;
+        const long long pos = ((long long)y << 16) + sh;
+        const int j0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
+        const int nb = (int)d_img[(size_t)j0 * width + x] * (256 - a) + (int)d_img[(size_t)(j0 + 1) * width + x] * a;
+        const int c = (int)d_img[(size_t)y * width + x] * 256;
+        acc += (unsigned long long)(c > nb ? c - nb : nb - c);
+    }
+    ssum[threadIdx.x] = acc;
+    __syncthreads();
+    for (int k = blockDim.x / 2; k > 0; k >>= 1) {
+        if (threadIdx.x < k) ssum[threadIdx.x] += ssum[threadIdx.x + k];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) d_sad[cand] = ssum[0];
+}
+
 // d_img：kernelRowStatPrep 的 16-bit 影像（灰階 ×16）；內插後單位 = 灰階 ×4096。floor256 / m0_256 參數已是 ×4096 單位。
 // d_cand != nullptr → 稀疏輸出（候選像素索引，最高位元 = 亮），不寫 d_binary。
-// 提早跳出（結果不變）：缺陷需要 6 個鄰點至少 5 個與中心差 ≥ floor → ±1 週期的 2 個鄰點至少 1 個要差 ≥ floor；
+// 提早跳出（結果不變）：缺陷需要 6 個鄰點至少 5 個與中心差 ≥ floor → 前 2 個鄰點至少 1 個要差 ≥ floor；
 //   兩個都在 floor 內 → 一定不是缺陷，不用取其餘 4 點與排序（99.9% 的像素走這條）。
+// d_edge != nullptr → 動態 ROI（每段 4 個整數：左 t0 / t1、右 t0 / t1，−1 = 這側沒有真的晶片邊）：
+//   依這一段追到的實際圖樣邊把欄分成 空白 | 轉換區（dummy 欄）| 圖樣 | 轉換區 | 空白，鄰點只取同一區的；
+//   轉換區水平方向沒有同類鄰點 → 這裡不判，交給 kernelRowStatV（同欄上下比）。
+//   沒有邊的那一側（配方分段，外面仍是同一片圖樣）維持左右對稱取樣。
+//   （取代 1e79fee 的「逐像素猜是不是晶片邊 → 改單側並扣趨勢」：在亮度漸變處猜錯，IP08 / IP01 整條誤報。）
 __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t* __restrict__ d_binary,
                               const int width, const int height, const unsigned int* __restrict__ d_pitch,
                               const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256,
                               unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap,
-                              const int act_x0, const int act_x1)
+                              const int act_x0, const int act_x1, const int* __restrict__ d_edge)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
@@ -1726,67 +1808,57 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
         if (!d_cand) d_binary[rowoff + x] = 0;
         return;
     }
+    int lo = 0, hi = width - 1;                      // 這個像素可以取鄰點的欄範圍（含端點）
+    bool sing = false;                               // 在轉換區（dummy 欄）
+    if (d_edge) {
+        const int* e = d_edge + 4 * (y >> 6);
+        const int l0 = e[0], l1 = e[1], r0 = e[2], r1 = e[3];
+        if (l0 >= 0) {
+            if (x < l0 - RS_GUARD) hi = l0 - 1 - RS_GUARD;
+            else if (x > l1 + RS_GUARD) lo = l1 + 1 + RS_GUARD;
+            else sing = true;
+        }
+        if (r0 >= 0) {
+            if (x > r1 + RS_GUARD) lo = max(lo, r1 + 1 + RS_GUARD);
+            else if (x < r0 - RS_GUARD) hi = min(hi, r0 - 1 - RS_GUARD);
+            else sing = true;
+        }
+    }
     const unsigned short* row = d_img + rowoff;
     const long long p = (long long)d_pitch[x];
     const long long xq = (long long)x << 16;
-    const long long lim = (long long)(width - 2) << 16;
+    const long long lo_q = (long long)lo << 16, hi_q = (long long)(hi - 1) << 16;
     const int c = (int)row[x] * 256;
-    int v[6];
-    bool ok = true;
-    v[0] = rsSample(row, xq, p, lim, 0, ok);
-    v[1] = rsSample(row, xq, p, lim, 1, ok);
     uint8_t res = 0;
-    const bool quiet = v[0] < c + floor256 && v[1] < c + floor256 && v[0] > c - floor256 && v[1] > c - floor256;
     // zone 最左 / 最右 2 欄不判（感測器邊緣欄常是暗欄；實測 TGT_G IP04 的誤報 95% 在 x = 8158–8159）
     const bool border = x < 2 || x >= width - 2;
-    if (ok && !quiet && !border) {
-        v[2] = rsSample(row, xq, p, lim, 2, ok);
-        v[3] = rsSample(row, xq, p, lim, 3, ok);
-        v[4] = rsSample(row, xq, p, lim, 4, ok);
-        v[5] = rsSample(row, xq, p, lim, 5, ok);
-        // zone（輸出範圍）邊緣 3 個週期內：鄰點預設照樣左右對稱取（外擴欄是真實影像）——zone 邊界多半只是配方分段、
-        // 外面仍是同一片圖樣（spark-02：TGT_G IP08 單側取樣跨過亮度變化 → 整條 562 顆亮點誤報）。
-        // 只有外側 3 點和內側 3 點的中位數差超過雜訊下限（= 外面不是同一片圖樣，真正的晶片邊）才改用內側 1–6 個週期。
-        if (ok) {
-            const long long edge = 3 * p + 65536;
-            const bool nearL = xq - ((long long)act_x0 << 16) < edge, nearR = ((long long)act_x1 << 16) - xq <= edge;
-            if (nearL != nearR) {
-                const int mo = nearL ? rsMed3(v[0], v[2], v[4]) : rsMed3(v[1], v[3], v[5]);   // 外側
-                const int mi = nearL ? rsMed3(v[1], v[3], v[5]) : rsMed3(v[0], v[2], v[4]);   // 內側
-                if (abs(mo - mi) > floor256) {
-                    // 用純量、固定索引（不用陣列迴圈）：避免 v[] 被放到 local memory 拖慢全部像素
-                    // （spark-03：前一版加了陣列迴圈後整張從 2.0 ms 變 3.5 ms）
-                    const int ins = nearL ? 1 : -1;
-                    bool ok2 = true;
-                    const int u0 = rsAt(row, xq, p, lim, ins * 1, ok2), u1 = rsAt(row, xq, p, lim, ins * 2, ok2);
-                    const int u2 = rsAt(row, xq, p, lim, ins * 3, ok2), u3 = rsAt(row, xq, p, lim, ins * 4, ok2);
-                    const int u4 = rsAt(row, xq, p, lim, ins * 5, ok2), u5 = rsAt(row, xq, p, lim, ins * 6, ok2);
-                    if (ok2) {
-                        // 單側比較先扣掉亮度的線性趨勢（外推回中心位置）：近 3 點（1–3 週期）與遠 3 點（4–6 週期）的中位數
-                        // 相差 3 個週期 → 每週期斜率 = (遠 − 近) / 3。spark-02：TGT_G IP08 晶片右邊跨過亮度漸變，
-                        // 沒扣趨勢時整條被判成亮點（308 顆）。
-                        const int tr = rsMed3(u3, u4, u5) - rsMed3(u0, u1, u2);
-                        v[0] = u0 - tr * 1 / 3; v[1] = u1 - tr * 2 / 3; v[2] = u2 - tr * 3 / 3;
-                        v[3] = u3 - tr * 4 / 3; v[4] = u4 - tr * 5 / 3; v[5] = u5 - tr * 6 / 3;
-                    }
-                }
+    bool ok = !sing && !border && (hi - lo >= 16);
+    if (ok) {
+        int v[6];
+        v[0] = rsSample(row, xq, p, lo_q, hi_q, 0, ok);
+        v[1] = rsSample(row, xq, p, lo_q, hi_q, 1, ok);
+        const bool quiet = v[0] < c + floor256 && v[1] < c + floor256 && v[0] > c - floor256 && v[1] > c - floor256;
+        if (ok && !quiet) {
+            v[2] = rsSample(row, xq, p, lo_q, hi_q, 2, ok);
+            v[3] = rsSample(row, xq, p, lo_q, hi_q, 3, ok);
+            v[4] = rsSample(row, xq, p, lo_q, hi_q, 4, ok);
+            v[5] = rsSample(row, xq, p, lo_q, hi_q, 5, ok);
+            if (ok) {
+                // 6 元排序網路（12 個比較器，0-1 原理驗證過）
+                rsCE(v[0], v[5]); rsCE(v[1], v[3]); rsCE(v[2], v[4]);
+                rsCE(v[1], v[2]); rsCE(v[3], v[4]);
+                rsCE(v[0], v[3]); rsCE(v[2], v[5]);
+                rsCE(v[0], v[1]); rsCE(v[2], v[3]); rsCE(v[4], v[5]);
+                rsCE(v[1], v[2]); rsCE(v[3], v[4]);
+                const int lo2 = v[1], hi2 = v[4];
+                const long long base = (long long)((v[2] + v[3]) >> 1) + m0_256;
+                const long long sp = (long long)(hi2 - lo2) + 4096;
+                const int dd = lo2 - c, db = c - hi2;
+                if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
+                    res = 128;
+                else if (db >= floor256 && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
+                    res = 255;
             }
-        }
-        if (ok) {
-            // 6 元排序網路（12 個比較器，0-1 原理驗證過）
-            rsCE(v[0], v[5]); rsCE(v[1], v[3]); rsCE(v[2], v[4]);
-            rsCE(v[1], v[2]); rsCE(v[3], v[4]);
-            rsCE(v[0], v[3]); rsCE(v[2], v[5]);
-            rsCE(v[0], v[1]); rsCE(v[2], v[3]); rsCE(v[4], v[5]);
-            rsCE(v[1], v[2]); rsCE(v[3], v[4]);
-            const int lo2 = v[1], hi2 = v[4];
-            const long long base = (long long)((v[2] + v[3]) >> 1) + m0_256;
-            const long long sp = (long long)(hi2 - lo2) + 4096;
-            const int dd = lo2 - c, db = c - hi2;
-            if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
-                res = 128;
-            else if (db >= floor256 && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
-                res = 255;
         }
     }
     if (d_cand) {
@@ -1796,6 +1868,85 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
         }
     } else {
         d_binary[rowoff + x] = res;
+    }
+}
+
+// 同欄、上下距離 dy（Q16，可正可負）的點；欄位置依蛇行軌跡修正（x + e(y') − e(y)，Q8），雙線性內插。
+// 出界 → ok = false。回傳灰階 ×4096。
+__device__ __forceinline__ int rsVAt(const unsigned short* __restrict__ d_img, const int width, const int height,
+                                     const int x, const int y, const long long dy_q16,
+                                     const int* __restrict__ d_erow, bool& ok)
+{
+    const long long pos = ((long long)y << 16) + dy_q16;
+    if (pos < 0 || pos > ((long long)(height - 2) << 16)) { ok = false; return 0; }
+    const int j0 = (int)(pos >> 16), by = (int)((pos >> 8) & 0xFF);
+    int xq8 = (x << 8) + (d_erow[j0] - d_erow[y]);
+    xq8 = max(0, min(xq8, (width - 2) << 8));
+    const int i0 = xq8 >> 8, ax = xq8 & 0xFF;
+    const unsigned short* r0 = d_img + (size_t)j0 * width + i0;
+    const int top = (int)r0[0] * (256 - ax) + (int)r0[1] * ax;                 // 灰階 ×4096
+    const int bot = (int)r0[width] * (256 - ax) + (int)r0[width + 1] * ax;
+    return (int)(((long long)top * (256 - by) + (long long)bot * by) >> 8);
+}
+
+// 上下成對平均（抵銷線性的蛇行與亮度漂移）；靠上 / 下邊界缺一邊就用另一邊；兩邊都出界 → ok = false。
+__device__ __forceinline__ int rsVPair(const unsigned short* __restrict__ d_img, const int width, const int height,
+                                       const int x, const int y, const long long dy_q16,
+                                       const int* __restrict__ d_erow, bool& ok)
+{
+    bool ou = true, od = true;
+    const int u = rsVAt(d_img, width, height, x, y, -dy_q16, d_erow, ou);
+    const int d = rsVAt(d_img, width, height, x, y, dy_q16, d_erow, od);
+    if (ou && od) return (u + d) >> 1;
+    if (ou) return u;
+    if (od) return d;
+    ok = false;
+    return 0;
+}
+
+// 轉換區（dummy 欄）：水平方向沒有同類鄰點 → 和同一欄的上下 1、2、3 個 Y 週期比。
+// 晶片邊平行於掃描方向 → 同一欄整張都是同一種結構；同一欄 = 同一顆感測像素、同一條光路 → 不受暗角影響。
+// 參考值 = 三組成對平均的中位數；判定條件與 kernelRowStat 相同（下限、相對對比、離散度）。
+// side：0 = 左邊、1 = 右邊（d_edge 每段的第 0–1 / 2–3 個）；只處理 [xs0, xs0 + nxs) 這條欄帶。
+__global__ void kernelRowStatV(const unsigned short* __restrict__ d_img, uint8_t* __restrict__ d_binary,
+                               const int width, const int height, const int* __restrict__ d_edge,
+                               const int* __restrict__ d_erow, const int side, const int xs0, const int nxs,
+                               const int py_q16, const int rb_q10, const int rd_q10, const int k_q4,
+                               const int floor256, const int m0_256,
+                               unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap,
+                               const int act_x0, const int act_x1)
+{
+    const int xi = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (xi >= nxs || y >= height) return;
+    const int x = xs0 + xi;
+    if (x < act_x0 || x >= act_x1 || x < 2 || x >= width - 2) return;
+    const int* e = d_edge + 4 * (y >> 6) + 2 * side;
+    if (e[0] < 0 || x < e[0] - RS_GUARD || x > e[1] + RS_GUARD) return;        // 只判這一段的轉換區
+    const size_t idx0 = (size_t)y * width + x;
+    const int c = (int)d_img[idx0] * 256;
+    bool ok = true;
+    const long long py = (long long)py_q16;
+    const int m1 = rsVPair(d_img, width, height, x, y, py, d_erow, ok);
+    const int m2 = rsVPair(d_img, width, height, x, y, 2 * py, d_erow, ok);
+    const int m3 = rsVPair(d_img, width, height, x, y, 3 * py, d_erow, ok);
+    if (!ok) return;
+    const int ref = rsMed3(m1, m2, m3);
+    const int mn = min(m1, min(m2, m3)), mx = max(m1, max(m2, m3));
+    const long long base = (long long)ref + m0_256;
+    const long long sp = (long long)(mx - mn) + 4096;
+    const int dd = ref - c, db = c - ref;
+    uint8_t res = 0;
+    if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
+        res = 128;
+    else if (db >= floor256 && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
+        res = 255;
+    if (!res) return;
+    if (d_cand) {
+        const int idx = atomicAdd(d_cand_count, 1);
+        if (idx < cand_cap) d_cand[idx] = (unsigned int)idx0 | (res == 255 ? 0x80000000u : 0u);
+    } else {
+        d_binary[idx0] = res;
     }
 }
 
@@ -1909,6 +2060,56 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     }   // have_table
     CUDA_CHECK(cudaMemcpyAsync(g_rs.d_pitch, g_rs.h_pitch, (size_t)width * sizeof(unsigned int),
                                cudaMemcpyHostToDevice, stream));
+    const int act0 = params.rs_act_x0 >= 0 ? params.rs_act_x0 : 0;
+    const int act1 = (params.rs_act_x1 > 0 && params.rs_act_x1 <= width) ? params.rs_act_x1 : width;
+    // ①b 動態 ROI：zone 有外擴的那一側，找這張實際的晶片圖樣邊（每 64 列一段；rowstat_edge.h）
+    const int nb = (height + rs_edge::BAND - 1) / rs_edge::BAND;
+    bool have_edge[2] = {false, false};
+    std::vector<int> et0[2], et1[2];
+    if (params.rs_edge && (act0 > 0 || act1 < width)) {
+        if (nb > g_rs.cap_nb) {
+            if (g_rs.d_edge) { cudaFree(g_rs.d_edge); cudaFreeHost(g_rs.h_edge); }
+            g_rs.cap_nb = nb;
+            CUDA_CHECK(cudaMalloc(&g_rs.d_edge, (size_t)nb * 4 * sizeof(int)));
+            CUDA_CHECK(cudaMallocHost(&g_rs.h_edge, (size_t)nb * 4 * sizeof(int)));
+        }
+        const size_t need = (size_t)3 * nb * RS_EDGE_NX;
+        if (need > g_rs.cap_e3) {
+            if (g_rs.d_e3) { cudaFree(g_rs.d_e3); cudaFreeHost(g_rs.h_e3); }
+            g_rs.cap_e3 = need;
+            CUDA_CHECK(cudaMalloc(&g_rs.d_e3, need * sizeof(int)));
+            CUDA_CHECK(cudaMallocHost(&g_rs.h_e3, need * sizeof(int)));
+        }
+        for (int side = 0; side < 2; ++side) {
+            const bool left = side == 0;
+            if (left ? act0 <= 0 : act1 >= width) continue;      // 這一側碰到影像邊，沒有外擴 → 不找
+            const int bx = left ? act0 : act1;
+            const int pn = (int)(g_rs.h_pitch[std::min(std::max(bx, 0), width - 1)] >> 16) + 1;
+            int x0 = 0, x1 = 0;
+            if (!rs_edge::window(width, bx, pn, left, x0, x1)) continue;
+            const int nx = x1 - x0;
+            if (nx > RS_EDGE_NX) continue;
+            const size_t n1 = (size_t)nb * nx;
+            dim3 ge((nx + 63) / 64, nb);
+            kernelRowEdgeE<<<ge, 64, 0, stream>>>(g_rs.d_s16, width, height, g_rs.d_pitch, x0, nx, left ? 1 : -1,
+                                                  g_rs.d_e3, g_rs.d_e3 + n1, g_rs.d_e3 + 2 * n1);
+            CUDA_CHECK(cudaGetLastError());
+            CUDA_CHECK(cudaMemcpyAsync(g_rs.h_e3, g_rs.d_e3, 3 * n1 * sizeof(int), cudaMemcpyDeviceToHost, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            have_edge[side] = rs_edge::find_side(g_rs.h_e3, g_rs.h_e3 + n1, g_rs.h_e3 + 2 * n1, nb, nx, x0, pn, left,
+                                                 et0[side], et1[side]);
+        }
+        if (have_edge[0] || have_edge[1]) {
+            for (int b = 0; b < nb; ++b) {
+                g_rs.h_edge[4 * b + 0] = have_edge[0] ? et0[0][b] : -1;
+                g_rs.h_edge[4 * b + 1] = have_edge[0] ? et1[0][b] : -1;
+                g_rs.h_edge[4 * b + 2] = have_edge[1] ? et0[1][b] : -1;
+                g_rs.h_edge[4 * b + 3] = have_edge[1] ? et1[1][b] : -1;
+            }
+            CUDA_CHECK(cudaMemcpyAsync(g_rs.d_edge, g_rs.h_edge, (size_t)nb * 4 * sizeof(int), cudaMemcpyHostToDevice, stream));
+        }
+    }
+    const bool any_edge = have_edge[0] || have_edge[1];
     // ② 偵測
     const int rb_q10 = (int)std::lround(params.BTH * 1024.0f);
     const int rd_q10 = (int)std::lround(params.DTH * 1024.0f);
@@ -1924,8 +2125,70 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     kernelRowStat<<<g2, b2, 0, stream>>>(g_rs.d_s16, d_binary, width, height, g_rs.d_pitch,
                                          rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
                                          cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP,
-                                         params.rs_act_x0 >= 0 ? params.rs_act_x0 : 0,
-                                         (params.rs_act_x1 > 0 && params.rs_act_x1 <= width) ? params.rs_act_x1 : width);
+                                         act0, act1, any_edge ? g_rs.d_edge : nullptr);
+    CUDA_CHECK(cudaGetLastError());
+    // ③ 轉換區（dummy 欄）：同欄上下比。先校準 Y 週期（圖樣區中間取 64 欄）；量不到清楚的週期 → 這張的轉換區不判。
+    if (any_edge && params.pitch_y >= 2) {
+        int plo = act0, phi = act1 - 1;
+        if (have_edge[0]) plo = *std::max_element(et1[0].begin(), et1[0].end()) + 1 + RS_GUARD;
+        if (have_edge[1]) phi = *std::min_element(et0[1].begin(), et0[1].end()) - 1 - RS_GUARD;
+        const int nominal_y = params.pitch_y << 16;
+        const int p0y = nominal_y - (RS_CANDS / 2) * RS_STEP_Q16;
+        const long long shmax = 3LL * ((long long)p0y + (long long)(RS_CANDS - 1) * RS_STEP_Q16);
+        const int ymax = height - 3 - (int)(shmax >> 16);
+        int py_q16 = 0;
+        if (phi - plo + 1 >= 64 && ymax >= 64) {
+            const int span = std::min(phi - plo + 1, 256);
+            const int cstep = span / 64;
+            const int cx0 = (plo + phi + 1 - span) / 2;
+            if (!g_rs.d_sady) {
+                CUDA_CHECK(cudaMalloc(&g_rs.d_sady, (size_t)RS_CANDS * sizeof(unsigned long long)));
+                CUDA_CHECK(cudaMallocHost(&g_rs.h_sady, (size_t)RS_CANDS * sizeof(unsigned long long)));
+            }
+            kernelColPitchSad<<<RS_CANDS, 256, 0, stream>>>(g_rs.d_s16, width, cx0, cstep, 64, ymax, p0y, g_rs.d_sady);
+            CUDA_CHECK(cudaGetLastError());
+            CUDA_CHECK(cudaMemcpyAsync(g_rs.h_sady, g_rs.d_sady, (size_t)RS_CANDS * sizeof(unsigned long long),
+                                       cudaMemcpyDeviceToHost, stream));
+            CUDA_CHECK(cudaStreamSynchronize(stream));
+            unsigned long long mn = ~0ULL; int arg = -1; double sum = 0.0;
+            for (int c = 0; c < RS_CANDS; ++c) {
+                const unsigned long long v = g_rs.h_sady[c];
+                sum += (double)v;
+                if (v < mn) { mn = v; arg = c; }
+            }
+            const double mean = sum / RS_CANDS;
+            if (mean > 0.0 && (double)mn < 0.8 * mean && arg > 0 && arg < RS_CANDS - 1) py_q16 = p0y + arg * RS_STEP_Q16;
+        }
+        if (py_q16 > 0) {
+            if (height > g_rs.cap_h) {
+                if (g_rs.d_erow) { cudaFree(g_rs.d_erow); cudaFreeHost(g_rs.h_erow); }
+                g_rs.cap_h = height;
+                CUDA_CHECK(cudaMalloc(&g_rs.d_erow, (size_t)2 * height * sizeof(int)));
+                CUDA_CHECK(cudaMallocHost(&g_rs.h_erow, (size_t)2 * height * sizeof(int)));
+            }
+            std::vector<int> er;
+            for (int side = 0; side < 2; ++side) {
+                if (!have_edge[side]) continue;
+                rs_edge::trajectory_q8(et1[side], height, er);
+                std::copy(er.begin(), er.end(), g_rs.h_erow + (size_t)side * height);
+            }
+            CUDA_CHECK(cudaMemcpyAsync(g_rs.d_erow, g_rs.h_erow, (size_t)2 * height * sizeof(int), cudaMemcpyHostToDevice, stream));
+            for (int side = 0; side < 2; ++side) {
+                if (!have_edge[side]) continue;
+                const int xs0 = std::max(std::max(act0, 2), *std::min_element(et0[side].begin(), et0[side].end()) - RS_GUARD);
+                const int xs1 = std::min(std::min(act1, width - 2), *std::max_element(et1[side].begin(), et1[side].end()) + RS_GUARD + 1);
+                if (xs1 <= xs0) continue;
+                const int nxs = xs1 - xs0;
+                dim3 bv(16, 16), gv((nxs + 15) / 16, (height + 15) / 16);
+                kernelRowStatV<<<gv, bv, 0, stream>>>(g_rs.d_s16, d_binary, width, height, g_rs.d_edge,
+                                                      g_rs.d_erow + (size_t)side * height, side, xs0, nxs, py_q16,
+                                                      rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
+                                                      cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP,
+                                                      act0, act1);
+                CUDA_CHECK(cudaGetLastError());
+            }
+        }
+    }
     CUDA_CHECK(cudaGetLastError());
     if (cands_out) {
         int total = 0;
