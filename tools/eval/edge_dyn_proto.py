@@ -8,6 +8,7 @@ from rowstat_proto import est_pitch
 
 BAND = 64
 PREP_BOX = os.environ.get('RS_PREP') == 'box'      # 3×3 均勻視窗（能量守恆：次像素位置不同時，尖銳小亮點的值不變）取代二項式
+VETO_P = int(os.environ.get('RS_VETO_P', '1'))       # > 0：否決用第 4–8 格的「左右成對平均」（5 組），有 P 組以上和中心接近就否決（不受亮度漸變影響）
 VETO_N = int(os.environ.get('RS_VETO_N', '3'))       # > 0：否決改看第 4–8 格左右共 10 點，有 N 點以上和中心接近（差不到一半）就否決
 K3_VETO = os.environ.get('RS_K3', 'veto') == 'veto'         # 6 點規則照舊；另取一組相位相同的鄰點當「否決」：中心和它們也要差一半以上才算
 K3_ADD = os.environ.get('RS_K3') == 'add'           # 另外加一組相位相同的鄰點（共 8 點，仍容許 1 個不同）
@@ -270,15 +271,23 @@ def detect_range(blk, p, cols, lo, hi, P, sig_cols=None):
             close = np.zeros(len(yy), np.int64)
             xqc = xq[ci]; pcc = pc[ci]
             for k in range(4, 9):
+                es, oks = [], []
                 for sgn in (-1, 1):
                     pos = xqc + sgn * k * pcc
                     okk = (pos >= lo_q) & (pos <= hi_q)
                     pos = np.where(okk, pos, lo_q)
                     i0 = pos >> 16; a8 = (pos >> 8) & 0xFF
                     e = blk[yy, i0].astype(np.int64) * (256 - a8) + blk[yy, i0 + 1].astype(np.int64) * a8
-                    df = np.where(isb, cv_ - e, e - cv_)
-                    close += (okk & (df * 2 < dsel)).astype(np.int64)
-            kill = close >= VETO_N
+                    es.append(e); oks.append(okk)
+                    if not VETO_P:
+                        df = np.where(isb, cv_ - e, e - cv_)
+                        close += (okk & (df * 2 < dsel)).astype(np.int64)
+                if VETO_P:
+                    # 左右成對平均：亮度沿 X 漸變時，單側遠處的鄰點會偏亮 / 偏暗（spark-02：IP03 第 3 張靠右邊的真暗缺陷被右側變暗的鄰點否決）
+                    m = (es[0] + es[1]) >> 1
+                    df = np.where(isb, cv_ - m, m - cv_)
+                    close += (oks[0] & oks[1] & (df * 2 < dsel)).astype(np.int64)
+            kill = close >= (VETO_P if VETO_P else VETO_N)
             dark[yy[kill], ci[kill]] = False
             bright[yy[kill], ci[kill]] = False
     elif veto is not None:

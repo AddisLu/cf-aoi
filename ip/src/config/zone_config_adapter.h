@@ -125,8 +125,8 @@ struct ZoneConfig {
     //   RowStatFloor 就能設低）；0（預設）= 只用固定下限。建議搭配：BTH / DTH 0.10、RowStatFloor 3、RowStatSigmaK 5。
     float rowstat_sigma_k = 0.0f;
     // ← RowStatPhaseVeto：1（預設）= 取樣相位否決（非整數週期下，剛好對齊像素格的尖銳小亮點不當缺陷）；0 = 關（比對用）。
-    //   1 = 只看同相位那一組；2 / 3 = 看第 4–8 格共 10 點、有 2 / 3 點以上接近就否決（預設 3，週期不剛好同相位時也有效）。
-    int   rowstat_veto = 3;
+    //   值 = 第 4–8 格的左右成對平均（5 組）中，有幾組和中心接近（差不到一半）就否決；預設 1、範圍 0–5。
+    int   rowstat_veto = 1;
     // 執行期（main.cpp 填，--col-cal / --col-cal-dir）：這台相機的逐欄校正表（整張影像寬；nullptr = 不校正）
     const float* colcal_a = nullptr; const float* colcal_b = nullptr; int colcal_w = 0;
     int   rs_sides = 3;          // 執行期（main.cpp 填）：哪幾側要找晶片邊，bit0 = 左、bit1 = 右；外面被另一個 zone 蓋住（配方分段）的那側不找

@@ -1965,46 +1965,28 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
                     res = 128;
                 else if (db >= fl && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
                     res = 255;
-                // 取樣相位否決：週期不是整數 → 圖樣裡尖銳的小亮點在「剛好對齊像素格」的那一格特別亮，隔 1–3 格的鄰點都跨在兩個像素之間、
-                // 比較暗（取樣造成，不是缺陷；TGT_PS IP05 週期 25.75，每 4 格對齊一次，下限 8 每張 27–45 顆）。
-                // 另取一組「取樣相位相同」的鄰點（k = 4..8 中 k × 週期最接近整數的那一格，左右各一；出界改另一側 2k）：
-                // 中心和這兩點的差也要有 6 點差的一半以上才算。這組取不到（窄 zone）就不否決。只有候選像素才算，不影響速度。
-                // phase_veto ≥ 2：週期在 8 格內找不到剛好同相位的那一格時（例 25.78），單一組不夠力 → 改看第 4–8 格左右共 10 點
-                // （各格的取樣相位不同，總有幾格接近中心的相位）：有 phase_veto 點以上和中心接近（差不到 6 點差的一半）就不報。
-                if (res && phase_veto >= 2) {
+                // 週期不是整數 → 圖樣裡尖銳的小亮點在「剛好對齊像素格」的那一格特別亮，隔 1–3 格的鄰點都跨在兩個像素之間、
+                // 比較暗（取樣造成，不是缺陷；TGT_PS IP05 週期 25.75，每 4 格對齊一次，下限 8 每張 27–45 顆；內插補不回來）。
+                // 取樣相位否決（phase_veto = 幾組接近就否決；預設 1）：候選像素看第 4–8 格的「左右成對平均」共 5 組
+                // （各格的取樣相位不同，總有幾格接近中心的相位）：有 phase_veto 組以上和中心接近（差不到 6 點差的一半）就不報。
+                // 用成對平均而不是單側：亮度沿 X 漸變時，單側遠處的鄰點會偏亮 / 偏暗（spark-02：IP03 第 3 張靠影像右邊的真暗缺陷
+                // 被右側變暗的鄰點否決）；左右平均抵銷線性漸變。兩側有一側取不到的那一組不算（窄 zone、晶片邊附近 = 不否決）。
+                if (res && phase_veto >= 1 && phase_veto <= 5) {
                     const int dsel = (res == 255) ? db : dd;
                     int close = 0;
                     for (int k = 4; k <= 8; ++k) {
                         const long long off = (long long)k * p;
-                        for (int sg = -1; sg <= 1; sg += 2) {
-                            const long long pe = xq + (long long)sg * off;
-                            if (pe < lo_q || pe > hi_q) continue;
-                            const int ie = (int)(pe >> 16), ae = (int)((pe >> 8) & 0xFF);
-                            const int ev = (int)row[ie] * (256 - ae) + (int)row[ie + 1] * ae;
-                            const int df = (res == 255) ? (c - ev) : (ev - c);
-                            if ((long long)df * 2 < (long long)dsel) ++close;
-                        }
-                    }
-                    if (close >= phase_veto) res = 0;
-                } else if (res && phase_veto) {
-                    int kb = 4, cb = 0x7FFFFFFF;
-                    for (int k = 4; k <= 8; ++k) {
-                        const int f = (int)(((long long)k * p) & 0xFFFF);
-                        const int cost = min(f, 65536 - f) + 655 * k;
-                        if (cost < cb) { cb = cost; kb = k; }
-                    }
-                    const long long off = (long long)kb * p;
-                    long long pa = xq - off, pb = xq + off;
-                    if (pa < lo_q || pa > hi_q) pa = xq + 2 * off;
-                    if (pb < lo_q || pb > hi_q) pb = xq - 2 * off;
-                    if (pa >= lo_q && pa <= hi_q && pb >= lo_q && pb <= hi_q) {
+                        const long long pa = xq - off, pb = xq + off;
+                        if (pa < lo_q || pb > hi_q) continue;
                         const int ia = (int)(pa >> 16), aa = (int)((pa >> 8) & 0xFF);
                         const int ib = (int)(pb >> 16), ab = (int)((pb >> 8) & 0xFF);
                         const int ea = (int)row[ia] * (256 - aa) + (int)row[ia + 1] * aa;
                         const int eb = (int)row[ib] * (256 - ab) + (int)row[ib + 1] * ab;
-                        if (res == 255) { if ((long long)(c - max(ea, eb)) * 2 < (long long)db) res = 0; }
-                        else            { if ((long long)(min(ea, eb) - c) * 2 < (long long)dd) res = 0; }
+                        const int m = (ea + eb) >> 1;
+                        const int df = (res == 255) ? (c - m) : (m - c);
+                        if ((long long)df * 2 < (long long)dsel) ++close;
                     }
+                    if (close >= phase_veto) res = 0;
                 }
             }
         }
