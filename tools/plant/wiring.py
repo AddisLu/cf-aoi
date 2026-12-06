@@ -33,6 +33,7 @@ KINDS = {
     'cam_nic_moved': '相機換到同台主機別的網口',
     'cam_wrong_row': '相機插到另一排',
     'cam_wrong_zone': '相機插到錯的區',
+    'cam_zone_unknown': '相機的宣告分區對不上',
     'rdma_swapped': 'Grab↔Spark 100G 對調',
     'grab_ports_swapped': 'Grab 相機口與 RDMA 口插反',
     'control_wrong_port': '控制網線插錯口',

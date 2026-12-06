@@ -148,20 +148,12 @@ class Plant:
         return ('bad', f'{sid} 有 {len(cams)} 個相機區、這台沒宣告 zone')
 
     def camera_zone(self, cam):
-        """相機宣告在哪一區 → (交換機 id, 分區 dict) 或 None（交換機沒分區 → None，照舊逐埠比）。
-        順序：link.zone → link.port 所在的區 → 這台交換機唯一的相機區。"""
-        link = cam.get('link') or {}
-        sid = link.get('switch')
-        if not sid or not self.zones(sid):
-            return None
-        if link.get('zone'):
-            z = self.zone(sid, link['zone'])
-            return (sid, z) if z else None
-        if link.get('port'):
-            z = self.zone_of(sid, link['port'])
-            return (sid, z) if z else None
-        cams = [g for g in self.zones(sid) if g.get('use') == 'camera']
-        return (sid, cams[0]) if len(cams) == 1 else None
+        """相機宣告在哪一區 → (交換機 id, 分區 dict)；交換機沒分區 → None（照舊逐埠比）。
+        有分區但宣告對不上 → 丟 PlantError（不可回 None：None 代表「沒分區」，會悄悄放行任何孔；UpGrab 審查 12-06）。"""
+        st, v = self.camera_zone_status(cam)
+        if st == 'bad':
+            raise PlantError(v)
+        return v
 
     def host(self, name):
         for h in self.hosts:
