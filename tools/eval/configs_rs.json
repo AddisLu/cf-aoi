@@ -1,0 +1,294 @@
+[
+ {
+  "name": "rs_k2",
+  "note": "同列順序統計 K=2、3×3 平滑（門檻校準）",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs_k3",
+  "note": "K=3",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 3.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs_k1",
+  "note": "K=1",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 1.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs_k2_nosm",
+  "note": "K=2、不平滑",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 0,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs_fix_r10_k2",
+  "note": "固定參數 R=0.10 K=2（原型的統一參數）",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1
+  },
+  "args": []
+ },
+ {
+  "name": "rs_fix_r12_k2",
+  "note": "固定參數 R=0.12 K=2",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.12,
+   "DarkThreshold": 0.12
+  },
+  "args": []
+ }
+]

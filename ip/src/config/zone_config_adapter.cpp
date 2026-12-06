@@ -142,11 +142,13 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
             for (auto& c : b) c = (char)std::tolower((unsigned char)c);
             return a.find(b) != std::string::npos;
         };
-        bool is_sub = has_awc && contains_ci(awc, "sub");
+        // 同列順序統計（2026-12-06）：名稱須含 "rowstat"（注意 legacy 的 Arrow 含 "row"，所以不能只比 "row"）
+        bool is_row = has_awc && contains_ci(awc, "rowstat");
+        bool is_sub = !is_row && has_awc && contains_ci(awc, "sub");
         // 融合 DIV-voting：M_AlgorithmWayCompare 含 'div' 且帶投票結構標記(star/way)，如 Awc_8_Way_Star_Div。
-        bool is_fused = has_awc && contains_ci(awc, "div") &&
+        bool is_fused = !is_row && has_awc && contains_ci(awc, "div") &&
                         (contains_ci(awc, "star") || contains_ci(awc, "way"));
-        bool is_div = !is_fused && ((has_awc && contains_ci(awc, "div")) || (cmp == "DIV"));
+        bool is_div = !is_row && !is_fused && ((has_awc && contains_ci(awc, "div")) || (cmp == "DIV"));
 
         ZoneConfig z = defaults;
         z.recipe_name = recipe_name;
@@ -193,7 +195,21 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
         tag_double_as_float(blk, "LscK3", z.lsc_k3);
         tag_double_as_float(blk, "LscMaxGain", z.lsc_max_gain);
 
-        if (is_sub) {
+        if (is_row) {
+            // 同列順序統計：BTH / DTH 是相對對比（0 < 值 < 1）。值域錯配（SUB 灰階差、DIV 比值 > 1）一律拒載。
+            z.algo_mode = 3;
+            tag_double_as_float(blk, "RowStatK", z.rowstat_k);
+            tag_int(blk, "RowStatFloor", z.rowstat_floor);
+            tag_int(blk, "SmoothTimes2", z.smooth_times2);
+            if (z.smooth_times2 < 0) z.smooth_times2 = 0;
+            if (!(z.rowstat_k >= 0.0f && z.rowstat_k <= 64.0f)) z.rowstat_k = 2.0f;
+            if (z.rowstat_floor < 0 || z.rowstat_floor > 255) z.rowstat_floor = 3;
+            if (!(z.BTH > 0.0f && z.BTH < 1.0f && z.DTH > 0.0f && z.DTH < 1.0f))
+                throw RecipeError(
+                    "[Recipe] 拒絕載入 DetectRoi[" + std::to_string(idx) + "]：RowStat（M_AlgorithmWayCompare=\"" +
+                    awc + "\"）門檻值域錯配：BrightThreshold=" + fmtf(z.BTH) + "、DarkThreshold=" + fmtf(z.DTH) +
+                    "；RowStat 預期兩者都是相對對比 0 < 值 < 1（如 0.10 / 0.10）。");
+        } else if (is_sub) {
             // SUB（灰階差 8-Way-Star 投票）：BTH/DTH 為灰階差(+17/-16)，配 PitchTime/ChooseAmount。
             z.algo_mode = 1;
             tag_int(blk, "PitchTime",    z.pitch_times);
@@ -259,7 +275,7 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
         tag_int(blk, "EndX",   z.roi_end_x);
         tag_int(blk, "EndY",   z.roi_end_y);
 
-        const char* mode_str = z.algo_mode == 1 ? " SUB" : (z.algo_mode == 2 ? " DIV-voting" : " DIV");
+        const char* mode_str = z.algo_mode == 3 ? " RowStat" : z.algo_mode == 1 ? " SUB" : (z.algo_mode == 2 ? " DIV-voting" : " DIV");
         std::cout << "[ZoneConfig] zone " << idx << mode_str
                   << ": BTH=" << z.BTH << " DTH=" << z.DTH
                   << " pitch=(" << z.pitch_x << "," << z.pitch_y << ")"

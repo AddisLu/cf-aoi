@@ -1606,6 +1606,193 @@ __global__ void kernelDivVoting8WayStarEdge(
     d_binary[idx] = result;
 }
 
+// ============================================================================
+// 2026-12-06 新增（非 Demo kernel）：同列順序統計 RowStat（algo_mode 3）
+//   成像原理：線掃同一列是同一瞬間成像 → 同列鄰點不受蛇行（載台左右擺）、掃描速度不均（Y 週期非整數）、光源閃爍影響；
+//   暗角在 ±3 週期內近似線性、左右對稱取順序統計即抵銷 → 不需平場 / Remap。記憶體讀取都在同一列附近（快取友善）。
+//   實測 L8A 週期不是整數（T550 25.62–25.86、T320 41.34–41.62，各台各欄不同 = 鏡頭畸變）→ 每張先校準各欄帶的小數週期。
+//   每像素：同列 ±1、±2、±3 個週期（Q16 定點、線性內插）共 6 點，出界改用另一側 4、5、6 個週期；排序後
+//     暗 d = v[1] − c、亮 d = c − v[4]（= 6 路至少 5 路成立，容許 1 個鄰點本身有問題）
+//     相對對比 d ≥ R ×（中位數 + 8）、離散度 d ≥ K ×（v[4] − v[1] + 1）、下限 d ≥ floor
+//   全部整數運算（×256 定點）→ 跨平台 bit-exact。tools/eval/rowstat_proto.py 是對應的 CPU 原型。
+// ============================================================================
+#define RS_CANDS 65          // 週期候選：nominal − 0.8 … + 0.8，步距 0.025
+#define RS_ROWS 32           // 校準取樣列數
+#define RS_STEP_Q16 1638     // 0.025 × 65536
+struct RowStatBuffers {
+    unsigned int* d_pitch = nullptr; unsigned int* h_pitch = nullptr;       // 每欄週期 Q16
+    unsigned long long* d_sad = nullptr; unsigned long long* h_sad = nullptr;
+    int cap_w = 0, cap_sad = 0;
+};
+static RowStatBuffers g_rs;
+
+// 每個 block = (欄帶, 候選週期)：取樣列上 |f(x) − f(x ± 3p)| 的總和（定點、整數 → 決定性）
+__global__ void kernelRowPitchSad(const uint8_t* __restrict__ d_img, const int width, const int height,
+                                  const int band_w, const int n_bands, const int p0_q16,
+                                  unsigned long long* __restrict__ d_sad)
+{
+    __shared__ unsigned long long ssum[256];
+    const int band = blockIdx.x, cand = blockIdx.y;
+    const int x0 = band * band_w;
+    const int x1 = (band == n_bands - 1) ? width : x0 + band_w;
+    const int bw = x1 - x0;
+    const long long sh = 3LL * ((long long)p0_q16 + (long long)cand * RS_STEP_Q16);
+    const long long lim = (long long)(width - 2) << 16;
+    const int n = bw * RS_ROWS;
+    unsigned long long acc = 0;
+    for (int i = threadIdx.x; i < n; i += blockDim.x) {
+        const int r = i / bw, x = x0 + (i - r * bw);
+        const int y = (int)(((long long)(2 * r + 1) * height) / (2 * RS_ROWS));
+        long long pos = ((long long)x << 16) + sh;
+        if (pos > lim) pos = ((long long)x << 16) - sh;
+        if (pos < 0 || pos > lim) continue;
+        const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
+        const uint8_t* row = d_img + (size_t)y * width;
+        const int nb = (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
+        const int c = (int)row[x] * 256;
+        acc += (unsigned long long)(c > nb ? c - nb : nb - c);
+    }
+    ssum[threadIdx.x] = acc;
+    __syncthreads();
+    for (int k = blockDim.x / 2; k > 0; k >>= 1) {
+        if (threadIdx.x < k) ssum[threadIdx.x] += ssum[threadIdx.x + k];
+        __syncthreads();
+    }
+    if (threadIdx.x == 0) d_sad[(size_t)cand * n_bands + band] = ssum[0];
+}
+
+__device__ __forceinline__ void rsCE(int& a, int& b) { const int lo = min(a, b), hi = max(a, b); a = lo; b = hi; }
+
+__global__ void kernelRowStat(const uint8_t* __restrict__ d_img, uint8_t* __restrict__ d_binary,
+                              const int width, const int height, const unsigned int* __restrict__ d_pitch,
+                              const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256)
+{
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x >= width || y >= height) return;
+    const size_t rowoff = (size_t)y * width;
+    const uint8_t* row = d_img + rowoff;
+    const long long p = (long long)d_pitch[x];
+    const long long xq = (long long)x << 16;
+    const long long lim = (long long)(width - 2) << 16;
+    int v[6];
+    bool ok = true;
+    #pragma unroll
+    for (int j = 0; j < 6; ++j) {
+        const int k = (j >> 1) + 1;
+        const int sgn = (j & 1) ? 1 : -1;
+        long long pos = xq + (long long)(sgn * k) * p;
+        if (pos < 0 || pos > lim) pos = xq - (long long)(sgn * (k + 3)) * p;   // 出界 → 另一側更遠的同相位點
+        if (pos < 0 || pos > lim) { ok = false; pos = 0; }
+        const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
+        v[j] = (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
+    }
+    uint8_t res = 0;
+    if (ok) {
+        // 6 元排序網路（12 個比較器，0-1 原理驗證過）
+        rsCE(v[0], v[5]); rsCE(v[1], v[3]); rsCE(v[2], v[4]);
+        rsCE(v[1], v[2]); rsCE(v[3], v[4]);
+        rsCE(v[0], v[3]); rsCE(v[2], v[5]);
+        rsCE(v[0], v[1]); rsCE(v[2], v[3]); rsCE(v[4], v[5]);
+        rsCE(v[1], v[2]); rsCE(v[3], v[4]);
+        const int c = (int)row[x] * 256;
+        const int lo2 = v[1], hi2 = v[4];
+        const long long base = (long long)((v[2] + v[3]) >> 1) + m0_256;
+        const long long sp = (long long)(hi2 - lo2) + 256;
+        const int dd = lo2 - c, db = c - hi2;
+        if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
+            res = 128;
+        else if (db >= floor256 && (long long)db * 1024 >= (long long)rb_q10 * base && (long long)db * 16 >= (long long)k_q4 * sp)
+            res = 255;
+    }
+    d_binary[rowoff + x] = res;
+}
+
+void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const KernelParams& params,
+                         cudaStream_t stream, float* pitch_min, float* pitch_max)
+{
+    const int width = params.width, height = params.height;
+    if (pitch_min) *pitch_min = 0.0f;
+    if (pitch_max) *pitch_max = 0.0f;
+    if (width < 16 || height < 1 || params.pitch_x < 2) {
+        CUDA_CHECK(cudaMemsetAsync(d_binary, 0, (size_t)width * height, stream));
+        return;
+    }
+    const int n_bands = std::max(1, width / 512);
+    const int band_w = width / n_bands;
+    const int n_sad = n_bands * RS_CANDS;
+    if (width > g_rs.cap_w) {
+        if (g_rs.d_pitch) { cudaFree(g_rs.d_pitch); cudaFreeHost(g_rs.h_pitch); }
+        g_rs.cap_w = width;
+        CUDA_CHECK(cudaMalloc(&g_rs.d_pitch, (size_t)width * sizeof(unsigned int)));
+        CUDA_CHECK(cudaMallocHost(&g_rs.h_pitch, (size_t)width * sizeof(unsigned int)));
+    }
+    if (n_sad > g_rs.cap_sad) {
+        if (g_rs.d_sad) { cudaFree(g_rs.d_sad); cudaFreeHost(g_rs.h_sad); }
+        g_rs.cap_sad = n_sad;
+        CUDA_CHECK(cudaMalloc(&g_rs.d_sad, (size_t)n_sad * sizeof(unsigned long long)));
+        CUDA_CHECK(cudaMallocHost(&g_rs.h_sad, (size_t)n_sad * sizeof(unsigned long long)));
+    }
+    // ① 週期校準：nominal ± 0.8 px，65 個候選 × 各欄帶
+    const int nominal_q16 = params.pitch_x << 16;
+    const int p0_q16 = nominal_q16 - (RS_CANDS / 2) * RS_STEP_Q16;
+    dim3 g1(n_bands, RS_CANDS);
+    kernelRowPitchSad<<<g1, 256, 0, stream>>>(d_input, width, height, band_w, n_bands, p0_q16, g_rs.d_sad);
+    CUDA_CHECK(cudaMemcpyAsync(g_rs.h_sad, g_rs.d_sad, (size_t)n_sad * sizeof(unsigned long long),
+                               cudaMemcpyDeviceToHost, stream));
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    std::vector<double> pb(n_bands);
+    int good = 0;
+    for (int b = 0; b < n_bands; ++b) {
+        unsigned long long mn = ~0ULL; int arg = RS_CANDS / 2; double sum = 0.0;
+        for (int c = 0; c < RS_CANDS; ++c) {
+            const unsigned long long v = g_rs.h_sad[(size_t)c * n_bands + b];
+            sum += (double)v;
+            if (v < mn) { mn = v; arg = c; }
+        }
+        const double mean = sum / RS_CANDS;
+        // 有清楚的極小值（比平均低兩成以上、且不在搜尋邊界）才採用；否則（非週期區 / 空白）標記待補
+        const bool clear = mean > 0.0 && (double)mn < 0.8 * mean && arg > 0 && arg < RS_CANDS - 1;
+        pb[b] = clear ? (double)(p0_q16 + arg * RS_STEP_Q16) : -1.0;
+        if (clear) ++good;
+    }
+    // 沒校準到的欄帶：用有校準到的欄帶中位數（都沒有 → 配方的整數週期）
+    double fallback = (double)nominal_q16;
+    if (good > 0) {
+        std::vector<double> ok;
+        for (int b = 0; b < n_bands; ++b) if (pb[b] > 0.0) ok.push_back(pb[b]);
+        std::sort(ok.begin(), ok.end());
+        fallback = ok[ok.size() / 2];
+    }
+    double lo = 1e18, hi = 0.0;
+    for (int b = 0; b < n_bands; ++b) {
+        if (pb[b] <= 0.0) pb[b] = fallback;
+        lo = std::min(lo, pb[b]); hi = std::max(hi, pb[b]);
+    }
+    if (pitch_min) *pitch_min = (float)(lo / 65536.0);
+    if (pitch_max) *pitch_max = (float)(hi / 65536.0);
+    // 欄帶中心之間線性內插 → 每欄週期
+    for (int x = 0; x < width; ++x) {
+        const double t = ((double)x - 0.5 * band_w) / (double)band_w;
+        int b0 = (int)std::floor(t);
+        double f = t - b0;
+        if (b0 < 0) { b0 = 0; f = 0.0; }
+        if (b0 >= n_bands - 1) { b0 = n_bands - 1; f = 0.0; }
+        const int b1 = std::min(n_bands - 1, b0 + 1);
+        g_rs.h_pitch[x] = (unsigned int)std::llround(pb[b0] * (1.0 - f) + pb[b1] * f);
+    }
+    CUDA_CHECK(cudaMemcpyAsync(g_rs.d_pitch, g_rs.h_pitch, (size_t)width * sizeof(unsigned int),
+                               cudaMemcpyHostToDevice, stream));
+    // ② 偵測
+    const int rb_q10 = (int)std::lround(params.BTH * 1024.0f);
+    const int rd_q10 = (int)std::lround(params.DTH * 1024.0f);
+    const int k_q4 = (int)std::lround(params.rs_k * 16.0f);
+    dim3 b2(64, 4), g2((width + 63) / 64, (height + 3) / 4);     // 寬扁 block：同一列的執行緒讀相鄰位址
+    kernelRowStat<<<g2, b2, 0, stream>>>(d_input, d_binary, width, height, g_rs.d_pitch,
+                                         rb_q10, rd_q10, k_q4, params.rs_floor * 256, 8 * 256);
+    CUDA_CHECK(cudaGetLastError());
+}
+
 void launchSubVotingKernel(
     const uint8_t* d_input,
     uint8_t* d_binary,

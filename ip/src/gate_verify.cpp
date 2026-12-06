@@ -362,6 +362,22 @@ static void run_blob_field_cases() {
           o2.zones[0].edge_mode == 0, "");
 }
 
+// 2026-12-06 同列順序統計 RowStat（algo_mode 3）：名稱含 "RowStat"；BTH / DTH 是相對對比 0–1
+static void run_rowstat_cases() {
+    printf("\n── RowStat 域 ──\n");
+    LoadOutcome o = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.12", 26, 18, "<RowStatK>2.5</RowStatK><RowStatFloor>4</RowStatFloor><SmoothTimes2>1</SmoothTimes2>\n"}}));
+    bool ok = o.ok && o.zones.size() == 1 && o.zones[0].algo_mode == 3 && o.zones[0].DTH == 0.10f && o.zones[0].BTH == 0.12f &&
+              o.zones[0].rowstat_k == 2.5f && o.zones[0].rowstat_floor == 4 && o.zones[0].smooth_times2 == 1;
+    check("RowStat（Awc_RowStat，0.10 / 0.12）→ mode3、K / Floor / 平滑讀入", ok, o.ok ? "" : ("被拒：" + o.err));
+    LoadOutcome d = load_xml(recipe({{"Awc_RowStat", "", "0.10", "0.10"}}));
+    check("RowStat 沒寫 K / Floor → 預設 2 / 3", d.ok && d.zones[0].rowstat_k == 2.0f && d.zones[0].rowstat_floor == 3, "");
+    expect_reject("RowStat 掛 SUB 灰階差（-16 / +17）→ 拒載", recipe({{"Awc_RowStat", "", "-16", "17"}}), {"DetectRoi[0]", "RowStat"});
+    expect_reject("RowStat 掛 DIV 比值（0.6 / 1.4）→ 拒載", recipe({{"Awc_RowStat", "", "0.6", "1.4"}}), {"DetectRoi[0]", "RowStat"});
+    expect_reject("RowStat 門檻 0 → 拒載", recipe({{"Awc_RowStat", "", "0", "0.1"}}), {"DetectRoi[0]", "RowStat"});
+    LoadOutcome a4 = load_xml(recipe({{"Awc_4_Way_Arrow_Sub", "", "-8", "9"}}));
+    check("legacy Awc_4_Way_Arrow_Sub（含 \"row\" 字樣）仍是 SUB mode1、不被當成 RowStat", a4.ok && a4.zones[0].algo_mode == 1, "");
+}
+
 static void run_reject_cases() {
     printf("\n── mode0 DIV：DarkThreshold<0 拒載 ──\n");
     expect_reject("mode0 DIV DTH=-0.1 → 拒載",
@@ -448,6 +464,7 @@ int main(int argc, char** argv) {
     run_autotune_cases();
     run_choose_amount_cases();
     run_blob_field_cases();
+    run_rowstat_cases();
     run_reject_cases();
     run_file_cases(argc, argv);
 

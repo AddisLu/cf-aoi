@@ -77,6 +77,7 @@ struct ZoneConfig {
 
     // === 演算法模式 ===
     // 0 = DIV（比例式 center/mean₈ vs BTH/DTH，gpu_algo kernel）
+    // 3 = RowStat（同列順序統計，2026-12-06；BTH/DTH 為相對對比 0–1）
     // 1 = SUB（灰階差 8-Way-Star 投票，legacy 移植；BTH/DTH 為灰階差，配 pitch_times/choose_amount）
     // 2 = DIV-voting（融合：DIV 比值逐路 + legacy 投票 + 暗區棄權；BTH/DTH 為比值域）
     int algo_mode = 0;
@@ -113,6 +114,10 @@ struct ZoneConfig {
     float lsc_max_gain = 1.5f;
     // 2026-12-06 逐欄平場校正（線掃相機暗角只沿 X：實測 TGT_G IP03 兩端只剩中間 32%）：1 = 偵測前把每欄亮度拉平。
     //   配方 <ColFlat>1</ColFlat>，CLI --col-flat 可覆寫。舊版沒有（舊版只有 Remap 整體拉伸）。
+    // 2026-12-06 同列順序統計（algo_mode 3，M_AlgorithmWayCompare 含 "RowStat"）：
+    //   每像素比同列 ±1/±2/±3 個小數週期（GPU 每張自動校準）的 6 點；BTH / DTH = 亮 / 暗的相對對比門檻（0–1，例 0.10）。
+    float rowstat_k = 2.0f;      // ← RowStatK：灰階差須 ≥ K ×（鄰點離散度 + 1）
+    int   rowstat_floor = 3;     // ← RowStatFloor：灰階差下限（灰階）
     int col_flat = 0;
     // 平場目標亮度：0 = 拉平後保留這張影像自己的平均（原行為）；> 0 = 每欄都拉到這個固定亮度（例 128）
     //   → 換線 / 換型號後整體變亮變暗，進到 SUB 的亮度都一樣，SUB 灰階差門檻等於「相對差」，同 DIV 不受亮度影響。配方 <ColFlatTarget>。

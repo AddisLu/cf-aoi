@@ -24,6 +24,9 @@ struct KernelParams {
     // 2026-12-06 舊版邊界比對（舊版對照 B70）：1 = 投票 kernel 在 zone 邊緣一個 pitch 跨距內改用舊版 9 區塊規則
     // （越界的方向改成反方向加倍距離 / 斜向去掉越界分量），邊緣像素照樣 8×PitchTime 路投票，不再有死區。0 = 原行為。
     int edge_mode = 0;       // 2 = 只用 zone 內方向、ChooseAmount 依有效路數等比例（角落退回 1）
+    // RowStat（algo_mode 3）：BTH / DTH = 亮 / 暗相對對比門檻（0–1）
+    float rs_k = 2.0f;       // 灰階差 ≥ K ×（鄰點離散度 + 1）
+    int   rs_floor = 3;      // 灰階差下限
 };
 
 // CUDA error checking macro
@@ -59,6 +62,11 @@ void launchFast8WayKernel(
 // SUB(灰階差)8-Way-Star 投票 kernel — 忠實移植 legacy Algo_8WAY_STAR_SUB_8bits。
 // 每像素 16 路(8方向×pitch_times)逐路灰階差，每路 3×3 SAD 局部最佳匹配；
 // ≥choose_amount 路 diff>=BTH→亮(255)、<=DTH→暗(128)。輸出與 DIV kernel 同(下游相容)。
+// 2026-12-06 同列順序統計（RowStat）：每張先在 GPU 校準各欄帶的小數週期，再單趟偵測 → d_binary（0 / 128 暗 / 255 亮）。
+// 回傳校準到的週期範圍（min / max，px）供 log；pitch_min / pitch_max 可為 nullptr。
+void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const KernelParams& params,
+                         cudaStream_t stream = 0, float* pitch_min = nullptr, float* pitch_max = nullptr);
+
 void launchSubVotingKernel(
     const uint8_t* d_input,
     uint8_t* d_binary,

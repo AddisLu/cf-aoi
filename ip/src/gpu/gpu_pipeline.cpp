@@ -334,7 +334,16 @@ public:
 
         // [手冊 ch3] 三演算法白話對照表＋沙盒（親手拉爆 pitch）；[手冊 ch4] 守門怎麼選到這裡
         // Step 4: 偵測 —— DIV(比例單次) / SUB(灰階差投票,legacy) / DIV-voting(融合:比值逐路投票)
-        if (cfg.algo_mode == 1 || cfg.algo_mode == 2) {
+        if (cfg.algo_mode == 3) {
+            // 同列順序統計 RowStat（2026-12-06）：只做 3×3 平滑（≥2 px 缺陷的匹配濾波、壓 1×1 雜訊），不需平場 / Remap
+            if (cfg.smooth_times2 > 0) {
+                launchSmooth3x3(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(), w, h,
+                                cfg.smooth_times2, blockDim, stream);
+            }
+            params.rs_k = cfg.rowstat_k;
+            params.rs_floor = cfg.rowstat_floor;
+            launchRowStatKernel(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(), params, stream);
+        } else if (cfg.algo_mode == 1 || cfg.algo_mode == 2) {
             // 前處理（legacy 偵測前順序：Ip_Remap → 3×3 高斯平滑×SmoothTimes2；d_binary 暫作平滑 scratch）
             // ★ remap 只用於 SUB(mode1)：它減 min 會破壞 DIV 比值 center/neighbor 的照度不變性，
             //   故 DIV-voting(mode2) 不做 remap（比值本身抵消照度）；兩者皆做高斯平滑降噪。

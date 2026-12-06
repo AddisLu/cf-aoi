@@ -1153,7 +1153,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         // DIV（mode0，Demo kernel 不能改）→ 四邊都補（含影像內部的晶片邊）。
         const int em = zone_edge_mode(z);
         const bool kernel_edge = (em == 1 || em == 2) && (z.algo_mode == 1 || z.algo_mode == 2);
-        const int ef = kernel_edge ? 0 : (em >= 1 ? 1 : zone_edge_fill(z));
+        const int ef = (kernel_edge || z.algo_mode == 3) ? 0 : (em >= 1 ? 1 : zone_edge_fill(z));   // RowStat 只比同列，不需補邊
         Pad pad;
         const int zw = sub_cont.cols, zh = sub_cont.rows;
         auto _pp = std::chrono::steady_clock::now();
