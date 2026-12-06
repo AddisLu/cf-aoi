@@ -111,6 +111,9 @@ struct ZoneConfig {
     float lsc_k2 = 0.05f;
     float lsc_k3 = 0.00f;
     float lsc_max_gain = 1.5f;
+    // 2026-12-06 逐欄平場校正（線掃相機暗角只沿 X：實測 TGT_G IP03 兩端只剩中間 32%）：1 = 偵測前把每欄亮度拉平。
+    //   配方 <ColFlat>1</ColFlat>，CLI --col-flat 可覆寫。舊版沒有（舊版只有 Remap 整體拉伸）。
+    int col_flat = 0;
     bool  lsc_auto_calibrate = false;
 
     // === GPU（內部固定）===

@@ -1347,6 +1347,63 @@ __global__ void kernelMinMax8(const uint8_t* __restrict__ d_img, int n, int* __r
     if (threadIdx.x == 0) { atomicMin(&d_mm[0], smin[0]); atomicMax(&d_mm[1], smax[0]); }
 }
 
+// ============================================================================
+// 2026-12-06 新增：逐欄平場校正（線掃相機暗角只沿 X）
+//   實測 L8A：TGT_G IP03 欄平均兩端只剩中間 32%、IP04 49%；SUB 用灰階差 → 邊緣缺陷的差值也縮成 1/3，
+//   門檻壓低才抓得到邊緣、中間就冒誤報。原有 LSC 是以 zone 中心為圓心的放射狀模型，不適用線掃。
+// ============================================================================
+__global__ void kernelColumnSum(const uint8_t* __restrict__ d_img, int width, int height, int rows_per_block,
+                                unsigned int* __restrict__ d_sum) {
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    if (x >= width) return;
+    const int y0 = blockIdx.y * rows_per_block;
+    const int y1 = min(height, y0 + rows_per_block);
+    unsigned int acc = 0;
+    for (int y = y0; y < y1; ++y) acc += d_img[(size_t)y * width + x];   // 同一列的執行緒讀相鄰位址 → 合併存取
+    atomicAdd(&d_sum[x], acc);
+}
+__global__ void kernelApplyColumnGain(uint8_t* __restrict__ d_img, int width, int height, const float* __restrict__ d_gain) {
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x >= width || y >= height) return;
+    const size_t i = (size_t)y * width + x;
+    const int v = __float2int_rn((float)d_img[i] * d_gain[x]);
+    d_img[i] = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
+}
+void launchColumnFlatField(uint8_t* d_img, int width, int height, int window, cudaStream_t stream) {
+    static unsigned int* d_sum = nullptr; static unsigned int* h_sum = nullptr;
+    static float* d_gain = nullptr; static float* h_gain = nullptr; static int cap = 0;
+    if (width > cap) {
+        if (d_sum) { cudaFree(d_sum); cudaFreeHost(h_sum); cudaFree(d_gain); cudaFreeHost(h_gain); }
+        cap = width;
+        CUDA_CHECK(cudaMalloc(&d_sum, cap * sizeof(unsigned int)));
+        CUDA_CHECK(cudaMallocHost(&h_sum, cap * sizeof(unsigned int)));
+        CUDA_CHECK(cudaMalloc(&d_gain, cap * sizeof(float)));
+        CUDA_CHECK(cudaMallocHost(&h_gain, cap * sizeof(float)));
+    }
+    CUDA_CHECK(cudaMemsetAsync(d_sum, 0, width * sizeof(unsigned int), stream));
+    const int rpb = 128;
+    dim3 g1((width + 255) / 256, (height + rpb - 1) / rpb);
+    kernelColumnSum<<<g1, 256, 0, stream>>>(d_img, width, height, rpb, d_sum);
+    CUDA_CHECK(cudaMemcpyAsync(h_sum, d_sum, width * sizeof(unsigned int), cudaMemcpyDeviceToHost, stream));
+    CUDA_CHECK(cudaStreamSynchronize(stream));
+    // 欄平均 → 以 window 欄滑動平均（邊界縮窗）平滑掉圖樣 → 增益 = 全部平均 / 平滑值（夾 0.5–4）
+    std::vector<double> pre(width + 1, 0.0);
+    for (int x = 0; x < width; ++x) pre[x + 1] = pre[x] + (double)h_sum[x] / height;
+    const int hw = std::max(1, window / 2);
+    double tot = pre[width] / width;
+    for (int x = 0; x < width; ++x) {
+        const int a = std::max(0, x - hw), b = std::min(width, x + hw + 1);
+        const double sm = (pre[b] - pre[a]) / (b - a);
+        double g = sm > 1.0 ? tot / sm : 1.0;
+        h_gain[x] = (float)std::min(4.0, std::max(0.5, g));
+    }
+    CUDA_CHECK(cudaMemcpyAsync(d_gain, h_gain, width * sizeof(float), cudaMemcpyHostToDevice, stream));
+    dim3 b2(32, 8), g2((width + 31) / 32, (height + 7) / 8);
+    kernelApplyColumnGain<<<g2, b2, 0, stream>>>(d_img, width, height, d_gain);
+    CUDA_CHECK(cudaGetLastError());
+}
+
 void launchRemapFitSrc(uint8_t* d_img, int width, int height, int* d_hist, int* h_hist,
                        cudaStream_t stream) {
     int n = width * height;

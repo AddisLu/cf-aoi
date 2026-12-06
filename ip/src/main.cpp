@@ -100,6 +100,7 @@ static bool file_exists(const std::string& p) {
 
 static int g_edge_fill_override = -1;   // --edge-fill 0/1（-1 = 用 ini/ZoneConfig）
 static double g_flood_pixel_ratio = 0.005;  // --flood-pixel-ratio：原始 blob 像素 > zone 面積此比例 → 爆量（2026-12-06）
+static int g_col_flat_override = -1;    // --col-flat 0/1（-1 = 用配方 <ColFlat>）
 static int g_edge_mode_override = -1;   // --edge-mode 0/1（-1 = 用配方 <EdgeMode>；舊版邊界比對，2026-12-06）
 // 兩段式亮缺陷（2026-10-06 原型）：DIV 亮門檻放低到 t1 粗篩 → 只在亮候選點周圍小塊跑 DIV 投票確認（門檻 = 配方 BTH）
 static float g_cascade_t1 = 0.0f;        // --cascade-bright <t1>（0 = 關）
@@ -225,6 +226,7 @@ void usage(const char* prog) {
     "  --save-threads <n>    缺陷小圖平行寫入緒數（0=自動）\n"
     "  --verify-deterministic  offline-file：每張圖每個 zone 跑兩次比對 bit-exact，不一致則 fail\n"
     "  --edge-fill <0|1>     補邊：zone 四周補往內平移 3 pitch 的 pattern，消掉 kernel 邊緣死區（覆寫 ini edge_fill）\n"
+    "  --col-flat <0|1>      逐欄平場校正（線掃暗角：每欄亮度拉平再偵測；覆寫配方 ColFlat）\n"
     "  --flood-pixel-ratio <r> 爆量判斷：原始缺陷像素 > zone 面積 × r 判爆量 NG（預設 0.005；0 = 只看原始 blob 截斷）\n"
     "  --edge-mode <0|1>     舊版邊界比對（覆寫配方 EdgeMode）：1 = SUB / 融合投票在 zone 邊用舊版 9 區塊規則（不補邊），\n"
     "                        DIV 四邊都補邊（含影像內部的晶片邊）；0 = 原行為（只補碰到影像邊的邊）\n"
@@ -262,6 +264,7 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--stitch") a.stitch = true;
         else if (k == "--edge-fill") g_edge_fill_override = std::stoi(next("--edge-fill"));
         else if (k == "--edge-mode") g_edge_mode_override = std::stoi(next("--edge-mode"));
+        else if (k == "--col-flat") g_col_flat_override = std::stoi(next("--col-flat"));
         else if (k == "--flood-pixel-ratio") g_flood_pixel_ratio = std::stod(next("--flood-pixel-ratio"));
         else if (k == "--cascade-bright") g_cascade_t1 = std::stof(next("--cascade-bright"));
         else if (k == "--cascade-dark") g_cascade_t1d = std::stof(next("--cascade-dark"));
@@ -915,7 +918,7 @@ DetectionResult stage1_detect(GpuPipeline& pipe, const cv::Mat& img, const ZoneC
     static const bool compare = std::getenv("CFAOI_STAGE1_COMPARE") != nullptr;
     std::unique_lock<std::recursive_mutex> g;
     if (gpu) g = std::unique_lock<std::recursive_mutex>(*gpu);
-    if (zc.enable_lsc) return pipe.process_frame(img.data, img.cols, img.rows, zc);   // LSC 改 GPU 端影像 → CPU 統計對不上
+    if (zc.enable_lsc || zc.col_flat == 1) return pipe.process_frame(img.data, img.cols, img.rows, zc);   // LSC / 逐欄平場改 GPU 端影像 → CPU 統計對不上
     DetectionResult dr;
     if (compare) dr = pipe.process_frame(img.data, img.cols, img.rows, zc);
     std::vector<uint8_t> mask;
@@ -1200,6 +1203,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.height = sub_cont.rows;
         zc.panel_id = panel_id;
         zc.edge_mode = kernel_edge ? 1 : 0;   // 只有投票 kernel 吃（mode0 已用四邊補邊處理）
+        if (g_col_flat_override >= 0) zc.col_flat = g_col_flat_override;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
         const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI
         const bool cas_b = t1b > 0.0f && z.algo_mode == 0, cas_d = t1d > 0.0f && z.algo_mode == 0;

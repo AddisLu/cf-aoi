@@ -1,0 +1,390 @@
+[
+ {
+  "name": "cf_sub8_s0",
+  "note": "逐欄平場 + SUB 8 路不搜尋",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_8_Way_Star_Sub",
+   "AlgorithmCompare": "SUB",
+   "PitchTime": 1,
+   "ChooseAmount": 7,
+   "SearchX": 0,
+   "SearchY": 0,
+   "M_ImagePreproc": "Ip_Remap",
+   "SmoothTimes": 0,
+   "SmoothTimes2": 1,
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "calib": [
+   [
+    60,
+    -60
+   ],
+   [
+    45,
+    -45
+   ],
+   [
+    34,
+    -34
+   ],
+   [
+    26,
+    -26
+   ],
+   [
+    20,
+    -20
+   ],
+   [
+    16,
+    -16
+   ],
+   [
+    12,
+    -12
+   ],
+   [
+    9,
+    -9
+   ],
+   [
+    7,
+    -7
+   ],
+   [
+    5,
+    -5
+   ]
+  ],
+  "args": []
+ },
+ {
+  "name": "cf_sub8_s1",
+  "note": "逐欄平場 + SUB 8 路 搜尋 ±1",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_8_Way_Star_Sub",
+   "AlgorithmCompare": "SUB",
+   "PitchTime": 1,
+   "ChooseAmount": 7,
+   "SearchX": 1,
+   "SearchY": 1,
+   "M_ImagePreproc": "Ip_Remap",
+   "SmoothTimes": 0,
+   "SmoothTimes2": 1,
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "calib": [
+   [
+    60,
+    -60
+   ],
+   [
+    45,
+    -45
+   ],
+   [
+    34,
+    -34
+   ],
+   [
+    26,
+    -26
+   ],
+   [
+    20,
+    -20
+   ],
+   [
+    16,
+    -16
+   ],
+   [
+    12,
+    -12
+   ],
+   [
+    9,
+    -9
+   ],
+   [
+    7,
+    -7
+   ],
+   [
+    5,
+    -5
+   ]
+  ],
+  "args": []
+ },
+ {
+  "name": "cf_sub16_s0",
+  "note": "逐欄平場 + SUB 16 路不搜尋",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_8_Way_Star_Sub",
+   "AlgorithmCompare": "SUB",
+   "PitchTime": 2,
+   "ChooseAmount": 13,
+   "SearchX": 0,
+   "SearchY": 0,
+   "M_ImagePreproc": "Ip_Remap",
+   "SmoothTimes": 0,
+   "SmoothTimes2": 1,
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "calib": [
+   [
+    60,
+    -60
+   ],
+   [
+    45,
+    -45
+   ],
+   [
+    34,
+    -34
+   ],
+   [
+    26,
+    -26
+   ],
+   [
+    20,
+    -20
+   ],
+   [
+    16,
+    -16
+   ],
+   [
+    12,
+    -12
+   ],
+   [
+    9,
+    -9
+   ],
+   [
+    7,
+    -7
+   ],
+   [
+    5,
+    -5
+   ]
+  ],
+  "args": []
+ },
+ {
+  "name": "cf_sub16_s1",
+  "note": "逐欄平場 + SUB 16 路 搜尋 ±1（舊版生產演算法 + 新前處理）",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_8_Way_Star_Sub",
+   "AlgorithmCompare": "SUB",
+   "PitchTime": 2,
+   "ChooseAmount": 13,
+   "SearchX": 1,
+   "SearchY": 1,
+   "M_ImagePreproc": "Ip_Remap",
+   "SmoothTimes": 0,
+   "SmoothTimes2": 1,
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "calib": [
+   [
+    60,
+    -60
+   ],
+   [
+    45,
+    -45
+   ],
+   [
+    34,
+    -34
+   ],
+   [
+    26,
+    -26
+   ],
+   [
+    20,
+    -20
+   ],
+   [
+    16,
+    -16
+   ],
+   [
+    12,
+    -12
+   ],
+   [
+    9,
+    -9
+   ],
+   [
+    7,
+    -7
+   ],
+   [
+    5,
+    -5
+   ]
+  ],
+  "args": []
+ },
+ {
+  "name": "cf_div_single",
+  "note": "逐欄平場 + DIV 單次 + 四邊補邊",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_None",
+   "AlgorithmCompare": "DIV",
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "calib": [
+   [
+    1.8,
+    0.55
+   ],
+   [
+    1.6,
+    0.62
+   ],
+   [
+    1.45,
+    0.69
+   ],
+   [
+    1.35,
+    0.74
+   ],
+   [
+    1.27,
+    0.79
+   ],
+   [
+    1.2,
+    0.83
+   ],
+   [
+    1.15,
+    0.87
+   ],
+   [
+    1.1,
+    0.91
+   ]
+  ],
+  "args": [
+   "--edge-fill",
+   "1"
+  ]
+ },
+ {
+  "name": "cf_div_cascade",
+  "note": "逐欄平場 + DIV 兩段式（0.70 / 1.33）",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_None",
+   "AlgorithmCompare": "DIV",
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "calib": [
+   [
+    1.8,
+    0.55
+   ],
+   [
+    1.6,
+    0.62
+   ],
+   [
+    1.45,
+    0.69
+   ],
+   [
+    1.35,
+    0.74
+   ],
+   [
+    1.27,
+    0.79
+   ],
+   [
+    1.2,
+    0.83
+   ],
+   [
+    1.15,
+    0.87
+   ],
+   [
+    1.1,
+    0.91
+   ]
+  ],
+  "args": [
+   "--edge-fill",
+   "1",
+   "--cascade-dark",
+   "0.70",
+   "--cascade-bright",
+   "1.33"
+  ]
+ }
+]
