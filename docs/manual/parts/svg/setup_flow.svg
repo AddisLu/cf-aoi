@@ -9,7 +9,7 @@
 <rect x="32.0" y="100.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
 <polygon points="44.0,115.0 44.0,129.0 55.0,122.0" class="s-f-acc"/>
 <text x="62.0" y="127.0" class="s-txt s-md s-b">重新讀取</text>
-<text x="44.0" y="152.0" class="s-txt2 s-sm">4 台都「線上」</text>
+<text x="44.0" y="152.0" class="s-txt2 s-sm">4 台都「線上」＊</text>
 <rect x="32.0" y="182.0" width="176.0" height="68.0" rx="8" class="s-s-acc"/>
 <polygon points="44.0,197.0 44.0,211.0 55.0,204.0" class="s-f-acc"/>
 <text x="62.0" y="209.0" class="s-txt s-md s-b">看網口檢查</text>
@@ -53,7 +53,7 @@
 <rect x="484.0" y="264.0" width="176.0" height="68.0" rx="8" class="s-s-lower"/>
 <polygon points="496.0,279.0 496.0,293.0 507.0,286.0" class="s-f-lower"/>
 <text x="514.0" y="291.0" class="s-txt s-md s-b">套用分配</text>
-<text x="496.0" y="316.0" class="s-txt2 s-sm">Grab 重啟後生效</text>
+<text x="496.0" y="316.0" class="s-txt2 s-sm">Grab 重啟後生效；有 ⚠ 再按一次</text>
 <path d="M674.0,50.0 L696.0,50.0" class="s-line" marker-end="url(#su-ah-ink)"/>
 <rect x="698.0" y="20.0" width="200.0" height="330.0" rx="12" class="s-box"/>
 <rect x="698.0" y="20.0" width="200.0" height="60.0" rx="12" class="s-f-ok"/>

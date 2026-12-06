@@ -83,7 +83,7 @@
       <div><b>MTU</b><span>網路封包大小（工程師設定：9000 / 1500）</span></div>
       <div><b>配方</b><span>每台相機的檢測設定；換型號要換配方</span></div>
       <div><b>ROI・Mark</b><span>ROI = 檢測框；Mark = 對位記號</span></div>
-      <div><b>P01・S02・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
+      <div><b>P01・S12・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
       <div><b>節點代理</b><span>每台主機上的管理小程式（重啟、收診斷用）</span></div>
       <div><b>給工程師 ▸</b><span>頁面上的摺疊區，放系統名稱；人員不用看</span></div>
     </div>
@@ -324,7 +324,7 @@
 <section class="page" id="sub-power-off" data-ch="7" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
-    <div class="warn">關 Grab / Spark 用 <a href="#sec-status">系統狀態</a> 的「重新開機」或主機電源鍵；<b>不要在取像中斷電</b>。</div>
+    <div class="warn">關 Grab / Spark：按<b>主機電源鍵</b>（<a href="#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>不要在取像中斷電</b>。</div>
   </div>
 </section>
 
@@ -379,9 +379,10 @@
   </div>
 </section>
 
-<section class="page" id="sub-assist-stop" data-ch="10" data-title="維運小助手" data-sub="結束並回生產（一鍵停用）">
+<section class="page" id="sub-assist-stop" data-ch="10" data-title="維運小助手" data-sub="結束並回生產（關小助手、開回檢測程式）">
   <div class="body">
     <figure class="diagram">{{SVG:assist_stop}}</figure>
+    <div class="tip">面板右上的「停用」鈕是另一個功能：只停小助手的自動操作（幫我修），不關大模型、不會開回檢測程式。要回生產一定按「結束並回生產」。</div>
   </div>
 </section>
 
@@ -405,7 +406,7 @@
 </section>
 
 <!-- ═════════ 12 接線與換硬體 ═════════ -->
-<section class="page" id="sec-wiring" data-ch="12" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 自動設定">
+<section class="page" id="sec-wiring" data-ch="12" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 按「自動設定好」">
   <div class="body">
     <figure class="diagram">{{SVG:wire_three}}</figure>
     <div class="tip">哪個孔、Power 燈在哪：看 <a href="#sec-hw">第 5 章認識機器背面</a>；不確定是哪個孔 → <a href="#sub-hw-blink">讓燈閃</a>。</div>
@@ -452,7 +453,7 @@
 </section>
 
 <!-- ═════════ 13 自動調整 ═════════ -->
-<section class="page" id="sec-autotune" data-ch="13" data-title="換型號：自動調整" data-sub="流程（每台約 3–5 分鐘）">
+<section class="page" id="sec-autotune" data-ch="13" data-title="換型號：自動調整" data-sub="流程（每輪約 3–5 分鐘，上限 4 分鐘）">
   <div class="body">
     <figure class="diagram">{{SVG:autotune_flow}}</figure>
   </div>
@@ -482,6 +483,7 @@
 <section class="page" id="sec-setup" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="新機台・換相機・換主機">
   <div class="body">
     <figure class="diagram">{{SVG:setup_flow}}</figure>
+    <div class="note">＊「4 台都線上」的前提：工程師已在 Control 的 appsettings.json 填齊上 / 下 Grab、spark-02 / spark-03（Nodes、Agents、ExtraGrabNodes、ExtraIpNodes）。目前出貨的設定檔只有上排兩台 → 只會看到 2 台。</div>
   </div>
 </section>
 
@@ -531,7 +533,7 @@
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:offline_tree}}</figure>
       <div class="stack">
-        <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–12 秒）。</div>
+        <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–13 秒）。</div>
         <div class="card"><b>恢復</b><br>自動<b>重送配方</b>；好了卡片自己消失。</div>
         <div class="tip">網路問題先跑 <a href="#sec-netcheck">網路健檢</a>。</div>
       </div>
@@ -614,9 +616,9 @@
       <tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm；掃描約 24.7 s；節拍 30 s</td></tr>
       <tr><td>每張處理</td><td>約 11.6 ms</td><td>8 µm 估算；實測 12 µm 平均 8.4 ms</td></tr>
       <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms</td></tr>
-      <tr><td>離線判定</td><td>約 5–12 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
+      <tr><td>離線判定</td><td>約 5–13 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
       <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
-      <tr><td>缺陷上限</td><td>10000 / 張</td><td>達上限判 NG（P06）</td></tr>
+      <tr><td>缺陷爆量</td><td>配方爆點門檻（預設 1000）</td><td>同一台單張達門檻 → 這片判 NG（P06）；10000 = GPU 每張上限</td></tr>
     </table></div>
   </div>
 </section>

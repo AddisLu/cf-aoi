@@ -24,7 +24,7 @@
 <text x="718.0" y="51.0" class="s-on s-md s-b s-mid">4</text>
 <text x="738.0" y="51.0" class="s-txt s-md s-b">開始自動調整</text>
 <text x="738.0" y="74.0" class="s-txt2 s-sm">兩台 Spark 平分</text>
-<text x="738.0" y="93.0" class="s-txt2 s-sm">約 3–5 分鐘</text>
+<text x="738.0" y="93.0" class="s-txt2 s-sm">每輪上限 4 分鐘</text>
 <path d="M798.0,108 L798.0,158 L99.0,158" class="s-line"/>
 <path d="M99.0,158.0 L819.0,158.0" class="s-line"/>
 <path d="M99.0,158.0 L99.0,194.0" class="s-k-ok" marker-end="url(#at-ah-ok)"/>

@@ -159,6 +159,6 @@
 <rect x="40.0" y="590.0" width="1520.0" height="110.0" rx="12" class="s-s-warn"/>
 <circle cx="74.0" cy="645.0" r="18" class="s-f-warn"/>
 <text x="74.0" y="654.0" class="s-on s-z26 s-b s-mid">!</text>
-<text x="106.0" y="636.8" class="s-txt s-z24">插錯區：「掃描相機」會少這台（S02）→ 改插回右區任一孔，再掃一次</text>
+<text x="106.0" y="636.8" class="s-txt s-z24">插錯區：「掃描相機」會少這台（S12）→ 改插回右區任一孔，再掃一次</text>
 <text x="106.0" y="669.8" class="s-txt s-z24">另一台交換機：上下排分開以後才有（現在只有一台 5945）；到時小助手會提示「插到另一排」</text>
 </svg>
