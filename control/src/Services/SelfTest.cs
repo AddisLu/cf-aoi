@@ -65,6 +65,7 @@ public static partial class SelfTest
                 case "agentver":  return await AgentVersionTest();
                 case "logging":   return await LoggingTest();      // W3 紀錄落地（SelfTest.Logging.cs）
                 case "timeouts":  return await TimeoutsTest();     // W4 逾時（SelfTest.Timeouts.cs）
+                case "netcheck":  return await NetCheckTest();     // 網路健檢（SelfTest.NetCheck.cs）
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;

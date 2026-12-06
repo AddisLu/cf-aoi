@@ -65,6 +65,7 @@ CONTROL_BP = {
     'autotune': ['自動調整'], 'autotune-live': ['自動調整'], 'multiip': ['上位機協議', '結果可信度'],
     'setup': ['相機與交換機', 'RDMA'], 'issues': ['結果可信度', '上位機協議'], 'issues-live': ['結果可信度'],
     'hosts': ['降級', 'node agent'], 'agentver': ['node agent'], 'logging': ['紀錄'], 'timeouts': ['逾時'],
+    'netcheck': ['降級', 'node agent'], 'assistant': ['降級', 'node agent'],
 }
 # 不在總入口跑：要連正式機 / 要真 IP 與影像 / 會寫正式配方目錄
 CONTROL_EXCLUDE = {
