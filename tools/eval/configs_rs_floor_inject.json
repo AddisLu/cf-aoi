@@ -1,0 +1,229 @@
+[
+ {
+  "name": "rs_r10_f8_k2",
+  "note": "RowStat R=0.10 下限 8 K=2",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "rs_r08_f6_k2",
+  "note": "RowStat R=0.08 下限 6 K=2",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 6,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.08,
+   "DarkThreshold": 0.08,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "rs_r08_f5_k2",
+  "note": "RowStat R=0.08 下限 5 K=2",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 5,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.08,
+   "DarkThreshold": 0.08,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "rs_r08_f4_k2",
+  "note": "RowStat R=0.08 下限 4 K=2",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 4,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.08,
+   "DarkThreshold": 0.08,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "rs_r08_f4_k3",
+  "note": "RowStat R=0.08 下限 4 K=3",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 3.0,
+   "RowStatFloor": 4,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.08,
+   "DarkThreshold": 0.08,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "rs_r08_f3_k3",
+  "note": "RowStat R=0.08 下限 3 K=3",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 3.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.08,
+   "DarkThreshold": 0.08,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "rs_r06_f4_k3",
+  "note": "RowStat R=0.06 下限 4 K=3",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 3.0,
+   "RowStatFloor": 4,
+   "SmoothTimes2": 1,
+   "BrightThreshold": 0.06,
+   "DarkThreshold": 0.06,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": []
+ },
+ {
+  "name": "sub8_flat128（對照）",
+  "note": "平場拉到固定亮度 128 + 逐欄平場 + SUB 8 路不搜尋",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_8_Way_Star_Sub",
+   "AlgorithmCompare": "SUB",
+   "PitchTime": 1,
+   "ChooseAmount": 7,
+   "SearchX": 0,
+   "SearchY": 0,
+   "M_ImagePreproc": "Ip_Remap",
+   "SmoothTimes": 0,
+   "SmoothTimes2": 1,
+   "EdgeMode": 1,
+   "ColFlat": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "ColFlatTarget": 128
+  },
+  "calib": [
+   [
+    90,
+    -90
+   ],
+   [
+    70,
+    -70
+   ],
+   [
+    55,
+    -55
+   ],
+   [
+    45,
+    -45
+   ],
+   [
+    36,
+    -36
+   ],
+   [
+    30,
+    -30
+   ],
+   [
+    24,
+    -24
+   ],
+   [
+    19,
+    -19
+   ],
+   [
+    15,
+    -15
+   ],
+   [
+    12,
+    -12
+   ],
+   [
+    9,
+    -9
+   ]
+  ],
+  "args": []
+ }
+]

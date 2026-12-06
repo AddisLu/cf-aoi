@@ -1754,12 +1754,14 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
                 const int mo = nearL ? rsMed3(v[0], v[2], v[4]) : rsMed3(v[1], v[3], v[5]);   // 外側
                 const int mi = nearL ? rsMed3(v[1], v[3], v[5]) : rsMed3(v[0], v[2], v[4]);   // 內側
                 if (abs(mo - mi) > floor256) {
+                    // 用純量、固定索引（不用陣列迴圈）：避免 v[] 被放到 local memory 拖慢全部像素
+                    // （spark-03：前一版加了陣列迴圈後整張從 2.0 ms 變 3.5 ms）
                     const int ins = nearL ? 1 : -1;
                     bool ok2 = true;
-                    int u[6];
-                    #pragma unroll
-                    for (int k = 0; k < 6; ++k) u[k] = rsAt(row, xq, p, lim, ins * (k + 1), ok2);
-                    if (ok2) { for (int k = 0; k < 6; ++k) v[k] = u[k]; }
+                    const int u0 = rsAt(row, xq, p, lim, ins * 1, ok2), u1 = rsAt(row, xq, p, lim, ins * 2, ok2);
+                    const int u2 = rsAt(row, xq, p, lim, ins * 3, ok2), u3 = rsAt(row, xq, p, lim, ins * 4, ok2);
+                    const int u4 = rsAt(row, xq, p, lim, ins * 5, ok2), u5 = rsAt(row, xq, p, lim, ins * 6, ok2);
+                    if (ok2) { v[0] = u0; v[1] = u1; v[2] = u2; v[3] = u3; v[4] = u4; v[5] = u5; }
                 }
             }
         }
