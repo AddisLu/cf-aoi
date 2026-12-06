@@ -32,6 +32,8 @@ struct KernelParams {
     // 週期表（跑一片量出來、存在配方 PitchTableX）：n 個節點均勻分布在整張影像寬 rs_ptab_w 上；有表就不做每張校準。
     const float* rs_ptab = nullptr; int rs_ptab_n = 0; int rs_ptab_w = 0;
     int   rs_x0 = 0;         // 這張 zone 子圖第 0 欄在整張影像的 X（查週期表用）
+    // 子圖左右各多帶一段影像給鄰點取樣用；只有 [rs_act_x0, rs_act_x1) 這段欄會輸出缺陷（−1 = 整張子圖）。
+    int   rs_act_x0 = -1, rs_act_x1 = -1;
 };
 
 // CUDA error checking macro

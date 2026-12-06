@@ -1697,6 +1697,17 @@ __device__ __forceinline__ int rsSample(const unsigned short* __restrict__ row, 
     return (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
 }
 
+// 取同列、距離 ks 個週期（可正可負）的點；出界 → ok = false。回傳灰階 ×4096。
+__device__ __forceinline__ int rsAt(const unsigned short* __restrict__ row, const long long xq, const long long p,
+                                    const long long lim, const int ks, bool& ok)
+{
+    long long pos = xq + (long long)ks * p;
+    if (pos < 0 || pos > lim) { ok = false; pos = 0; }
+    const int i0 = (int)(pos >> 16), a = (int)((pos >> 8) & 0xFF);
+    return (int)row[i0] * (256 - a) + (int)row[i0 + 1] * a;
+}
+__device__ __forceinline__ int rsMed3(const int a, const int b, const int c) { return max(min(a, b), min(max(a, b), c)); }
+
 // d_img：kernelRowStatPrep 的 16-bit 影像（灰階 ×16）；內插後單位 = 灰階 ×4096。floor256 / m0_256 參數已是 ×4096 單位。
 // d_cand != nullptr → 稀疏輸出（候選像素索引，最高位元 = 亮），不寫 d_binary。
 // 提早跳出（結果不變）：缺陷需要 6 個鄰點至少 5 個與中心差 ≥ floor → ±1 週期的 2 個鄰點至少 1 個要差 ≥ floor；
@@ -1704,12 +1715,17 @@ __device__ __forceinline__ int rsSample(const unsigned short* __restrict__ row, 
 __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t* __restrict__ d_binary,
                               const int width, const int height, const unsigned int* __restrict__ d_pitch,
                               const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256,
-                              unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap)
+                              unsigned int* __restrict__ d_cand, int* __restrict__ d_cand_count, const int cand_cap,
+                              const int act_x0, const int act_x1)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= width || y >= height) return;
     const size_t rowoff = (size_t)y * width;
+    if (x < act_x0 || x >= act_x1) {                 // 只給鄰點取樣用的外擴欄：不輸出
+        if (!d_cand) d_binary[rowoff + x] = 0;
+        return;
+    }
     const unsigned short* row = d_img + rowoff;
     const long long p = (long long)d_pitch[x];
     const long long xq = (long long)x << 16;
@@ -1728,6 +1744,25 @@ __global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t*
         v[3] = rsSample(row, xq, p, lim, 3, ok);
         v[4] = rsSample(row, xq, p, lim, 4, ok);
         v[5] = rsSample(row, xq, p, lim, 5, ok);
+        // zone（輸出範圍）邊緣 3 個週期內：鄰點預設照樣左右對稱取（外擴欄是真實影像）——zone 邊界多半只是配方分段、
+        // 外面仍是同一片圖樣（spark-02：TGT_G IP08 單側取樣跨過亮度變化 → 整條 562 顆亮點誤報）。
+        // 只有外側 3 點和內側 3 點的中位數差超過雜訊下限（= 外面不是同一片圖樣，真正的晶片邊）才改用內側 1–6 個週期。
+        if (ok) {
+            const long long edge = 3 * p + 65536;
+            const bool nearL = xq - ((long long)act_x0 << 16) < edge, nearR = ((long long)act_x1 << 16) - xq <= edge;
+            if (nearL != nearR) {
+                const int mo = nearL ? rsMed3(v[0], v[2], v[4]) : rsMed3(v[1], v[3], v[5]);   // 外側
+                const int mi = nearL ? rsMed3(v[1], v[3], v[5]) : rsMed3(v[0], v[2], v[4]);   // 內側
+                if (abs(mo - mi) > floor256) {
+                    const int ins = nearL ? 1 : -1;
+                    bool ok2 = true;
+                    int u[6];
+                    #pragma unroll
+                    for (int k = 0; k < 6; ++k) u[k] = rsAt(row, xq, p, lim, ins * (k + 1), ok2);
+                    if (ok2) { for (int k = 0; k < 6; ++k) v[k] = u[k]; }
+                }
+            }
+        }
         if (ok) {
             // 6 元排序網路（12 個比較器，0-1 原理驗證過）
             rsCE(v[0], v[5]); rsCE(v[1], v[3]); rsCE(v[2], v[4]);
@@ -1879,7 +1914,9 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     }
     kernelRowStat<<<g2, b2, 0, stream>>>(g_rs.d_s16, d_binary, width, height, g_rs.d_pitch,
                                          rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096,
-                                         cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP);
+                                         cands_out ? g_rs.d_cand : nullptr, g_rs.d_cand_count, RS_CAND_CAP,
+                                         params.rs_act_x0 >= 0 ? params.rs_act_x0 : 0,
+                                         (params.rs_act_x1 > 0 && params.rs_act_x1 <= width) ? params.rs_act_x1 : width);
     CUDA_CHECK(cudaGetLastError());
     if (cands_out) {
         int total = 0;

@@ -402,6 +402,7 @@ public:
                 params.rs_ptab = cfg.pitch_table; params.rs_ptab_n = cfg.pitch_table_n; params.rs_ptab_w = cfg.pitch_table_w;
             }
             params.rs_x0 = cfg.origin_x;
+            params.rs_act_x0 = cfg.act_x0; params.rs_act_x1 = cfg.act_x1;
             // 稀疏模式（預設）：候選像素直接下載、主機做連通 → 免整張 CCL / blob 統計（spark-02 nsys：佔 GPU 時間一半以上）。
             // 需要整張 binary 的情況走原路：mask_out（兩段式）、AI、形狀特徵（BlobElongation / FeretElong）、CFAOI_RS_DENSE=1（比對用）。
             static const bool rs_dense_env = std::getenv("CFAOI_RS_DENSE") != nullptr;

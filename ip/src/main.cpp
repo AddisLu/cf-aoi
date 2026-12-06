@@ -1143,6 +1143,17 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
     for (const auto& z : zones) {
         cv::Rect r = zone_rect(z, gray.cols, gray.rows, y_off);
         if (r.empty()) continue;                           // panel 座標：此 zone 不在本張
+        // RowStat：子圖左右各外擴 3 個週期多一點（夾在影像內）給同列鄰點取樣；只有原 zone 的欄會輸出缺陷。
+        // 之後 r 一律當「子圖在影像的位置」用（座標位移），所以直接改 r。
+        int rs_act_x0 = -1, rs_act_x1 = -1;
+        if (z.algo_mode == 3) {
+            const int m = 3 * (z.pitch_x + 1) + 8;
+            const int nx0 = std::max(0, r.x - m), nx1 = std::min(gray.cols, r.x + r.width + m);
+            rs_act_x0 = r.x - nx0;
+            rs_act_x1 = rs_act_x0 + r.width;
+            r.x = nx0;
+            r.width = nx1 - nx0;
+        }
         cv::Mat sub = gray(r);
         // 不連續的 zone（非全寬）先不複製：補邊會產生新的連續影像；沒補邊時才在下方複製（GPU 上傳需要連續）。
         cv::Mat sub_cont = g_row_norm ? sub.clone() : sub;   // 正規化要改像素 → 複製
@@ -1205,6 +1216,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         zc.panel_id = panel_id;
         zc.edge_mode = kernel_edge ? em : 0;  // 只有投票 kernel 吃（mode0 已用四邊補邊處理）
         zc.origin_x = r.x;                    // RowStat 查週期表用（mode 3 不補邊 → 子圖第 0 欄 = r.x）
+        zc.act_x0 = rs_act_x0; zc.act_x1 = rs_act_x1;
         if (g_col_flat_override >= 0) zc.col_flat = g_col_flat_override;
         // 第二段投票門檻（配方 BTH）可以比 t1 低：t1 只決定「誰當候選」，把關的是投票（壓雜訊後亮門檻可到 ≈1.25）
         const float t1b = zone_t1b(z), t1d = zone_t1d(z);            // 配方帶（detect_set）優先，否則 CLI
