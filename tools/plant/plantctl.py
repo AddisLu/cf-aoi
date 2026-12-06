@@ -334,6 +334,35 @@ def cmd_plan_wiring(args, plant):
     return 0
 
 
+def cmd_apply(args, plant):
+    """執行 B 方案。預設 dry-run；--yes 才動；影響生產的步驟另要 --allow-production。"""
+    import applier
+    if args.fix == 'new_camera':
+        import hwchange
+        obs = _observe(args, plant)
+        plans = hwchange.plans(plant, obs, only_cameras=True)
+    else:
+        _, _, plans = wiring_report(args, plant)
+    only = list(args.finding or []) + ([args.ccd] if args.ccd else [])
+    yes = args.yes and not args.dry_run
+    if yes and getattr(args, 'obs', None):
+        print('警告：--obs 是離線觀測檔，--yes 仍會對實機下指令；請確認觀測是剛掃的', file=sys.stderr)
+    ex = applier.Executor(plant, _hostname())
+    res = applier.apply_plans(plant, plans, ex, yes=yes, allow_production=args.allow_production,
+                              only=only or None, log_path=args.log or applier.DEFAULT_LOG,
+                              plant_path=args.file)
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=1))
+    else:
+        section('套用 B 方案（軟體配合現況）' + ('' if yes else '— dry-run'))
+        for i in res['items']:
+            print(f'  [{i["status"]}] {i.get("summary", i["id"])}' + (f'  — {i["note"]}' if i.get('note') else ''))
+            for s in i.get('steps', []):
+                print(f'      - [{s["level"]}] {s["desc"]}：{s["status"]} {s.get("detail", "")}')
+        print(f'\n{res["message"]}\n驗證：{res["verify"]["note"]}')
+    return 0 if res['ok'] else 1
+
+
 def cmd_plan(args, plant):
     """列出要怎麼改才會一致 —— 只印指令，不執行。"""
     if getattr(args, 'fix', None) == 'wiring' or args.layer == 'wiring':
@@ -392,6 +421,17 @@ def main(argv=None):
         if name == 'plan':
             p.add_argument('--fix', choices=['wiring'], help='wiring = 接線情境的 A / B 修法')
         p.set_defaults(func=fn)
+
+    p = sub.add_parser('apply', help='執行 B 方案（預設 dry-run）')
+    p.add_argument('--fix', choices=['wiring', 'new_camera'], default='wiring')
+    p.add_argument('--finding', action='append', help='只處理這個 finding id / 情境代碼（可重複）')
+    p.add_argument('--ccd', help='只處理這台相機（例 CCD12）')
+    p.add_argument('--yes', action='store_true', help='真的執行（沒加就是 dry-run）')
+    p.add_argument('--dry-run', action='store_true', help='只列步驟（即使有 --yes）')
+    p.add_argument('--allow-production', action='store_true', help='允許「影響生產」的步驟（停 / 重啟取像等）')
+    p.add_argument('--log', default=None, help='紀錄檔（預設 ~/cfaoi_output/plant_apply_log.jsonl）')
+    _obs_args(p)
+    p.set_defaults(func=cmd_apply)
 
     p = sub.add_parser('import-csv')
     p.add_argument('--host', required=True, help='這些相機接在哪台主機（例 DownGrab）')

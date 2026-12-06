@@ -459,5 +459,160 @@ check('所有 B 步驟都有動作等級；NETSET / 相機設定步驟都有 und
       all(s['level'] in fixplan.LEVELS for s in everything) and
       all(s['undo'] for s in everything if s['action']['type'] in ('netset', 'cam_provision')))
 
+import applier                                       # noqa: E402
+
+print('\n套用（apply --fix wiring）')
+
+
+class FakeEx:
+    """假的執行者：記下每個代理命令 / 指令；fail(kind, host, cmd) 回 True 的就讓它失敗。"""
+
+    def __init__(self, plant, fail=None, cams=None, routes=None):
+        self.plant, self.calls, self.cmds = plant, [], []
+        self.fail = fail or (lambda kind, host, x: False)
+        self.cams = cams or {}
+        self.routes = routes if routes is not None else {'default': '192.168.3.1:18515'}
+        self.set_routes = {}
+        self.n = 0
+
+    def sleep(self, s):
+        pass
+
+    def host_repo(self, host):
+        return '~/Addis/cf-aoi'
+
+    def run(self, host, cmd, timeout=60):
+        self.cmds.append((host, cmd))
+        if self.fail('run', host, cmd):
+            return 1, 'fail'
+        if 'carrier' in cmd:
+            return 0, '1\n'
+        if cmd.startswith('rdma link'):
+            return 0, '\n'.join(f'link mlx5_{i}/1 state ACTIVE physical_state LINK_UP netdev {n["iface"]}'
+                                for i, n in enumerate((self.plant.host(host) or {}).get('nics', [])))
+        return 0, 'ok'
+
+    def agent(self, host, cmd, params=None, timeout=60):
+        params = params or {}
+        self.calls.append((host, cmd, dict(params)))
+        if self.fail('agent', host, (cmd, params)):
+            raise RuntimeError(f'{cmd} 被拒')
+        if cmd == 'NETSET' and params.get('action') == 'set':
+            self.n += 1
+            return {'applied': True, 'token': f'T{self.n}'}
+        if cmd == 'CAMNET':
+            return {'devices': self.cams.get(host, [])}
+        if cmd == 'ROUTES' and params.get('action') == 'get':
+            return {'map': self.routes.get(host, self.routes) if 'UpGrab' in self.routes else self.routes,
+                    'grab_uses_file': True}
+        if cmd == 'ROUTES':
+            self.set_routes[host] = params['map']
+        return {}
+
+
+def netset_calls(ex):
+    return [(h, p.get('action'), p.get('iface'), tuple(p.get('ipv4') or ()), p.get('token'))
+            for h, c, p in ex.calls if c == 'NETSET']
+
+
+with tempfile.TemporaryDirectory() as td:
+    log = Path(td) / 'log.jsonl'
+    pf = Path(td) / 'plant.json'
+
+    p, o, rep, plans = planned('cam_move', cam='CCD12', port='WGE1/0/33')
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    ex = FakeEx(p, cams={'UpGrab': [{'user_id': 'CCD12', 'ip': '192.168.5.12', 'iface': 'enp1s0f1np1'}]})
+    r = applier.apply_plans(p, plans, ex, yes=False, log_path=log, plant_path=pf)
+    check('預設 dry-run：不叫代理、不寫檔、不寫紀錄',
+          r['dry_run'] and not ex.calls and not ex.cmds and not log.exists()
+          and json.loads(pf.read_text())['cameras']['production'][0]['link']['port'] == 'WGE1/0/35')
+    r = applier.apply_plans(p, plans, ex, yes=True, log_path=log, plant_path=pf)
+    newp = json.loads(pf.read_text(encoding='utf-8'))
+    check('相機換埠 --yes：驗證相機列舉後更新 plant.json 的埠',
+          r['ok'] and newp['cameras']['production'][0]['link']['port'] == 'WGE1/0/33'
+          and (pf.parent / 'plant.json.bak').exists(), r['message'])
+    rec = json.loads(log.read_text(encoding='utf-8').splitlines()[-1])
+    check('寫一筆紀錄：時間、情境、修法、驗證結果',
+          rec['time'] and rec['items'][0]['kind'] == 'cam_port_moved' and rec['items'][0]['fix'] == 'B'
+          and rec['verify']['ok'] is True, str(rec)[:200])
+    check('Control 格式：{ok, rolled_back, message, verify:{ok, note}}',
+          set(r) >= {'ok', 'rolled_back', 'message', 'verify'} and set(r['verify']) == {'ok', 'note'})
+
+    p, o, rep, plans = planned('rdma_swap')
+    ex = FakeEx(p)
+    r = applier.apply_plans(p, plans, ex, yes=True, log_path=log, plant_path=pf)
+    check('100G 對調含影響生產步驟、沒加 --allow-production → 擋下、什麼都沒動',
+          not r['ok'] and r['items'][0]['status'] == 'blocked' and not ex.calls, r['message'])
+
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    ex = FakeEx(p)
+    r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=log, plant_path=pf)
+    ns = netset_calls(ex)
+    check('100G 對調套用：每個 NETSET 都是 set → confirm（同一個 token）',
+          [x[1] for x in ns] == ['set', 'confirm', 'set', 'confirm'] and ns[0][4] is None and ns[1][4] == 'T1'
+          and ns[3][4] == 'T2', str(ns))
+    check('100G 對調套用：驗證有跑 ping / MTU 8972 / RDMA',
+          any('-M do -s 8972' in c for _, c in ex.cmds) and any(c.startswith('rdma link') for _, c in ex.cmds))
+    check('100G 對調套用：rdma-dest-map 目的地互換',
+          ex.set_routes.get('UpGrab') == {'default': '192.168.17.1:18515'}, str(ex.set_routes))
+    newp = Plant(json.loads(pf.read_text(encoding='utf-8')))
+    check('100G 對調套用：plant.json 兩台 Grab 的 RDMA 位址 / 對端互換且仍過 lint',
+          newp.problems == [] and newp.nic('UpGrab', 'enp1s0f0np0')['addrs'] == ['192.168.17.2/24']
+          and newp.nic('UpGrab', 'enp1s0f0np0')['peer']['host'] == 'spark-03'
+          and newp.nic('spark-03', 'enp1s0f0np0')['peer'] == {'host': 'UpGrab', 'iface': 'enp1s0f0np0'},
+          str(newp.problems))
+    check('100G 對調套用：人工步驟（回程路由）列在 manual_pending',
+          r['manual_pending'] and '人工' in r['message'], r['message'])
+
+    # 第二個 NETSET 驗證失敗（DownGrab ping 不通）→ 這一步 rollback，前一步（UpGrab）照相反順序改回
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    before = pf.read_text(encoding='utf-8')
+    ex = FakeEx(p, fail=lambda k, h, x: k == 'run' and h == 'DownGrab' and 'ping' in x)
+    r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=log, plant_path=pf)
+    ns = netset_calls(ex)
+    check('驗證失敗 → 失敗那一步送 rollback', ('DownGrab', 'rollback', None, (), 'T2') in ns, str(ns))
+    check('驗證失敗 → 已完成的 UpGrab 改回 192.168.3.2 並 confirm',
+          ('UpGrab', 'set', 'enp1s0f0np0', ('192.168.3.2/24',), None) in ns and ns[-1][1] == 'confirm', str(ns))
+    check('驗證失敗 → ok=false、rolled_back=true、plant.json 沒動',
+          r['ok'] is False and r['rolled_back'] is True and pf.read_text(encoding='utf-8') == before, r['message'])
+    check('驗證失敗 → 沒有往下做（沒改路由、沒重啟）',
+          not ex.set_routes and not [c for c in ex.calls if c[1] == 'SERVICE'])
+
+    p, o, rep, plans = planned('grab_ports_swap')
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    ex = FakeEx(p, cams={'UpGrab': [{'user_id': 'CCD12', 'ip': '192.168.5.12', 'iface': 'enp1s0f0np0'}]})
+    r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=log, plant_path=pf)
+    newp = Plant(json.loads(pf.read_text(encoding='utf-8')))
+    check('口插反套用：停取像 → 三步 NETSET → 重啟，宣告檔兩張卡名稱互換',
+          r['ok'] and [c[2].get('action') for c in ex.calls if c[1] == 'SERVICE'] == ['stop', 'start']
+          and newp.nic('UpGrab', 'enp1s0f1np1')['use'] == 'rdma'
+          and newp.nic('spark-02', 'enp1s0f0np0')['peer']['iface'] == 'enp1s0f1np1' and newp.problems == [],
+          r['message'] + str(newp.problems))
+
+    p, o, rep, plans = planned('control_wrong_port')
+    ex = FakeEx(p)
+    r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=log, plant_path=pf)
+    check('控制網插錯口：B 不可行 → 不動任何東西、訊息帶原因', not r['ok'] and not ex.calls and 'NETSET' in r['message'],
+          r['message'])
+
+    p, o, rep, plans = planned('cam_swap', profile='bench-module', cams=['M6_1', 'M6_2'])
+    pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
+    ex = FakeEx(p, cams={'DownGrab': [{'user_id': 'M6_1', 'ip': '192.168.8.6', 'iface': 'enp2s0f2'},
+                                      {'user_id': 'M6_2', 'ip': '192.168.9.6', 'iface': 'enp2s0f3'}]})
+    r = applier.apply_plans(p, plans, ex, yes=True, log_path=log, plant_path=pf)
+    newp = Plant(json.loads(pf.read_text(encoding='utf-8')), profile='bench-module')
+    m61 = [c for c in newp.cameras if c['id'] == 'M6_1'][0]
+    check('調機站兩台相機互換網口：gvcp_setip 改 IP、宣告檔一起改完仍過 lint',
+          r['ok'] and any('gvcp_setip.py enp2s0f2 192.168.8.200 192.168.8.6 --persist' in c for _, c in ex.cmds)
+          and m61['ip'] == '192.168.8.6' and m61['link']['iface'] == 'enp2s0f2' and newp.problems == [],
+          r['message'] + str(newp.problems))
+
+    check('rdma-dest-map 互換：default / cams / dests 三種寫法',
+          applier.swap_dests({'default': '192.168.3.1:18515', 'cams': {'5': '192.168.17.1:18516'},
+                              'dests': {'192.168.3.1:18515': [1, 2]}}, {'192.168.3.1': '192.168.17.1',
+                                                                        '192.168.17.1': '192.168.3.1'})
+          == {'default': '192.168.17.1:18515', 'cams': {'5': '192.168.3.1:18516'},
+              'dests': {'192.168.17.1:18515': [1, 2]}})
+
 print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)
