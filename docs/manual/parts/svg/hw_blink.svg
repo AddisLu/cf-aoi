@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="找出是哪個孔：讓網口燈閃。1 在 Control 的網口清單按該孔的「閃燈」（功能待實作，先請工程師下指令）；2 走到機器背後，看哪一個孔的燈在閃（ConnectX 網卡是黃燈每秒閃一次）；3 那個孔就是它，貼上標籤。工程師：sudo ethtool -p &lt;介面&gt; 10（閃 10 秒）。Spark 的 QSFP 孔官方文件沒寫燈號，若看不到燈改用拔插法。" font-family="inherit">
+<title id="hb-title">找出是哪個孔：讓網口燈閃。1 在 Control 的網口清單按該孔的「閃燈」（功能待實作，先請工程師下指令）；2 走到機器背後，看哪一個孔的燈在閃（ConnectX 網卡是黃燈每秒閃一次）；3 那個孔就是它，貼上標籤。工程師：sudo ethtool -p &lt;介面&gt; 10（閃 10 秒）。Spark 的 QSFP 孔官方文件沒寫燈號，若看不到燈改用拔插法。</title>
+<defs><marker id="hb-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hb-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hb-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hb-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hb-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hb-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hb-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hb-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="30.0" width="470.0" height="470.0" rx="18" class="s-s-acc"/>
+<circle cx="86.0" cy="76.0" r="30" class="s-f-acc"/>
+<text x="86.0" y="88.2" class="s-on s-z34 s-b s-mid">1</text>
+<text x="275.0" y="470.0" class="s-txt s-z36 s-b s-mid">按「閃燈」</text>
+<path d="M514.0,265.0 L559.0,265.0" class="s-line s-w5" marker-end="url(#hb-ah-ink)"/>
+<rect x="565.0" y="30.0" width="470.0" height="470.0" rx="18" class="s-s-acc"/>
+<circle cx="611.0" cy="76.0" r="30" class="s-f-acc"/>
+<text x="611.0" y="88.2" class="s-on s-z34 s-b s-mid">2</text>
+<text x="800.0" y="470.0" class="s-txt s-z36 s-b s-mid">看背後哪個在閃</text>
+<path d="M1039.0,265.0 L1084.0,265.0" class="s-line s-w5" marker-end="url(#hb-ah-ink)"/>
+<rect x="1090.0" y="30.0" width="470.0" height="470.0" rx="18" class="s-s-ok"/>
+<circle cx="1136.0" cy="76.0" r="30" class="s-f-ok"/>
+<text x="1136.0" y="88.2" class="s-on s-z34 s-b s-mid">3</text>
+<text x="1325.0" y="470.0" class="s-txt s-z36 s-b s-mid">貼標籤</text>
+<rect x="90.0" y="130.0" width="370.0" height="230.0" rx="12" class="s-box"/>
+<text x="110.0" y="186.0" class="s-txt s-z22 s-b">上 Grab 網卡 ①</text>
+<rect x="340.0" y="160.0" width="100.0" height="40.0" rx="20" class="s-f-acc"/>
+<text x="390.0" y="188.0" class="s-on s-z20 s-b s-mid">閃燈</text>
+<text x="110.0" y="252.0" class="s-txt s-z22">上 Grab 網卡 ②</text>
+<rect x="340.0" y="226.0" width="100.0" height="40.0" rx="20" class="s-box2"/>
+<text x="390.0" y="254.0" class="s-txt2 s-z20 s-b s-mid">閃燈</text>
+<text x="110.0" y="318.0" class="s-txt s-z22">下 Grab 網卡 ①</text>
+<rect x="340.0" y="292.0" width="100.0" height="40.0" rx="20" class="s-box2"/>
+<text x="390.0" y="320.0" class="s-txt2 s-z20 s-b s-mid">閃燈</text>
+<polygon points="410.0,180.0 410.0,220.0 420.0,211.0 427.0,226.0 434.0,223.0 427.0,208.0 440.0,208.0" class="s-f-ink"/>
+<rect x="140.0" y="380.0" width="311.0" height="35.0" rx="17.5" class="s-s-warn"/>
+<text x="295.5" y="402.0" class="s-txt s-z19 s-b s-mid">Control 閃燈鈕：待實作</text>
+<rect x="659.0" y="130.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<circle cx="712.5" cy="137.0" r="6" class="s-k-ink"/>
+<path d="M708.9,137.0 L716.1,137.0" class="s-line"/>
+<rect x="665.0" y="140.0" width="50.0" height="250.0" rx="6" class="s-box"/>
+<rect x="680.0" y="390.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
+<rect x="672.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="685.0" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="697.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="672.5" y="199.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="685.0" y="199.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="667.0" y="209.0" width="43.0" height="72.0" rx="6" class="s-k-warn"/>
+<rect x="666.0" y="208.0" width="45.0" height="74.0" rx="7" class="s-k-warn"/>
+<rect x="673.0" y="215.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
+<rect x="675.5" y="225.8" width="26.0" height="38.4" rx="2" class="s-f-card2"/>
+<text x="710.0" y="254.0" class="s-txt s-z22 s-b s-mono s-mid">1</text>
+<rect x="673.0" y="290.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
+<rect x="675.5" y="300.8" width="26.0" height="38.4" rx="2" class="s-f-card2"/>
+<text x="710.0" y="329.0" class="s-txt s-z22 s-b s-mono s-mid">2</text>
+<circle cx="725.0" cy="245.0" r="60" class="s-glow-warn"/>
+<text x="855.0" y="230.0" class="s-t-warn s-z28 s-b">黃燈</text>
+<text x="855.0" y="270.0" class="s-txt2 s-z24">每秒閃一次</text>
+<rect x="1180.0" y="170.0" width="290.0" height="90.0" rx="10" class="s-f-card"/>
+<rect x="1180.0" y="170.0" width="290.0" height="90.0" rx="10" class="s-k-ok"/>
+<text x="1325.0" y="226.0" class="s-txt s-z32 s-b s-mid">上 Grab ①</text>
+<text x="1325.0" y="330.0" class="s-txt2 s-z26 s-mid">線兩頭都貼</text>
+<rect x="40.0" y="540.0" width="1520.0" height="200.0" rx="16" class="s-box2"/>
+<text x="70.0" y="590.0" class="s-txt s-z28 s-b">給工程師</text>
+<text x="70.0" y="640.0" class="s-txt s-z30 s-b s-mono">sudo ethtool -p enp1s0f0np0 10</text>
+<text x="640.0" y="640.0" class="s-txt2 s-z24">← 換成要找的介面名；10 = 閃 10 秒</text>
+<text x="70.0" y="690.0" class="s-txt2 s-z22">ConnectX 網卡：黃燈 1 秒閃 1 次（官方 LED 表的 Beacon）；Spark QSFP 孔文件沒寫燈號，看不到就用「拔一頭、看哪個介面變斷線」</text>
+</svg>

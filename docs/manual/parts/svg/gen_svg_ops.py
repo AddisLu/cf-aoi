@@ -1415,4 +1415,6 @@ ALL = [net_all, net_ctrl, net_cam, net_rdma,
 if __name__ == "__main__":
     for f in ALL:
         f()
-    print(f"ok：{len(ALL)} 張")
+    import gen_svg_hw   # 「認識機器背面」實體外觀線稿（依官方文件重畫）
+    n_hw = gen_svg_hw.main()
+    print(f"ok：{len(ALL) + n_hw} 張")

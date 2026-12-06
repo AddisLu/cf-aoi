@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 760" class="s-fig" role="img" aria-label="HPE 5945 背面（示意，待現場照片確認）：依 QuickSpecs 規格，本機有 2 個電源槽、5 個風扇槽、1 個 console 孔、1 個 mini USB、1 個 USB、2 個管理網口（光、銅各一）與 2 個 1G SFP 孔；正面圖沒有這些孔，所以在背面（電源側）。實際排列以現場照片為準。console 孔接 Grab 的 USB 轉序列線（9600）。" font-family="inherit">
+<title id="hr-title">HPE 5945 背面（示意，待現場照片確認）：依 QuickSpecs 規格，本機有 2 個電源槽、5 個風扇槽、1 個 console 孔、1 個 mini USB、1 個 USB、2 個管理網口（光、銅各一）與 2 個 1G SFP 孔；正面圖沒有這些孔，所以在背面（電源側）。實際排列以現場照片為準。console 孔接 Grab 的 USB 轉序列線（9600）。</title>
+<defs><marker id="hr-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hr-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hr-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hr-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hr-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hr-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hr-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hr-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="44.0" class="s-txt s-z28 s-b">背面（電源與風扇那面）</text>
+<rect x="360.0" y="18.0" width="266.0" height="36.0" rx="18.0" class="s-s-warn"/>
+<text x="493.0" y="41.0" class="s-txt s-z20 s-b s-mid">示意：位置待現場照片確認</text>
+<rect x="20.0" y="100.0" width="1200.0" height="220.0" rx="10" class="s-ghostbox"/>
+<rect x="60.0" y="130.0" width="110.0" height="160.0" rx="8" class="s-box2"/>
+<circle cx="115.0" cy="160.0" r="12" class="s-k-ink"/>
+<circle cx="115.0" cy="196.0" r="12" class="s-k-ink"/>
+<circle cx="115.0" cy="232.0" r="12" class="s-k-ink"/>
+<circle cx="115.0" cy="268.0" r="12" class="s-k-ink"/>
+<text x="115.0" y="316.0" class="s-txt2 s-z18 s-mid">風扇 1</text>
+<rect x="190.0" y="130.0" width="110.0" height="160.0" rx="8" class="s-box2"/>
+<circle cx="245.0" cy="160.0" r="12" class="s-k-ink"/>
+<circle cx="245.0" cy="196.0" r="12" class="s-k-ink"/>
+<circle cx="245.0" cy="232.0" r="12" class="s-k-ink"/>
+<circle cx="245.0" cy="268.0" r="12" class="s-k-ink"/>
+<text x="245.0" y="316.0" class="s-txt2 s-z18 s-mid">風扇 2</text>
+<rect x="320.0" y="130.0" width="110.0" height="160.0" rx="8" class="s-box2"/>
+<circle cx="375.0" cy="160.0" r="12" class="s-k-ink"/>
+<circle cx="375.0" cy="196.0" r="12" class="s-k-ink"/>
+<circle cx="375.0" cy="232.0" r="12" class="s-k-ink"/>
+<circle cx="375.0" cy="268.0" r="12" class="s-k-ink"/>
+<text x="375.0" y="316.0" class="s-txt2 s-z18 s-mid">風扇 3</text>
+<rect x="450.0" y="130.0" width="110.0" height="160.0" rx="8" class="s-box2"/>
+<circle cx="505.0" cy="160.0" r="12" class="s-k-ink"/>
+<circle cx="505.0" cy="196.0" r="12" class="s-k-ink"/>
+<circle cx="505.0" cy="232.0" r="12" class="s-k-ink"/>
+<circle cx="505.0" cy="268.0" r="12" class="s-k-ink"/>
+<text x="505.0" y="316.0" class="s-txt2 s-z18 s-mid">風扇 4</text>
+<rect x="580.0" y="130.0" width="110.0" height="160.0" rx="8" class="s-box2"/>
+<circle cx="635.0" cy="160.0" r="12" class="s-k-ink"/>
+<circle cx="635.0" cy="196.0" r="12" class="s-k-ink"/>
+<circle cx="635.0" cy="232.0" r="12" class="s-k-ink"/>
+<circle cx="635.0" cy="268.0" r="12" class="s-k-ink"/>
+<text x="635.0" y="316.0" class="s-txt2 s-z18 s-mid">風扇 5</text>
+<rect x="740.0" y="130.0" width="130.0" height="160.0" rx="8" class="s-box2"/>
+<rect x="780.0" y="150.0" width="50.0" height="34.0" rx="4" class="s-k-ink"/>
+<circle cx="805.0" cy="220.0" r="9" class="s-f-ok"/>
+<text x="805.0" y="316.0" class="s-txt2 s-z18 s-mid">電源 1</text>
+<rect x="890.0" y="130.0" width="130.0" height="160.0" rx="8" class="s-box2"/>
+<rect x="930.0" y="150.0" width="50.0" height="34.0" rx="4" class="s-k-ink"/>
+<circle cx="955.0" cy="220.0" r="9" class="s-f-ok"/>
+<text x="955.0" y="316.0" class="s-txt2 s-z18 s-mid">電源 2</text>
+<rect x="1060.0" y="130.0" width="140.0" height="160.0" rx="8" class="s-box2"/>
+<rect x="1080.0" y="156.5" width="46.0" height="29.5" rx="3" class="s-f-ink2"/>
+<rect x="1093.8" y="150.0" width="18.4" height="7.9" rx="2" class="s-f-ink2"/>
+<rect x="1088.3" y="165.1" width="29.4" height="15.1" rx="2" class="s-f-card2"/>
+<text x="1103.0" y="210.0" class="s-txt2 s-z16 s-mono s-mid">console</text>
+<rect x="1140.0" y="156.5" width="46.0" height="29.5" rx="3" class="s-f-ink2"/>
+<rect x="1153.8" y="150.0" width="18.4" height="7.9" rx="2" class="s-f-ink2"/>
+<rect x="1148.3" y="165.1" width="29.4" height="15.1" rx="2" class="s-f-card2"/>
+<text x="1163.0" y="210.0" class="s-txt2 s-z16 s-mid">管理</text>
+<rect x="1080.0" y="236.0" width="40.0" height="26.0" rx="2" class="s-box2"/>
+<rect x="1086.0" y="241.7" width="28.0" height="14.6" rx="1" class="s-f-card2"/>
+<rect x="1140.0" y="236.0" width="40.0" height="26.0" rx="2" class="s-box2"/>
+<rect x="1146.0" y="241.7" width="28.0" height="14.6" rx="1" class="s-f-card2"/>
+<text x="1130.0" y="284.0" class="s-txt2 s-z16 s-mid">1G SFP ×2</text>
+<circle cx="60.0" cy="400.0" r="22" class="s-f-ok"/>
+<text x="60.0" y="408.6" class="s-on s-z24 s-b s-mid">1</text>
+<text x="100.0" y="409.0" class="s-txt s-z26 s-b">電源</text>
+<text x="330.0" y="409.0" class="s-txt2 s-z24">2 個電源槽（現在兩顆都裝）</text>
+<circle cx="60.0" cy="474.0" r="22" class="s-f-info"/>
+<text x="60.0" y="482.6" class="s-on s-z24 s-b s-mid">2</text>
+<text x="100.0" y="483.0" class="s-txt s-z26 s-b">風扇</text>
+<text x="330.0" y="483.0" class="s-txt2 s-z24">5 個風扇槽：氣流 孔側 → 電源側</text>
+<circle cx="60.0" cy="548.0" r="22" class="s-f-acc"/>
+<text x="60.0" y="556.6" class="s-on s-z24 s-b s-mid">3</text>
+<text x="100.0" y="557.0" class="s-txt s-z26 s-b">console</text>
+<text x="330.0" y="557.0" class="s-txt2 s-z24">接 Grab 的 USB 轉序列線（9600）</text>
+<circle cx="60.0" cy="622.0" r="22" class="s-f-acc"/>
+<text x="60.0" y="630.6" class="s-on s-z24 s-b s-mid">4</text>
+<text x="100.0" y="631.0" class="s-txt s-z26 s-b">管理口 / 1G SFP</text>
+<text x="330.0" y="631.0" class="s-txt2 s-z24">目前沒用</text>
+<text x="40.0" y="730.0" class="s-txt2 s-z20">來源：HPE 5945 QuickSpecs I/O ports 規格（數量）；位置示意</text>
+</svg>
