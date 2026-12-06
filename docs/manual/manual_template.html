@@ -40,18 +40,23 @@
   <div class="body">
     <div class="toc-grid">
       <a href="#sec-safety" class="toc-card"><b>2</b><span>安全注意事項</span></a>
-      <a href="#sec-overview" class="toc-card"><b>3</b><span>系統總覽</span></a>
-      <a href="#sec-screen" class="toc-card"><b>4</b><span>畫面各部名稱</span></a>
-      <a href="#sec-power" class="toc-card"><b>5</b><span>開機 / 關機順序</span></a>
-      <a href="#sec-panel" class="toc-card"><b>6</b><span>生產：一片的流程</span></a>
-      <a href="#sec-issue" class="toc-card hot"><b>7</b><span>異常卡怎麼處理</span></a>
-      <a href="#sec-autotune" class="toc-card"><b>8</b><span>換型號：自動調整</span></a>
-      <a href="#sec-setup" class="toc-card"><b>9</b><span>裝機設定 ⓪①②</span></a>
-      <a href="#sec-codes" class="toc-card hot"><b>10</b><span>故障排除表 S / T / P</span></a>
-      <a href="#sec-offline" class="toc-card hot"><b>11</b><span>主機離線與降級運轉</span></a>
-      <a href="#sec-status" class="toc-card"><b>12</b><span>系統狀態與診斷包</span></a>
-      <a href="#sec-tools" class="toc-card"><b>13</b><span>工程師工具</span></a>
-      <a href="#sec-spec" class="toc-card"><b>14</b><span>規格與改版紀錄</span></a>
+      <a href="#sec-overview" class="toc-card"><b>3</b><span>系統總覽・3D 機台</span></a>
+      <a href="#sec-net" class="toc-card"><b>4</b><span>三段網路</span></a>
+      <a href="#sec-screen" class="toc-card"><b>5</b><span>畫面各部名稱</span></a>
+      <a href="#sec-power" class="toc-card"><b>6</b><span>開機 / 關機</span></a>
+      <a href="#sec-panel" class="toc-card"><b>7</b><span>生產：一片的流程</span></a>
+      <a href="#sec-issue" class="toc-card hot"><b>8</b><span>異常卡怎麼處理</span></a>
+      <a href="#sec-assist" class="toc-card hot"><b>9</b><span>維運小助手</span></a>
+      <a href="#sec-netcheck" class="toc-card hot"><b>10</b><span>網路健檢</span></a>
+      <a href="#sec-wiring" class="toc-card hot"><b>11</b><span>接線與換硬體</span></a>
+      <a href="#sec-autotune" class="toc-card"><b>12</b><span>換型號：自動調整</span></a>
+      <a href="#sec-setup" class="toc-card"><b>13</b><span>裝機設定 ⓪①②</span></a>
+      <a href="#sec-codes" class="toc-card"><b>14</b><span>故障排除表 S / T / P</span></a>
+      <a href="#sec-offline" class="toc-card"><b>15</b><span>主機離線與降級</span></a>
+      <a href="#sec-dr" class="toc-card"><b>16</b><span>備援</span></a>
+      <a href="#sec-status" class="toc-card"><b>17</b><span>系統狀態與診斷包</span></a>
+      <a href="#sec-tools" class="toc-card"><b>18</b><span>工程師工具</span></a>
+      <a href="#sec-spec" class="toc-card"><b>19</b><span>規格與改版紀錄</span></a>
     </div>
     <div class="cols">
       <div class="card"><b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span> 或 <span class="kbd">PageUp</span> <span class="kbd">PageDown</span>；右下角是頁碼。右上 <span class="kbd">☰</span> 開目錄。</div>
@@ -118,12 +123,37 @@
   </div>
 </section>
 
-<!-- ═════════ 4 畫面 ═════════ -->
-<section class="page" id="sec-screen" data-ch="4" data-title="畫面各部名稱" data-sub="主控台">
+<!-- ═════════ 4 三段網路 ═════════ -->
+<section class="page" id="sec-net" data-ch="4" data-title="三段網路" data-sub="總覽：三種線、三種顏色">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_all}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-net-ctrl" data-ch="4" data-title="三段網路" data-sub="控制網 192.168.10.x（MTU 1500）">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_ctrl}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-net-cam" data-ch="4" data-title="三段網路" data-sub="相機網 192.168.5.x / 4.x（MTU 9000）">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_cam}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-net-rdma" data-ch="4" data-title="三段網路" data-sub="RDMA 直連 3.x / 17.x（MTU 9000）">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_rdma}}</figure>
+  </div>
+</section>
+
+<!-- ═════════ 5 畫面 ═════════ -->
+<section class="page" id="sec-screen" data-ch="5" data-title="畫面各部名稱" data-sub="主控台">
   <div class="body">{{SHOT:dash_issues}}</div>
 </section>
 
-<section class="page" id="sub-nav" data-ch="4" data-title="畫面各部名稱" data-sub="左側選單">
+<section class="page" id="sub-nav" data-ch="5" data-title="畫面各部名稱" data-sub="左側選單">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>選單</th><th>什麼時候用</th><th>手冊</th></tr>
@@ -140,15 +170,15 @@
   </div>
 </section>
 
-<!-- ═════════ 5 開關機 ═════════ -->
-<section class="page" id="sec-power" data-ch="5" data-title="開機 / 關機順序" data-sub="開機">
+<!-- ═════════ 6 開關機 ═════════ -->
+<section class="page" id="sec-power" data-ch="6" data-title="開機 / 關機順序" data-sub="開機">
   <div class="body">
     <figure class="diagram">{{SVG:power_on}}</figure>
     <div class="tip">Grab 與 Spark 的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b></div>
   </div>
 </section>
 
-<section class="page" id="sub-power-ok" data-ch="5" data-title="開機 / 關機順序" data-sub="開好了沒？看主控台右上 3 個燈">
+<section class="page" id="sub-power-ok" data-ch="6" data-title="開機 / 關機順序" data-sub="開好了沒？看主控台右上 3 個燈">
   <div class="body">
     <div class="cols c3">
       <div class="card center"><span class="lamp ok"></span><b>IP</b><br>兩台 Spark 都連上</div>
@@ -160,21 +190,21 @@
   </div>
 </section>
 
-<section class="page" id="sub-power-off" data-ch="5" data-title="開機 / 關機順序" data-sub="關機">
+<section class="page" id="sub-power-off" data-ch="6" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
     <div class="warn">關 Grab / Spark 用 <a href="#sec-status">系統狀態</a> 的「重新開機」或主機電源鍵；<b>不要在取像中斷電</b>。</div>
   </div>
 </section>
 
-<!-- ═════════ 6 一片流程 ═════════ -->
-<section class="page" id="sec-panel" data-ch="6" data-title="生產：一片的流程" data-sub="約 30 秒一片">
+<!-- ═════════ 7 一片流程 ═════════ -->
+<section class="page" id="sec-panel" data-ch="7" data-title="生產：一片的流程" data-sub="約 30 秒一片">
   <div class="body">
     <figure class="diagram">{{SVG:panel_flow}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-panel-cmd" data-ch="6" data-title="生產：一片的流程" data-sub="上位機命令">
+<section class="page" id="sub-panel-cmd" data-ch="7" data-title="生產：一片的流程" data-sub="上位機命令">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>上位機命令</th><th>Control 做什麼</th><th>回 OK 代表</th></tr>
@@ -187,14 +217,14 @@
   </div>
 </section>
 
-<!-- ═════════ 7 異常卡 ═════════ -->
-<section class="page" id="sec-issue" data-ch="7" data-title="異常卡怎麼處理" data-sub="四段式異常卡">
+<!-- ═════════ 8 異常卡 ═════════ -->
+<section class="page" id="sec-issue" data-ch="8" data-title="異常卡怎麼處理" data-sub="四段式異常卡">
   <div class="body">
     <figure class="diagram">{{SVG:issue_card}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-issue-steps" data-ch="7" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
+<section class="page" id="sub-issue-steps" data-ch="8" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
   <div class="body">
     <div class="cols wide-l">
       <ol class="steps">
@@ -214,18 +244,18 @@
   </div>
 </section>
 
-<!-- ═════════ 8 自動調整 ═════════ -->
-<section class="page" id="sec-autotune" data-ch="8" data-title="換型號：自動調整" data-sub="流程（每台約 3–5 分鐘）">
+<!-- ═════════ 12 自動調整 ═════════ -->
+<section class="page" id="sec-autotune" data-ch="12" data-title="換型號：自動調整" data-sub="流程（每台約 3–5 分鐘）">
   <div class="body">
     <figure class="diagram">{{SVG:autotune_flow}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-autotune-overview" data-ch="8" data-title="換型號：自動調整" data-sub="總覽畫面">
+<section class="page" id="sub-autotune-overview" data-ch="12" data-title="換型號：自動調整" data-sub="總覽畫面">
   <div class="body">{{SHOT:autotune_overview}}</div>
 </section>
 
-<section class="page" id="sub-autotune-state" data-ch="8" data-title="換型號：自動調整" data-sub="結果狀態">
+<section class="page" id="sub-autotune-state" data-ch="12" data-title="換型號：自動調整" data-sub="結果狀態">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>狀態</th><th>意思</th><th>你要做的</th></tr>
@@ -239,7 +269,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-autotune-fix" data-ch="8" data-title="換型號：自動調整" data-sub="檢查修正">
+<section class="page" id="sub-autotune-fix" data-ch="12" data-title="換型號：自動調整" data-sub="檢查修正">
   <div class="body">
     <div class="shot-todo"><b>實機畫面待補</b>自動調整 › 檢查修正（測試環境拍不出來）</div>
     <ol class="steps">
@@ -251,38 +281,38 @@
   </div>
 </section>
 
-<section class="page" id="sub-autotune-apply" data-ch="8" data-title="換型號：自動調整" data-sub="套用">
+<section class="page" id="sub-autotune-apply" data-ch="12" data-title="換型號：自動調整" data-sub="套用">
   <div class="body">{{SHOT:autotune_apply}}</div>
 </section>
 
-<!-- ═════════ 9 裝機設定 ═════════ -->
-<section class="page" id="sec-setup" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="新機台・換相機・換主機">
+<!-- ═════════ 13 裝機設定 ═════════ -->
+<section class="page" id="sec-setup" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="新機台・換相機・換主機">
   <div class="body">
     <figure class="diagram">{{SVG:setup_flow}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-setup-overview" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="總覽">
+<section class="page" id="sub-setup-overview" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="總覽">
   <div class="body">{{SHOT:setup_0_overview}}</div>
 </section>
 
-<section class="page" id="sub-setup-0" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="⓪ 主機與網路">
+<section class="page" id="sub-setup-0" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="⓪ 主機與網路">
   <div class="body">{{SHOT:setup_h_hosts}}</div>
 </section>
 
-<section class="page" id="sub-setup-0-nic" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="⓪ 網口設定（120 秒內確認，否則自動還原）">
+<section class="page" id="sub-setup-0-nic" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="⓪ 網口設定（120 秒內確認，否則自動還原）">
   <div class="body">{{SHOT:setup_h_nic_edit}}</div>
 </section>
 
-<section class="page" id="sub-setup-1" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="① 相機 IP 與綁定">
+<section class="page" id="sub-setup-1" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="① 相機 IP 與綁定">
   <div class="body">{{SHOT:setup_1_cameras}}</div>
 </section>
 
-<section class="page" id="sub-setup-2" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="② 運算分配">
+<section class="page" id="sub-setup-2" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="② 運算分配">
   <div class="body">{{SHOT:setup_2_compute}}</div>
 </section>
 
-<section class="page" id="sub-setup-colors" data-ch="9" data-title="裝機設定 ⓪①②" data-sub="顏色怎麼看">
+<section class="page" id="sub-setup-colors" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="顏色怎麼看">
   <div class="body">
     <div class="cols">
       <div class="stack">
@@ -308,22 +338,22 @@
   </div>
 </section>
 
-<!-- ═════════ 10 故障排除表 ═════════ -->
-<section class="page" id="sec-codes" data-ch="10" data-title="故障排除表" data-sub="S　裝機設定（掃描相機、綁定 IP、運算分配時）">
+<!-- ═════════ 14 故障排除表 ═════════ -->
+<section class="page" id="sec-codes" data-ch="14" data-title="故障排除表" data-sub="S　裝機設定（掃描相機、綁定 IP、運算分配時）">
   <div class="body">{{CODES:S}}</div>
 </section>
-<section class="page" id="sub-codes-t" data-ch="10" data-title="故障排除表" data-sub="T　換型號（自動調整）">
+<section class="page" id="sub-codes-t" data-ch="14" data-title="故障排除表" data-sub="T　換型號（自動調整）">
   <div class="body">{{CODES:T}}</div>
 </section>
-<section class="page" id="sub-codes-p" data-ch="10" data-title="故障排除表" data-sub="P　生產（P01–P05）">
+<section class="page" id="sub-codes-p" data-ch="14" data-title="故障排除表" data-sub="P　生產（P01–P05）">
   <div class="body">{{CODES:P01-P05}}</div>
 </section>
-<section class="page" id="sub-codes-p2" data-ch="10" data-title="故障排除表" data-sub="P　生產（P06–P10）">
+<section class="page" id="sub-codes-p2" data-ch="14" data-title="故障排除表" data-sub="P　生產（P06–P10）">
   <div class="body">{{CODES:P06-P10}}</div>
 </section>
 
-<!-- ═════════ 11 離線 + 降級 ═════════ -->
-<section class="page" id="sec-offline" data-ch="11" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）">
+<!-- ═════════ 15 離線 + 降級 ═════════ -->
+<section class="page" id="sec-offline" data-ch="15" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）">
   <div class="body">
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:offline_tree}}</figure>
@@ -335,17 +365,17 @@
   </div>
 </section>
 
-<section class="page" id="sub-degrade" data-ch="11" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
+<section class="page" id="sub-degrade" data-ch="15" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
   <div class="body">
     <figure class="diagram">{{SVG:degrade}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-degrade-shot" data-ch="11" data-title="主機離線與降級運轉" data-sub="降級運轉畫面">
+<section class="page" id="sub-degrade-shot" data-ch="15" data-title="主機離線與降級運轉" data-sub="降級運轉畫面">
   <div class="body">{{SHOT:setup_d_degrade}}</div>
 </section>
 
-<section class="page" id="sub-degrade-kinds" data-ch="11" data-title="主機離線與降級運轉" data-sub="三種降級與規則">
+<section class="page" id="sub-degrade-kinds" data-ch="15" data-title="主機離線與降級運轉" data-sub="三種降級與規則">
   <div class="body">
     <div class="cols c3">
       <div class="card"><b>A 停用相機</b><br>缺的相機每片列入「未檢 CCD」，其他照常。停用超過 3 台會提醒漏檢範圍變大。</div>
@@ -357,12 +387,12 @@
   </div>
 </section>
 
-<!-- ═════════ 12 系統狀態 ═════════ -->
-<section class="page" id="sec-status" data-ch="12" data-title="系統狀態與診斷包" data-sub="系統設定 › 系統狀態">
+<!-- ═════════ 17 系統狀態 ═════════ -->
+<section class="page" id="sec-status" data-ch="17" data-title="系統狀態與診斷包" data-sub="系統設定 › 系統狀態">
   <div class="body">{{SHOT:settings_status}}</div>
 </section>
 
-<section class="page" id="sub-status-btns" data-ch="12" data-title="系統狀態與診斷包" data-sub="按鈕做什麼">
+<section class="page" id="sub-status-btns" data-ch="17" data-title="系統狀態與診斷包" data-sub="按鈕做什麼">
   <div class="body">
     <div class="cols">
       <div class="card"><b>重新啟動 / 停止 / 啟動</b><br>每個服務一列。停止期間這台不取像也不檢測，做完記得按「啟動」。</div>
@@ -373,20 +403,20 @@
   </div>
 </section>
 
-<!-- ═════════ 13 工程師工具 ═════════ -->
-<section class="page" id="sec-tools" data-ch="13" data-title="工程師工具" data-sub="相機工作台：單台相機架設">
+<!-- ═════════ 18 工程師工具 ═════════ -->
+<section class="page" id="sec-tools" data-ch="18" data-title="工程師工具" data-sub="相機工作台：單台相機架設">
   <div class="body">{{SHOT:workbench}}</div>
 </section>
 
-<section class="page" id="sub-review" data-ch="13" data-title="工程師工具" data-sub="檢測複判：Run 貨有疑問時重測">
+<section class="page" id="sub-review" data-ch="18" data-title="工程師工具" data-sub="檢測複判：Run 貨有疑問時重測">
   <div class="body">{{SHOT:step1_review}}</div>
 </section>
 
-<section class="page" id="sub-defectsort" data-ch="13" data-title="工程師工具" data-sub="缺陷分類：小圖人工標註">
+<section class="page" id="sub-defectsort" data-ch="18" data-title="工程師工具" data-sub="缺陷分類：小圖人工標註">
   <div class="body">{{SHOT:defect_sort}}</div>
 </section>
 
-<section class="page" id="sub-tools-notes" data-ch="13" data-title="工程師工具" data-sub="注意事項">
+<section class="page" id="sub-tools-notes" data-ch="18" data-title="工程師工具" data-sub="注意事項">
   <div class="body">
     <div class="note">檢測複判改的是配方參數，<b>按「儲存配方」前先確認</b>；生產換型號請用 <a href="#sec-autotune">自動調整</a>。</div>
     <div class="tip">缺陷分類標 <b>T</b>（真缺陷）/ <b>P</b>（微粒）的結果就是之後 AI 重訓的資料；每標一張即時存檔，中途離開不會遺失。</div>
@@ -394,8 +424,8 @@
   </div>
 </section>
 
-<!-- ═════════ 14 規格 + 改版 ═════════ -->
-<section class="page" id="sec-spec" data-ch="14" data-title="規格與改版紀錄" data-sub="規格">
+<!-- ═════════ 19 規格 + 改版 ═════════ -->
+<section class="page" id="sec-spec" data-ch="19" data-title="規格與改版紀錄" data-sub="規格">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>項目</th><th>值</th><th>說明</th></tr>
@@ -411,7 +441,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-spec-cfg" data-ch="14" data-title="規格與改版紀錄" data-sub="設定檔">
+<section class="page" id="sub-spec-cfg" data-ch="19" data-title="規格與改版紀錄" data-sub="設定檔">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>設定（appsettings.json）</th><th>用途</th></tr>
@@ -424,7 +454,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-changes" data-ch="14" data-title="規格與改版紀錄" data-sub="改版紀錄">
+<section class="page" id="sub-changes" data-ch="19" data-title="規格與改版紀錄" data-sub="改版紀錄">
   <div class="body changes">{{CHANGES}}</div>
 </section>
 

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="幫我修與自動復原：按「幫我修」→ 小助手改設定 → 2 分鐘內按「保留」→ 自動重測，全部綠燈才算完成；2 分鐘內沒按「保留」（或改完連不上）→ 自動復原成原本設定。" font-family="inherit">
+<title id="af-title">幫我修與自動復原：按「幫我修」→ 小助手改設定 → 2 分鐘內按「保留」→ 自動重測，全部綠燈才算完成；2 分鐘內沒按「保留」（或改完連不上）→ 自動復原成原本設定。</title>
+<defs><marker id="af-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="af-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="af-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="af-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="af-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="af-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="af-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="af-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="250.0" width="240.0" height="80.0" rx="40.0" class="s-f-ok"/>
+<text x="160.0" y="302.2" class="s-on s-z34 s-b s-mid">幫我修</text>
+<polygon points="220.0,300.0 220.0,344.0 231.0,334.1 238.7,350.6 246.4,347.3 238.7,330.8 253.0,330.8" class="s-f-ink"/>
+<path d="M290.0,290.0 L366.0,290.0" class="s-line s-w5" marker-end="url(#af-ah-ink)"/>
+<rect x="372.0" y="210.0" width="250.0" height="160.0" rx="16" class="s-box"/>
+<circle cx="497.0" cy="268.0" r="30" class="s-f-acc"/>
+<rect x="523.0" y="260.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="513.0" y="284.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="489.0" y="294.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="465.0" y="284.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="455.0" y="260.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="465.0" y="236.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="489.0" y="226.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<rect x="513.0" y="236.0" width="16.0" height="16.0" rx="3" class="s-f-acc"/>
+<circle cx="497.0" cy="268.0" r="12" class="s-f-card"/>
+<text x="497.0" y="350.0" class="s-txt s-z28 s-b s-mid">改設定</text>
+<path d="M628.0,290.0 L700.0,290.0" class="s-line s-w5" marker-end="url(#af-ah-ink)"/>
+<circle cx="790.0" cy="290.0" r="82" class="s-s-warn"/>
+<path d="M790,220 A70,70 0 1 1 724,267" class="s-line s-c-warn s-w7"/>
+<text x="790.0" y="294.0" class="s-txt s-z40 s-b s-mono s-mid">2:00</text>
+<text x="790.0" y="330.0" class="s-txt2 s-z22 s-mid">內按保留</text>
+<path d="M850,232 L850,150 L946,150" class="s-line s-c-ok s-w5" marker-end="url(#af-ah-ok)"/>
+<path d="M850,348 L850,450 L946,450" class="s-line s-c-warn s-w5" marker-end="url(#af-ah-warn)"/>
+<rect x="952.0" y="90.0" width="250.0" height="120.0" rx="16" class="s-s-ok"/>
+<text x="1077.0" y="140.0" class="s-txt s-z30 s-b s-mid">按「保留」</text>
+<text x="1077.0" y="180.0" class="s-txt2 s-z22 s-mid">改好了</text>
+<path d="M1208.0,150.0 L1270.0,150.0" class="s-line s-c-ok s-w5" marker-end="url(#af-ah-ok)"/>
+<rect x="1276.0" y="90.0" width="284.0" height="120.0" rx="16" class="s-s-ok"/>
+<text x="1418.0" y="140.0" class="s-txt s-z30 s-b s-mid">自動重測</text>
+<text x="1418.0" y="180.0" class="s-txt2 s-z22 s-mid">不用你按</text>
+<path d="M1418.0,214.0 L1418.0,262.0" class="s-line s-c-ok s-w5" marker-end="url(#af-ah-ok)"/>
+<rect x="1196.0" y="268.0" width="364.0" height="120.0" rx="16" class="s-s-ok"/>
+<circle cx="1236.0" cy="310.0" r="22.799999999999997" class="s-glow-ok"/>
+<circle cx="1236.0" cy="310.0" r="12" class="s-f-ok"/>
+<circle cx="1282.0" cy="310.0" r="22.799999999999997" class="s-glow-ok"/>
+<circle cx="1282.0" cy="310.0" r="12" class="s-f-ok"/>
+<circle cx="1328.0" cy="310.0" r="22.799999999999997" class="s-glow-ok"/>
+<circle cx="1328.0" cy="310.0" r="12" class="s-f-ok"/>
+<circle cx="1374.0" cy="310.0" r="22.799999999999997" class="s-glow-ok"/>
+<circle cx="1374.0" cy="310.0" r="12" class="s-f-ok"/>
+<circle cx="1420.0" cy="310.0" r="22.799999999999997" class="s-glow-ok"/>
+<circle cx="1420.0" cy="310.0" r="12" class="s-f-ok"/>
+<circle cx="1466.0" cy="310.0" r="22.799999999999997" class="s-glow-ok"/>
+<circle cx="1466.0" cy="310.0" r="12" class="s-f-ok"/>
+<text x="1378.0" y="368.0" class="s-txt s-z28 s-b s-mid">全部綠燈 = 完成</text>
+<rect x="952.0" y="390.0" width="250.0" height="120.0" rx="16" class="s-s-warn"/>
+<text x="1077.0" y="440.0" class="s-txt s-z28 s-b s-mid">沒按 / 連不上</text>
+<text x="1077.0" y="480.0" class="s-txt2 s-z22 s-mid">2 分鐘到</text>
+<path d="M1208.0,450.0 L1270.0,450.0" class="s-line s-c-warn s-w5" marker-end="url(#af-ah-warn)"/>
+<rect x="1276.0" y="390.0" width="284.0" height="120.0" rx="16" class="s-s-warn"/>
+<path d="M1300,466 A22,22 0 1 1 1322,488" class="s-line s-c-warn s-w5" marker-end="url(#af-ah-warn)"/>
+<text x="1440.0" y="440.0" class="s-txt s-z30 s-b s-mid">自動復原</text>
+<text x="1440.0" y="480.0" class="s-txt2 s-z22 s-mid">回到原本設定</text>
+<rect x="40.0" y="590.0" width="740.0" height="90.0" rx="16" class="s-s-ok"/>
+<circle cx="90.0" cy="635.0" r="24" class="s-f-ok"/>
+<path d="M79.2,635.0 L87.6,644.6 L102.0,625.4" class="s-on-stroke"/>
+<text x="130.0" y="646.0" class="s-txt s-z34 s-b">全綠才算完成</text>
+<rect x="820.0" y="590.0" width="740.0" height="90.0" rx="16" class="s-s-bad"/>
+<circle cx="870.0" cy="635.0" r="24" class="s-f-bad"/>
+<path d="M859.9,624.9 L880.1,645.1 M880.1,624.9 L859.9,645.1" class="s-x"/>
+<text x="910.0" y="646.0" class="s-txt s-z34 s-b">還有紅燈 = 還沒好，繼續找</text>
+</svg>

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 740" class="s-fig" role="img" aria-label="網路健檢結果卡：① 看紅字結論（例：Control 電腦網路位址錯，應為 192.168.10.1）；② 按「幫我修」；③ 看不懂按「問小助手」；④ 12 項明細是給工程師看的，人員不用看。" font-family="inherit">
+<title id="nt-title">網路健檢結果卡：① 看紅字結論（例：Control 電腦網路位址錯，應為 192.168.10.1）；② 按「幫我修」；③ 看不懂按「問小助手」；④ 12 項明細是給工程師看的，人員不用看。</title>
+<defs><marker id="nt-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nt-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nt-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nt-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nt-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nt-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nt-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nt-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="330.0" y="20.0" width="820.0" height="700.0" rx="18" class="s-box"/>
+<rect x="330.0" y="20.0" width="820.0" height="80.0" rx="18" class="s-f-ink2"/>
+<rect x="330.0" y="80.0" width="820.0" height="20.0" rx="0" class="s-f-ink2"/>
+<text x="360.0" y="72.0" class="s-on s-z32 s-b">網路健檢</text>
+<rect x="960.0" y="38.0" width="160.0" height="44.0" rx="22" class="s-f-ok"/>
+<text x="1040.0" y="68.0" class="s-on s-z24 s-b s-mid">離線可用</text>
+<rect x="360.0" y="130.0" width="760.0" height="170.0" rx="14" class="s-s-bad"/>
+<circle cx="410.0" cy="190.0" r="26" class="s-f-bad"/>
+<path d="M399.1,179.1 L420.9,200.9 M420.9,179.1 L399.1,200.9" class="s-x"/>
+<text x="454.0" y="200.0" class="s-txt s-z34 s-b">Control 電腦網路位址錯</text>
+<text x="454.0" y="254.0" class="s-txt2 s-z28">應為 192.168.10.1</text>
+<rect x="360.0" y="330.0" width="360.0" height="80.0" rx="40.0" class="s-f-ok"/>
+<text x="540.0" y="382.2" class="s-on s-z34 s-b s-mid">幫我修</text>
+<rect x="750.0" y="330.0" width="370.0" height="80.0" rx="40.0" class="s-s-acc"/>
+<text x="935.0" y="380.8" class="s-txt s-z30 s-b s-mid">問小助手</text>
+<rect x="360.0" y="440.0" width="760.0" height="260.0" rx="14" class="s-box2"/>
+<text x="384.0" y="482.0" class="s-txt2 s-z26 s-b">▸ 12 項明細（給工程師）</text>
+<circle cx="404.0" cy="532.0" r="14" class="s-f-bad"/>
+<path d="M398.1,526.1 L409.9,537.9 M409.9,526.1 L398.1,537.9" class="s-x"/>
+<text x="428.0" y="540.0" class="s-txt s-z22">本機網卡</text>
+<circle cx="589.0" cy="532.0" r="12" class="s-k-ink"/>
+<text x="589.0" y="539.0" class="s-txt2 s-z20 s-mid">–</text>
+<text x="613.0" y="540.0" class="s-txt s-z22">主機 ping</text>
+<circle cx="774.0" cy="532.0" r="12" class="s-k-ink"/>
+<text x="774.0" y="539.0" class="s-txt2 s-z20 s-mid">–</text>
+<text x="798.0" y="540.0" class="s-txt s-z22">8100</text>
+<circle cx="959.0" cy="532.0" r="12" class="s-k-ink"/>
+<text x="959.0" y="539.0" class="s-txt2 s-z20 s-mid">–</text>
+<text x="983.0" y="540.0" class="s-txt s-z22">8200</text>
+<circle cx="404.0" cy="588.0" r="12" class="s-k-ink"/>
+<text x="404.0" y="595.0" class="s-txt2 s-z20 s-mid">–</text>
+<text x="428.0" y="596.0" class="s-txt s-z22">8300</text>
+<circle cx="589.0" cy="588.0" r="14" class="s-f-ok"/>
+<path d="M582.7,588.0 L587.6,593.6 L596.0,582.4" class="s-on-stroke"/>
+<text x="613.0" y="596.0" class="s-txt s-z22">上位機 8787</text>
+<circle cx="774.0" cy="588.0" r="14" class="s-f-ok"/>
+<path d="M767.7,588.0 L772.6,593.6 L781.0,582.4" class="s-on-stroke"/>
+<text x="798.0" y="596.0" class="s-txt s-z22">設定檔</text>
+<circle cx="959.0" cy="588.0" r="14" class="s-f-ok"/>
+<path d="M952.7,588.0 L957.6,593.6 L966.0,582.4" class="s-on-stroke"/>
+<text x="983.0" y="596.0" class="s-txt s-z22">IP 衝突</text>
+<circle cx="404.0" cy="644.0" r="14" class="s-f-warn"/>
+<text x="404.0" y="652.0" class="s-on s-z22 s-b s-mid">!</text>
+<text x="428.0" y="652.0" class="s-txt s-z22">防火牆</text>
+<circle cx="589.0" cy="644.0" r="14" class="s-f-ok"/>
+<path d="M582.7,644.0 L587.6,649.6 L596.0,638.4" class="s-on-stroke"/>
+<text x="613.0" y="652.0" class="s-txt s-z22">相機網段</text>
+<circle cx="774.0" cy="644.0" r="14" class="s-f-ok"/>
+<path d="M767.7,644.0 L772.6,649.6 L781.0,638.4" class="s-on-stroke"/>
+<text x="798.0" y="652.0" class="s-txt s-z22">MTU</text>
+<circle cx="959.0" cy="644.0" r="14" class="s-f-ok"/>
+<path d="M952.7,644.0 L957.6,649.6 L966.0,638.4" class="s-on-stroke"/>
+<text x="983.0" y="652.0" class="s-txt s-z22">RDMA 網段</text>
+<circle cx="270.0" cy="210.0" r="26" class="s-f-bad"/>
+<text x="270.0" y="220.1" class="s-on s-z28 s-b s-mid">1</text>
+<text x="228.0" y="214.0" class="s-txt s-z30 s-b s-end">看紅字</text>
+<text x="228.0" y="252.0" class="s-txt2 s-z22 s-end">壞在哪、應該是什麼</text>
+<path d="M296.0,210.0 L360.0,210.0" class="s-line s-c-bad s-w3"/>
+<circle cx="270.0" cy="370.0" r="26" class="s-f-bad"/>
+<text x="270.0" y="380.1" class="s-on s-z28 s-b s-mid">2</text>
+<text x="228.0" y="374.0" class="s-txt s-z30 s-b s-end">按幫我修</text>
+<text x="228.0" y="412.0" class="s-txt2 s-z22 s-end">2 分鐘內按保留</text>
+<path d="M296.0,370.0 L360.0,370.0" class="s-line s-c-bad s-w3"/>
+<circle cx="1210.0" cy="370.0" r="26" class="s-f-bad"/>
+<text x="1210.0" y="380.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="1252.0" y="374.0" class="s-txt s-z30 s-b">看不懂</text>
+<text x="1252.0" y="412.0" class="s-txt2 s-z22">按問小助手</text>
+<path d="M1184.0,370.0 L1120.0,370.0" class="s-line s-c-bad s-w3"/>
+<circle cx="1210.0" cy="560.0" r="26" class="s-f-bad"/>
+<text x="1210.0" y="570.1" class="s-on s-z28 s-b s-mid">4</text>
+<text x="1252.0" y="564.0" class="s-txt s-z30 s-b">明細</text>
+<text x="1252.0" y="602.0" class="s-txt2 s-z22">人員不用看</text>
+<path d="M1184.0,560.0 L1120.0,560.0" class="s-line s-c-bad s-w3"/>
+</svg>

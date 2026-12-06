@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；已停線顯示 B（啟動約 3 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。" font-family="inherit">
+<title id="ao-title">開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；已停線顯示 B（啟動約 3 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。</title>
+<defs><marker id="ao-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ao-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ao-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ao-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ao-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ao-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ao-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ao-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="30.0" width="760.0" height="70.0" rx="12" class="s-f-ink2"/>
+<text x="64.0" y="74.0" class="s-on s-z24 s-b">CF-AOI Control</text>
+<rect x="630.0" y="42.0" width="150.0" height="46.0" rx="23.0" class="s-f-card"/>
+<text x="705.0" y="74.0" class="s-t-acc s-z24 s-b s-mid">小助手</text>
+<circle cx="776.0" cy="44.0" r="16" class="s-f-bad"/>
+<text x="776.0" y="51.0" class="s-on s-z20 s-b s-mid">1</text>
+<circle cx="520.0" cy="65.0" r="8" class="s-f-ok"/>
+<circle cx="546.0" cy="65.0" r="8" class="s-f-ok"/>
+<circle cx="572.0" cy="65.0" r="8" class="s-f-ok"/>
+<circle cx="598.0" cy="65.0" r="8" class="s-f-ok"/>
+<polygon points="725.0,73.0 725.0,117.0 736.0,107.1 743.7,123.6 751.4,120.3 743.7,103.8 758.0,103.8" class="s-f-ink"/>
+<rect x="860.0" y="30.0" width="700.0" height="96.0" rx="12" class="s-s-info"/>
+<circle cx="894.0" cy="78.0" r="18" class="s-f-info"/>
+<text x="894.0" y="87.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="926.0" y="69.2" class="s-txt s-z26">按右上角「小助手」</text>
+<text x="926.0" y="105.2" class="s-txt s-z26">畫面依現在狀態顯示 A–D</text>
+<path d="M220,100 L220,254" class="s-line s-c-warn s-w5" marker-end="url(#ao-ah-warn)"/>
+<path d="M620,100 L620,254" class="s-line s-c-info s-w5" marker-end="url(#ao-ah-info)"/>
+<text x="236.0" y="190.0" class="s-t-warn s-z26 s-b">跑貨中</text>
+<text x="636.0" y="190.0" class="s-t-info s-z26 s-b">已停線</text>
+<rect x="40.0" y="260.0" width="360.0" height="470.0" rx="16" class="s-s-warn"/>
+<text x="220.0" y="318.0" class="s-txt s-z30 s-b s-mid">A　生產中</text>
+<polygon points="220.0,371.2 252.0,425.6 188.0,425.6" class="s-f-warn"/>
+<rect x="216.8" y="390.4" width="6.4" height="19.2" rx="1" class="s-on"/>
+<circle cx="220.0" cy="416.0" r="3.84" class="s-on"/>
+<text x="220.0" y="490.0" class="s-txt s-z26 s-b s-mid">先停線，</text>
+<text x="220.0" y="525.0" class="s-txt s-z26 s-mid">才能開小助手</text>
+<rect x="80.0" y="580.0" width="280.0" height="56.0" rx="28.0" class="s-s-ok"/>
+<text x="220.0" y="616.6" class="s-txt s-z24 s-b s-mid">網路健檢（可跑）</text>
+<text x="220.0" y="680.0" class="s-txt2 s-z20 s-mid">小助手會用掉</text>
+<text x="220.0" y="707.0" class="s-txt2 s-z20 s-mid">Spark 大部分記憶體</text>
+<rect x="440.0" y="260.0" width="360.0" height="470.0" rx="16" class="s-s-info"/>
+<text x="620.0" y="318.0" class="s-txt s-z30 s-b s-mid">B　啟動中</text>
+<text x="620.0" y="410.0" class="s-t-info s-z44 s-b s-mid">約 3 分鐘</text>
+<circle cx="544.0" cy="482.0" r="14" class="s-f-ok"/>
+<path d="M537.7,482.0 L542.6,487.6 L551.0,476.4" class="s-on-stroke"/>
+<text x="568.0" y="490.0" class="s-txt s-z26">停 IP</text>
+<circle cx="544.0" cy="532.0" r="14" class="s-f-ok"/>
+<path d="M537.7,532.0 L542.6,537.6 L551.0,526.4" class="s-on-stroke"/>
+<text x="568.0" y="540.0" class="s-txt s-z26">知識庫</text>
+<circle cx="544.0" cy="582.0" r="12" class="s-k-info"/>
+<path d="M544,570 A12,12 0 0 1 556,582" class="s-line s-c-info s-w5"/>
+<text x="568.0" y="590.0" class="s-txt s-z26">載入模型</text>
+<text x="620.0" y="660.0" class="s-txt2 s-z22 s-mid">等的時候</text>
+<text x="620.0" y="689.0" class="s-txt2 s-z22 s-mid">可以先跑網路健檢</text>
+<rect x="840.0" y="260.0" width="360.0" height="470.0" rx="16" class="s-s-bad"/>
+<text x="1020.0" y="318.0" class="s-txt s-z30 s-b s-mid">C　連不到 Spark</text>
+<circle cx="1020.0" cy="400.0" r="40" class="s-f-bad"/>
+<path d="M1003.2,383.2 L1036.8,416.8 M1036.8,383.2 L1003.2,416.8" class="s-x"/>
+<text x="1020.0" y="490.0" class="s-txt s-z26 s-b s-mid">多半是網路問題</text>
+<rect x="880.0" y="540.0" width="280.0" height="60.0" rx="30.0" class="s-f-acc"/>
+<text x="1020.0" y="579.4" class="s-on s-z26 s-b s-mid">網路健檢</text>
+<rect x="880.0" y="620.0" width="280.0" height="56.0" rx="28.0" class="s-s-acc"/>
+<text x="1020.0" y="656.6" class="s-txt s-z24 s-b s-mid">看離線處理手冊</text>
+<rect x="1240.0" y="260.0" width="360.0" height="470.0" rx="16" class="s-s-ok"/>
+<text x="1420.0" y="318.0" class="s-txt s-z30 s-b s-mid">D　問題解決了</text>
+<circle cx="1320.0" cy="400.0" r="24.7" class="s-glow-ok"/>
+<circle cx="1320.0" cy="400.0" r="13" class="s-f-ok"/>
+<circle cx="1370.0" cy="400.0" r="24.7" class="s-glow-ok"/>
+<circle cx="1370.0" cy="400.0" r="13" class="s-f-ok"/>
+<circle cx="1420.0" cy="400.0" r="24.7" class="s-glow-ok"/>
+<circle cx="1420.0" cy="400.0" r="13" class="s-f-ok"/>
+<circle cx="1470.0" cy="400.0" r="24.7" class="s-glow-ok"/>
+<circle cx="1470.0" cy="400.0" r="13" class="s-f-ok"/>
+<circle cx="1520.0" cy="400.0" r="24.7" class="s-glow-ok"/>
+<circle cx="1520.0" cy="400.0" r="13" class="s-f-ok"/>
+<text x="1420.0" y="490.0" class="s-txt s-z26 s-b s-mid">自動重測</text>
+<text x="1420.0" y="525.0" class="s-txt s-z26 s-mid">全部綠燈</text>
+<rect x="1270.0" y="600.0" width="300.0" height="64.0" rx="32.0" class="s-f-ok"/>
+<text x="1420.0" y="642.1" class="s-on s-z28 s-b s-mid">結束並回生產</text>
+</svg>
