@@ -2014,6 +2014,34 @@ public static partial class SelfTest
         var svc = new RecipeService(cfg, new LogService());
         var store = new RecipeStore(svc, new LogService(), new[] { "IP0", "IP1" });
 
+        // RowStat 配方（M_AlgorithmWayCompare = Awc_RowStat）：讀得進來、送給 IP 的 XML 不掉欄、其他演算法的配方不多欄
+        {
+            const string rsXml = "<Recipe><M_AlignRoi><AlignEnable>false</AlignEnable></M_AlignRoi><DetectRoiList><DetectRoi>" +
+                "<StartX>100</StartX><StartY>0</StartY><EndX>4000</EndX><EndY>5000</EndY>" +
+                "<BrightThreshold>0.1</BrightThreshold><DarkThreshold>0.1</DarkThreshold><AlgorithmCompare>ROWSTAT</AlgorithmCompare>" +
+                "<M_AlgorithmWayCompare>Awc_RowStat</M_AlgorithmWayCompare><PitchX>26</PitchX><PitchY>18</PitchY>" +
+                "<PitchTableX>26.0112,26.0034,25.9987</PitchTableX><PitchTableW>8160</PitchTableW><RowStatFloor>3</RowStatFloor>" +
+                "</DetectRoi></DetectRoiList><DetectIoiList /></Recipe>";
+            var ser = new System.Xml.Serialization.XmlSerializer(typeof(RecipeModel));
+            RecipeModel? rs = null;
+            try { rs = ser.Deserialize(new StringReader(rsXml)) as RecipeModel; } catch (Exception ex) { Console.WriteLine("  RowStat 配方解析例外：" + ex.GetBaseException().Message); }
+            var z = rs?.DetectRoiList.FirstOrDefault();
+            bool rd = z is not null && z.AlgorithmWayCompare == AlgorithmWayCompare.Awc_RowStat && z.PitchTableX == "26.0112,26.0034,25.9987" &&
+                      z.PitchTableW == 8160 && z.RowStatFloor == 3 && z.RowStatK is null && z.RowStatSigmaK is null;
+            Console.WriteLine($"{(rd ? "✓" : "✗")} RowStat 配方讀得進來（Awc_RowStat、週期表、RowStatFloor 3；沒寫的欄 = 空）"); ok &= rd;
+            var back = rs is null ? "" : svc.ToXmlString(rs);
+            bool wr = back.Contains("<M_AlgorithmWayCompare>Awc_RowStat</M_AlgorithmWayCompare>") && back.Contains("<PitchTableX>26.0112,26.0034,25.9987</PitchTableX>") &&
+                      back.Contains("<PitchTableW>8160</PitchTableW>") && back.Contains("<RowStatFloor>3</RowStatFloor>") &&
+                      !back.Contains("RowStatK") && !back.Contains("RowStatSigmaK") && !back.Contains("nil");
+            Console.WriteLine($"{(wr ? "✓" : "✗")} RowStat 配方送給 IP 的 XML 不掉欄、沒寫的欄不多寫"); ok &= wr;
+            svc.SaveCamRecipeXml("RS_T", 5, rsXml);
+            bool cam = svc.LoadCamRecipeXmls("RS_T").Count == 1 && svc.MissingCamGoldens("RS_T").Count == 0;
+            Console.WriteLine($"{(cam ? "✓" : "✗")} RowStat 每台配方可存、CF_LOAD_RECIPE 的樣板檢查不誤擋"); ok &= cam;
+            var div = svc.ToXmlString(new RecipeModel { DetectRoiList = { new ZoneSettingModel { RowStatFloor = 3, PitchTableX = "1,2" } } });
+            bool clean = !div.Contains("RowStat") && !div.Contains("PitchTable");
+            Console.WriteLine($"{(clean ? "✓" : "✗")} 其他演算法的配方不會多出 RowStat 欄"); ok &= clean;
+        }
+
         // 來源配方 SRC：PitchX=77 存到 IP0
         store.Select("SRC");
         store.PrimaryZone!.PitchX = 77;

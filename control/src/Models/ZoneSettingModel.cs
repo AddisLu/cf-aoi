@@ -14,7 +14,8 @@ public enum AlgorithmWayCompare
     Awc_2_Way_RL_Sub, Awc_2_Way_RL_Div,
     Awc_8_Way_Star_Sub,
     Awc_8_Way_Star_Div,   // ← 融合 DIV-voting(mode2)：DIV 比值逐路投票（IP 守門認 'div'+'star'→mode2）
-    Awc_None
+    Awc_None,
+    Awc_RowStat           // ← 同列順序統計（IP algo_mode 3；BTH / DTH = 相對對比 0–1，如 0.10 / 0.10）。加在最後：既有值的數值不變
 }
 
 /// <summary>
@@ -77,6 +78,26 @@ public partial class ZoneSettingModel : ObservableObject
     [ObservableProperty][property: Category("LSC")] private double lscK2 = 0.05;     // 四次項
     [ObservableProperty][property: Category("LSC")] private double lscK3 = 0.0;      // 六次項
     [ObservableProperty][property: Category("LSC")] private double lscMaxGain = 1.5; // 增益上限(防過校正)
+
+    // ===== RowStat（同列順序統計，IP algo_mode 3）=====
+    // 只在 M_AlgorithmWayCompare = Awc_RowStat 的配方裡出現；沒寫 = null = 存檔時也不寫（IP 用自己的預設：
+    // RowStatK 2、RowStatFloor 3、RowStatSigmaK 5、RowStatEdge 1、RowStatPhaseVeto 1）。其他演算法的配方不會多出這些欄。
+    // 目前沒有編輯列（要加畫面須先過設計確認）；這裡只負責「讀進來、原樣送給 IP、存回去不掉」。
+    [ObservableProperty][property: Category("RowStat")] private string? pitchTableX;     // 週期表（逗號分隔的小數週期，沿 X 等距節點）
+    [ObservableProperty][property: Category("RowStat")] private int? pitchTableW;        // 週期表對應的影像寬
+    [ObservableProperty][property: Category("RowStat")] private double? rowStatK;        // 灰階差須 ≥ K ×（鄰點離散度 + 1）
+    [ObservableProperty][property: Category("RowStat")] private int? rowStatFloor;       // 灰階差下限
+    [ObservableProperty][property: Category("RowStat")] private int? rowStatEdge;        // 1 = 每張自動找晶片圖樣邊
+    [ObservableProperty][property: Category("RowStat")] private double? rowStatSigmaK;   // 下限 = max(RowStatFloor, K × 區域雜訊)
+    [ObservableProperty][property: Category("RowStat")] private int? rowStatPhaseVeto;   // 取樣相位否決
+    private bool IsRowStat => AlgorithmWayCompare == AlgorithmWayCompare.Awc_RowStat;
+    public bool ShouldSerializePitchTableX() => IsRowStat && !string.IsNullOrEmpty(PitchTableX);
+    public bool ShouldSerializePitchTableW() => IsRowStat && PitchTableW.HasValue;
+    public bool ShouldSerializeRowStatK() => IsRowStat && RowStatK.HasValue;
+    public bool ShouldSerializeRowStatFloor() => IsRowStat && RowStatFloor.HasValue;
+    public bool ShouldSerializeRowStatEdge() => IsRowStat && RowStatEdge.HasValue;
+    public bool ShouldSerializeRowStatSigmaK() => IsRowStat && RowStatSigmaK.HasValue;
+    public bool ShouldSerializeRowStatPhaseVeto() => IsRowStat && RowStatPhaseVeto.HasValue;
 
     /// <summary>UI 顯示用標籤（ZoneList 下拉）。</summary>
     [XmlIgnore]
