@@ -23,6 +23,7 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
   LOOP_MODEL=<Loop 本地模型 id>  LOOP_PUBLIC_URL=http://192.168.3.1:4711（Windows 開的網址）
   LOOP_ENV_FILE=<LoopEngineering .env，讀 LOOP_API_TOKEN>
   LOOP_CHAT_URL=<小助手問答用的 Loop>（選填；預設 = LOOP_URL，之後可指到訓練好的副本）
+  LOOP_KB_VERSION_FILE=<知識庫版本檔>  LOOP_BACKUP_DIR=<知識庫備份資料夾>（選填；STATUS loop.kb 回報，Control 健康監看用）
   LOOP_PROXY_LISTEN=192.168.3.1:4711  Loop 只聽 127.0.0.1 → 代理在 RDMA 網段開轉送口給 Windows（只放行 ALLOW；
                                       不改 Loop 本身的設定，Tailscale 存取照舊）
 
@@ -88,6 +89,9 @@ LOOP_MODEL = os.environ.get("LOOP_MODEL", "")
 LOOP_PUBLIC_URL = os.environ.get("LOOP_PUBLIC_URL", "").rstrip("/")
 LOOP_ENV_FILE = os.path.expanduser(os.environ.get("LOOP_ENV_FILE", "~/Addis/LoopEngineering/.env"))
 LOOP_PROXY_LISTEN = os.environ.get("LOOP_PROXY_LISTEN", "")
+# 小助手健康監看（Control 每分鐘看）：知識庫版本檔（一行文字）、備份資料夾（看最新檔的時間）。沒設 = 不回報。
+LOOP_KB_VERSION_FILE = os.path.expanduser(os.environ.get("LOOP_KB_VERSION_FILE", ""))
+LOOP_BACKUP_DIR = os.path.expanduser(os.environ.get("LOOP_BACKUP_DIR", ""))
 MAX_LINE = 8 * 1024 * 1024          # 一行命令上限：LOOP ocr 圖片 base64（≤ 5 MB 圖 ≈ 6.7 MB）、chat 20×8000 字
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
 VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
@@ -247,8 +251,29 @@ def _user_systemctl(*args, timeout=60):
         return 124, "", "逾時"
 
 
+def _kb_info():
+    """知識庫版本與最新備份時間（epoch 秒）；沒設定或讀不到 → None。只讀檔，不碰 Loop。"""
+    ver = None
+    if LOOP_KB_VERSION_FILE:
+        try:
+            with open(LOOP_KB_VERSION_FILE, encoding="utf-8") as f:
+                ver = f.readline().strip()[:80] or None
+        except OSError:
+            ver = None
+    backup_at = None
+    if LOOP_BACKUP_DIR and os.path.isdir(LOOP_BACKUP_DIR):
+        try:
+            with os.scandir(LOOP_BACKUP_DIR) as it:
+                ts = [e.stat().st_mtime for e in it if e.is_file() or e.is_dir()]
+            backup_at = round(max(ts), 1) if ts else None
+        except OSError:
+            backup_at = None
+    return {"version": ver, "backup_at": backup_at,
+            "configured": bool(LOOP_KB_VERSION_FILE or LOOP_BACKUP_DIR)}
+
+
 def loop_status():
-    """給 Control 的機況助手卡片：服務、模型狀態、可用記憶體、開畫面用的網址。"""
+    """給 Control 的機況助手卡片：服務、模型狀態、可用記憶體、開畫面用的網址、知識庫版本與備份時間。"""
     if not LOOP_ENABLED:
         return {"enabled": False}
     rc, out, _ = _user_systemctl("is-active", LOOP_UNIT, timeout=5)
@@ -263,7 +288,7 @@ def loop_status():
             model["status"] = "unknown"
     tok = _loop_token()
     url = (LOOP_PUBLIC_URL + "/" + (f"?token={tok}" if tok else "")) if LOOP_PUBLIC_URL else ""
-    return {"enabled": True, "service": service, "model": model, "model_id": LOOP_MODEL, "url": url,
+    return {"enabled": True, "service": service, "model": model, "model_id": LOOP_MODEL, "url": url, "kb": _kb_info(),
             # 診斷模式 = 大模型載入中或已載入（佔 Spark ~80% 記憶體）→ Control 據此擋 CF_READY。
             # Loop 服務本身很輕（實驗室開發時常駐），只有它在跑不算。
             # 讀不到狀態但 Loop 服務在跑 → 保守視為診斷模式（不讓上位機在可能佔著記憶體時送料）
