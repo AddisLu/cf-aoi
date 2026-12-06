@@ -63,7 +63,7 @@ def row_normalize(f, py):
     h = len(rm)
     ref = np.empty_like(rm)
     for y in range(h):
-        ks = [y + d * py for d in (-3, -2, -1, 1, 2, 3) if 0 <= y + d * py < h]
+        ks = [y + int(round(d * py)) for d in (-3, -2, -1, 1, 2, 3) if 0 <= y + int(round(d * py)) < h]
         ref[y] = np.median(rm[ks]) if ks else rm[y]
     g = ref / np.maximum(rm, 1e-3)
     return f * g[:, None]
@@ -113,13 +113,13 @@ def detect(img, px, py, contrast, votes, min_size, rownorm=False, search_y=1):
 
 
 def scan_one(args):
-    path, px, py, contrast, votes, min_size, search_y = args
+    path, px, py, contrast, votes, min_size, search_y, rownorm = args
     img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
     if img is None:
         return path, []
     if img.ndim == 3:
         img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    return path, detect(img, px, py, contrast, votes, min_size, search_y=search_y)
+    return path, detect(img, px, py, contrast, votes, min_size, rownorm=rownorm, search_y=search_y)
 
 
 def cmd_scan(a):
@@ -147,7 +147,7 @@ def cmd_scan(a):
         for f in files:
             jobs.append((ccd, f, px, py))
     with ProcessPoolExecutor(max_workers=a.workers) as ex:
-        futs = {ex.submit(scan_one, (f, px, py, a.contrast, a.votes, a.min_size, a.search_y)): (ccd, f) for ccd, f, px, py in jobs}
+        futs = {ex.submit(scan_one, (f, px, py, a.contrast, a.votes, a.min_size, a.search_y, a.rownorm)): (ccd, f) for ccd, f, px, py in jobs}
         for fu in futs:
             ccd, f = futs[fu]
             _, cands = fu.result()
@@ -225,6 +225,7 @@ def main():
     s.add_argument('--ccds', required=True)
     s.add_argument('--slices', default='')
     s.add_argument('--skip-slices', default='0,14,15,29,30', help='沒有圖樣的張（玻璃頭尾、兩片中間的縫）')
+    s.add_argument('--rownorm', type=int, default=0, help='1 = 逐列亮度正規化（T320 每列閃爍 22%%）')
     s.add_argument('--search-y', type=int, default=1, help='鄰點垂直搜尋 ±N 列（T320 蛇行大，要 3 以上）')
     s.add_argument('--pitch', default='', help='指定 pitch（例 26x18；不給就自動量）')
     s.add_argument('--contrast', type=float, default=0.12)
