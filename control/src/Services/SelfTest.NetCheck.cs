@@ -57,6 +57,24 @@ public static partial class SelfTest
     internal static JsonObject AgentErr(string e) => new() { ["status"] = "ERR", ["error"] = e };
     internal static JsonNode J(string q) => JsonNode.Parse(q.Replace('\'', '"'))!;
 
+    /// <summary>plantctl cameras[] 一筆（單引號 JSON，給 J()）。</summary>
+    internal static string Cam(string ccd, string expPort, string actPort, bool ok, string zoneExp, string zoneActual = "",
+                               bool moved = false, string note = "", string actualSwitch = "SW1", string fixA = "") =>
+        $"{{'ccd':'{ccd}','switch':'SW1','expected_port':'{expPort}','actual_port':'{actPort}','ok':{(ok ? "true" : "false")}," +
+        $"'zone_expected':'{zoneExp}','zone_actual':'{(zoneActual != "" ? zoneActual : ok ? zoneExp : "")}','moved':{(moved ? "true" : "false")}," +
+        $"'note':'{note}','actual_switch':'{actualSwitch}','fix_a':'{fixA}'}}";
+
+    /// <summary>plantctl switch_zones[]：5945 三區（左 WGE1/0/1-24 備用、中 HGE1/0/25-32 100G、右 WGE1/0/33-56 相機）。</summary>
+    internal static string ZonesJson(string left = "", string mid = "", string right = "")
+    {
+        static string Z(string id, string label, string shortName, string use, string pfx, int a, int b, string cams) =>
+            $"{{'switch':'SW1','id':'{id}','label':'{label}','short':'{shortName}','use':'{use}','ports':[" +
+            string.Join(",", Enumerable.Range(a, b - a + 1).Select(i => $"'{pfx}1/0/{i}'")) + $"],'cameras_present':[{cams}]}}";
+        return "'switch_zones':[" + Z("left", "左邊小孔", "左邊", "spare", "WGE", 1, 24, left) + "," +
+               Z("mid", "中間大孔", "中間", "uplink100g", "HGE", 25, 32, mid) + "," +
+               Z("right", "右邊小孔", "右邊", "camera", "WGE", 33, 56, right) + "]";
+    }
+
     // ── 網路健檢（--selftest netcheck；不需任何節點，全部假網卡 / 假 ping / 假代理）──────────────
     private static async Task<int> NetCheckTest()
     {
@@ -247,10 +265,25 @@ public static partial class SelfTest
         var wi = Item(rep, "wiring");
         Check(wi?.State == NetState.Err && rep.Wiring?.Swapped == true && rep.Verdict.Contains("100G 線對調") && wi.Action?.Kind == "wiring",
               $"100G 對調 → {rep.Verdict}（{wi?.Actual}）");
-        plantJson = "{'rc':1,'result':{'ok':false,'links':[],'cameras':[{'ccd':'CCD12','switch':'SW1','expected_port':'35','actual_port':'41','ok':false}]," +
-            "'switch_ports':{'switch':'SW1','ports':['33','34','35','36','37','38','39','40','41','42','43','44']},'changes':[]}}";
+        // 相機以區為準（Addis 12-06：5945 右邊整排「1G 隨便插」）：同區換孔 = 綠、別區 = 紅、別台交換機 = 紅
+        plantJson = "{'rc':0,'result':{'ok':true,'links':[],'cameras':[" +
+            Cam("CCD05", "WGE1/0/35", "WGE1/0/50", true, "右邊小孔", moved: true, note: "CCD05 在右邊換了孔") + "," +
+            Cam("CCD38", "", "WGE1/0/40", true, "右邊小孔") + "]," + ZonesJson(right: "'CCD05','CCD38'") + ",'changes':[]}}";
         rep = await svc.RunAsync(targets);
-        Check(rep.Verdict.Contains("CCD12 在 41 → 應在 35") && rep.Wiring!.Ports.Count == 12, $"相機插錯埠 → {rep.Verdict}");
+        Check(Item(rep, "wiring")?.State == NetState.Ok && Item(rep, "wiring")!.Actual.Contains("CCD05 在右邊換了孔") && rep.Verdict == "網路正常"
+              && rep.Wiring is { HasMismatch: false } && rep.Wiring.MovedCameras.Single().Ccd == "CCD05",
+              $"同區換孔（右邊 /35 → /50）→ 綠、不算錯（{Item(rep, "wiring")?.Actual}）");
+        plantJson = "{'rc':1,'result':{'ok':false,'links':[],'cameras':[" +
+            Cam("CCD12", "", "WGE1/0/5", false, "右邊小孔", zoneActual: "左邊小孔", fixA: "改插右邊小孔任一空孔") + "]," +
+            ZonesJson(left: "'CCD12'") + ",'changes':[]}}";
+        rep = await svc.RunAsync(targets);
+        Check(Item(rep, "wiring")?.State == NetState.Err && rep.Verdict.Contains("CCD12 插在左邊小孔 → 改插右邊小孔任一空孔")
+              && rep.Wiring!.Zones.Count == 3 && !rep.Verdict.Contains("應在"), $"插到別區（左邊小孔）→ 紅：{rep.Verdict}");
+        plantJson = "{'rc':1,'result':{'ok':false,'links':[],'cameras':[" +
+            Cam("CCD12", "", "WGE1/0/40", false, "右邊小孔", zoneActual: "右邊小孔", actualSwitch: "SW2") + "]," + ZonesJson() + ",'changes':[]}}";
+        rep = await svc.RunAsync(targets);
+        Check(Item(rep, "wiring")?.State == NetState.Err && rep.Verdict.Contains("CCD12 插在另一台交換機 SW2（右邊小孔） → 改插 SW1 右邊小孔任一空孔"),
+              $"插到另一台交換機（同名區也算錯）→ 紅：{rep.Verdict}");
         plantJson = "{'rc':0,'result':{'ok':true,'links':[],'cameras':[],'changes':[{'ccd':'CCD07','kind':'serial_changed','old_serial':'A1','new_serial':'B2'}]}}";
         rep = await svc.RunAsync(targets);
         Check(Item(rep, "wiring")?.State == NetState.Warn && Item(rep, "wiring")!.Actual.Contains("CCD07 序號變了"), "序號改變 → 新硬體（warn）");
@@ -293,8 +326,12 @@ public static partial class SelfTest
         Console.WriteLine("netcheck：④ 接線檢查畫面");
         var calls = new ConcurrentQueue<string>();
         var fixedUp = false;
-        var bad = "{'rc':1,'result':{'ok':false,'can_auto_fix':true,'links':[],'cameras':[{'ccd':'CCD12','switch':'SW1','expected_port':'35','actual_port':'41','ok':false}]," +
-                  "'switch_ports':{'switch':'SW1','ports':['33','34','35','36','41','42']},'changes':[{'ccd':'CCD07','kind':'serial_changed'}]}}";
+        // CCD12 插到左邊小孔（錯區）、CCD05 在右邊換了孔（不算錯）、CCD38 在右邊（對）；沒給 teach_steps → Control 依區產生
+        var bad = "{'rc':1,'result':{'ok':false,'can_auto_fix':true,'links':[],'cameras':[" +
+                  Cam("CCD12", "", "WGE1/0/2", false, "右邊小孔", zoneActual: "左邊小孔", fixA: "改插右邊小孔任一空孔") + "," +
+                  Cam("CCD05", "WGE1/0/35", "WGE1/0/50", true, "右邊小孔", moved: true, note: "CCD05 在右邊換了孔") + "," +
+                  Cam("CCD38", "", "WGE1/0/40", true, "右邊小孔") + "]," +
+                  ZonesJson(left: "'CCD12'", right: "'CCD05','CCD38'") + ",'changes':[{'ccd':'CCD07','kind':'serial_changed'}]}}";
         var good = "{'rc':0,'result':{'ok':true,'links':[],'cameras':[],'changes':[]}}";
         var applyResp = "{'rc':1,'result':{'ok':false,'rolled_back':true,'message':'交換機沒回應'}}";
         var (l, port) = FakeAgent((cmd, p) => cmd != "PLANT" ? AgentOk()
@@ -308,10 +345,21 @@ public static partial class SelfTest
             var w = WiringReport.Parse(J(bad))!;
             w.AgentHost = "192.168.10.21"; w.AgentPort = 8300;
             vm.ShowWiring(w);
-            Check(vm.WiringPorts.Count == 6 && vm.WiringPorts.Single(c => c.Role == "actual").Label == "41" && vm.WiringPorts.Single(c => c.Role == "expected").Label == "35",
-                  "埠格子：41 紅（現在）、35 綠（應在）");
-            Check(vm.WiringCams.Single() == new ViewModels.WiringCamRow("CCD12", "在 41", "應在 35") && vm.WiringHasChange && vm.WiringChangeText.Contains("CCD07"),
-                  "CCD12 在 41 → 應在 35；新硬體列 CCD07");
+            var zl = vm.WiringZoneLeft; var zm = vm.WiringZoneMid; var zr = vm.WiringZoneRight;
+            Check(vm.WiringHasZones && zl?.Zone.Id == "left" && zm?.Zone.Id == "mid" && zr?.Zone.Id == "right" && vm.WiringZoneSwitch == "SW1",
+                  "② 交換機分三區：左 / 中 / 右（照埠號排）");
+            Check(zl!.HasBad && zl.Slots.Count == 24 && zl.Slots.Single(s => s.Role == "bad") is { Port: "WGE1/0/2", Ccd: "CCD12" } && !zm!.HasBad && zm.IsNarrow,
+                  "錯的那台以紅點標在它現在的區（左邊小孔 WGE1/0/2），左區紅框");
+            Check(zr!.IsCamera && !zr.HasBad && zr.Header.Contains("相機哪個都可以")
+                  && zr.Slots.Where(s => s.Role == "cam").Select(s => s.Port).OrderBy(p => p).SequenceEqual(new[] { "WGE1/0/40", "WGE1/0/50" })
+                  && zr.Slots.Count(s => s.Role == "free") == 22, "右邊小孔綠框：有相機的孔淡綠、空孔虛框");
+            Check(vm.WiringBadRows.Single() == new ViewModels.WiringBadRow("CCD12", "CCD12 插在左邊小孔", "改插右邊小孔任一空孔")
+                  && vm.WiringCamTitle == "相機插到錯的區" && vm.WiringHasChange && vm.WiringChangeText.Contains("CCD07"),
+                  "CCD12 插在左邊小孔 → 改插右邊小孔任一空孔；新硬體列 CCD07");
+            Check(vm.WiringMoved.SequenceEqual(new[] { "CCD05 在右邊換了孔 → 已自動更新（不用處理）" }) && vm.Wiring!.BadCameras.Count() == 1,
+                  "同區換孔 → 綠色一行「CCD05 在右邊換了孔 → 已自動更新（不用處理）」，不算錯");
+            Check(!vm.WiringBadRows.Any(r => r.Wrong.Contains("應在") || r.Fix.Contains("應在") || r.Wrong.Contains("WGE")),
+                  "沒有「在 41 → 應在 35」那種逐孔對比");
             vm.AutoFixWiringCommand.Execute(null);
             Check(vm.WiringAwaitingConfirm && !calls.Any(c => c.Contains("\"apply\"")), "自動設定好 → 先確認，還沒送");
             svc.LastGrabStartAt = DateTime.Now;
@@ -337,7 +385,8 @@ public static partial class SelfTest
             Check(calls.Any(c => c.Contains("\"new_camera\"") && c.Contains("CCD07") && c.Contains("\"confirm\":true")) && vm.WiringMessage.Contains("已取一張影像確認"),
                   $"設定新相機 → apply new_camera CCD07、完成後取像確認（{vm.WiringMessage}）");
             vm.StartTeachCommand.Execute(null);
-            Check(vm.Teaching && vm.TeachFrom == "41" && vm.TeachTo == "35" && vm.TeachIsLast && vm.TeachStepText.Contains("CCD12"), $"教我改回：{vm.TeachStepText}");
+            Check(vm.Teaching && vm.TeachFrom == "左邊小孔" && vm.TeachTo == "右邊小孔" && vm.TeachIsLast
+                  && vm.TeachStepText == "把 CCD12 的線從左邊小孔拔下，插到右邊小孔任一空孔", $"教我改回（以區為準）：{vm.TeachStepText}");
             fixedUp = true;
             int n = calls.Count(c => c.Contains("check_wiring"));
             await vm.TeachDoneCommand.ExecuteAsync(null);
@@ -348,6 +397,30 @@ public static partial class SelfTest
             vm.AutoFixWiringCommand.Execute(null);
             Check(!vm.WiringAwaitingConfirm && calls.Count(c => c.Contains("\"apply\"")) == a0, "停用中不套用");
             Check(WiringReport.Parse(J("{'rc':0,'result':{}}")) is null && WiringReport.Parse(null) is null, "沒資料 → null");
+
+            // 插到另一台交換機：同名區也算錯；三區畫宣告那台（SW1），SW1 上沒有紅點，文字講 SW2
+            var other = WiringReport.Parse(J("{'rc':1,'result':{'ok':false,'links':[],'cameras':[" +
+                Cam("CCD12", "", "WGE1/0/40", false, "右邊小孔", zoneActual: "右邊小孔", actualSwitch: "SW2") + "]," + ZonesJson() + ",'changes':[]}}"))!;
+            vm.ShowWiring(other);
+            Check(vm.WiringBadRows.Single() == new ViewModels.WiringBadRow("CCD12", "CCD12 插在另一台交換機 SW2（右邊小孔）", "改插 SW1 右邊小孔任一空孔")
+                  && vm.WiringZoneSwitch == "SW1" && vm.WiringZones.All(z => !z.HasBad),
+                  $"插到另一台交換機 → {vm.WiringBadRows.FirstOrDefault()?.Wrong} → {vm.WiringBadRows.FirstOrDefault()?.Fix}");
+            Check(other.Steps.Single().Text == "把 CCD12 的線從另一台交換機 SW2（右邊小孔）拔下，插到 SW1 右邊小孔任一空孔",
+                  $"另一台交換機的教學：{other.Steps.Single().Text}");
+
+            // 只有同區換孔：接線都對了（綠），第 ② 塊只列綠色一行
+            var movedOnly = WiringReport.Parse(J("{'rc':0,'result':{'ok':true,'links':[],'cameras':[" +
+                Cam("CCD05", "WGE1/0/35", "WGE1/0/50", true, "右邊小孔", moved: true, note: "CCD05 在右邊換了孔") + "]," +
+                ZonesJson(right: "'CCD05'") + ",'changes':[]}}"))!;
+            vm.ShowWiring(movedOnly);
+            Check(!vm.WiringMismatch && !vm.WiringHasCams && vm.WiringHasMoved && vm.WiringCamTitle.Contains("不用處理") && movedOnly.Steps.Count == 0,
+                  "只有同區換孔 → 接線都對了、沒有教學步驟、綠色一行");
+
+            // 舊 plantctl（沒有分區欄位）→ 不畫三區，仍可讀
+            var old = WiringReport.Parse(J("{'rc':1,'result':{'ok':false,'links':[],'cameras':[{'ccd':'CCD12','switch':'SW1','expected_port':'35','actual_port':'41','ok':false}],'changes':[]}}"))!;
+            vm.ShowWiring(old);
+            Check(!vm.WiringHasZones && vm.WiringBadRows.Single().Wrong == "CCD12 插在 41" && old.Steps.Single().FromPort == "41",
+                  "舊 plantctl 沒有 switch_zones → 不畫三區、文字照舊可讀");
         }
         finally { l.Stop(); }
         return fail;

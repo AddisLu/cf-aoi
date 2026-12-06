@@ -13,7 +13,7 @@ import hashlib
 import json
 import sys
 
-from model import norm_mac
+from model import expand_ports, norm_mac, port_key
 from wiring import far_end
 
 SPARE_IFACES = {'grab': ['enp4s0', 'enp5s0']}     # Grab 板載未用的網口（插錯控制網線最常見的落點）
@@ -70,14 +70,28 @@ class Sim:
                 if key not in seen:
                     seen.add(key)
                     self.cables.append((a, b))
-        for c in (p.cameras if p.profiles else []):
+        cams = p.cameras if p.profiles else []
+        # 只宣告區（link.zone）、沒寫孔的相機 → 依序插那一區還沒人用的孔（跟現場一樣：哪一孔都可以）
+        used = {((c.get('link') or {}).get('switch'), (c.get('link') or {}).get('port')) for c in cams}
+        zone_port = {}
+        for c in cams:
+            link = c.get('link') or {}
+            if link.get('switch') and link.get('zone') and not link.get('port'):
+                z = p.zone(link['switch'], link['zone']) or {}
+                free = [x for x in sorted(expand_ports(z.get('ports', [])), key=port_key)
+                        if (link['switch'], x) not in used]
+                if free:
+                    zone_port[c['id']] = free[0]
+                    used.add((link['switch'], free[0]))
+        for c in cams:
             mac = norm_mac(c['mac']) if c.get('mac') else fake_mac('cam', c['id'], prefix='00')
             self.cam[c['id']] = {'mac': mac, 'serial': c.get('serial') or f'SN{c["id"]}',
                                  'model': 'L803K iPORT' if c.get('kind') == 'iport' else 'raL8192-12gm',
                                  'kind': c.get('kind'), 'ip': p.camera_target_ip(c) or ''}
             link = c.get('link') or {}
             if link.get('switch'):
-                self.cables.append((('cam', c['id']), ('sw', link['switch'], link.get('port') or f'GE-{c["id"]}')))
+                self.cables.append((('cam', c['id']), ('sw', link['switch'], link.get('port') or zone_port.get(c['id'])
+                                                                   or f'GE-{c["id"]}')))
             elif link.get('iface'):
                 self.cables.append((('cam', c['id']), ('nic', link['host'], link['iface'])))
         for s in p.switches:

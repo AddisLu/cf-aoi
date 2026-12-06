@@ -28,12 +28,16 @@ public static class AssistantSnapshotDemo
         return (await new NetCheckService(env).RunAsync(t), t);
     }
 
-    public static WiringReport Wiring() => WiringReport.Parse(JsonNode.Parse("""
-        {"rc":1,"result":{"ok":false,"summary":"2 處接線不一致","can_auto_fix":true,
-          "links":[{"grab":"UpGrab","grab_label":"上 Grab","expected_peer":"spark-02","expected_label":"上 Spark","actual_peer":"spark-03","actual_label":"下 Spark","ok":false},
-                   {"grab":"DownGrab","grab_label":"下 Grab","expected_peer":"spark-03","expected_label":"下 Spark","actual_peer":"spark-02","actual_label":"上 Spark","ok":false}],
-          "cameras":[{"ccd":"CCD12","switch":"SW1","expected_port":"35","actual_port":"41","ok":false}],
-          "switch_ports":{"switch":"SW1","ports":["33","34","35","36","37","38","39","40","41","42","43","44"]},
-          "changes":[{"ccd":"CCD07","kind":"serial_changed","old_serial":"24A1","new_serial":"24B7"}]}}
-        """))!;
+    /// <summary>接線檢查示範：100G 對調 + CCD12 插到左邊小孔（錯區）+ CCD05 在右邊換了孔（不算錯）+ 新相機 CCD07。</summary>
+    public static WiringReport Wiring() => WiringReport.Parse(SelfTest.J(
+        "{'rc':1,'result':{'ok':false,'summary':'2 處接線不一致','can_auto_fix':false," +
+        "'links':[{'grab':'UpGrab','grab_label':'上 Grab','expected_peer':'spark-02','expected_label':'上 Spark','actual_peer':'spark-03','actual_label':'下 Spark','ok':false}," +
+        "{'grab':'DownGrab','grab_label':'下 Grab','expected_peer':'spark-03','expected_label':'下 Spark','actual_peer':'spark-02','actual_label':'上 Spark','ok':false}]," +
+        "'cameras':[" +
+        SelfTest.Cam("CCD12", "", "WGE1/0/2", false, "右邊小孔", zoneActual: "左邊小孔", fixA: "改插右邊小孔任一空孔") + "," +
+        SelfTest.Cam("CCD05", "WGE1/0/35", "WGE1/0/37", true, "右邊小孔", moved: true, note: "CCD05 在右邊換了孔") + "," +
+        SelfTest.Cam("CCD01", "", "WGE1/0/33", true, "右邊小孔") + "," + SelfTest.Cam("CCD02", "", "WGE1/0/34", true, "右邊小孔") + "," +
+        SelfTest.Cam("CCD38", "", "WGE1/0/40", true, "右邊小孔") + "]," +
+        SelfTest.ZonesJson(left: "'CCD12'", right: "'CCD01','CCD02','CCD05','CCD38'") + "," +
+        "'changes':[{'ccd':'CCD07','kind':'serial_changed','old_serial':'24A1','new_serial':'24B7'}]}}"))!;
 }

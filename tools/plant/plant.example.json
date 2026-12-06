@@ -62,7 +62,12 @@
         "stp_edged": true
       },
       "serial": "",
-      "_rows": "interim 一台吃兩排：沒有 port_groups → 不判「插到另一排」，只判換埠。要分排就加 \"port_groups\": [{\"host\": \"UpGrab\", \"ports\": [\"WGE1/0/1-24\"]}, …]",
+      "port_groups": [
+        {"id": "left", "label": "左邊小孔", "short": "左邊", "ports": ["WGE1/0/1-24"], "use": "spare"},
+        {"id": "mid", "label": "中間大孔", "short": "中間", "ports": ["HGE1/0/25-32"], "use": "uplink100g"},
+        {"id": "right", "label": "右邊小孔", "short": "右邊", "ports": ["WGE1/0/33-56"], "use": "camera"}
+      ],
+      "_zones": "5945（JQ074A 48SFP28 8QSFP28）面板三區：左 SFP28 WGE1/0/1–24、中 QSFP28 100G HGE1/0/25–32（UpGrab 25、DownGrab 27）、右 SFP28 WGE1/0/33–56。Addis 2026-12-06：右邊整排「1G 隨便插」——相機插右邊任一孔都對（靠 CCD 名稱 / MAC 認相機），插到左邊 / 中間或別台交換機才算錯。相機可只寫 link.zone 不寫 port。interim 一台吃兩排：分區沒有 host → 不判「插到另一排」。",
       "config_backup": "cfaoi_triage.py --save-baseline 存的交換機設定基準（switch_cfg）"
     },
     {
@@ -507,7 +512,8 @@
         "mac": "",
         "link": {
           "host": "UpGrab",
-          "switch": "SW1"
+          "switch": "SW1",
+          "zone": "right"
         }
       },
       {
@@ -516,10 +522,11 @@
         "mac": "",
         "link": {
           "host": "DownGrab",
-          "switch": "SW1"
+          "switch": "SW1",
+          "zone": "right"
         }
       }
     ]
   },
-  "_wiring": "接線對帳（plantctl check --layer wiring）：nic.peer = 直連對端 {host, iface}；nic.uplink = 交換機埠；camera.link.port = 相機宣告在哪個埠（沒寫 = 任一埠都可，身分在相機裡）。nic.mac / camera.serial / switch.serial 是換硬體偵測（detect-changes）的基準，空白可用 detect-changes --learn --yes 從現場補。"
+  "_wiring": "接線對帳（plantctl check --layer wiring）：nic.peer = 直連對端 {host, iface}；nic.uplink = 交換機埠；camera.link.zone = 相機宣告在交換機哪一區（switch.port_groups 的 id；同區任一孔都對，身分在相機裡）；camera.link.port = 相機宣告在哪個埠（交換機有分區時只當參考，比對以區為準；都沒寫 = 任一埠都可）。nic.mac / camera.serial / switch.serial 是換硬體偵測（detect-changes）的基準，空白可用 detect-changes --learn --yes 從現場補。"
 }

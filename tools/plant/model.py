@@ -16,6 +16,28 @@ CCD_RE = re.compile(r'^CCD(\d{2})$')
 MAC_RE = re.compile(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$')
 NIC_USES = ('camera', 'rdma', 'control', 'p2p', 'office', 'other')
 KINDS = ('basler', 'iport')
+ZONE_USES = ('camera', 'uplink100g', 'spare')   # switch.port_groups[].use：相機區 / 100G 上行 / 備用（不該插相機）
+
+
+def expand_ports(spec):
+    """['WGE1/0/1-24', 'HGE1/0/25'] → 展開成集合（只展開最後一段的 a-b）。"""
+    out = set()
+    for s in spec if isinstance(spec, list) else [spec]:
+        s = str(s)
+        head, _, last = s.rpartition('/')
+        if '-' in last and head:
+            lo, hi = last.split('-', 1)
+            if lo.isdigit() and hi.isdigit():
+                out.update(f'{head}/{i}' for i in range(int(lo), int(hi) + 1))
+                continue
+        out.add(s)
+    return out
+
+
+def port_key(p):
+    """埠名照面板編號排序用（'WGE1/0/33' → 33）。"""
+    tail = str(p).rpartition('/')[2]
+    return (int(tail) if tail.isdigit() else 10 ** 6, str(p))
 
 
 class PlantError(Exception):
@@ -89,6 +111,38 @@ class Plant:
                 return s
         return None
 
+    # ── 交換機分區（port_groups 裡有 id 的那幾組）──────────────────────
+    def zones(self, sid):
+        """交換機的分區：port_groups 裡有 id 的組（只有 host 的舊寫法 = 分排，不算分區）。"""
+        sw = self.switch(sid) or {}
+        return [g for g in sw.get('port_groups') or [] if isinstance(g, dict) and g.get('id')]
+
+    def zone(self, sid, zid):
+        return next((g for g in self.zones(sid) if g['id'] == zid), None)
+
+    def zone_of(self, sid, port):
+        """這個埠屬於哪一區 → 分區 dict 或 None。"""
+        for g in self.zones(sid):
+            if port in expand_ports(g.get('ports', [])):
+                return g
+        return None
+
+    def camera_zone(self, cam):
+        """相機宣告在哪一區 → (交換機 id, 分區 dict) 或 None（交換機沒分區 → None，照舊逐埠比）。
+        順序：link.zone → link.port 所在的區 → 這台交換機唯一的相機區。"""
+        link = cam.get('link') or {}
+        sid = link.get('switch')
+        if not sid or not self.zones(sid):
+            return None
+        if link.get('zone'):
+            z = self.zone(sid, link['zone'])
+            return (sid, z) if z else None
+        if link.get('port'):
+            z = self.zone_of(sid, link['port'])
+            return (sid, z) if z else None
+        cams = [g for g in self.zones(sid) if g.get('use') == 'camera']
+        return (sid, cams[0]) if len(cams) == 1 else None
+
     def host(self, name):
         for h in self.hosts:
             if h.get('name') == name:
@@ -136,6 +190,43 @@ class Plant:
             seen.add(sid)
             if not s.get('driver'):
                 self._add(f'switch {sid}', '沒有 driver（comware / sn2201）')
+            self._check_zones(s)
+
+    def _check_zones(self, s):
+        """port_groups：有 id 的是分區（id / label / ports / use），只有 host 的是舊寫法分排。分區之間不可重疊。"""
+        sid = s['id']
+        groups = s.get('port_groups')
+        if groups is None:
+            return
+        if not isinstance(groups, list):
+            self._add(f'switch {sid}', 'port_groups 要是清單')
+            return
+        ids, owner = set(), {}
+        for i, g in enumerate(groups):
+            if not isinstance(g, dict):
+                self._add(f'switch {sid}', f'port_groups[{i}] 要是物件')
+                continue
+            ports = g.get('ports')
+            if not ports or not isinstance(ports, (list, str)):
+                self._add(f'switch {sid}', f'port_groups[{i}] 沒有 ports')
+                continue
+            if not g.get('id'):
+                if not g.get('host'):
+                    self._add(f'switch {sid}', f'port_groups[{i}] 要有 id（分區）或 host（分排）')
+                continue
+            zid = g['id']
+            where = f'switch {sid} 分區 {zid}'
+            if zid in ids:
+                self._add(where, 'id 重複')
+            ids.add(zid)
+            if not g.get('label'):
+                self._add(where, '沒有 label（人看得懂的字，例「右邊小孔」）')
+            if g.get('use') not in ZONE_USES:
+                self._add(where, f'use 要是 {"/".join(ZONE_USES)}，目前是 {g.get("use")!r}')
+            for p in sorted(expand_ports(ports), key=port_key):
+                if p in owner and owner[p] != zid:
+                    self._add(where, f'{p} 和分區 {owner[p]} 重疊')
+                owner.setdefault(p, zid)
 
     def _check_hosts(self):
         seen = set()
@@ -257,6 +348,35 @@ class Plant:
                     self._add(where, f'link.iface {link["iface"]} 不在 {hn} 的網卡清單裡')
                 if link.get('switch') and not self.switch(link['switch']):
                     self._add(where, f'link.switch 指向不存在的交換器 {link["switch"]}')
+                self._check_cam_zone(where, link)
+
+    def _check_cam_zone(self, where, link):
+        """相機與交換機分區：
+          link.zone（只宣告區、不宣告孔）→ 要有 link.switch、區要存在且是相機區；同時寫了 port 要在那一區裡。
+          只寫 link.port、交換機有分區 → 那個埠要在相機區裡（插到 100G / 備用區的宣告一定是寫錯）。"""
+        zid, sid, port = link.get('zone'), link.get('switch'), link.get('port')
+        if zid and not sid:
+            self._add(where, f'link.zone {zid} 要搭配 link.switch')
+            return
+        if not sid or not self.switch(sid):
+            return                                         # 沒接交換機 / 交換器不存在（上面已報）
+        if zid:
+            z = self.zone(sid, zid)
+            if z is None:
+                have = '、'.join(g['id'] for g in self.zones(sid)) or '無（沒有 port_groups 分區）'
+                self._add(where, f'link.zone {zid} 不在 {sid} 的分區裡（有：{have}）')
+                return
+            if port and port not in expand_ports(z.get('ports', [])):
+                self._add(where, f'link.port {port} 不在 link.zone {zid}（{z.get("label") or zid}）裡')
+        elif port and self.zones(sid):
+            z = self.zone_of(sid, port)
+            if z is None:
+                self._add(where, f'link.port {port} 不在 {sid} 任何分區裡')
+                return
+        else:
+            return
+        if z.get('use') != 'camera':
+            self._add(where, f'{z.get("label") or z["id"]}（{z["id"]}）不是相機區（use={z.get("use")}）')
 
     # ── 規則 ──────────────────────────────────────────────────────────────
     @staticmethod
