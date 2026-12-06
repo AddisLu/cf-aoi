@@ -1250,7 +1250,7 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
         // 多半是對錯位 / Pitch 錯的雜訊，Blob 洗掉後反而判 PASS（靜默假 PASS）→ 一律不過濾、維持 NG。
         const bool gpu_capped = dr.num_defects >= kDefectCap;
         if (!s1_flood && !gpu_capped) {
-            defect_rules::apply_blob(dr.defects, z.blob_min_size, z.blob_max_size, z.blob_merge_distance);
+            defect_rules::apply_blob(dr.defects, defect_rules::blob_params_of(z));
 
             // #32 邊界略過 + #16 Rule 改判（CPU 後處理；預設全關 → 不改結果）。
             // 置於 verify 之後：verify 比的是 GPU 兩跑決定性（未過濾）；過濾本身亦決定性。
@@ -1517,7 +1517,7 @@ void at_stage2_cpu(const std::vector<AtZone>& zs, const std::vector<std::vector<
             dr.num_defects = (int)dr.defects.size();
         }
         if (a.pad.l || a.pad.r || a.pad.t || a.pad.b) unpad_result(dr, a.pad, a.guard, a.zw, a.zh);
-        defect_rules::apply_blob(dr.defects, a.z.blob_min_size, a.z.blob_max_size, a.z.blob_merge_distance);
+        defect_rules::apply_blob(dr.defects, defect_rules::blob_params_of(a.z));
         defect_rules::apply(dr.defects, a.r.x, a.r.y, gray, gray.cols, gray.rows, saving_cfg);
         for (const auto& d : dr.defects)
             out.push_back({slice, a.r.x + (int)d.center_x, a.r.y + (int)d.center_y, d.is_bright ? 1 : 0, d.size, d.avg_brightness});

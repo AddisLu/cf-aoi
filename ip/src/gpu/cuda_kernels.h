@@ -101,7 +101,8 @@ void launchFastBlobAnalysis(
     int width,
     int height,
     int max_defects,
-    cudaStream_t stream = 0
+    cudaStream_t stream = 0,
+    bool shape_features = false   // 2026-12-06：算 Feret / 周長（配方 BlobElongation / BlobFeretElong 有設才開）
 );
 
 // ============================================================================

@@ -151,6 +151,11 @@ target_include_directories(gate_verify PRIVATE
 )
 target_compile_options(gate_verify PRIVATE -std=c++17)
 
+# ── blob_verify（純 CPU，不需 CUDA/OpenCV；Blob 形狀排除 / 合併 / 大小過濾，2026-12-06 舊版順序）──
+add_executable(blob_verify src/blob_verify.cpp)
+target_include_directories(blob_verify PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(blob_verify PRIVATE -std=c++17)
+
 # ── edge_verify（純 OpenCV，不需 CUDA；玻璃前緣/尾緣健檢 Stage 1 合成驗證）────────
 add_executable(edge_verify
     src/edge_verify.cpp

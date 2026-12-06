@@ -193,14 +193,14 @@ public partial class ZoneParamEditorViewModel : ViewModelBase
         Add("LscK2", "LSC k2(四次)", true, "text");
         Add("LscK3", "LSC k3(六次)", true, "text");
         Add("LscMaxGain", "LSC 增益上限", true, "text");
-        // ── Blob 過濾(Step E 已接;只 Min/Max/AllMerge 進 IP)──
+        // ── Blob（Step E，2026-12-06 起 7 欄全進 IP，順序同舊版：形狀排除 → 亮 / 暗合併 → 全部合併 → 大小過濾）──
         Add("BlobMinSize", "BlobMinSize(DIV-voting建議1)", true, "text");
-        Add("BlobMaxSize", "BlobMaxSize", true, "text");
-        Add("BlobAllMergeDistance", "BlobAllMergeDistance", true, "text");
-        Add("BlobElongation", "BlobElongation", false, "text");
-        Add("BlobFeretElong", "BlobFeretElong", false, "text");
-        Add("BlobDarkMergeDistance", "BlobDarkMergeDistance", false, "text");
-        Add("BlobBrightMergeDistance", "BlobBrightMergeDistance", false, "text");
+        Add("BlobMaxSize", "BlobMaxSize(0=不限)", true, "text");
+        Add("BlobAllMergeDistance", "BlobAllMergeDistance(亮暗一起)", true, "text");
+        Add("BlobElongation", "BlobElongation(0=不算)", true, "text");
+        Add("BlobFeretElong", "BlobFeretElong(0=不算)", true, "text");
+        Add("BlobDarkMergeDistance", "BlobDarkMergeDistance", true, "text");
+        Add("BlobBrightMergeDistance", "BlobBrightMergeDistance", true, "text");
         // 其他 legacy 相容欄(IP 未接)
         Add("SobelDetectEnable", "SobelEnable", false, "bool");
         Add("SobelDarkThreshold", "SobelDark", false, "text");

@@ -439,16 +439,14 @@ public:
                            w, h, blockDim, stream);
 
         // Step 6: Blob analysis
-        // ⚠️ 已知限制（docs/code_review_20260802.md I3；註記於呼叫端，kernel 檔屬禁改區不加註）：
-        //    launchFastBlobAnalysis 內的 kernelSparseCollectDefects 帶**硬編碼過濾**
-        //    （min_blob_size=1 / max_blob_size=300 / max_aspect_ratio=5.0 + density 規則），
-        //    先於 recipe 的 BlobMin/MaxSize（CPU defect_rules）生效 → size>300 的大缺陷與細長刮傷
-        //    在此就被丟棄、recipe 參數看不到它們；mode2 多尺度「補大顆 Defect」也因此被部分抵銷。
-        //    修法應參數化該 wrapper 引數（接進 ZoneConfig），不需改 kernel 本體。
+        // 2026-12-06（舊版對照 B18 / B83，修 code_review I3）：GPU 端不再做任何大小 / 長寬比過濾
+        //   （原本寫死 size 1–300、長寬比 > 8 丟 → 大缺陷、刮傷在配方規則前就沒了）；全部交給 CPU apply_blob 依配方做。
+        //   配方設了 BlobElongation / BlobFeretElong 才另算形狀特徵（Feret 8 角度 + 周長，約 0.3 ms 級，量測見 commit）。
         CUDA_CHECK(cudaMemsetAsync(gpu_mem.getDefectCountPtr(), 0, sizeof(int), stream));
+        const bool shape = cfg.blob_elongation > 0.0f || cfg.blob_feret_elong > 0.0f;
         launchFastBlobAnalysis(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(),
                               gpu_mem.getLabelsPtr(), gpu_mem.getDefectsPtr(),
-                              gpu_mem.getDefectCountPtr(), w, h, MAX_DEFECTS, stream);
+                              gpu_mem.getDefectCountPtr(), w, h, MAX_DEFECTS, stream, shape);
 
         CUDA_CHECK(cudaEventRecord(ev_stop, stream));
         CUDA_CHECK(cudaStreamSynchronize(stream));

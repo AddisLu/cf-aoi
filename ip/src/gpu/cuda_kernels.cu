@@ -1505,6 +1505,139 @@ void launchFastCCLKernel(
     // This saves one full-image scan (~0.5ms for 40M pixels)
 }
 
+// ============================================================================
+// 2026-12-06 新增（非 Demo kernel；舊版對照 B18–B21 / B83）——Blob 形狀特徵與不過濾的收集
+//   kernelBlobShapeFeatures：對每個缺陷像素（binary≠0，label 已由 kernelFusedFlattenBlobStats 壓成根）
+//     ① 8 個角度（0°, 22.5°, …, 157.5°）投影的 min / max（定點 ×8，int atomic → 決定性）→ Feret 寬度
+//     ② 4 鄰邊界邊數（鄰點出界、非缺陷或不同 label 各算 1 邊）→ 周長
+//     只在配方設了 BlobElongation / BlobFeretElong 時執行；只碰缺陷像素（約 0.1%），全圖掃一次 binary。
+//   kernelCollectDefectsAll：同 kernelSparseCollectDefects 但**不做任何大小 / 長寬比過濾**，另填形狀欄位。
+// ============================================================================
+#define CFAOI_FERET_ANGLES 8
+#define CFAOI_FERET_SCALE 8.0f
+__constant__ float c_feret_cos[CFAOI_FERET_ANGLES] = {
+    1.0f, 0.92387953f, 0.70710678f, 0.38268343f, 0.0f, -0.38268343f, -0.70710678f, -0.92387953f};
+__constant__ float c_feret_sin[CFAOI_FERET_ANGLES] = {
+    0.0f, 0.38268343f, 0.70710678f, 0.92387953f, 1.0f, 0.92387953f, 0.70710678f, 0.38268343f};
+
+struct ShapeBuffers {
+    int* d_proj = nullptr;    // [MAX_UNIQUE_LABELS][8][2]：每角度 min、max
+    int* d_perim = nullptr;   // [MAX_UNIQUE_LABELS]
+};
+static ShapeBuffers g_shape;
+
+__global__ void kernelBlobShapeFeatures(
+    const uint8_t* __restrict__ d_binary,
+    const int* __restrict__ d_labels,
+    int* __restrict__ d_proj,
+    int* __restrict__ d_perim,
+    const int width, const int height)
+{
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x >= width || y >= height) return;
+    const int idx = y * width + x;
+    if (d_binary[idx] == 0) return;
+    const int label = d_labels[idx];
+    if (label < 0) return;
+    const int h = label % MAX_UNIQUE_LABELS;
+
+    int edges = 0;
+    if (x == 0          || d_binary[idx - 1]     == 0 || d_labels[idx - 1]     != label) ++edges;
+    if (x == width - 1  || d_binary[idx + 1]     == 0 || d_labels[idx + 1]     != label) ++edges;
+    if (y == 0          || d_binary[idx - width] == 0 || d_labels[idx - width] != label) ++edges;
+    if (y == height - 1 || d_binary[idx + width] == 0 || d_labels[idx + width] != label) ++edges;
+    if (edges) atomicAdd(&d_perim[h], edges);
+
+    int* p = d_proj + (size_t)h * (CFAOI_FERET_ANGLES * 2);
+    #pragma unroll
+    for (int k = 0; k < CFAOI_FERET_ANGLES; ++k) {
+        const int v = __float2int_rn(((float)x * c_feret_cos[k] + (float)y * c_feret_sin[k]) * CFAOI_FERET_SCALE);
+        atomicMin(&p[2 * k], v);
+        atomicMax(&p[2 * k + 1], v);
+    }
+}
+
+__global__ void kernelInitShapeBuffers(int* __restrict__ d_proj, int* __restrict__ d_perim, const int n_pairs)
+{
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n_pairs) return;
+    d_proj[2 * i]     = 0x7FFFFFFF;
+    d_proj[2 * i + 1] = (int)0x80000000;
+    if (i < MAX_UNIQUE_LABELS) d_perim[i] = 0;
+}
+
+static void launchBlobShapeFeatures(const uint8_t* d_binary, const int* d_labels,
+                                    int width, int height, cudaStream_t stream)
+{
+    if (!g_shape.d_proj) {
+        CUDA_CHECK(cudaMalloc(&g_shape.d_proj, (size_t)MAX_UNIQUE_LABELS * CFAOI_FERET_ANGLES * 2 * sizeof(int)));
+        CUDA_CHECK(cudaMalloc(&g_shape.d_perim, (size_t)MAX_UNIQUE_LABELS * sizeof(int)));
+    }
+    // min / max 交錯存放：min 初值 INT_MAX、max 初值 INT_MIN（一個小 kernel 一次設好）
+    {
+        const int n = MAX_UNIQUE_LABELS * CFAOI_FERET_ANGLES;
+        kernelInitShapeBuffers<<<(n + 255) / 256, 256, 0, stream>>>(g_shape.d_proj, g_shape.d_perim, n);
+    }
+    dim3 b(32, 32), g((width + 31) / 32, (height + 31) / 32);
+    kernelBlobShapeFeatures<<<g, b, 0, stream>>>(d_binary, d_labels, g_shape.d_proj, g_shape.d_perim, width, height);
+    CUDA_CHECK(cudaGetLastError());
+}
+
+__global__ void kernelCollectDefectsAll(
+    const int* __restrict__ d_unique_labels,
+    const int unique_count,
+    const int* __restrict__ d_counts,
+    const float* __restrict__ d_sum_x,
+    const float* __restrict__ d_sum_y,
+    const float* __restrict__ d_sum_brightness,
+    const int* __restrict__ d_min_x,
+    const int* __restrict__ d_max_x,
+    const int* __restrict__ d_min_y,
+    const int* __restrict__ d_max_y,
+    const int* __restrict__ d_is_bright,
+    const int* __restrict__ d_proj,     // nullptr = 沒算形狀
+    const int* __restrict__ d_perim,
+    DefectInfo* __restrict__ d_defects,
+    int* __restrict__ d_defect_count,
+    const int max_defects)
+{
+    const int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= unique_count) return;
+    const int label = d_unique_labels[tid];
+    const int h = label % MAX_UNIQUE_LABELS;
+    const int count = d_counts[h];
+    if (count <= 0) return;
+    if (d_max_x[h] < d_min_x[h]) return;
+
+    const int def_idx = atomicAdd(d_defect_count, 1);
+    if (def_idx >= max_defects) return;
+
+    DefectInfo d;
+    d.label = label;
+    d.size = count;
+    d.center_x = d_sum_x[h] / count;
+    d.center_y = d_sum_y[h] / count;
+    d.avg_brightness = d_sum_brightness[h] / count;
+    d.min_x = d_min_x[h]; d.max_x = d_max_x[h];
+    d.min_y = d_min_y[h]; d.max_y = d_max_y[h];
+    d.is_bright = d_is_bright[h];
+    d.feret_max = 0.0f; d.feret_min = 0.0f; d.perimeter = 0; d.merge_type = 0;
+    if (d_proj) {
+        const int* p = d_proj + (size_t)h * (CFAOI_FERET_ANGLES * 2);
+        float fmax = 0.0f, fmin = 3.0e38f;
+        for (int k = 0; k < CFAOI_FERET_ANGLES; ++k) {
+            const float w = (float)(p[2 * k + 1] - p[2 * k]) / CFAOI_FERET_SCALE + 1.0f;   // +1 = 像素本身寬度
+            fmax = fmaxf(fmax, w);
+            fmin = fminf(fmin, w);
+        }
+        d.feret_max = fmax;
+        d.feret_min = fmin;
+        d.perimeter = d_perim[h];
+    }
+    d_defects[def_idx] = d;
+}
+
 void launchFastBlobAnalysis(
     const uint8_t* d_input,
     const uint8_t* d_binary,
@@ -1514,7 +1647,8 @@ void launchFastBlobAnalysis(
     int width,
     int height,
     int max_defects,
-    cudaStream_t stream
+    cudaStream_t stream,
+    bool shape_features
 ) {
     size_t total_pixels = (size_t)width * height;
     initPersistentBuffers(total_pixels);
@@ -1568,14 +1702,25 @@ void launchFastBlobAnalysis(
         int collectBlockDim = 256;
         int collectGridDim = (unique_count + collectBlockDim - 1) / collectBlockDim;
         
-        kernelSparseCollectDefects<<<collectGridDim, collectBlockDim, 0, stream>>>(
+        // 2026-12-06 舊版對照 B18 / B83：原本呼叫 Demo 的 kernelSparseCollectDefects(…, 1, 300, 5.0f)，
+        // kernel 內寫死「面積 > 300 丟、長寬比 > 8 丟、細長稀疏丟」→ 大顆缺陷與刮傷在配方規則之前就沒了（舊版沒有這些規則）。
+        // 改用新增的 kernelCollectDefectsAll：不做任何形狀 / 大小過濾，交給 CPU defect_rules::apply_blob 依配方做（舊版順序）。
+        // Demo kernel 本體不動（不變式 1）。
+        const int* d_shape = nullptr;
+        const int* d_perim = nullptr;
+        if (shape_features) {
+            launchBlobShapeFeatures(d_binary, d_labels, width, height, stream);
+            d_shape = g_shape.d_proj;
+            d_perim = g_shape.d_perim;
+        }
+        kernelCollectDefectsAll<<<collectGridDim, collectBlockDim, 0, stream>>>(
             g_sparse.d_unique_labels,
             unique_count,
             g_sparse.d_counts, g_sparse.d_sum_x, g_sparse.d_sum_y, g_sparse.d_sum_brightness,
             g_sparse.d_min_x, g_sparse.d_max_x, g_sparse.d_min_y, g_sparse.d_max_y,
-            g_sparse.d_is_bright,
+            g_sparse.d_is_bright, d_shape, d_perim,
             d_defects, d_defect_count,
-            max_defects, 1, 300, 5.0f
+            max_defects
         );
     }
 }

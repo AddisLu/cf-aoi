@@ -89,7 +89,12 @@ struct ZoneConfig {
     // === Blob 過濾（Step E：偵測後 CPU 後處理；0 = 關，向下相容）===
     int  blob_min_size      = 0; // ← BlobMinSize：連通元件 size < 此值 → 丟（壓 size 1-2 雜訊 FP 主力）
     int  blob_max_size      = 0; // ← BlobMaxSize：size > 此值 → 丟（0 = 不限）
-    int  blob_merge_distance = 0;// ← BlobAllMergeDistance：中心距 ≤ 此值之同型缺陷合併成一顆
+    int  blob_merge_distance = 0;// ← BlobAllMergeDistance：亮暗一起合併（舊版 PointMergeAll；中心距² < 距離²，0 = 關）
+    // 2026-12-06 舊版對照 B20–B22（舊版 CoreProcessor.cpp 順序：形狀排除 → 亮合併 → 暗合併 → 全部合併 → 大小過濾）
+    int   blob_bright_merge_distance = 0; // ← BlobBrightMergeDistance：亮缺陷之間合併（PointMergeBright；0 = 關）
+    int   blob_dark_merge_distance   = 0; // ← BlobDarkMergeDistance：暗缺陷之間合併（PointMergeDark；0 = 關）
+    float blob_elongation  = 0.0f;  // ← BlobElongation：長 / 寬（由面積與周長推算）> 此值 → 排除（0 = 關，不算形狀）
+    float blob_feret_elong = 0.0f;  // ← BlobFeretElong：8 角度最大 / 最小 Feret 寬 > 此值 → 排除（0 = 關）
 
     // === Threshold ===
     // DIV 域：BTH=BrightThreshold(比例,如1.2)、DTH=DarkThreshold(比例,如0.7)

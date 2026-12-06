@@ -63,7 +63,9 @@ LegacyDefect to_legacy(const DefectInfo& d, int off_x, int off_y, int run_index,
     L.Height = d.max_y - d.min_y + 1;
     L.X_Min = off_x + d.min_x; L.X_Max = off_x + d.max_x;
     L.Y_Min = off_y + d.min_y; L.Y_Max = off_y + d.max_y;
-    L.Type = d.is_bright ? "PointBright" : "PointDark";
+    // 合併後的型別名同舊版（DefectMerge：PointMergeBright / PointMergeDark / PointMergeAll）
+    L.Type = d.merge_type == 1 ? "PointMergeBright" : d.merge_type == 2 ? "PointMergeDark"
+           : d.merge_type == 3 ? "PointMergeAll"    : (d.is_bright ? "PointBright" : "PointDark");
     L.DetectReason = d.is_bright ? "Bright" : "Dark";  // gpu_algo 比例式 → 亮/暗點
     L.GL_Mean = d.avg_brightness;
     return L;

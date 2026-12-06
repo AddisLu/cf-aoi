@@ -170,6 +170,14 @@ std::vector<ZoneConfig> from_recipe_xml_content(const std::string& xml,
         if (z.blob_min_size < 0) z.blob_min_size = 0;
         if (z.blob_max_size < 0) z.blob_max_size = 0;
         if (z.blob_merge_distance < 0) z.blob_merge_distance = 0;
+        tag_int(blk, "BlobBrightMergeDistance", z.blob_bright_merge_distance);
+        tag_int(blk, "BlobDarkMergeDistance",   z.blob_dark_merge_distance);
+        tag_double_as_float(blk, "BlobElongation", z.blob_elongation);
+        tag_double_as_float(blk, "BlobFeretElong", z.blob_feret_elong);
+        if (z.blob_bright_merge_distance < 0) z.blob_bright_merge_distance = 0;
+        if (z.blob_dark_merge_distance   < 0) z.blob_dark_merge_distance   = 0;
+        if (!(z.blob_elongation  > 0.0f)) z.blob_elongation  = 0.0f;   // 負數 / NaN → 關
+        if (!(z.blob_feret_elong > 0.0f)) z.blob_feret_elong = 0.0f;
 
         // 融合(mode2)多尺度 + LSC 鏡頭暗角校正（Control UI 可設,從 DetectRoi 讀;缺省沿用 ini/base）
         tag_int(blk, "EnableMultiscale", z.enable_multiscale);

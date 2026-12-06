@@ -337,6 +337,27 @@ static void run_choose_amount_cases() {
     }
 }
 
+// 2026-12-06 舊版對照 B20–B22：Blob 7 欄全讀入（沒寫 = 0 = 關）
+static void run_blob_field_cases() {
+    printf("\n── Blob 欄位讀入 ──\n");
+    std::string extra = "<BlobMinSize>80</BlobMinSize><BlobMaxSize>100000</BlobMaxSize><BlobElongation>100</BlobElongation>"
+                        "<BlobFeretElong>50.5</BlobFeretElong><BlobDarkMergeDistance>3</BlobDarkMergeDistance>"
+                        "<BlobBrightMergeDistance>4</BlobBrightMergeDistance><BlobAllMergeDistance>1.9</BlobAllMergeDistance>\n";
+    LoadOutcome o = load_xml(recipe({{"", "DIV", "0.6", "1.4", 26, 19, extra}}));
+    bool ok = o.ok && o.zones.size() == 1;
+    if (ok) {
+        const auto& z = o.zones[0];
+        ok = z.blob_min_size == 80 && z.blob_max_size == 100000 && z.blob_elongation == 100.0f &&
+             z.blob_feret_elong == 50.5f && z.blob_dark_merge_distance == 3 && z.blob_bright_merge_distance == 4 &&
+             z.blob_merge_distance == 1;   // 1.9 → 1（舊版 double 轉 int 截斷）
+    }
+    check("Blob 7 欄全讀入（AllMerge 1.9 截成 1，同舊版）", ok, o.ok ? "" : ("被拒：" + o.err));
+    LoadOutcome o2 = load_xml(recipe({{"", "DIV", "0.6", "1.4"}}));
+    bool off = o2.ok && o2.zones.size() == 1 && o2.zones[0].blob_elongation == 0.0f && o2.zones[0].blob_feret_elong == 0.0f &&
+               o2.zones[0].blob_bright_merge_distance == 0 && o2.zones[0].blob_dark_merge_distance == 0;
+    check("沒寫 Blob 欄位 → 全關（不算形狀，速度不變）", off, "");
+}
+
 static void run_reject_cases() {
     printf("\n── mode0 DIV：DarkThreshold<0 拒載 ──\n");
     expect_reject("mode0 DIV DTH=-0.1 → 拒載",
@@ -422,6 +443,7 @@ int main(int argc, char** argv) {
     run_legal_cases();
     run_autotune_cases();
     run_choose_amount_cases();
+    run_blob_field_cases();
     run_reject_cases();
     run_file_cases(argc, argv);
 
