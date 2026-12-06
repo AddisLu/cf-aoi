@@ -273,6 +273,7 @@ public sealed partial class AssistantViewModel : ObservableObject
             NetNodes.Add(new NetNodeCard(t.Label, t.Host, rep.TargetStates.TryGetValue(t.Key, out var s) ? s : NetState.Skip));
         NetDetails.Clear();
         foreach (var i in rep.Items) NetDetails.Add(new NetDetailRow(i));
+        ShowWiring(rep.Wiring);
     }
 
     public IEnumerable<NetNodeCard> NetTargetsCards => NetNodes.Skip(2);
@@ -304,6 +305,7 @@ public sealed partial class AssistantViewModel : ObservableObject
                 "netset" => "2 分鐘內沒按「保留」會自動復原",
                 "restart" => "這台會中斷約 10 秒",
                 "guide" => "會列出步驟，照著做",
+                "wiring" => "開接線檢查：自動設定好，或照圖改線",
                 _ => "",
             },
         };
@@ -392,6 +394,7 @@ public sealed partial class AssistantViewModel : ObservableObject
     public void BeginFix(ChatItem card)
     {
         if (card.Fix is null) return;
+        if (card.Fix.Kind == "wiring") { Navigate?.Invoke("wiring"); return; }   // ④ 接線檢查畫面（套用在那裡另外確認）
         if (Disabled) { Note("小助手已停用：不執行修復", "warn"); return; }
         if (card.Fix.IsGuide)
         {

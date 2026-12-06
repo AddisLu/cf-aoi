@@ -230,6 +230,18 @@ public sealed class AgentClient
     public Task<JsonNode?> NetSetAsync(JsonObject prms, CancellationToken ct = default)
         => CallAsync("NETSET", prms, TimeSpan.FromSeconds(40), ct);
 
+    /// <summary>
+    /// 接線檢查（只在 Grab；代理 PLANT → plantctl … --json）。action：check_wiring / plan / apply_dryrun / apply / detect_changes；
+    /// fix：wiring / new_camera（＋ ccd）。apply 只在人員按過確認後呼叫（confirm=true）。回 {rc, args, result}。
+    /// </summary>
+    public Task<JsonNode?> PlantAsync(string action, string fix = "wiring", string? ccd = null, bool confirm = false, CancellationToken ct = default)
+    {
+        var p = new JsonObject { ["action"] = action, ["fix"] = fix };
+        if (ccd is not null) p["ccd"] = ccd;
+        if (confirm) p["confirm"] = true;
+        return CallAsync("PLANT", p, Timeouts.For(action == "apply" ? "PLANT_APPLY" : "PLANT"), ct);
+    }
+
     public Task<JsonNode?> AutotuneStopAsync(CancellationToken ct = default)
         => CallAsync("AUTOTUNE", new JsonObject { ["action"] = "stop" }, TimeSpan.FromSeconds(30), ct);
 }

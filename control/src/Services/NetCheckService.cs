@@ -56,6 +56,8 @@ public sealed class NetCheckReport
     /// <summary>目標鍵 → 這台的總狀態（拓樸圖用；全部 skip = Skip）。</summary>
     public Dictionary<string, NetState> TargetStates { get; } = new();
     public bool HasError => Items.Any(i => i.State == NetState.Err);
+    /// <summary>接線檢查（④；經 Grab 代理 PLANT）；沒查 / 沒資料 = null。</summary>
+    public WiringReport? Wiring { get; set; }
     public bool AllOk => Items.All(i => i.State is NetState.Ok or NetState.Skip) && !Items.Any(i => i.State == NetState.Skip && i.Layer <= 4);
     public int Count(NetState s) => Items.Count(i => i.State == s);
     /// <summary>給問答當上下文的精簡文字（每項一行）。</summary>
@@ -216,6 +218,7 @@ public sealed class NetCheckService
 {
     private readonly NetCheckEnv _env;
     private readonly NetCheckOptions _opt;
+    public NetCheckEnv Env => _env;
     public NetCheckService(NetCheckEnv? env = null, NetCheckOptions? opt = null)
     {
         _env = env ?? new NetCheckEnv();
@@ -280,6 +283,12 @@ public sealed class NetCheckService
         await Task.WhenAll(grabsFirst.Where(t => t.IsGrab).Select(t => CheckTargetAsync(t, localOk, cfgOk, reach, perTarget[t.Key], targets, ct)));
         await Task.WhenAll(grabsFirst.Where(t => !t.IsGrab).Select(t => CheckTargetAsync(t, localOk, cfgOk, reach, perTarget[t.Key], targets, ct)));
         foreach (var t in grabsFirst) rep.Items.AddRange(perTarget[t.Key]);
+        // ── 6 接線（④）：找第一台代理有放行的 Grab，經 PLANT check_wiring ──
+        var wg = targets.FirstOrDefault(t => t.IsGrab && t.AgentPort > 0 &&
+                                             rep.Items.Any(i => i.Key == $"allow:{t.Key}" && i.State == NetState.Ok));
+        if (wg is not null) rep.Items.Add(await CheckWiringAsync(wg, rep, ct));
+        else if (targets.Any(t => t.IsGrab))
+            rep.Items.Add(new NetCheckItem(6, "wiring", "接線", NetState.Skip, "", "", "Grab 代理連不到，先不測"));
         rep.Items.Sort((a, b) => a.Layer.CompareTo(b.Layer));   // 穩定排序：同層維持 Grab → Spark
 
         // ── 拓樸狀態 ──────────────────────────────
@@ -526,6 +535,41 @@ public sealed class NetCheckService
         if (!t.IsGrab) return;
         await CheckRoutesAsync(t, a, outp, ct);
         await CheckCamNetAsync(t, a, outp, ct);
+    }
+
+    public static FixAction WiringFix(string agentHost, int agentPort) =>
+        new("wiring", "看接線", "", agentHost, agentPort, null, new[] { "開「接線檢查」：自動設定好，或照圖把線改回" });
+
+    private async Task<NetCheckItem> CheckWiringAsync(NetTarget g, NetCheckReport rep, CancellationToken ct)
+    {
+        string ah = g.AgentHost != "" ? g.AgentHost : g.Host;
+        try
+        {
+            var d = await _env.Agent(ah, g.AgentPort).PlantAsync("check_wiring", ct: ct);
+            var w = WiringReport.Parse(d);
+            if (w is null) return new NetCheckItem(6, "wiring", "接線", NetState.Skip, "", "", "沒有接線資料（plantctl 版本較舊？）");
+            w.AgentHost = ah; w.AgentPort = g.AgentPort;
+            rep.Wiring = w;
+            if (w.HasMismatch)
+            {
+                var what = w.Swapped ? "100G 線對調了" : w.BadCameras.FirstOrDefault() is { } c ? $"{c.Ccd} 在 {c.ActualPort} → 應在 {c.ExpectedPort}"
+                         : w.Summary != "" ? w.Summary : "接線不一致";
+                var first = w.BadCameras.FirstOrDefault();
+                return new NetCheckItem(6, "wiring", "接線", NetState.Err,
+                    w.Swapped ? w.SwapText : first is not null ? $"{first.Ccd} 在 {first.ActualPort}" : w.Summary,
+                    w.Swapped ? "上 Grab ↔ 上 Spark、下 Grab ↔ 下 Spark" : first is not null ? $"應在 {first.ExpectedPort}" : "一致",
+                    "開接線檢查：按「自動設定好」，或「教我把線改回」", $"接線不一致：{what}", WiringFix(ah, g.AgentPort), g.Key);
+            }
+            if (w.Changes.Count > 0)
+                return new NetCheckItem(6, "wiring", "接線", NetState.Warn, w.Changes[0].Text, "設定好",
+                    "開接線檢查按「設定新相機」", w.Changes[0].Text, WiringFix(ah, g.AgentPort), g.Key);
+            return new NetCheckItem(6, "wiring", "接線", NetState.Ok, "一致", "一致", Target: g.Key);
+        }
+        catch (Exception ex)
+        {
+            return new NetCheckItem(6, "wiring", "接線", ex.Message.Contains("plantctl") || ex.Message.Contains("PLANT") ? NetState.Skip : NetState.Warn,
+                ex.Message, "查得到", "更新 Grab 的 tools/plant 與節點代理", "接線查不到", Target: g.Key);
+        }
     }
 
     private NetCheckItem PortItem(NetTarget t, int port, PortResult r, string what, FixAction fix, bool agent = false)

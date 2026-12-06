@@ -83,6 +83,7 @@ public static partial class SelfTest
             ["UpGrab"] = grabUpNetinfo, ["DownGrab"] = grabDownNetinfo, ["SparkA"] = sparkUpNetinfo, ["SparkB"] = sparkDownNetinfo,
         };
         var closeOn = new ConcurrentDictionary<string, bool>();
+        string? plantJson = null;
         var calls = new ConcurrentQueue<string>();
         var listeners = new List<TcpListener>();
         var agentPorts = new Dictionary<string, int>();
@@ -98,6 +99,7 @@ public static partial class SelfTest
                     "NETINFO" => AgentOk(J(netinfo[n])),
                     "ROUTES" => AgentOk(J("{'map':{'default':'192.168.3.1:18515','dests':{'192.168.17.1:18515':[38,39]}},'grab_uses_file':true}")),
                     "CAMNET" => AgentOk(J("{'devices':[{'ccd':'CCD01','reachable':true},{'ccd':'CCD02','reachable':true}]}")),
+                    "PLANT" when plantJson is not null => AgentOk(J(plantJson)),
                     _ => AgentOk(),
                 };
             }, calls, n);
@@ -234,6 +236,26 @@ public static partial class SelfTest
         Check(Item(rep, "camnet:GrabA")?.State == NetState.Skip && calls.Count(c => c.Contains(":CAMNET:")) == before, "生產中略過 CAMNET");
         Check(Item(rep, "listen")?.State == NetState.Err && rep.Verdict.Contains("上位機"), $"8787 沒在聽（{rep.Verdict}）");
 
+        Console.WriteLine("netcheck：接線（④，經 Grab 代理 PLANT）");
+        Reset();
+        rep = await svc.RunAsync(targets);
+        Check(Item(rep, "wiring")?.State == NetState.Skip && rep.Wiring is null && rep.Verdict == "網路正常", "沒有接線資料 → skip，不影響結論");
+        plantJson = "{'rc':1,'result':{'ok':false,'summary':'2 處接線不一致','can_auto_fix':true," +
+            "'links':[{'grab':'UpGrab','grab_label':'上 Grab','expected_peer':'spark-02','expected_label':'上 Spark','actual_peer':'spark-03','actual_label':'下 Spark','ok':false}," +
+            "{'grab':'DownGrab','grab_label':'下 Grab','expected_peer':'spark-03','expected_label':'下 Spark','actual_peer':'spark-02','actual_label':'上 Spark','ok':false}],'cameras':[],'changes':[]}}";
+        rep = await svc.RunAsync(targets);
+        var wi = Item(rep, "wiring");
+        Check(wi?.State == NetState.Err && rep.Wiring?.Swapped == true && rep.Verdict.Contains("100G 線對調") && wi.Action?.Kind == "wiring",
+              $"100G 對調 → {rep.Verdict}（{wi?.Actual}）");
+        plantJson = "{'rc':1,'result':{'ok':false,'links':[],'cameras':[{'ccd':'CCD12','switch':'SW1','expected_port':'35','actual_port':'41','ok':false}]," +
+            "'switch_ports':{'switch':'SW1','ports':['33','34','35','36','37','38','39','40','41','42','43','44']},'changes':[]}}";
+        rep = await svc.RunAsync(targets);
+        Check(rep.Verdict.Contains("CCD12 在 41 → 應在 35") && rep.Wiring!.Ports.Count == 12, $"相機插錯埠 → {rep.Verdict}");
+        plantJson = "{'rc':0,'result':{'ok':true,'links':[],'cameras':[],'changes':[{'ccd':'CCD07','kind':'serial_changed','old_serial':'A1','new_serial':'B2'}]}}";
+        rep = await svc.RunAsync(targets);
+        Check(Item(rep, "wiring")?.State == NetState.Warn && Item(rep, "wiring")!.Actual.Contains("CCD07 序號變了"), "序號改變 → 新硬體（warn）");
+        plantJson = null;
+
         Console.WriteLine("netcheck：設定檔");
         Reset();
         var bad = targets.Select(t => t.Key == "IpSpark2" ? t with { Host = "192.168.6.1" } : t).ToList();
@@ -256,10 +278,71 @@ public static partial class SelfTest
         Check(NetSetPolicy.Decide(true, false) == (true, ""), "Control 的網卡、只改 MTU → 帶 allow_control_iface");
         Check(NetSetPolicy.Decide(true, true).BlockHint.Contains("一定被還原"), "Control 的網卡、改位址 → 擋下（必定被還原）");
         fail += await HostsNetEditPolicyTest();
+        fail += await WiringVmTest();
 
         foreach (var l in listeners) l.Stop();
         Console.WriteLine(fail == 0 ? "✓ netcheck 全部通過" : $"✗ netcheck {fail} 項失敗");
         return fail == 0 ? 0 : 1;
+    }
+
+    /// <summary>④ 接線檢查畫面：埠格子、自動設定好（先確認、生產中先問）、教我改回（插完重查）、設定新相機、停用時不套用。</summary>
+    private static async Task<int> WiringVmTest()
+    {
+        int fail = 0;
+        void Check(bool ok, string what) { Console.WriteLine($"  {(ok ? "PASS" : "FAIL")} {what}"); if (!ok) fail++; }
+        Console.WriteLine("netcheck：④ 接線檢查畫面");
+        var calls = new ConcurrentQueue<string>();
+        var fixedUp = false;
+        var bad = "{'rc':1,'result':{'ok':false,'can_auto_fix':true,'links':[],'cameras':[{'ccd':'CCD12','switch':'SW1','expected_port':'35','actual_port':'41','ok':false}]," +
+                  "'switch_ports':{'switch':'SW1','ports':['33','34','35','36','41','42']},'changes':[{'ccd':'CCD07','kind':'serial_changed'}]}}";
+        var good = "{'rc':0,'result':{'ok':true,'links':[],'cameras':[],'changes':[]}}";
+        var applyResp = "{'rc':1,'result':{'ok':false,'rolled_back':true,'message':'交換機沒回應'}}";
+        var (l, port) = FakeAgent((cmd, p) => cmd != "PLANT" ? AgentOk()
+            : (string?)p["action"] == "apply" ? AgentOk(J(applyResp))
+            : AgentOk(J(fixedUp ? good : bad)), calls, "UpGrab");
+        try
+        {
+            var svc = AppServices.DesignTime();
+            var env = new NetCheckEnv { Agent = (_, _) => new AgentClient("127.0.0.1", port) };
+            var vm = new ViewModels.AssistantViewModel(svc, new AssistantService(svc, (_, _) => new AgentClient("127.0.0.1", port)), env);
+            var w = WiringReport.Parse(J(bad))!;
+            w.AgentHost = "192.168.10.21"; w.AgentPort = 8300;
+            vm.ShowWiring(w);
+            Check(vm.WiringPorts.Count == 6 && vm.WiringPorts.Single(c => c.Role == "actual").Label == "41" && vm.WiringPorts.Single(c => c.Role == "expected").Label == "35",
+                  "埠格子：41 紅（現在）、35 綠（應在）");
+            Check(vm.WiringCams.Single() == new ViewModels.WiringCamRow("CCD12", "在 41", "應在 35") && vm.WiringHasChange && vm.WiringChangeText.Contains("CCD07"),
+                  "CCD12 在 41 → 應在 35；新硬體列 CCD07");
+            vm.AutoFixWiringCommand.Execute(null);
+            Check(vm.WiringAwaitingConfirm && !calls.Any(c => c.Contains("\"apply\"")), "自動設定好 → 先確認，還沒送");
+            svc.LastGrabStartAt = DateTime.Now;
+            vm.CancelWiringCommand.Execute(null);
+            vm.AutoFixWiringCommand.Execute(null);
+            Check(vm.WiringConfirmText.StartsWith("正在生產"), "生產中會先問你");
+            svc.LastGrabStartAt = DateTime.MinValue;
+            await vm.ConfirmWiringCommand.ExecuteAsync(null);
+            var ap = calls.FirstOrDefault(c => c.Contains("\"apply\"")) ?? "";
+            Check(ap.Contains("\"confirm\":true") && ap.Contains("\"fix\":\"wiring\""), "確認後才送 apply（confirm=true、fix=wiring）");
+            Check(vm.WiringMessage.Contains("已自動復原") && calls.Last().Contains("check_wiring"), $"失敗 → 已自動復原、自動重查（{vm.WiringMessage}）");
+            applyResp = "{'rc':0,'result':{'ok':true,'verify':{'ok':true,'note':'已取一張影像確認'}}}";
+            vm.SetupNewCameraCommand.Execute(null);
+            await vm.ConfirmWiringCommand.ExecuteAsync(null);
+            Check(calls.Any(c => c.Contains("\"new_camera\"") && c.Contains("CCD07") && c.Contains("\"confirm\":true")) && vm.WiringMessage.Contains("已取一張影像確認"),
+                  $"設定新相機 → apply new_camera CCD07、完成後取像確認（{vm.WiringMessage}）");
+            vm.StartTeachCommand.Execute(null);
+            Check(vm.Teaching && vm.TeachFrom == "41" && vm.TeachTo == "35" && vm.TeachIsLast && vm.TeachStepText.Contains("CCD12"), $"教我改回：{vm.TeachStepText}");
+            fixedUp = true;
+            int n = calls.Count(c => c.Contains("check_wiring"));
+            await vm.TeachDoneCommand.ExecuteAsync(null);
+            Check(!vm.Teaching && calls.Count(c => c.Contains("check_wiring")) == n + 1 && !vm.WiringMismatch && vm.WiringMessage == "接線都對了", "插完自動重查 → 接線都對了");
+            vm.ShowWiring(w);
+            vm.Service.SetDisabled(true);
+            int a0 = calls.Count(c => c.Contains("\"apply\""));
+            vm.AutoFixWiringCommand.Execute(null);
+            Check(!vm.WiringAwaitingConfirm && calls.Count(c => c.Contains("\"apply\"")) == a0, "停用中不套用");
+            Check(WiringReport.Parse(J("{'rc':0,'result':{}}")) is null && WiringReport.Parse(null) is null, "沒資料 → null");
+        }
+        finally { l.Stop(); }
+        return fail;
     }
 
     /// <summary>裝機設定 ⓪「設定網口」：Control 的網卡改位址 → 不送 apply；只改 MTU → 帶 allow_control_iface。</summary>
