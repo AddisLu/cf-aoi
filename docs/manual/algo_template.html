@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light" class="deck">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CF-AOI 演算法說明</title>
+<!-- 由 build_algo.py 產生；請改 algo_template.html / build_algo.py，不要直接改輸出檔。
+     版型與操作手冊（manual_template.html）相同：每個 section.page = 一張 16:9 頁面。
+     圖的佔位符 FIG:名稱 = build_algo.py 的 fig_名稱()（真實影像小圖與實測數據在 algo_assets/，由 make_algo_assets.py 產生）。 -->
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+{{TOOLBAR}}
+<div id="layout">
+{{TOC}}
+<main id="content">
+
+<!-- ═════════ 封面 ═════════ -->
+<section class="page" id="sec-cover" data-title="封面" data-raw="cover" data-type="cover">
+  <div class="cover-left">
+    <div class="cover-brand"><span class="cover-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h10"/></svg></span><span>CF-AOI ・ L8B</span></div>
+    <div class="cover-mid">
+      <div class="cover-kicker">彩色濾光片 AOI 檢測機</div>
+      <h1>演算法說明</h1>
+      <div class="cover-sub">看圖就懂：影像長什麼樣、怎麼比、邊緣怎麼處理、和舊版差在哪、一路改了什麼（含動畫與 3D）</div>
+    </div>
+    <div class="cover-meta"><span>版本 <span class="mono">{{VERSION}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span><i></i><span>圖片取自 L8A 測試影像</span></div>
+  </div>
+  <div class="cover-right">
+    <div class="cover-h">從這裡開始</div>
+    <a class="cover-go" href="#sec-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span><b>導覽</b><span>九章，點一下就跳過去</span></span></a>
+    <div class="cover-keys">
+      <div><span>鍵盤</span><b>← → 翻頁</b></div>
+      <div><span>3D 頁</span><b>拖曳旋轉</b></div>
+            <div><span>想看一路怎麼改</span><b>第 8 章</b></div>
+      <div><span>想看邊緣</span><b>第 6 章</b></div>
+    </div>
+    <div class="cover-note">這份文件的數字都是 2026-12-06 / 07 在 L8A 測試影像上<b>實際量到</b>的；到 <b>e8dd824</b> 為止都在兩台 Spark 實測過。圖上標「CPU 原型」「本機」的是在沒有 GPU 的機器上量的。</div>
+  </div>
+</section>
+
+<!-- ═════════ 導覽 ═════════ -->
+<section class="page" id="sec-nav" data-ch="⌂" data-title="導覽" data-sub="九章，點一下就跳過去" data-nav="1">
+  <div class="body">
+    {{CHAPTERS}}
+    <div class="cols c3" style="flex:none">
+      <div class="tip"><b>一句話</b>：每個像素都跟「隔一個週期、應該長得一樣」的地方比，不一樣就是缺陷。四種方式只差在跟誰比、怎麼算。</div>
+      <div class="note"><b>最終版</b>（到 e8dd824 為止都在兩台 Spark 實測過）：RowStat，三個型號同一組程式預設參數。TGT_G 每張 0.71 顆、TGT_PS 0.6 顆；整張最慢 6.8 ms，上限 10 ms。</div>
+      <div class="warn"><b>還沒解決</b>：IP04 第 25 張那一顆；邊的檢出率比中心低；T320 沒有配方 ROI；空白區的設計標記會被報。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 1 現況 ═════════ -->
+<section class="page" id="sec-now" data-ch="1" data-title="先看結論" data-sub="最終版（2026-12-07，e8dd824，兩台 Spark 實測）">
+  <div class="body">
+    <div class="st-list">
+      <div class="st-item"><span class="pill ok">已實測</span><b>統一參數 = 程式預設</b><span class="d">相對對比 0.10、K 2、下限 max(3, 5σ)、取樣相位否決開、動態 ROI 開、不做逐欄校正。三個型號同一組，配方不用寫任何 RowStat 欄位。→ 第 9 章</span></div>
+      <div class="st-item"><span class="pill ok">已實測</span><b>TGT_G：必抓 13 顆抓到 12 顆</b><span class="d">已知誤判 0、弱缺陷 3 / 8、每張平均 0.71 顆；預設與固定下限 3 逐筆相同。植入檢出 50.9%（固定下限 8 是 38.5%）。</span></div>
+      <div class="st-item"><span class="pill ok">已實測</span><b>TGT_PS：每張平均 0.6 顆</b><span class="d">15 台 × 3 張，8 台全 0；必抓 3 / 3、弱缺陷 1 / 1。植入檢出 80.6%（固定下限 8 是 70.6%）。</span></div>
+      <div class="st-item"><span class="pill ok">已實測</span><b>晶片邊：每一層都檢得到</b><span class="d">轉換區每一欄用自己的上下距離比；蛇行從中間往兩端接力追蹤。IP09 第 5 張頂端 13–18 顆 → 0 顆。→ 第 6 章</span></div>
+      <div class="st-item"><span class="pill ok">已實測</span><b>速度：整張最慢 6.8 ms</b><span class="d">整張實際經過時間：TGT_G 最慢 6.5 ms、TGT_PS 平均 5.26 / 最慢 6.83 ms（上限 10 ms）。GPU 純運算 1–4 ms。→ 第 9 章</span></div>
+      <div class="st-item"><span class="pill wip">已知漏</span><b>IP04 第 25 張那一顆</b><span class="d">X 6996、Y 4996：2×3 px 的小暗點，在這張的最底邊，被 K = 2 擋掉。必抓裡唯一漏的。</span></div>
+      <div class="st-item"><span class="pill wip">還沒解決</span><b>邊比中心低、T320</b><span class="d">邊的植入檢出比中心低 7–12 個百分點；T320 沒有可用的配方 ROI（只能整張跑）；空白區的設計標記會被報。→ 第 9 章</span></div>
+      <div class="st-item"><span class="pill ok">已完成</span><b>其他</b><span class="d">照舊版改回的項目（第 7 章）；Control 已認得 RowStat 配方；to_rowstat.py 可把自動調整產出的配方轉成 RowStat。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 2 影像 ═════════ -->
+<section class="page" id="sec-image" data-ch="2" data-title="影像長什麼樣" data-sub="一張影像：整片都是重複的格子">
+  <div class="body"><figure class="diagram">{{FIG:pattern}}</figure></div>
+</section>
+
+<section class="page" id="sub-vignette" data-ch="2" data-title="影像長什麼樣" data-sub="暗角：兩端比中間暗很多">
+  <div class="body"><figure class="diagram">{{FIG:vignette}}</figure></div>
+</section>
+
+<section class="page" id="sub-vignette-3d" data-ch="2" data-title="影像長什麼樣" data-sub="3D：欄亮度是一道拱（拖曳旋轉）">
+  <div class="body">{{THREE:arch|vignette|拖曳旋轉・滾輪縮放。地板 = IP03 整張影像；後面三道牆 = 三台相機的欄亮度（實測）|暗角 3D：三台相機的欄亮度像一道拱，兩端低、中間高}}</div>
+</section>
+
+<section class="page" id="sub-pitch" data-ch="2" data-title="影像長什麼樣" data-sub="週期不是整數，每台、每個位置都不一樣">
+  <div class="body"><figure class="diagram">{{FIG:pitch}}</figure></div>
+</section>
+
+<section class="page" id="sub-pitch-anim" data-ch="2" data-title="影像長什麼樣" data-sub="動畫：週期差一點點，越往旁邊越對不準">
+  <div class="body"><figure class="diagram">{{FIG:anim_pitch}}</figure></div>
+</section>
+
+<section class="page" id="sub-drift" data-ch="2" data-title="影像長什麼樣" data-sub="面板是歪的，單張內還會蛇行">
+  <div class="body"><figure class="diagram">{{FIG:drift}}</figure></div>
+</section>
+
+<section class="page" id="sub-drift-anim" data-ch="2" data-title="影像長什麼樣" data-sub="動畫：晶片邊在畫面裡慢慢移動">
+  <div class="body"><figure class="diagram">{{FIG:anim_snake}}</figure></div>
+</section>
+
+<section class="page" id="sub-drift-3d" data-ch="2" data-title="影像長什麼樣" data-sub="3D：28 張疊起來看晶片邊的軌跡（拖曳旋轉）">
+  <div class="body">{{THREE:track|drift|拖曳旋轉・滾輪縮放。每一條 = 一張影像；粉紅 = dummy 欄、青線 = 圖樣內緣（每 64 列實測）；紅牆 = 固定的配方 ROI|晶片邊軌跡 3D：28 張影像疊起來，晶片邊逐張往右漂並蛇行，固定的配方 ROI 對不準}}</div>
+</section>
+
+<!-- ═════════ 3 四種比對方式 ═════════ -->
+<section class="page" id="sec-modes" data-ch="3" data-title="四種比對方式" data-sub="跟誰比：四種方式的鄰點位置">
+  <div class="body"><figure class="diagram">{{FIG:modes}}</figure></div>
+</section>
+
+<section class="page" id="sub-modes-table" data-ch="3" data-title="四種比對方式" data-sub="四種方式對照表" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>方式</th><th>怎麼算</th><th>門檻的意思</th><th>對不準時</th><th>來源</th></tr>
+      <tr><td><b>DIV</b>（mode 0）</td><td>中心 × 8 和 8 個鄰點總和比</td><td>比值（例：亮 1.4、暗 0.6）</td><td>上下 ±0–2 px 找最像的</td><td>Demo kernel，不可改</td></tr>
+      <tr><td><b>SUB 8 路投票</b>（mode 1）</td><td>中心 − 鄰點，8 方向 × PitchTime 路各投一票</td><td>灰階差（例：亮 +17、暗 −16）；ChooseAmount = 要幾票</td><td>每一路用 3×3 區塊在 SearchX / Y 內找最像的</td><td>舊版 8-Way-Star-Sub 忠實移植</td></tr>
+      <tr><td><b>DIV 投票</b>（mode 2）</td><td>每一路算比值再投票；鄰點太暗的那一路棄權</td><td>比值；票數依有效路數等比例</td><td>同 SUB</td><td>新版融合（保留）</td></tr>
+      <tr><td><b>RowStat</b>（mode 3）</td><td>同列 6 個鄰點排序，取第 2 小 / 第 2 大</td><td>相對對比 R、雜訊下限、一致性 K</td><td>不用找：週期用小數、只比同一列</td><td>2026-12-06 新增</td></tr>
+    </table></div>
+    <div class="cols" style="flex:none">
+      <div class="note"><b>配方怎麼選</b>：看 <span class="mono">M_AlgorithmWayCompare</span>。含 Sub → SUB；含 Div 且有 Way / Star → DIV 投票；含 RowStat → RowStat。判不出來一律<b>拒載</b>，不會默默換一種。</div>
+      <div class="warn"><b>門檻不能混用</b>：比值和灰階差是兩回事。標 DIV 卻給負的暗門檻（其實是 SUB 的值）→ 拒載。</div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-rowstat-1" data-ch="3" data-title="四種比對方式" data-sub="RowStat ①：鄰點在哪（一顆真缺陷）">
+  <div class="body"><figure class="diagram">{{FIG:rowstat_strip}}</figure></div>
+</section>
+
+<section class="page" id="sub-rowstat-3d" data-ch="3" data-title="四種比對方式" data-sub="3D：把灰階當高度看（拖曳旋轉）">
+  <div class="body">{{THREE:height|rowstat_strip|拖曳旋轉・滾輪縮放。高度 = 灰階（真實影像，3×3 平滑後）；紅 = 缺陷、橘 = 同列 ±1、±2、±3 個週期的鄰點|真缺陷附近的灰階高度場：缺陷是一個凹洞，同一列的六個鄰點都在一樣高的地方}}</div>
+</section>
+
+<section class="page" id="sub-rowstat-2" data-ch="3" data-title="四種比對方式" data-sub="RowStat ②：排序後怎麼判">
+  <div class="body"><figure class="diagram">{{FIG:rowstat_rule}}</figure></div>
+</section>
+
+<section class="page" id="sub-rowstat-anim" data-ch="3" data-title="四種比對方式" data-sub="動畫：RowStat 一步一步">
+  <div class="body"><figure class="diagram">{{FIG:anim_rowstat}}</figure></div>
+</section>
+
+<section class="page" id="sub-rowstat-3" data-ch="3" data-title="四種比對方式" data-sub="RowStat ③：為什麼只比同一列">
+  <div class="body"><figure class="diagram">{{FIG:why_row}}</figure></div>
+</section>
+
+<section class="page" id="sub-phase-anim" data-ch="3" data-title="四種比對方式" data-sub="動畫：取樣相位——每 4 格對齊一次的小亮點">
+  <div class="body"><figure class="diagram">{{FIG:anim_phase}}</figure></div>
+</section>
+
+<section class="page" id="sub-phase-veto" data-ch="3" data-title="四種比對方式" data-sub="取樣相位否決：再看第 4–8 格">
+  <div class="body"><figure class="diagram">{{FIG:phase_veto}}</figure></div>
+</section>
+
+<section class="page" id="sub-fft" data-ch="3" data-title="四種比對方式" data-sub="為什麼不用 FFT 濾掉週期">
+  <div class="body"><figure class="diagram">{{FIG:fft}}</figure></div>
+</section>
+
+<section class="page" id="sub-truth" data-ch="3" data-title="四種比對方式" data-sub="要抓的東西長這樣：真實缺陷">
+  <div class="body"><figure class="diagram">{{FIG:truth}}</figure></div>
+</section>
+
+<!-- ═════════ 4 前處理與週期表 ═════════ -->
+<section class="page" id="sec-pre" data-ch="4" data-title="前處理與週期表" data-sub="3×3 平滑：保留 16 bit">
+  <div class="body"><figure class="diagram">{{FIG:smooth}}</figure></div>
+</section>
+
+<section class="page" id="sub-flat" data-ch="4" data-title="前處理與週期表" data-sub="逐欄平場：把暗角拉平（SUB / DIV 用）">
+  <div class="body"><figure class="diagram">{{FIG:flat}}</figure></div>
+</section>
+
+<section class="page" id="sub-ptable" data-ch="4" data-title="前處理與週期表" data-sub="週期表：跑一片自動量，直接套用">
+  <div class="body"><figure class="diagram">{{FIG:ptable}}</figure></div>
+</section>
+
+<section class="page" id="sub-colfix" data-ch="4" data-title="前處理與週期表" data-sub="逐欄固定圖樣：每一欄的增益差一點點">
+  <div class="body"><figure class="diagram">{{FIG:colfix}}</figure></div>
+</section>
+
+<section class="page" id="sub-noise-adapt" data-ch="4" data-title="前處理與週期表" data-sub="雜訊自適應下限（最終版預設開：5σ）">
+  <div class="body"><figure class="diagram">{{FIG:noise_adapt}}</figure></div>
+</section>
+
+<!-- ═════════ 5 後處理 ═════════ -->
+<section class="page" id="sec-blob" data-ch="5" data-title="後處理" data-sub="Blob 規則：先合併、最後才看大小">
+  <div class="body"><figure class="diagram">{{FIG:blob}}</figure></div>
+</section>
+
+<section class="page" id="sub-flood" data-ch="5" data-title="後處理" data-sub="爆量保護：判 NG，但不拖垮時間">
+  <div class="body"><figure class="diagram">{{FIG:flood}}</figure></div>
+</section>
+
+<!-- ═════════ 6 邊緣 ═════════ -->
+<section class="page" id="sec-edge" data-ch="6" data-title="邊緣" data-sub="晶片邊的實際長相：空白 → dummy 欄 → 圖樣">
+  <div class="body"><figure class="diagram">{{FIG:edge_anatomy}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-3d" data-ch="6" data-title="邊緣" data-sub="3D：晶片邊的三區（拖曳旋轉）">
+  <div class="body">{{THREE:zones|edge_anatomy|拖曳旋轉・滾輪縮放。高度 = 灰階（真實影像）；灰 = 空白、粉紅 = dummy 欄、青 = 圖樣；紅球 = 要判的像素|晶片邊三區 3D：空白、dummy 欄、圖樣，以及各區拿來比的鄰點}}</div>
+</section>
+
+<section class="page" id="sub-edge3" data-ch="6" data-title="邊緣" data-sub="哪些是真的邊：三個實例">
+  <div class="body"><figure class="diagram">{{FIG:edge3}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-old" data-ch="6" data-title="邊緣" data-sub="之前為什麼誤報：逐像素猜邊">
+  <div class="body"><figure class="diagram">{{FIG:old_edge}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-why" data-ch="6" data-title="邊緣" data-sub="為什麼一定要追邊：dummy 欄會跑進 ROI">
+  <div class="body"><figure class="diagram">{{FIG:why_track}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-e" data-ch="6" data-title="邊緣" data-sub="動態 ROI ①：每 64 列量一次「週期在哪裡中斷」">
+  <div class="body"><figure class="diagram">{{FIG:e_profiles}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-scan" data-ch="6" data-title="邊緣" data-sub="動畫：每 64 列一段，逐段追邊">
+  <div class="body"><figure class="diagram">{{FIG:anim_scan}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-zones" data-ch="6" data-title="邊緣" data-sub="動態 ROI ②：分三區，各跟同類比">
+  <div class="body"><figure class="diagram">{{FIG:three_zone}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-dummy" data-ch="6" data-title="邊緣" data-sub="動畫：dummy 欄改跟上下比">
+  <div class="body"><figure class="diagram">{{FIG:anim_dummy}}</figure></div>
+</section>
+
+<section class="page" id="sub-layers" data-ch="6" data-title="邊緣" data-sub="晶片邊其實有好幾層（TGT_PS）">
+  <div class="body"><figure class="diagram">{{FIG:layers}}</figure></div>
+</section>
+
+<section class="page" id="sub-layers-3d" data-ch="6" data-title="邊緣" data-sub="3D：晶片邊的分層（拖曳旋轉）">
+  <div class="body">{{THREE:layers|layers|拖曳旋轉・滾輪縮放。高度 = 灰階（TGT_PS IP09 第 5 張真實影像）；每一層一個顏色，標籤是它用的比較方式|晶片邊分層 3D：空白、暗帶、細紋帶、亮線、dummy 欄、圖樣，各有自己的上下重複距離}}</div>
+</section>
+
+<section class="page" id="sub-coldist" data-ch="6" data-title="邊緣" data-sub="動畫：每一欄自己找上下最像的距離">
+  <div class="body"><figure class="diagram">{{FIG:anim_coldist}}</figure></div>
+</section>
+
+<section class="page" id="sub-snake-sub" data-ch="6" data-title="邊緣" data-sub="動畫：蛇行接力追蹤——從中間往兩端一格一格接">
+  <div class="body"><figure class="diagram">{{FIG:snake_sub}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-fp" data-ch="6" data-title="邊緣" data-sub="結果 ①：誤報（CUDA，Spark 實測）">
+  <div class="body"><figure class="diagram">{{FIG:fp}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-inject" data-ch="6" data-title="邊緣" data-sub="結果 ②：邊緣檢出率（CPU 原型）">
+  <div class="body"><figure class="diagram">{{FIG:inject}}</figure></div>
+</section>
+
+<section class="page" id="sub-layer-result" data-ch="6" data-title="邊緣" data-sub="結果 ③：晶片邊分層（原型的數字；Spark 實測逐格一致）">
+  <div class="body"><figure class="diagram">{{FIG:layer_result}}</figure></div>
+</section>
+
+<section class="page" id="sub-edge-todo" data-ch="6" data-title="邊緣" data-sub="還沒解決的">
+  <div class="body">
+    <div class="st-list">
+      <div class="st-item"><span class="pill wip">還沒解決</span><b>邊的檢出率比中心低</b><span class="d">植入實測：TGT_G 邊 47.6% 對中心 54.8%；TGT_PS 邊 74.4% 對中心 86.7%（圖樣最外 3 格與轉換區）。</span></div>
+      <div class="st-item"><span class="pill mute">未處理</span><b>轉換區的最上 / 最下</b><span class="d">影像最上、最下 2 個重複距離內，上下只剩一側可比 → 不檢。</span></div>
+      <div class="st-item"><span class="pill wip">已知</span><b>空白區的設計標記會被報</b><span class="d">IP17 第 12 張 6 顆：空白區裡真的有兩個深色標記，不是誤報，但也不是缺陷。</span></div>
+      <div class="st-item"><span class="pill wip">還沒解決</span><b>T320 沒有配方 ROI</b><span class="d">舊配方的週期不收斂；整張掃描在面板最上面那張與左右兩端的台會爆量（晶片外的區域）。</span></div>
+      <div class="st-item"><span class="pill mute">限制</span><b>很暗的層</b><span class="d">暗帶灰階只有 22：對比 0.3 的缺陷才差 6–7 灰階（CPU 原型檢出 15–17%）。</span></div>
+      <div class="st-item"><span class="pill ok">已解決</span><b>這一章原本列的</b><span class="d">晶片邊分層已在 Spark 實測（與原型逐格一致）；IP09 第 5 張頂端殘留已清；IP08 右側多的 4 顆已回去。</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 7 舊版 vs 新版 ═════════ -->
+<section class="page" id="sec-legacy" data-ch="7" data-title="舊版 vs 新版" data-sub="407 項逐項對照">
+  <div class="body"><figure class="diagram">{{FIG:parity}}</figure></div>
+</section>
+
+<section class="page" id="sub-cmp-nb" data-ch="7" data-title="舊版 vs 新版" data-sub="同一件事 ①：跟誰比">
+  <div class="body"><figure class="diagram">{{FIG:cmp_neighbors}}</figure></div>
+</section>
+
+<section class="page" id="sub-cmp-pitch" data-ch="7" data-title="舊版 vs 新版" data-sub="同一件事 ②：週期怎麼來">
+  <div class="body"><figure class="diagram">{{FIG:cmp_pitch}}</figure></div>
+</section>
+
+<section class="page" id="sub-cmp-bright" data-ch="7" data-title="舊版 vs 新版" data-sub="同一件事 ③：亮度不均怎麼辦">
+  <div class="body"><figure class="diagram">{{FIG:cmp_brightness}}</figure></div>
+</section>
+
+<section class="page" id="sub-cmp-edge" data-ch="7" data-title="舊版 vs 新版" data-sub="同一件事 ④：晶片邊怎麼處理">
+  <div class="body"><figure class="diagram">{{FIG:cmp_edge}}</figure></div>
+</section>
+
+<section class="page" id="sub-legacy-back" data-ch="7" data-title="舊版 vs 新版" data-sub="照舊版改回的（已完成）">
+  <div class="body">
+    <div class="st-list">
+      <div class="st-item"><span class="pill ok">main</span><b>對位命令不再每片回錯</b><span class="d">CF_CHECK_ALIGN 回 OK、CF_SET_ALIGN 照舊版驗參數。</span></div>
+      <div class="st-item"><span class="pill ok">main</span><b>配方不存在、對位樣板缺檔 → 回錯</b><span class="d">之前會自動生成配方或只警告，仍回 OK。</span></div>
+      <div class="st-item"><span class="pill ok">main</span><b>命令重入防呆</b><span class="d">前一個命令還沒做完又來一個 → 回 busy。</span></div>
+      <div class="st-item"><span class="pill ok">main</span><b>CF_GET_RESULT 每台一筆</b><span class="d">之前一片回約 1100 筆結果夾。</span></div>
+      <div class="st-item"><span class="pill ok">main</span><b>ChooseAmount ≤ 0 = 每一路都要超標</b><span class="d">之前被改成「任一路」＝最鬆，會大量誤判。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>Blob 規則照舊版重寫</b><span class="d">先合併後過濾、亮暗各自合併、Elongation / FeretElong；拿掉 GPU 寫死的 300 px 與長寬比過濾。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>ROI 邊界照舊版 9 區塊比對</b><span class="d">配方 EdgeMode 1：SUB / DIV 投票比到 zone 邊，不留盲區。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>原始 blob 上限與爆量判定</b><span class="d">上限 131072 與最終 10000 分開；爆量看缺陷像素比例。</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-legacy-keep" data-ch="7" data-title="舊版 vs 新版" data-sub="保留新版改善的（不改回）">
+  <div class="body">
+    <div class="st-list">
+      <div class="st-item"><span class="pill ok">保留</span><b>DIV 8 路投票</b><span class="d">比值不受亮度影響；暗區棄權避免暗邊比值爆衝。舊版部分 DIV 模式其實沒有 kernel。</span></div>
+      <div class="st-item"><span class="pill ok">保留</span><b>為 TT 設計的管線</b><span class="d">GPU 上做連通與 blob 統計、稀疏輸出、兩段式門檻；Blob 合併用格子索引加速。</span></div>
+      <div class="st-item"><span class="pill ok">保留</span><b>配方守門</b><span class="d">演算法和門檻對不上就拒載，不會默默換演算法或靜默判 PASS。</span></div>
+      <div class="st-item"><span class="pill ok">保留</span><b>結果可重現</b><span class="d">同一張跑兩次結果完全相同（連通收斂 ＋ 固定排序）。</span></div>
+      <div class="st-item"><span class="pill ok">保留</span><b>爆量保護</b><span class="d">異常影像判 NG 但時間有上限；連續爆量的相機可停算。</span></div>
+      <div class="st-item"><span class="pill ok">保留</span><b>每台相機自己的配方與對位</b><span class="d">每台各自的 ROI、對位 Mark，背景執行不擋主迴圈。</span></div>
+      <div class="st-item"><span class="pill info">新增</span><b>RowStat、週期表、逐欄平場</b><span class="d">舊版沒有：小數週期、同列比對、暗角校正、全部台統一參數。</span></div>
+      <div class="st-item"><span class="pill info">新增</span><b>動態 ROI 追邊</b><span class="d">舊版用固定 ROI ＋ IndentLeft / Right；新做法每張自己找邊。CUDA 已在 Spark 實測（aeefef8）。</span></div>
+    </div>
+    <div class="tip">原則：對齊舊版時，先把差異分成「改回」和「保留」兩類再動手，每次都附速度量測。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-legacy-todo" data-ch="7" data-title="舊版 vs 新版" data-sub="舊版有、新版還沒處理的">
+  <div class="body">
+    <div class="st-list">
+      <div class="st-item"><span class="pill bad">影響生產</span><b>觸發方式</b><span class="d">舊版硬體 frame trigger；新版收到命令就拍。要現場確認有沒有進片感測器。</span></div>
+      <div class="st-item"><span class="pill bad">影響生產</span><b>detectMode、逾時中斷、小圖上限</b><span class="d">上位機的 detectMode 被忽略；逾時只通報不中斷；小圖上限從每片變每張。</span></div>
+      <div class="st-item"><span class="pill wip">影響品質</span><b>4 路 / 2 路的舊配方被換成 8 方向</b><span class="d">舊版預設 4-Way-Arrow-Sub；不報錯直接換，靈敏度會不同。</span></div>
+      <div class="st-item"><span class="pill wip">影響品質</span><b>EdgePass、Sobel 第二輪</b><span class="d">舊版預設都開著：圖樣邊緣放寬門檻、再用 Sobel 影像偵測一輪。</span></div>
+      <div class="st-item"><span class="pill wip">影響品質</span><b>5×5 平滑、自訂 kernel 檔、Adjustment</b><span class="d">新版只做 3×3（SmoothTimes2）；SmoothTimes 讀了沒用。</span></div>
+      <div class="st-item"><span class="pill wip">影響品質</span><b>IndentLeft / Right、BypassEdge 基準</b><span class="d">相機左右不可用區沒有；邊界略過的基準與預設值不同。</span></div>
+      <div class="st-item"><span class="pill wip">影響品質</span><b>Rule 改判</b><span class="d">語意不同；改判 OK 的直接刪除、不留紀錄。</span></div>
+      <div class="st-item"><span class="pill mute">影響操作</span><b>設定與編輯器</b><span class="d">appsettings 解析失敗會整份清空；配方新增 / 另存 / 刪除沒有按鈕等。</span></div>
+    </div>
+    <div class="note">完整清單與舊版檔案行號：<span class="mono">docs/review/legacy_parity_2026-12-06/</span>（README ＋ A–D 四份）。</div>
+  </div>
+</section>
+
+<!-- ═════════ 8 版本演進 ═════════ -->
+
+<section class="page" id="sec-evo" data-ch="8" data-title="版本演進" data-sub="時間軸：18 站">
+  <div class="body"><figure class="diagram">{{FIG:timeline}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo1" data-ch="8" data-title="版本演進" data-sub="第 1 → 2 站：舊版 → 全 GPU 的 DIV">
+  <div class="body"><figure class="diagram">{{FIG:evo1}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo2" data-ch="8" data-title="版本演進" data-sub="第 3 站：加上 SUB 8 路投票與 DIV 投票">
+  <div class="body"><figure class="diagram">{{FIG:evo2}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo3" data-ch="8" data-title="版本演進" data-sub="第 4 站：照舊版改回">
+  <div class="body"><figure class="diagram">{{FIG:evo3}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo4" data-ch="8" data-title="版本演進" data-sub="第 5 站：逐欄平場">
+  <div class="body"><figure class="diagram">{{FIG:evo4}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo5" data-ch="8" data-title="版本演進" data-sub="第 6 → 7 站：RowStat 第 1 版 → 16 bit 平滑">
+  <div class="body"><figure class="diagram">{{FIG:evo5}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo6" data-ch="8" data-title="版本演進" data-sub="第 8 站：週期表">
+  <div class="body"><figure class="diagram">{{FIG:evo6}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo7" data-ch="8" data-title="版本演進" data-sub="第 9 站：稀疏輸出與提早跳出">
+  <div class="body"><figure class="diagram">{{FIG:evo7}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo8" data-ch="8" data-title="版本演進" data-sub="第 10 → 11 站：外擴取樣、逐像素猜邊">
+  <div class="body"><figure class="diagram">{{FIG:evo8}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo9" data-ch="8" data-title="版本演進" data-sub="第 12 → 13 站：動態 ROI 與加速">
+  <div class="body"><figure class="diagram">{{FIG:evo9}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo10" data-ch="8" data-title="版本演進" data-sub="第 14 站：雜訊自適應下限">
+  <div class="body"><figure class="diagram">{{FIG:evo10}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo11" data-ch="8" data-title="版本演進" data-sub="第 15 站：逐欄固定圖樣">
+  <div class="body"><figure class="diagram">{{FIG:evo11}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo12" data-ch="8" data-title="版本演進" data-sub="第 16 站：取樣相位否決（三步）">
+  <div class="body"><figure class="diagram">{{FIG:evo12}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo13" data-ch="8" data-title="版本演進" data-sub="第 17 站：晶片邊每一層用自己的上下距離">
+  <div class="body"><figure class="diagram">{{FIG:evo13}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo14" data-ch="8" data-title="版本演進" data-sub="第 18 站：接力追蹤 ＋ 統一參數">
+  <div class="body"><figure class="diagram">{{FIG:evo14}}</figure></div>
+</section>
+
+<section class="page" id="sub-evo-chart" data-ch="8" data-title="版本演進" data-sub="邊緣處理四個版本：誤報與時間">
+  <div class="body"><figure class="diagram">{{FIG:evo_chart}}</figure></div>
+</section>
+
+<!-- ═════════ 9 速度與驗證 ═════════ -->
+<section class="page" id="sub-unified" data-ch="9" data-title="速度與驗證" data-sub="統一參數 = 程式預設">
+  <div class="body"><figure class="diagram">{{FIG:unified}}</figure></div>
+</section>
+
+<section class="page" id="sub-final" data-ch="9" data-title="速度與驗證" data-sub="最終版結果：三個型號">
+  <div class="body"><figure class="diagram">{{FIG:final}}</figure></div>
+</section>
+
+<section class="page" id="sub-final-inject" data-ch="9" data-title="速度與驗證" data-sub="最終版植入檢出率">
+  <div class="body"><figure class="diagram">{{FIG:final_inject}}</figure></div>
+</section>
+
+<section class="page" id="sec-speed" data-ch="9" data-title="速度與驗證" data-sub="速度：GPU 純運算與整張實際經過時間">
+  <div class="body"><figure class="diagram">{{FIG:speed}}</figure></div>
+</section>
+
+<section class="page" id="sub-truthcount" data-ch="9" data-title="速度與驗證" data-sub="怎麼驗：標準答案 ＋ 植入缺陷">
+  <div class="body"><figure class="diagram">{{FIG:truthcount}}</figure></div>
+</section>
+
+<section class="page" id="sub-verify" data-ch="9" data-title="速度與驗證" data-sub="驗證狀態（e8dd824）" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>項目</th><th>狀態</th><th>在哪驗的</th><th>結果</th></tr>
+      <tr><td>上位機 5 項 ＋ ChooseAmount</td><td><span class="pill ok">已驗證</span></td><td>Spark 編譯 ＋ 自測</td><td>已合進 main</td></tr>
+      <tr><td>Blob 規則、邊界比對（EdgeMode）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>回歸全過</td></tr>
+      <tr><td>RowStat ＋ 動態 ROI ＋ 取樣相位否決</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>TGT_PS 圖樣內部全清；TGT_G 與不否決逐筆相同</td></tr>
+      <tr><td>晶片邊每層各自的上下距離（92ae52a）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>nvcc 一次編過；TGT_PS IP08 / IP17 邊緣直條消失、與原型逐格一致</td></tr>
+      <tr><td>蛇行接力追蹤、中位數搬到 GPU（bcfb644）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>IP09 第 5 張 13 / 18 顆 → 0 顆；2.25 → 1.11 ms</td></tr>
+      <tr><td>統一參數 = 程式預設（caec810）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>TGT_G 必抓 12 / 13、已知誤判 0、每張 0.71 顆；TGT_PS 必抓 3 / 3、每張 0.6 顆</td></tr>
+      <tr><td>植入檢出率（預設）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>TGT_G 50.9%、TGT_PS 80.6%；新增誤報 0</td></tr>
+      <tr><td>決定性</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>跑兩次逐筆相同；稀疏 = 整張；回歸 10 / 55 / 22；e8dd824 與 caec810 / 0452fa6 逐筆相同</td></tr>
+      <tr><td>時間</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>整張實際經過：TGT_G 最慢 6.5 ms、TGT_PS 平均 5.26 / 最慢 6.83 ms；GPU 純運算 1–4 ms。原本 10.1 ms 那張 → 6.0 ms（暫存區一次配足）</td></tr>
+      <tr><td>邊的檢出率</td><td><span class="pill wip">比中心低</span></td><td>兩台 Spark</td><td>邊 47.6% / 74.4% 對中心 54.8% / 86.7%</td></tr>
+      <tr><td>T320</td><td><span class="pill bad">還沒解決</span></td><td>兩台 Spark</td><td>沒有可用的配方 ROI；整張跑標準答案張每張 11.9 顆</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-noise" data-ch="9" data-title="速度與驗證" data-sub="查到原因了：低下限多報不是雜訊，是取樣相位">
+  <div class="body"><figure class="diagram">{{FIG:noise}}</figure></div>
+</section>
+
+<section class="page" id="sub-open" data-ch="9" data-title="速度與驗證" data-sub="還沒解決的：全部列在這裡">
+  <div class="body">
+    <div class="st-list">
+      <div class="st-item"><span class="pill wip">已知漏</span><b>IP04 第 25 張那一顆</b><span class="d">X 6996、Y 4996：2×3 px 的小暗點，在這張的最底邊，被 K = 2 擋掉。</span></div>
+      <div class="st-item"><span class="pill wip">還沒解決</span><b>圖樣最外 3 格與轉換區的檢出率低於中間</b><span class="d">植入實測：邊 47.6%（TGT_G）/ 74.4%（TGT_PS），中心 54.8% / 86.7%。</span></div>
+      <div class="st-item"><span class="pill mute">未處理</span><b>轉換區在影像上下 2 個重複距離內不檢</b><span class="d">上下只剩一側可比；晶片上下邊與角落也還沒處理。</span></div>
+      <div class="st-item"><span class="pill wip">已知</span><b>空白區的設計標記會被報</b><span class="d">IP17 第 12 張 6 顆：空白區裡真的有兩個深色設計標記。</span></div>
+      <div class="st-item"><span class="pill bad">還沒解決</span><b>T320 沒有配方 ROI</b><span class="d">舊配方週期不收斂，只能整張跑；面板最上面那張與左右兩端的台會爆量（晶片外的區域）。要先有正確的配方 ROI 才能判斷。</span></div>
+      <div class="st-item"><span class="pill ok">已解決</span><b>最慢那張貼近 10 ms</b><span class="d">原因是換排第一張重配 GPU 暫存區（約 4.3 ms），不是那張本身慢。改成一次配足後 10.1 → 6.0 ms；全部量到的張最慢 6.8 ms。</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-files" data-ch="9" data-title="速度與驗證" data-sub="檔案在哪（給工程師）" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>內容</th><th>位置</th></tr>
+      <tr><td>四種比對的 CUDA kernel</td><td class="mono">ip/src/gpu/cuda_kernels.cu</td></tr>
+      <tr><td>配方 → 參數、守門</td><td class="mono">ip/src/config/zone_config_adapter.cpp</td></tr>
+      <tr><td>Blob 規則</td><td class="mono">ip/src/blob_rules.h</td></tr>
+      <tr><td>RowStat CPU 原型 / 參考實作</td><td class="mono">tools/eval/rowstat_proto.py、rowstat_ref.py</td></tr>
+      <tr><td>動態 ROI 追邊原型</td><td class="mono">tools/eval/edge_dyn_proto.py</td></tr>
+      <tr><td>週期表（跑一片量）</td><td class="mono">tools/eval/pitch_table.py</td></tr>
+      <tr><td>標準答案、比對、植入評測</td><td class="mono">tools/autotune/truth/*.json、tools/eval/truth_eval.py、inject_eval.py</td></tr>
+      <tr><td>舊版 407 項對照</td><td class="mono">docs/review/legacy_parity_2026-12-06/</td></tr>
+      <tr><td>沒有 GPU 時逐像素驗 kernel</td><td class="mono">tools/eval/rs_emu</td></tr>
+      <tr><td>逐欄增益表、FFT 比較原型</td><td class="mono">tools/eval/col_table.py、fft_notch_proto.py</td></tr>
+      <tr><td>把自動調整的每台配方轉成 RowStat</td><td class="mono">tools/eval/to_rowstat.py</td></tr>
+      <tr><td>統一參數的評測設定（另 3 組對照）</td><td class="mono">tools/eval/configs_rs10.json</td></tr>
+      <tr><td>這份文件</td><td class="mono">docs/manual/algo_template.html、build_algo.py、make_algo_assets.py、parts/algo_three.js</td></tr>
+    </table></div>
+    <div class="note">最終版配方只要寫 <span class="mono">M_AlgorithmWayCompare=Awc_RowStat</span>（加 ROI 與週期表 <span class="mono">PitchTableX / PitchTableW</span>）；其餘 RowStat 欄位用程式預設。Control 已認得這種配方（82ce211）。</div>
+  </div>
+</section>
+
+</main>
+</div>
+<!-- 3D 頁用 three.js r158（MIT，vendor/three-0.158.0.min.js 內嵌，離線可用；授權全文見 #three-license） -->
+<script type="text/plain" id="three-license">
+{{THREE_LICENSE}}
+</script>
+<script type="application/json" id="algo3d-data">{{THREE_DATA}}</script>
+<script>
+{{THREE_LIB}}
+</script>
+<script>
+{{JS}}
+</script>
+</body>
+</html>
