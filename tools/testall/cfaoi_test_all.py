@@ -106,6 +106,7 @@ PY_BP = {
     'autotune/test_run_glass_status.py': ['自動調整'],
     'cam_align/test_offline.py': ['相機與交換機'],
     'node_agent/test_agent_autotune.py': ['node agent', '自動調整'],
+    'node_agent/test_agent_chat.py': ['node agent', '降級'],
     'node_agent/test_agent_loop.py': ['node agent'],
     'node_agent/test_agent_net.py': ['node agent', '降級'],
     'plant/test_offline.py': ['相機與交換機'],

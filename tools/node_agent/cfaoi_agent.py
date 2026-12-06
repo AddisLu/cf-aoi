@@ -22,6 +22,7 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
   LOOP_ENABLED=1  LOOP_UNIT=loop-engineering（使用者層服務）  LOOP_URL=http://127.0.0.1:4711
   LOOP_MODEL=<Loop 本地模型 id>  LOOP_PUBLIC_URL=http://192.168.3.1:4711（Windows 開的網址）
   LOOP_ENV_FILE=<LoopEngineering .env，讀 LOOP_API_TOKEN>
+  LOOP_CHAT_URL=<小助手問答用的 Loop>（選填；預設 = LOOP_URL，之後可指到訓練好的副本）
   LOOP_PROXY_LISTEN=192.168.3.1:4711  Loop 只聽 127.0.0.1 → 代理在 RDMA 網段開轉送口給 Windows（只放行 ALLOW；
                                       不改 Loop 本身的設定，Tailscale 存取照舊）
 
@@ -62,6 +63,8 @@ ROLE = os.environ.get("ROLE", "grab")
 REPO = os.environ.get("REPO", os.path.expanduser("~/Addis/cf-aoi"))
 OUTPUT_DIR = os.path.expanduser(os.environ.get("OUTPUT_DIR", "~/cfaoi_output"))
 PORT = int(os.environ.get("PORT", "8300"))
+# ⚠ 預設 ALLOW 沒有下排 RDMA 192.168.17.0/24（2026-12-06 記錄，刻意不改預設）：下排經 RDMA 直連來的連線會被拒
+#   → 代理直接斷線、Control 只看到「代理未回應即斷線」；Control 網路健檢會把這種情況判讀成「可能是 ALLOW 沒放行」。
 ALLOW = [ipaddress.ip_network(n.strip()) for n in
          os.environ.get("ALLOW", "127.0.0.0/8,192.168.10.0/24,192.168.3.0/24,100.64.0.0/10").split(",")
          if n.strip()]
@@ -79,11 +82,13 @@ SERVICE_ACTIONS = ("start", "stop", "restart")
 LOOP_ENABLED = os.environ.get("LOOP_ENABLED", "0") == "1"
 LOOP_UNIT = os.environ.get("LOOP_UNIT", "loop-engineering")
 LOOP_URL = os.environ.get("LOOP_URL", "http://127.0.0.1:4711").rstrip("/")
+# 小助手問答（LOOP chat）送去的 Loop；預設 = LOOP_URL。之後可指到「訓練好的副本」而不動啟停用的 Loop。
+LOOP_CHAT_URL = (os.environ.get("LOOP_CHAT_URL", "").strip() or LOOP_URL).rstrip("/")
 LOOP_MODEL = os.environ.get("LOOP_MODEL", "")
 LOOP_PUBLIC_URL = os.environ.get("LOOP_PUBLIC_URL", "").rstrip("/")
 LOOP_ENV_FILE = os.path.expanduser(os.environ.get("LOOP_ENV_FILE", "~/Addis/LoopEngineering/.env"))
 LOOP_PROXY_LISTEN = os.environ.get("LOOP_PROXY_LISTEN", "")
-MAX_LINE = 64 * 1024
+MAX_LINE = 8 * 1024 * 1024          # 一行命令上限：LOOP ocr 圖片 base64（≤ 5 MB 圖 ≈ 6.7 MB）、chat 20×8000 字
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
 VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
 
@@ -204,13 +209,13 @@ def _loop_token():
     return ""
 
 
-def _loop_http(method, path, body=None, timeout=3.0):
-    """呼叫本機 LoopEngineering API；回 (http 狀態碼, JSON)；連不上回 (0, {})。"""
+def _loop_http(method, path, body=None, timeout=3.0, base=None):
+    """呼叫本機 LoopEngineering API；回 (http 狀態碼, JSON)；連不上回 (0, {})。base 空 = LOOP_URL。"""
     import urllib.error
     import urllib.request
     # POST 一律帶 JSON 內容：Loop（Fastify）對 Content-Type: application/json 的空內容直接回 400
     data = json.dumps(body if body is not None else {}).encode() if method == "POST" else None
-    req = urllib.request.Request(LOOP_URL + path, data=data, method=method,
+    req = urllib.request.Request((base or LOOP_URL) + path, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
     tok = _loop_token()
     if tok:
@@ -492,10 +497,110 @@ def cmd_routes(p):
     raise ValueError("action 須為 get / set")
 
 
+# ── 小助手問答 / 截圖辨識（LOOP chat / ocr；2026-12-06）──────────────────
+CHAT_MAX_MSGS, CHAT_MAX_CHARS, CHAT_TIMEOUT_S, CHAT_MAX_TOKENS = 20, 8000, 240.0, 3000
+OCR_MAX_BYTES, OCR_TIMEOUT_S, OCR_LANGS = 5 * 1024 * 1024, 60, "chi_tra+eng"
+OCR_MISSING = "這台沒有安裝 tesseract（或缺 chi_tra 語言包），無法辨識圖片 → 請打字描述"
+
+
+def _chat_messages(v):
+    if not isinstance(v, list) or not v:
+        raise ValueError("messages 須為非空陣列")
+    if len(v) > CHAT_MAX_MSGS:
+        raise ValueError(f"messages 最多 {CHAT_MAX_MSGS} 則（收到 {len(v)}）")
+    out = []
+    for i, m in enumerate(v):
+        if not isinstance(m, dict):
+            raise ValueError(f"messages[{i}] 須為物件 {{role, content}}")
+        role, content = m.get("role"), m.get("content")
+        if role not in ("user", "assistant", "system"):
+            raise ValueError(f"messages[{i}].role 須為 user / assistant / system")
+        if not isinstance(content, str):
+            raise ValueError(f"messages[{i}].content 須為字串")
+        if len(content) > CHAT_MAX_CHARS:
+            raise ValueError(f"messages[{i}] 超過 {CHAT_MAX_CHARS} 字（{len(content)}）")
+        out.append({"role": role, "content": content})
+    return out
+
+
+def _chat_sources(d):
+    """Loop 回的依據：字串或 {file|path|source|title}；只回檔名字串（去重、最多 10 筆）。"""
+    raw = d.get("sources") or d.get("citations") or []
+    out = []
+    for x in raw if isinstance(raw, list) else []:
+        s = x if isinstance(x, str) else next((x.get(k) for k in ("file", "path", "source", "title")
+                                               if isinstance(x, dict) and isinstance(x.get(k), str)), None)
+        if s and s not in out:
+            out.append(s)
+    return out[:10]
+
+
+def loop_chat(p):
+    msgs = _chat_messages(p.get("messages"))
+    knowledge = p.get("knowledge", True)
+    if not isinstance(knowledge, bool):
+        raise ValueError("knowledge 須為 true / false")
+    body = {"messages": msgs, "knowledge": knowledge, "thinking": False, "max_tokens": CHAT_MAX_TOKENS}
+    t0 = time.monotonic()
+    code, d = _loop_http("POST", "/api/chat", body, timeout=CHAT_TIMEOUT_S, base=LOOP_CHAT_URL)
+    if code == 0:
+        raise RuntimeError("小助手沒有回應（Loop 沒在跑、模型還沒載入，或超過 240 秒）")
+    if code != 200:
+        raise RuntimeError(f"小助手回錯誤：{d.get('error') or f'HTTP {code}'}")
+    ans = d.get("answer")
+    if not isinstance(ans, str):
+        msg = d.get("message")
+        ans = msg.get("content") if isinstance(msg, dict) else d.get("content") if isinstance(d.get("content"), str) else ""
+    return {"answer": (ans or "").strip(), "sources": _chat_sources(d), "elapsed_s": round(time.monotonic() - t0, 1)}
+
+
+def loop_ocr(p):
+    b64 = p.get("image")
+    if not isinstance(b64, str) or not b64:
+        raise ValueError("image 須為 png / jpg 的 base64 字串")
+    if len(b64) > OCR_MAX_BYTES * 4 // 3 + 8:
+        raise ValueError("圖片超過 5 MB")
+    try:
+        raw = base64.b64decode(b64, validate=True)
+    except ValueError:
+        raise ValueError("image 不是合法的 base64") from None
+    if len(raw) > OCR_MAX_BYTES:
+        raise ValueError("圖片超過 5 MB")
+    if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+        ext = ".png"
+    elif raw.startswith(b"\xff\xd8\xff"):
+        ext = ".jpg"
+    else:
+        raise ValueError("只收 png / jpg 圖片")
+    import tempfile
+    fd, path = tempfile.mkstemp(prefix="cfaoi_ocr_", suffix=ext)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+        rc, out, err = run(["tesseract", path, "stdout", "-l", OCR_LANGS], timeout=OCR_TIMEOUT_S)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    if rc == 127:
+        raise RuntimeError(OCR_MISSING)
+    if rc != 0:
+        low = (err or "").lower()
+        if "failed loading language" in low or "error opening data file" in low:
+            raise RuntimeError(OCR_MISSING)
+        raise RuntimeError(f"圖片辨識失敗（rc={rc}）：{(err or '').strip()[-200:]} → 請打字描述")
+    return {"text": out.strip(), "bytes": len(raw), "langs": OCR_LANGS}
+
+
 def cmd_loop(p):
+    action = p.get("action", "status")
+    if action == "ocr":                               # 只用本機 tesseract，不需要 Loop
+        return loop_ocr(p)
     if not LOOP_ENABLED:
         raise ValueError("這台沒有設定機況助手（LOOP_ENABLED=0）；Loop 只在主 Spark 上")
-    action = p.get("action", "status")
+    if action == "chat":
+        return loop_chat(p)
     if action == "status":
         return loop_status()
     if action == "start":
@@ -523,7 +628,7 @@ def cmd_loop(p):
         if rc != 0:
             raise RuntimeError(f"停止 {LOOP_UNIT} 失敗：{(err or out).strip()}")
         return loop_status()
-    raise ValueError("action 須為 status / start / stop")
+    raise ValueError("action 須為 status / start / stop / chat / ocr")
 
 
 def status():
@@ -1454,10 +1559,19 @@ def _netset_clear_file():
         pass
 
 
+def _restore_method(prev):
+    """還原用的 ipv4.method。舊值讀不到（空）時不可退成 auto（DHCP；控制網沒有 DHCP → 主機直接失聯）：
+    有舊位址 → manual + 舊位址；連位址都沒有 → disabled（manual 不能沒有位址）。"""
+    m = (prev.get("method") or "").strip()
+    if m:
+        return m
+    return "manual" if (prev.get("addresses") or "").strip() else "disabled"
+
+
 def _netset_restore(st):
     """把連線改回 st["previous"] 並重新啟用；回 (成功, 錯誤說明)。"""
     prev, conn = st["previous"], st["conn"]
-    args = ["con", "modify", "uuid", conn["uuid"], "ipv4.method", prev["method"] or "auto",
+    args = ["con", "modify", "uuid", conn["uuid"], "ipv4.method", _restore_method(prev),
             "ipv4.addresses", prev["addresses"]]
     if "mtu" in prev and _nm_mtu_prop(conn["type"]):
         args += [_nm_mtu_prop(conn["type"]), "0" if prev["mtu"] in ("", "auto") else prev["mtu"]]
@@ -2141,6 +2255,15 @@ COMMANDS = {
 }
 
 
+def _log_params(cmd, params):
+    """journal 用的參數摘要：LOOP chat / ocr 不印內容（問答全文、圖片 base64 可達數 MB）。"""
+    if cmd == "LOOP" and isinstance(params, dict) and params.get("action") in ("chat", "ocr"):
+        a = params.get("action")
+        n = len(params.get("messages") or []) if a == "chat" else len(params.get("image") or "")
+        return json.dumps({"action": a, ("messages" if a == "chat" else "image_b64_len"): n})
+    return json.dumps(params, ensure_ascii=False)
+
+
 class Handler(socketserver.StreamRequestHandler):
     def handle(self):
         peer = ipaddress.ip_address(self.client_address[0])
@@ -2166,7 +2289,7 @@ class Handler(socketserver.StreamRequestHandler):
                     params["_peer"] = str(peer)        # 判斷「會不會切斷 Control」用；一律以真正來源覆蓋
                 data = COMMANDS[cmd](params)
                 if cmd not in ("CHECK_HEALTH", "STATUS"):
-                    print(f"[agent] {peer} {cmd} {json.dumps(req.get('params') or {}, ensure_ascii=False)} → OK", flush=True)
+                    print(f"[agent] {peer} {cmd} {_log_params(cmd, req.get('params') or {})} → OK", flush=True)
                 self._send({"seq": seq, "status": "OK", "data": data})
             except Exception as e:  # noqa: BLE001 — 任何錯誤都回 ERR，不讓代理死掉
                 print(f"[agent] {peer} → ERR {e}", flush=True)
