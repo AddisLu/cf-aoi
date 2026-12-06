@@ -1631,7 +1631,7 @@ struct RowStatBuffers {
     int* d_e3 = nullptr; int* h_e3 = nullptr; size_t cap_e3 = 0;             // Ein / Eout / 亮度（各 nb × nx）
     int* d_erow = nullptr; int* h_erow = nullptr; int cap_h = 0;             // 蛇行軌跡（每列 Q8；左、右各一份）
     unsigned long long* d_sady = nullptr; unsigned long long* h_sady = nullptr;   // Y 週期校準（RS_CANDS 個）
-    int* d_gmean = nullptr; int* d_sigma = nullptr; size_t cap_gm = 0, cap_sig = 0;   // 雜訊地圖（8 列一組的平均殘差 / 每 64×64 區塊的 σ）
+    int* d_gsum = nullptr; int* d_gcnt = nullptr; int* d_sigma = nullptr; size_t cap_gm = 0, cap_sig = 0;   // 雜訊地圖（每取樣欄 × 8 列一組的殘差總和、有效數 / 每 64×64 區塊的 σ）
 };
 #define RS_EDGE_NX 640       // 找邊視窗最多幾欄（89 + 5 個週期；週期 > 110 px 就不找邊）
 #define RS_GUARD 2           // = rs_edge::GUARD
@@ -1730,56 +1730,65 @@ __device__ __forceinline__ bool rsRange(const int* __restrict__ d_edge, const in
     return sing;
 }
 
-// 雜訊地圖 ①：每個執行緒 = 一個 64 欄區塊的一組 8 列。殘差 r = |中心 − (左 1 週期 + 右 1 週期) / 2|（同一區才算），
-// 每 4 欄取 1 欄（16 欄 × 8 列 = 128 個樣本）取平均（灰階 ×4096）。有效樣本不到一半 → −1。
+// 雜訊地圖 ①：每個執行緒 = 一個取樣欄（每 4 欄取 1 欄：x = 區塊 × 64 + 2 + 4i，i = 0..15）的一組 8 列。
+// 殘差 r = |中心 − (左 1 週期 + 右 1 週期) / 2|（左右鄰點都在同一區才算），輸出這 8 列的總和與有效列數（灰階 ×4096）。
+// （spark-02：第一版一個執行緒串行做一整個區塊的 128 次取樣，整張 6.6 ms；改成每個執行緒只做 8 次、由 ② 彙總，結果不變。）
 __global__ void kernelRowNoiseG(const unsigned short* __restrict__ d_img, const int width, const int height,
                                 const unsigned int* __restrict__ d_pitch, const int* __restrict__ d_edge,
-                                const int nbx, const int ngr, int* __restrict__ d_gmean)
+                                const int nsx, const int ngr, int* __restrict__ d_gsum, int* __restrict__ d_gcnt)
 {
-    const int bcx = blockIdx.x * blockDim.x + threadIdx.x;
+    const int sx = blockIdx.x * blockDim.x + threadIdx.x;
     const int gr = blockIdx.y * blockDim.y + threadIdx.y;
-    if (bcx >= nbx || gr >= ngr) return;
-    const int y0 = gr * 8, y1 = min(height, y0 + 8);
-    long long sum = 0;
-    int cnt = 0, tot = 0;
-    for (int i = 0; i < 16; ++i) {
-        const int x = bcx * 64 + 2 + 4 * i;
-        if (x >= width) break;
+    if (sx >= nsx || gr >= ngr) return;
+    const size_t o = (size_t)gr * nsx + sx;
+    const int x = (sx >> 4) * 64 + 2 + 4 * (sx & 15);
+    int sum = 0, cnt = 0;
+    if (x < width) {
         const long long p = (long long)d_pitch[x];
         const long long xq = (long long)x << 16;
+        const long long pa = xq - p, pb = xq + p;
+        const int ia = (int)(pa >> 16), aa = (int)((pa >> 8) & 0xFF);
+        const int ib = (int)(pb >> 16), ab = (int)((pb >> 8) & 0xFF);
+        const int y0 = gr * 8, y1 = min(height, y0 + 8);
         for (int y = y0; y < y1; ++y) {
-            ++tot;
             int lo, hi;
             if (rsRange(d_edge, x, y, width, lo, hi)) continue;
-            const long long lo_q = (long long)lo << 16, hi_q = (long long)(hi - 1) << 16;
-            const long long pa = xq - p, pb = xq + p;
-            if (pa < lo_q || pb > hi_q) continue;
+            if (pa < ((long long)lo << 16) || pb > ((long long)(hi - 1) << 16)) continue;
             const unsigned short* row = d_img + (size_t)y * width;
-            const int ia = (int)(pa >> 16), aa = (int)((pa >> 8) & 0xFF);
-            const int ib = (int)(pb >> 16), ab = (int)((pb >> 8) & 0xFF);
             const int va = (int)row[ia] * (256 - aa) + (int)row[ia + 1] * aa;
             const int vb = (int)row[ib] * (256 - ab) + (int)row[ib + 1] * ab;
             sum += abs((int)row[x] * 256 - ((va + vb) >> 1));
             ++cnt;
         }
     }
-    d_gmean[(size_t)gr * nbx + bcx] = (cnt > 0 && cnt * 2 >= tot) ? (int)(sum / cnt) : -1;
+    d_gsum[o] = sum;
+    d_gcnt[o] = cnt;
 }
 
-// 雜訊地圖 ②：每個執行緒 = 一個 64×64 區塊。取這一段 8 組的中位數（缺陷只佔少數幾組，不影響），
-// 換成標準差（平均絕對值 ÷ 0.798 → ×1253 / 1000）。沒有有效的組 → −1（判定時只用固定下限）。
-__global__ void kernelRowNoiseM(const int* __restrict__ d_gmean, const int nbx, const int nby, const int ngr,
+// 雜訊地圖 ②：每個執行緒 = 一個 64×64 區塊。每組（8 列 × 16 個取樣欄）的平均殘差（有效樣本不到一半的組不算），
+// 取這一段 8 組的中位數（缺陷只佔少數幾組，不影響），換成標準差（平均絕對值 ÷ 0.798 → ×1253 / 1000）。
+// 沒有有效的組 → −1（判定時只用固定下限）。
+__global__ void kernelRowNoiseM(const int* __restrict__ d_gsum, const int* __restrict__ d_gcnt,
+                                const int width, const int height, const int nbx, const int nby, const int ngr,
                                 int* __restrict__ d_sigma)
 {
     const int bcx = blockIdx.x * blockDim.x + threadIdx.x;
     const int b = blockIdx.y * blockDim.y + threadIdx.y;
     if (bcx >= nbx || b >= nby) return;
+    const int nsx = nbx * 16;
+    int ncol = 0;                                        // 這個區塊有幾個取樣欄在影像內
+    for (int i = 0; i < 16; ++i) if (bcx * 64 + 2 + 4 * i < width) ++ncol;
     int v[8], n = 0;
     for (int j = 0; j < 8; ++j) {
         const int gr = b * 8 + j;
         if (gr >= ngr) break;
-        const int g = d_gmean[(size_t)gr * nbx + bcx];
-        if (g < 0) continue;
+        const int rows = min(height, gr * 8 + 8) - gr * 8;
+        const size_t o = (size_t)gr * nsx + bcx * 16;
+        long long sum = 0;
+        int cnt = 0;
+        for (int i = 0; i < 16; ++i) { sum += d_gsum[o + i]; cnt += d_gcnt[o + i]; }
+        if (cnt <= 0 || cnt * 2 < ncol * rows) continue;
+        const int g = (int)(sum / cnt);
         int k = n - 1;
         while (k >= 0 && v[k] > g) { v[k + 1] = v[k]; --k; }
         v[k + 1] = g; ++n;
@@ -2200,21 +2209,25 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     const int ksig_q4 = (int)std::lround(params.rs_sigma_k * 16.0f);
     const bool use_sigma = ksig_q4 > 0;
     if (use_sigma) {
-        const size_t need_g = (size_t)nbx * ngr, need_s = (size_t)nbx * nb;
+        const int nsx = nbx * 16;
+        const size_t need_g = (size_t)nsx * ngr, need_s = (size_t)nbx * nb;
         if (need_g > g_rs.cap_gm) {
-            if (g_rs.d_gmean) cudaFree(g_rs.d_gmean);
+            if (g_rs.d_gsum) { cudaFree(g_rs.d_gsum); cudaFree(g_rs.d_gcnt); }
             g_rs.cap_gm = need_g;
-            CUDA_CHECK(cudaMalloc(&g_rs.d_gmean, need_g * sizeof(int)));
+            CUDA_CHECK(cudaMalloc(&g_rs.d_gsum, need_g * sizeof(int)));
+            CUDA_CHECK(cudaMalloc(&g_rs.d_gcnt, need_g * sizeof(int)));
         }
         if (need_s > g_rs.cap_sig) {
             if (g_rs.d_sigma) cudaFree(g_rs.d_sigma);
             g_rs.cap_sig = need_s;
             CUDA_CHECK(cudaMalloc(&g_rs.d_sigma, need_s * sizeof(int)));
         }
-        dim3 bn(16, 16), gn1((nbx + 15) / 16, (ngr + 15) / 16), gn2((nbx + 15) / 16, (nb + 15) / 16);
-        kernelRowNoiseG<<<gn1, bn, 0, stream>>>(g_rs.d_s16, width, height, g_rs.d_pitch, any_edge ? g_rs.d_edge : nullptr, nbx, ngr, g_rs.d_gmean);
+        dim3 bg(32, 8), gn1((nsx + 31) / 32, (ngr + 7) / 8);
+        dim3 bn(16, 16), gn2((nbx + 15) / 16, (nb + 15) / 16);
+        kernelRowNoiseG<<<gn1, bg, 0, stream>>>(g_rs.d_s16, width, height, g_rs.d_pitch, any_edge ? g_rs.d_edge : nullptr,
+                                                nsx, ngr, g_rs.d_gsum, g_rs.d_gcnt);
         CUDA_CHECK(cudaGetLastError());
-        kernelRowNoiseM<<<gn2, bn, 0, stream>>>(g_rs.d_gmean, nbx, nb, ngr, g_rs.d_sigma);
+        kernelRowNoiseM<<<gn2, bn, 0, stream>>>(g_rs.d_gsum, g_rs.d_gcnt, width, height, nbx, nb, ngr, g_rs.d_sigma);
         CUDA_CHECK(cudaGetLastError());
     }
     // ② 偵測
