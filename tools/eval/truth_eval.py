@@ -81,13 +81,18 @@ def main():
     ap.add_argument('--tol', type=int, default=4)
     ap.add_argument('--jobs', type=int, default=6)
     ap.add_argument('--budget-sec', type=float, default=300)
-    ap.add_argument('--tt-ms', type=float, default=17.0)
+    ap.add_argument('--tt-ms', type=float, default=10.0)
+    ap.add_argument('--all-truth', action='store_true', help='自建的弱缺陷也列入必須抓到')
     ap.add_argument('--per-ccd', type=int, default=1, help='1 = 每台 CCD 各自校準門檻（預設，同生產）；0 = 全部台共用一組')
     ap.add_argument('--max-avg', type=float, default=30.0, help='抓齊時每張平均缺陷數上限（超過 = 誤報過多，淘汰）')
     a = ap.parse_args()
     t0 = time.time()
     images = os.path.expanduser(a.images)
     truth = json.load(open(a.truth))['defects']
+    # 等級：A = Addis 確認 / 舊機台報告（必須抓到）；B = Claude 自建的弱缺陷（2–3 px、對比約 0.1；只統計抓到幾顆，不列入淘汰條件，
+    # 除非 --all-truth）。Addis：「後續上線不會用這麼嚴苛的條件(>1x1就檢出)」。
+    for t in truth:
+        t['tier'] = 'B' if (t['label'] and 'Claude' in t.get('src', '') and not a.all_truth) else 'A'
     configs = json.load(open(a.configs))
     px, py = a.pitch.lower().split('x')
     work = os.path.join(a.out, 'work')
@@ -132,7 +137,7 @@ def main():
             rp = os.path.join(work, 'r_%s_%s.xml' % (tag, ccd))
             open(rp, 'w').write(set_tags(bases[ccd], sets))
             out[ccd] = run_ip(a.ip, d, rp, os.path.join(work, 'o_%s_%s' % (tag, ccd)), c.get('args', []), a.budget_sec)
-        miss, fhit, tot, ms, hits = [], 0, [], [], set()
+        miss, fhit, tot, ms, hits, b_hit, b_tot = [], 0, [], [], set(), 0, 0
         for ti, t in enumerate(truth):
             if t['ccd'] not in out:
                 continue
@@ -140,6 +145,9 @@ def main():
             if r is None:
                 continue
             hit = near(t, r['dets'])
+            if t['label'] and t['tier'] == 'B':
+                b_tot += 1; b_hit += 1 if hit else 0
+                continue
             if t['label'] and hit:
                 hits.add(ti)
             if t['label'] and not hit:
@@ -154,16 +162,16 @@ def main():
                     ms.append(r['ms'])
         ms.sort()
         flood = any(x >= 10000 for x in tot)
-        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), n_slices=len(tot), ms_list=ms,
+        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), n_slices=len(tot), ms_list=ms, b_hit=b_hit, b_tot=b_tot,
                     ms=(ms[len(ms) // 2] if ms else 0.0), th=th, flood=flood, hits=hits)
 
     def calibrate(c, ccds):
         """回傳 (狀態字串, 結果 dict)。ccds = 這次一起校準的台（每台各自校準時只有一台）。"""
-        need = {i for i, t in enumerate(truth) if t['label'] and t['ccd'] in ccds}
+        need = {i for i, t in enumerate(truth) if t['label'] and t['tier'] == 'A' and t['ccd'] in ccds}
         calib = c.get('calib')
         if not calib:
             r = evaluate(c, None, ccds)
-            return (('淘汰：漏 %d 顆' % len(r['miss'])) if r['miss'] else '可行'), r
+            return (('漏 %d 顆' % len(r['miss'])) if r['miss'] else '可行'), r
         # 亮 / 暗分開校準（TGT_G 真缺陷幾乎都是暗點、誤報多為 2–3 px 亮點 → 共用門檻會為了暗點把亮端也放鬆）
         B = [t[0] for t in calib]; D = [t[1] for t in calib]
         cache = {}
@@ -222,9 +230,12 @@ def main():
             avg = sum(r['avg_cnt'] * r['n_slices'] for _, _, r in parts) / max(n, 1)
             ms = sorted(x for _, _, r in parts for x in r['ms_list'])
             bad = ['%s：%s' % (','.join(g), st) for g, st, _ in parts if st != '可行']
+            fixed = not c.get('calib')
             r = dict(miss=miss, false_hits=sum(r['false_hits'] for _, _, r in parts), avg_cnt=avg,
                      ms=(ms[len(ms) // 2] if ms else 0.0),
-                     th='；'.join('%s %s' % (','.join(g), r['th']) for g, _, r in parts))
+                     b_hit=sum(r['b_hit'] for _, _, r in parts), b_tot=sum(r['b_tot'] for _, _, r in parts),
+                     th=('固定 [%s, %s]' % (c['set'].get('BrightThreshold'), c['set'].get('DarkThreshold'))) if fixed else
+                        '；'.join('%s %s' % (','.join(g), r['th']) for g, _, r in parts))
             if bad:
                 st = '淘汰：' + '；'.join(bad)
             elif avg > a.max_avg:
@@ -247,6 +258,13 @@ def main():
             if not r or 'th' not in r or r.get('status', '').startswith('錯誤'):
                 continue
             ths = {}
+            if not c.get('calib'):
+                ms = []
+                for ccd in sorted(in_dirs):
+                    ms += evaluate(c, None, [ccd])['ms_list']
+                ms.sort()
+                if ms: r['ms'] = ms[len(ms) // 2]
+                continue
             for part in str(r['th']).split('；'):
                 m = re.match(r'\s*(\S+)\s+\[(.*?),\s*(.*?)\]', part)
                 if m: ths[m.group(1)] = [m.group(2), m.group(3)]
@@ -263,17 +281,18 @@ def main():
                 r['ms_solo'] = True
         print('（速度：各組單獨重跑一次，中位數、去暖機）', flush=True)
 
-    nt = sum(1 for t in truth if t['label']); nf = len(truth) - nt
+    nt = sum(1 for t in truth if t['label'] and t['tier'] == 'A'); nf = sum(1 for t in truth if not t['label'])
+    nb = sum(1 for t in truth if t['label'] and t['tier'] == 'B')
     lines = ['# 標準答案比對（%s）' % os.path.basename(a.truth), '',
-             '真缺陷 %d 顆、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻 [亮, 暗] 分開、%s校準：各自取抓齊該極性真缺陷的最嚴值' % (nt, nf, a.recipes or '整張', a.pitch, '每台' if a.per_ccd else '全部台共用'), '',
-             '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張（單獨重跑的中位數、去暖機）| TT |', '|---|---|---|---|---|---|---|']
+             '必抓真缺陷 %d 顆（另有自建弱缺陷 %d 顆只統計）、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻 [亮, 暗] 分開、%s校準：各自取抓齊該極性真缺陷的最嚴值' % (nt, nb, nf, a.recipes or '整張', a.pitch, '每台' if a.per_ccd else '全部台共用'), '',
+             '| 設定 | 結果 | 門檻 | 弱缺陷抓到（不列入淘汰） | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張（單獨重跑的中位數、去暖機）| TT |', '|---|---|---|---|---|---|---|---|']
     order = sorted(configs, key=lambda c: (len(results.get(c['name'], {}).get('miss', [])) if 'miss' in results.get(c['name'], {}) else 999,
                                            results.get(c['name'], {}).get('ms', 1e9)))
     for c in order:
         r = results.get(c['name'], {})
         ms = r.get('ms', 0)
-        lines.append('| %s | %s | %s | %s | %s | %s | %s |' % (
-            c['name'], r.get('status', ''), r.get('th', ''), r.get('false_hits', ''),
+        lines.append('| %s | %s | %s | %s | %s | %s | %s | %s |' % (
+            c['name'], r.get('status', ''), r.get('th', ''), ('%d/%d' % (r['b_hit'], r['b_tot'])) if 'b_tot' in r else '', r.get('false_hits', ''),
             ('%.1f' % r['avg_cnt']) if 'avg_cnt' in r else '', ('%.2f' % ms) if ms else '',
             ('✗ %.0f>%.0f' % (ms, a.tt_ms)) if ms > a.tt_ms else ('✓' if ms else '')))
     lines += ['', '## 漏抓明細', '']

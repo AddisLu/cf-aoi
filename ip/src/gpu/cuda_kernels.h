@@ -27,6 +27,7 @@ struct KernelParams {
     // RowStat（algo_mode 3）：BTH / DTH = 亮 / 暗相對對比門檻（0–1）
     float rs_k = 2.0f;       // 灰階差 ≥ K ×（鄰點離散度 + 1）
     int   rs_floor = 3;      // 灰階差下限
+    int   rs_smooth = 1;     // 1 = 偵測前 3×3 二項式平滑（16-bit，不量化）
 };
 
 // CUDA error checking macro

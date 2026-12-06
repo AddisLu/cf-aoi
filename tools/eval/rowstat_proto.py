@@ -67,7 +67,13 @@ def detect(path, nominal, ks, r_loose=0.08, d_loose=3.0, m0=8.0):
     img = cv2.imread(path, cv2.IMREAD_UNCHANGED)
     if img.ndim == 3:
         img = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    f = cv2.GaussianBlur(img.astype(np.float32), (3, 3), 0)       # ≥2 px 缺陷的匹配濾波，同時壓 1×1 雜訊
+    if os.environ.get('RS_SMOOTH') == 'plus8':                    # 模擬 CUDA 第一版：十字形 /8、結果量化回 8-bit
+        k = np.array([[0, 1, 0], [1, 4, 1], [0, 1, 0]], np.float32) / 8.0
+        f = np.floor(cv2.filter2D(img.astype(np.float32), -1, k, borderType=cv2.BORDER_REPLICATE) + 0.5)
+    elif os.environ.get('RS_SMOOTH') == 'binom_q':                # 3×3 二項式 /16、量化回 8-bit
+        f = np.floor(cv2.GaussianBlur(img.astype(np.float32), (3, 3), 0) + 0.5)
+    else:
+        f = cv2.GaussianBlur(img.astype(np.float32), (3, 3), 0)   # ≥2 px 缺陷的匹配濾波，同時壓 1×1 雜訊（3×3 二項式）
     pcol, pb = est_pitch(f, nominal)
     nb = neighbors(f, pcol, ks)
     nb.sort(axis=0)

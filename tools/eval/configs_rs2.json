@@ -1,0 +1,254 @@
+[
+ {
+  "name": "rs2_f3",
+  "note": "K=2、雜訊下限 3（門檻校準）",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 3,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs2_f6",
+  "note": "K=2、雜訊下限 6",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 6,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs2_f8",
+  "note": "K=2、雜訊下限 8",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0
+  },
+  "args": [],
+  "calib": [
+   [
+    0.4,
+    0.4
+   ],
+   [
+    0.3,
+    0.3
+   ],
+   [
+    0.24,
+    0.24
+   ],
+   [
+    0.2,
+    0.2
+   ],
+   [
+    0.17,
+    0.17
+   ],
+   [
+    0.14,
+    0.14
+   ],
+   [
+    0.12,
+    0.12
+   ],
+   [
+    0.1,
+    0.1
+   ],
+   [
+    0.09,
+    0.09
+   ],
+   [
+    0.08,
+    0.08
+   ]
+  ]
+ },
+ {
+  "name": "rs2_fix_r10_f6",
+  "note": "固定 R=0.10、K=2、下限 6",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 6,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1
+  },
+  "args": []
+ },
+ {
+  "name": "rs2_fix_r10_f8",
+  "note": "固定 R=0.10、K=2、下限 8",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.1,
+   "DarkThreshold": 0.1
+  },
+  "args": []
+ },
+ {
+  "name": "rs2_fix_r12_f8",
+  "note": "固定 R=0.12、K=2、下限 8",
+  "use_detect_opts": false,
+  "set": {
+   "M_AlgorithmWayCompare": "Awc_RowStat",
+   "AlgorithmCompare": "ROWSTAT",
+   "RowStatK": 2.0,
+   "RowStatFloor": 8,
+   "SmoothTimes2": 1,
+   "BlobMinSize": 2,
+   "BlobMaxSize": 0,
+   "BlobAllMergeDistance": 0,
+   "BlobBrightMergeDistance": 0,
+   "BlobDarkMergeDistance": 0,
+   "BlobElongation": 0,
+   "BlobFeretElong": 0,
+   "BrightThreshold": 0.12,
+   "DarkThreshold": 0.12
+  },
+  "args": []
+ }
+]

@@ -335,11 +335,8 @@ public:
         // [手冊 ch3] 三演算法白話對照表＋沙盒（親手拉爆 pitch）；[手冊 ch4] 守門怎麼選到這裡
         // Step 4: 偵測 —— DIV(比例單次) / SUB(灰階差投票,legacy) / DIV-voting(融合:比值逐路投票)
         if (cfg.algo_mode == 3) {
-            // 同列順序統計 RowStat（2026-12-06）：只做 3×3 平滑（≥2 px 缺陷的匹配濾波、壓 1×1 雜訊），不需平場 / Remap
-            if (cfg.smooth_times2 > 0) {
-                launchSmooth3x3(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(), w, h,
-                                cfg.smooth_times2, blockDim, stream);
-            }
+            // 同列順序統計 RowStat（2026-12-06）：只做 3×3 二項式平滑（≥2 px 缺陷的匹配濾波、壓 1×1 雜訊），不需平場 / Remap
+            params.rs_smooth = cfg.smooth_times2 > 0 ? 1 : 0;   // 平滑在 RowStat 內做（16-bit 二項式，不改原圖）
             params.rs_k = cfg.rowstat_k;
             params.rs_floor = cfg.rowstat_floor;
             launchRowStatKernel(gpu_mem.getInputPtr(), gpu_mem.getBinaryPtr(), params, stream);

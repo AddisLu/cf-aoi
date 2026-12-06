@@ -1622,9 +1622,29 @@ __global__ void kernelDivVoting8WayStarEdge(
 struct RowStatBuffers {
     unsigned int* d_pitch = nullptr; unsigned int* h_pitch = nullptr;       // 每欄週期 Q16
     unsigned long long* d_sad = nullptr; unsigned long long* h_sad = nullptr;
-    int cap_w = 0, cap_sad = 0;
+    unsigned short* d_s16 = nullptr;                                          // 平滑後影像（×16，不量化回 8-bit）
+    int cap_w = 0, cap_sad = 0; size_t cap_px = 0;
 };
 static RowStatBuffers g_rs;
+
+// 3×3 二項式平滑（1-2-1 × 1-2-1，總和 16）→ 16-bit（×16）。原型實測：舊的十字形 /8 平滑量化回 8-bit 後誤報多 5 倍。
+// smooth = 0 → 只轉成 ×16（不平滑）。邊界以最近像素補。
+__global__ void kernelRowStatPrep(const uint8_t* __restrict__ d_img, unsigned short* __restrict__ d_s16,
+                                  const int width, const int height, const int smooth)
+{
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x >= width || y >= height) return;
+    const size_t i = (size_t)y * width + x;
+    if (!smooth) { d_s16[i] = (unsigned short)((int)d_img[i] * 16); return; }
+    const int xl = x > 0 ? x - 1 : 0, xr = x < width - 1 ? x + 1 : width - 1;
+    const size_t r0 = (size_t)(y > 0 ? y - 1 : 0) * width, r1 = (size_t)y * width,
+                 r2 = (size_t)(y < height - 1 ? y + 1 : height - 1) * width;
+    const int v = (int)d_img[r0 + xl] + 2 * (int)d_img[r0 + x] + (int)d_img[r0 + xr]
+                + 2 * (int)d_img[r1 + xl] + 4 * (int)d_img[r1 + x] + 2 * (int)d_img[r1 + xr]
+                + (int)d_img[r2 + xl] + 2 * (int)d_img[r2 + x] + (int)d_img[r2 + xr];
+    d_s16[i] = (unsigned short)v;
+}
 
 // 每個 block = (欄帶, 候選週期)：取樣列上 |f(x) − f(x ± 3p)| 的總和（定點、整數 → 決定性）
 __global__ void kernelRowPitchSad(const uint8_t* __restrict__ d_img, const int width, const int height,
@@ -1663,7 +1683,8 @@ __global__ void kernelRowPitchSad(const uint8_t* __restrict__ d_img, const int w
 
 __device__ __forceinline__ void rsCE(int& a, int& b) { const int lo = min(a, b), hi = max(a, b); a = lo; b = hi; }
 
-__global__ void kernelRowStat(const uint8_t* __restrict__ d_img, uint8_t* __restrict__ d_binary,
+// d_img：kernelRowStatPrep 的 16-bit 影像（灰階 ×16）；內插後單位 = 灰階 ×4096。floor256 / m0_256 參數已是 ×4096 單位。
+__global__ void kernelRowStat(const unsigned short* __restrict__ d_img, uint8_t* __restrict__ d_binary,
                               const int width, const int height, const unsigned int* __restrict__ d_pitch,
                               const int rb_q10, const int rd_q10, const int k_q4, const int floor256, const int m0_256)
 {
@@ -1671,7 +1692,7 @@ __global__ void kernelRowStat(const uint8_t* __restrict__ d_img, uint8_t* __rest
     const int y = blockIdx.y * blockDim.y + threadIdx.y;
     if (x >= width || y >= height) return;
     const size_t rowoff = (size_t)y * width;
-    const uint8_t* row = d_img + rowoff;
+    const unsigned short* row = d_img + rowoff;
     const long long p = (long long)d_pitch[x];
     const long long xq = (long long)x << 16;
     const long long lim = (long long)(width - 2) << 16;
@@ -1698,7 +1719,7 @@ __global__ void kernelRowStat(const uint8_t* __restrict__ d_img, uint8_t* __rest
         const int c = (int)row[x] * 256;
         const int lo2 = v[1], hi2 = v[4];
         const long long base = (long long)((v[2] + v[3]) >> 1) + m0_256;
-        const long long sp = (long long)(hi2 - lo2) + 256;
+        const long long sp = (long long)(hi2 - lo2) + 4096;
         const int dd = lo2 - c, db = c - hi2;
         if (dd >= floor256 && (long long)dd * 1024 >= (long long)rd_q10 * base && (long long)dd * 16 >= (long long)k_q4 * sp)
             res = 128;
@@ -1732,6 +1753,16 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
         g_rs.cap_sad = n_sad;
         CUDA_CHECK(cudaMalloc(&g_rs.d_sad, (size_t)n_sad * sizeof(unsigned long long)));
         CUDA_CHECK(cudaMallocHost(&g_rs.h_sad, (size_t)n_sad * sizeof(unsigned long long)));
+    }
+    const size_t npx = (size_t)width * height;
+    if (npx > g_rs.cap_px) {
+        if (g_rs.d_s16) cudaFree(g_rs.d_s16);
+        g_rs.cap_px = npx;
+        CUDA_CHECK(cudaMalloc(&g_rs.d_s16, npx * sizeof(unsigned short)));
+    }
+    {
+        dim3 bp(32, 8), gp((width + 31) / 32, (height + 7) / 8);
+        kernelRowStatPrep<<<gp, bp, 0, stream>>>(d_input, g_rs.d_s16, width, height, params.rs_smooth ? 1 : 0);
     }
     // ① 週期校準：nominal ± 0.8 px，65 個候選 × 各欄帶
     const int nominal_q16 = params.pitch_x << 16;
@@ -1788,8 +1819,8 @@ void launchRowStatKernel(const uint8_t* d_input, uint8_t* d_binary, const Kernel
     const int rd_q10 = (int)std::lround(params.DTH * 1024.0f);
     const int k_q4 = (int)std::lround(params.rs_k * 16.0f);
     dim3 b2(64, 4), g2((width + 63) / 64, (height + 3) / 4);     // 寬扁 block：同一列的執行緒讀相鄰位址
-    kernelRowStat<<<g2, b2, 0, stream>>>(d_input, d_binary, width, height, g_rs.d_pitch,
-                                         rb_q10, rd_q10, k_q4, params.rs_floor * 256, 8 * 256);
+    kernelRowStat<<<g2, b2, 0, stream>>>(g_rs.d_s16, d_binary, width, height, g_rs.d_pitch,
+                                         rb_q10, rd_q10, k_q4, params.rs_floor * 4096, 8 * 4096);
     CUDA_CHECK(cudaGetLastError());
 }
 
