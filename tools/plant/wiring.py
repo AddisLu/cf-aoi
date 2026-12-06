@@ -522,9 +522,9 @@ def analyze(plant, obs):
                 if x in far:
                     return f'{_ep(x)} 的對端是 {_far_label(far[x])}（應為 {want[0]}）'
                 return f'{_ep(x)} 看不到（{x[0]} 連不到）'
-            summary = f'{side(a, b)}，{side(c, d)} → 兩條 {"100G" if rdma else "直連線"}對調'
+            summary = f'{side(a, b)}，{side(c, d)} → 兩條 {"100G 線" if rdma else "直連線"}對調'
             if a not in far and c not in far:
-                summary = f'{side(b, a)}，{side(d, c)} → 兩條 {"100G" if rdma else "直連線"}對調'
+                summary = f'{side(b, a)}，{side(d, c)} → 兩條 {"100G 線" if rdma else "直連線"}對調'
             add(kind, [f'{a[0]}/{a[1]}', f'{c[0]}/{c[1]}'], summary, grabs=[a[0], c[0]],
                 pairs=[{'a': list(a), 'b_expected': list(b), 'b_actual': _b_actual(far[a]) if a in far else None},
                        {'a': list(c), 'b_expected': list(d), 'b_actual': _b_actual(far[c]) if c in far else None}])

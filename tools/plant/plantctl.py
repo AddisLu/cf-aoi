@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 
 import actual                      # noqa: E402
 import csv_import                  # noqa: E402
+import fixplan                     # noqa: E402
 import wiring                      # noqa: E402
 from model import Plant, PlantError, norm_mac   # noqa: E402
 
@@ -281,16 +282,12 @@ def wiring_report(args, plant, obs=None):
     """check --layer wiring 的完整報告（含每個情境的修法摘要，給 Control 畫圖與兩個按鈕用）。"""
     obs = obs if obs is not None else _observe(args, plant)
     rep = wiring.analyze(plant, obs)
-    try:
-        import fixplan
-    except ImportError:
-        return rep, obs
-    fixplan.annotate(rep, plant, obs)
-    return rep, obs
+    plans = fixplan.annotate(rep, plant, obs)
+    return rep, obs, plans
 
 
 def cmd_check_wiring(args, plant):
-    rep, _ = wiring_report(args, plant)
+    rep, _, _ = wiring_report(args, plant)
     if args.json:
         print(json.dumps(rep, ensure_ascii=False, indent=1))
     else:
@@ -326,8 +323,21 @@ def cmd_check(args, plant):
     return 1 if total else 0
 
 
+def cmd_plan_wiring(args, plant):
+    rep, _, plans = wiring_report(args, plant)
+    if args.json:
+        print(json.dumps({'ok': rep['ok'], 'summary': rep['summary'], 'can_auto_fix': rep['can_auto_fix'],
+                          'teach_steps': rep['teach_steps'], 'plans': plans}, ensure_ascii=False, indent=1))
+    else:
+        section('接線修法（A 把線改回 / B 軟體配合現況）')
+        print(fixplan.plan_text(plans))
+    return 0
+
+
 def cmd_plan(args, plant):
     """列出要怎麼改才會一致 —— 只印指令，不執行。"""
+    if getattr(args, 'fix', None) == 'wiring' or args.layer == 'wiring':
+        return cmd_plan_wiring(args, plant)
     section('要讓實際符合宣告，需要做的事')
     n = 0
     rows, _ = check_grab(plant)
@@ -379,6 +389,8 @@ def main(argv=None):
             p.add_argument('--layer', choices=['all', 'switch', 'grab', 'camera', 'wiring'], default='all',
                            help='all = switch+grab+camera；wiring（接線對帳）要明講')
             _obs_args(p)
+        if name == 'plan':
+            p.add_argument('--fix', choices=['wiring'], help='wiring = 接線情境的 A / B 修法')
         p.set_defaults(func=fn)
 
     p = sub.add_parser('import-csv')

@@ -355,5 +355,109 @@ def _badpeer(d):
 
 check('peer 指到對端沒有的網卡 → lint 擋下', any('沒有的網卡' in m for _, m in wplant(mutate=_badpeer).problems))
 
+import fixplan                                       # noqa: E402
+
+print('\n修法（plan --fix wiring）')
+
+
+def planned(name, profile='production', mutate=None, obs_mut=None, **kw):
+    p, o, rep = run_sc(name, profile, mutate, obs_mut, **kw)
+    plans = fixplan.annotate(rep, p, o)
+    return p, o, rep, plans
+
+
+def all_steps(plans):
+    return [s for x in plans for s in x['fix_b']['steps']]
+
+
+p, o, rep, plans = planned('rdma_swap')
+f = rep['findings'][0]
+check('findings 帶 fix_a_steps / fix_b_available / level',
+      f['fix_a_steps'] and f['fix_b_available'] is True and f['level'] == 'production', str(f.get('level')))
+b = plans[0]['fix_b']['steps']
+nets = [s for s in b if s['action']['type'] == 'netset']
+check('100G 對調 B：兩台 Grab RDMA 位址互換（192.168.17.2 / 192.168.3.2）',
+      [(s['action']['host'], s['action']['ipv4']) for s in nets] ==
+      [('UpGrab', ['192.168.17.2/24']), ('DownGrab', ['192.168.3.2/24'])], str(nets))
+check('100G 對調 B：每個 NETSET 步驟都是可還原、有 undo、驗證含 ping / MTU 8972 / RDMA',
+      all(s['level'] == 'reversible' and s['undo'] and
+          {v['type'] for v in s['verify']} >= {'link', 'ping', 'mtu', 'rdma'} and
+          any(v.get('size') == 8972 for v in s['verify']) for s in nets))
+check('100G 對調 B：rdma-dest-map 互換 + 回程路由人工步驟',
+      sum(s['action']['type'] == 'routes_swap' for s in b) == 2 and any(s['manual'] and '回程路由' in s['desc'] for s in b))
+check('100G 對調教學：從 spark-03 改插到 spark-02',
+      rep['teach_steps'][0] == {'text': 'UpGrab 的 100G 線改插到 spark-02', 'from_port': 'spark-03',
+                                'to_port': 'spark-02'}, str(rep['teach_steps']))
+
+p, o, rep, plans = planned('cam_move', cam='CCD12', port='WGE1/0/33')
+b = plans[0]['fix_b']
+check('相機換埠 B：只改宣告檔的埠（可還原）',
+      b['available'] and b['level'] == 'reversible' and b['steps'][0]['action']['value'] == 'WGE1/0/33'
+      and b['steps'][0]['action']['path'][-1] == 'port', str(b))
+check('相機換埠 → can_auto_fix = true；教學從 /33 到 /35',
+      rep['can_auto_fix'] is True and rep['teach_steps'][0]['from_port'] == 'WGE1/0/33'
+      and rep['teach_steps'][0]['to_port'] == 'WGE1/0/35', str(rep['teach_steps']))
+
+p, o, rep, plans = planned('control_wrong_port')
+check('控制網線插錯口 B 不可行（NETSET 不能搬連線）→ can_auto_fix = false',
+      not plans[0]['fix_b']['available'] and 'NETSET' in plans[0]['fix_b']['reason'] and rep['can_auto_fix'] is False)
+
+p, o, rep, plans = planned('grab_ports_swap')
+b = plans[0]['fix_b']['steps']
+nets = [s for s in b if s['action']['type'] == 'netset']
+check('口插反 B：先停取像，三步 NETSET 經暫存位址互換',
+      b[0]['action'] == {'type': 'service', 'host': 'UpGrab', 'unit': 'cfaoi-grab', 'op': 'stop'} and len(nets) == 3
+      and nets[0]['action']['ipv4'][0].startswith('198.18.'), str([s['desc'] for s in b]))
+check('口插反 B：換完 f1 = RDMA 位址、f0 = 相機三個位址',
+      nets[1]['action'] == {'type': 'netset', 'host': 'UpGrab', 'iface': 'enp1s0f1np1', 'ipv4': ['192.168.3.2/24'],
+                            'mtu': 9000}
+      and len(nets[2]['action']['ipv4']) == 3, str(nets[1]['action']))
+check('口插反 B：最後一步把 RDMA 那張卡驗 ping spark + RDMA', any(v['type'] == 'rdma' for v in nets[1]['verify']))
+
+p, o, rep, plans = planned('spark_cross')
+check('Spark 直連接錯 B：可還原（不影響生產）', plans[0]['fix_b']['level'] == 'reversible', plans[0]['fix_b']['level'])
+
+p, o, rep, plans = planned('cam_move', cam='CCD12', port='WGE1/0/41')
+check('raL8192 插到下排 → B 不可行（下排只開 iPORT）',
+      not plans[0]['fix_b']['available'] and 'iPORT' in plans[0]['fix_b']['reason'], plans[0]['fix_b']['reason'])
+
+
+def _no_kinds(d):
+    for h in d['hosts']:
+        h.pop('camera_kinds', None)
+
+
+p, o, rep, plans = planned('cam_move', mutate=_no_kinds, cam='CCD38', port='WGE1/0/20')
+pv = [s for s in plans[0]['fix_b']['steps'] if s['action']['type'] == 'cam_provision']
+check('iPORT 插到上排、上排收 iPORT → B 用 iport_provision 設 192.168.4.38',
+      plans[0]['fix_b']['available'] and pv and pv[0]['action']['tool'] == 'iport_provision'
+      and pv[0]['action']['ip'] == '192.168.4.38' and pv[0]['action']['host'] == 'UpGrab', str(plans[0]['fix_b']))
+
+p, o, rep, plans = planned('cam_nic_move', profile='bench-module', cam='M6_1', host='DownGrab', iface='enp2s0f2')
+pn = [x for x in plans if x['kind'] == 'cam_nic_moved'][0]
+check('調機站相機插到別台的網口（那台被擠掉）→ B 不可行（IP 會和 M6_2 撞）',
+      not pn['fix_b']['available'] and 'M6_2' in pn['fix_b']['reason'], pn['fix_b']['reason'])
+p, o, rep, plans = planned('cam_swap', profile='bench-module', cams=['M6_1', 'M6_2'])
+pn = [x for x in plans if x['kind'] == 'cam_nic_moved' and 'M6_1' in x['id']][0]
+st = pn['fix_b']['steps'][0]
+check('調機站相機換網口 B：gvcp_setip 改到新網口網段 192.168.8.6，undo 回 192.168.9.6',
+      st['action']['tool'] == 'gvcp_setip' and st['action']['ip'] == '192.168.8.6'
+      and st['undo']['ip'] == '192.168.9.6' and st['action']['iface'] == 'enp2s0f2', str(st))
+
+p, o, rep, plans = planned('unplug', host='UpGrab', iface='enp1s0f0np0')
+check('拔線 B 不可行、A 叫人插好線', not plans[0]['fix_b']['available'] and '插好' in plans[0]['fix_a']['steps'][0])
+
+p, o, rep, plans = planned('healthy', obs_mut=_uplink26)
+check('Grab 上行換埠 B：改宣告檔 uplink.port（可還原）',
+      plans[0]['fix_b']['steps'][0]['action']['value'] == 'HGE1/0/26' and plans[0]['fix_b']['level'] == 'reversible')
+
+everything = []
+for sc, kw in [('rdma_swap', {}), ('grab_ports_swap', {}), ('spark_cross', {}),
+               ('cam_move', {'cam': 'CCD12', 'port': 'WGE1/0/33'}), ('cam_move', {'cam': 'CCD38', 'port': 'WGE1/0/20'})]:
+    everything += all_steps(planned(sc, mutate=_no_kinds, **kw)[3])
+check('所有 B 步驟都有動作等級；NETSET / 相機設定步驟都有 undo',
+      all(s['level'] in fixplan.LEVELS for s in everything) and
+      all(s['undo'] for s in everything if s['action']['type'] in ('netset', 'cam_provision')))
+
 print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)
