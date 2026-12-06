@@ -358,7 +358,8 @@ def main():
         st = stats[c['name']]
         miss = summary[c['name']]['worst_miss']
         th = st.get('th', {})
-        lines.append('- **%s**：' % c['name'] + ('；'.join('%s %d/%d' % (k, m, st['n'][k]) for m, k in miss) or '全中') +
+        verdict = '；'.join('%s %d/%d' % (k, m, st['n'][k]) for m, k in miss) or ('全中' if st['n'] else '未測（' + (st['dead'] or st['err'] or '沒有植入點') + '）')
+        lines.append('- **%s**：' % c['name'] + verdict +
                      ('（校準門檻 %s）' % '、'.join('%s=%s' % kv for kv in th.items()) if th else ''))
     json.dump(summary, open(os.path.join(a.out, 'summary.json'), 'w'), ensure_ascii=False, indent=1)
     open(os.path.join(a.out, 'summary.md'), 'w').write('\n'.join(lines) + '\n')
