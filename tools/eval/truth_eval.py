@@ -82,6 +82,7 @@ def main():
     ap.add_argument('--jobs', type=int, default=6)
     ap.add_argument('--budget-sec', type=float, default=300)
     ap.add_argument('--tt-ms', type=float, default=17.0)
+    ap.add_argument('--per-ccd', type=int, default=1, help='1 = 每台 CCD 各自校準門檻（預設，同生產）；0 = 全部台共用一組')
     ap.add_argument('--max-avg', type=float, default=30.0, help='抓齊時每張平均缺陷數上限（超過 = 誤報過多，淘汰）')
     a = ap.parse_args()
     t0 = time.time()
@@ -120,19 +121,22 @@ def main():
     def near(t, dets):
         return any(d[0] - a.tol <= t['x'] <= d[2] + a.tol and d[1] - a.tol <= t['y'] <= d[3] + a.tol for d in dets)
 
-    def evaluate(c, th):
+    def evaluate(c, th, ccds):
         sets = dict(c.get('set', {}))
         if th is not None:
             sets.update(BrightThreshold=th[0], DarkThreshold=th[1])
         tag = c['name'] + ('_%s_%s' % tuple(th) if th else '')
         out = {}
-        for ccd, d in in_dirs.items():
+        for ccd in ccds:
+            d = in_dirs[ccd]
             rp = os.path.join(work, 'r_%s_%s.xml' % (tag, ccd))
             open(rp, 'w').write(set_tags(bases[ccd], sets))
             out[ccd] = run_ip(a.ip, d, rp, os.path.join(work, 'o_%s_%s' % (tag, ccd)), c.get('args', []), a.budget_sec)
         miss, fhit, tot, ms, hits = [], 0, [], [], set()
         for ti, t in enumerate(truth):
-            r = out.get(t['ccd'], {}).get(t['slice'])
+            if t['ccd'] not in out:
+                continue
+            r = out[t['ccd']].get(t['slice'])
             if r is None:
                 continue
             hit = near(t, r['dets'])
@@ -150,7 +154,60 @@ def main():
                     ms.append(r['ms'])
         ms.sort()
         flood = any(x >= 10000 for x in tot)
-        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), ms=(ms[len(ms) // 2] if ms else 0.0), th=th, flood=flood, hits=hits)
+        return dict(miss=miss, false_hits=fhit, avg_cnt=sum(tot) / max(len(tot), 1), n_slices=len(tot), ms_list=ms,
+                    ms=(ms[len(ms) // 2] if ms else 0.0), th=th, flood=flood, hits=hits)
+
+    def calibrate(c, ccds):
+        """回傳 (狀態字串, 結果 dict)。ccds = 這次一起校準的台（每台各自校準時只有一台）。"""
+        need = {i for i, t in enumerate(truth) if t['label'] and t['ccd'] in ccds}
+        calib = c.get('calib')
+        if not calib:
+            r = evaluate(c, None, ccds)
+            return (('淘汰：漏 %d 顆' % len(r['miss'])) if r['miss'] else '可行'), r
+        # 亮 / 暗分開校準（TGT_G 真缺陷幾乎都是暗點、誤報多為 2–3 px 亮點 → 共用門檻會為了暗點把亮端也放鬆）
+        B = [t[0] for t in calib]; D = [t[1] for t in calib]
+        cache = {}
+        def ev(kb, kd):
+            if (kb, kd) not in cache: cache[(kb, kd)] = evaluate(c, [B[kb], D[kd]], ccds)
+            return cache[(kb, kd)]
+        if ev(0, 0)['flood']:
+            return '最嚴門檻 %s 就爆量' % (calib[0],), ev(0, 0)
+        def loosest(axis):                     # 另一軸最嚴時，這一軸不爆量的最鬆
+            lo, hi = 0, len(calib) - 1
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                r = ev(mid, 0) if axis == 'b' else ev(0, mid)
+                if not r['flood']: lo = mid
+                else: hi = mid - 1
+            return lo
+        kb_max, kd_max = loosest('b'), loosest('d')
+        hb, hd = ev(kb_max, 0)['hits'], ev(0, kd_max)['hits']
+        if need - (hb | hd):                   # 亮、暗各自放到最鬆（另一端最嚴）都抓不到的才淘汰
+            r = dict(ev(kb_max, 0) if len(hb) >= len(hd) else ev(0, kd_max))
+            r['miss'] = ['%s s%d (%d,%d)' % (truth[i]['ccd'], truth[i]['slice'], truth[i]['x'], truth[i]['y']) for i in sorted(need - (hb | hd))]
+            return '亮 / 暗各自放到不爆量最鬆（亮 %s、暗 %s）仍漏 %d 顆' % (B[kb_max], D[kd_max], len(r['miss'])), r
+        base_hit = ev(0, 0)['hits']
+        need_d = (need & hd) - base_hit - hb
+        need_b = (need & hb) - base_hit - hd
+        def tight(axis, target, kmax):         # 抓齊 target 的最嚴索引
+            if not target: return 0
+            lo, hi = 0, kmax
+            while lo < hi:
+                mid = (lo + hi) // 2
+                h = (ev(0, mid) if axis == 'd' else ev(mid, 0))['hits']
+                if target <= h: hi = mid
+                else: lo = mid + 1
+            return lo
+        kd = tight('d', need_d, kd_max); kb = tight('b', need_b, kb_max)
+        r = ev(kb, kd)
+        if r['miss'] or r['flood']:            # 兩端合起來才爆量或還有漏 → 逐步放寬（不超過各自最鬆）
+            for k in range(max(kb, kd), max(kb_max, kd_max) + 1):
+                r2 = ev(max(kb, min(k, kb_max)), max(kd, min(k, kd_max)))
+                if not r2['miss'] and not r2['flood']:
+                    r = r2; break
+        if r['flood']: return '亮暗合起來爆量', r
+        if r['miss']: return '漏 %d 顆' % len(r['miss']), r
+        return '可行', r
 
     results = {}
 
@@ -158,56 +215,23 @@ def main():
         if time.time() - t0 > a.budget_sec:
             results[c['name']] = dict(status='沒跑（超時）'); return
         try:
-            calib = c.get('calib')
-            if not calib:
-                r = evaluate(c, None)
-                st = ('淘汰：漏 %d 顆' % len(r['miss'])) if r['miss'] else ('可行' if r['avg_cnt'] <= a.max_avg else '淘汰：每張 %.0f 顆（誤報過多）' % r['avg_cnt'])
-                results[c['name']] = dict(status=st, **r); return
-            # 亮 / 暗分開校準（2026-12-06：TGT_G 真缺陷幾乎都是暗點、誤報 82% 是 2–3 px 亮點 → 共用門檻會為了暗點把亮端也放鬆）
-            B = [t[0] for t in calib]; D = [t[1] for t in calib]
-            cache = {}
-            def ev(kb, kd):
-                if (kb, kd) not in cache: cache[(kb, kd)] = evaluate(c, [B[kb], D[kd]])
-                return cache[(kb, kd)]
-            if ev(0, 0)['flood']:
-                results[c['name']] = dict(status='淘汰：最嚴門檻 %s 就爆量' % (calib[0],), **ev(0, 0)); return
-            def loosest(axis):                 # 另一軸最嚴時，這一軸不爆量的最鬆
-                lo, hi = 0, len(calib) - 1
-                while lo < hi:
-                    mid = (lo + hi + 1) // 2
-                    r = ev(mid, 0) if axis == 'b' else ev(0, mid)
-                    if not r['flood']: lo = mid
-                    else: hi = mid - 1
-                return lo
-            kb_max, kd_max = loosest('b'), loosest('d')
-            need = {i for i, t in enumerate(truth) if t['label']}
-            hb, hd = ev(kb_max, 0)['hits'], ev(0, kd_max)['hits']
-            if need - (hb | hd):                   # 亮、暗各自放到最鬆（另一端最嚴）都抓不到的才淘汰
-                r = dict(ev(kb_max, 0) if len(hb) >= len(hd) else ev(0, kd_max))
-                r['miss'] = ['%s s%d (%d,%d)' % (truth[i]['ccd'], truth[i]['slice'], truth[i]['x'], truth[i]['y']) for i in sorted(need - (hb | hd))]
-                results[c['name']] = dict(status='淘汰：亮 / 暗各自放到不爆量的最鬆（亮 %s、暗 %s）仍漏 %d 顆' % (B[kb_max], D[kd_max], len(r['miss'])), **r); return
-            base_hit = ev(0, 0)['hits']
-            need_d = (need & hd) - base_hit - hb   # 只有放寬暗端才抓得到的
-            need_b = (need & hb) - base_hit - hd   # 只有放寬亮端才抓得到的
-            def tight(axis, target, kmax):         # 抓齊 target 的最嚴索引
-                if not target: return 0
-                lo, hi = 0, kmax
-                while lo < hi:
-                    mid = (lo + hi) // 2
-                    h = (ev(0, mid) if axis == 'd' else ev(mid, 0))['hits']
-                    if target <= h: hi = mid
-                    else: lo = mid + 1
-                return lo
-            kd = tight('d', need_d, kd_max); kb = tight('b', need_b, kb_max)
-            r = ev(kb, kd)
-            if r['miss'] or r['flood']:             # 兩端合起來才爆量或還有漏 → 逐步放寬（不超過各自最鬆）
-                for k in range(max(kb, kd), max(kb_max, kd_max) + 1):
-                    r2 = ev(max(kb, min(k, kb_max)), max(kd, min(k, kd_max)))
-                    if not r2['miss'] and not r2['flood']:
-                        r = r2; break
-            st = ('淘汰：亮暗合起來爆量' if r['flood'] else '淘汰：漏 %d 顆' % len(r['miss'])) if (r['miss'] or r['flood']) else (
-                '可行' if r['avg_cnt'] <= a.max_avg else '淘汰：抓齊時每張 %.0f 顆（誤報過多 > %.0f）' % (r['avg_cnt'], a.max_avg))
-            results[c['name']] = dict(status=st, tries=len(cache), **r)
+            groups = [[ccd] for ccd in sorted(in_dirs)] if a.per_ccd else [sorted(in_dirs)]
+            parts = [(g, *calibrate(c, g)) for g in groups]   # 每台 CCD 各自校準門檻（生產上每台本來就有自己的門檻）
+            miss = [m for _, _, r in parts for m in r['miss']]
+            n = sum(r['n_slices'] for _, _, r in parts)
+            avg = sum(r['avg_cnt'] * r['n_slices'] for _, _, r in parts) / max(n, 1)
+            ms = sorted(x for _, _, r in parts for x in r['ms_list'])
+            bad = ['%s：%s' % (','.join(g), st) for g, st, _ in parts if st != '可行']
+            r = dict(miss=miss, false_hits=sum(r['false_hits'] for _, _, r in parts), avg_cnt=avg,
+                     ms=(ms[len(ms) // 2] if ms else 0.0),
+                     th='；'.join('%s %s' % (','.join(g), r['th']) for g, _, r in parts))
+            if bad:
+                st = '淘汰：' + '；'.join(bad)
+            elif avg > a.max_avg:
+                st = '淘汰：抓齊時每張 %.0f 顆（誤報過多 > %.0f）' % (avg, a.max_avg)
+            else:
+                st = '可行'
+            results[c['name']] = dict(status=st, **r)
         except Exception as e:
             results[c['name']] = dict(status='錯誤：' + str(e)[:200])
         print('[完成] %-22s %s' % (c['name'], results[c['name']]['status']), flush=True)
@@ -217,7 +241,7 @@ def main():
 
     nt = sum(1 for t in truth if t['label']); nf = len(truth) - nt
     lines = ['# 標準答案比對（%s）' % os.path.basename(a.truth), '',
-             '真缺陷 %d 顆、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻 [亮, 暗] 分開校準：各自取抓齊該極性真缺陷的最嚴值' % (nt, nf, a.recipes or '整張', a.pitch), '',
+             '真缺陷 %d 顆、已知誤判 %d 顆；ROI：%s（沒有配方的台用整張，pitch %s）。門檻 [亮, 暗] 分開、%s校準：各自取抓齊該極性真缺陷的最嚴值' % (nt, nf, a.recipes or '整張', a.pitch, '每台' if a.per_ccd else '全部台共用'), '',
              '| 設定 | 結果 | 門檻 | 已知誤判被報 | 每張平均缺陷數 | GPU ms/張（中位數、去暖機；平行跑會偏高）| TT |', '|---|---|---|---|---|---|---|']
     order = sorted(configs, key=lambda c: (len(results.get(c['name'], {}).get('miss', [])) if 'miss' in results.get(c['name'], {}) else 999,
                                            results.get(c['name'], {}).get('ms', 1e9)))
