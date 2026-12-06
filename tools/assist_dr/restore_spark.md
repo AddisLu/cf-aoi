@@ -22,7 +22,7 @@ bash tools/assist_dr/restore_spark.sh --role spark-03 --peer spark-02 --step 4 -
 | RDMA 對 Grab | 192.168.17.1/24 ↔ DownGrab 192.168.17.2 | 192.168.3.1/24 ↔ UpGrab 192.168.3.2 | plant.json hosts[].nics[use=rdma] |
 | Spark↔Spark 177 | TODO | TODO | 見下方「位址不一致」 |
 | Spark↔Spark 178 | TODO | TODO | 同上 |
-| Control IP 節點 | TODO | `IpSpark` 192.168.3.1:8200 | control/src/appsettings.json |
+| 控制網 / Control IP 節點 | 控制網 192.168.10.12（RJ45 `enP7s7`）；Control 節點名 TODO | `IpSpark` 192.168.3.1:8200 | control/src/appsettings.json、docs/CLAUDE.md §2 |
 | 節點代理 | :8300 | 192.168.3.1:8300 | appsettings.json `Agents` |
 
 **位址不一致（待確認）**：`tools/plant/plant.json` 寫 177/178 為 `.12 ↔ .13`；

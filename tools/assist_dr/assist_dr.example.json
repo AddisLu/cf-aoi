@@ -30,13 +30,15 @@
     "spark-03": {
       "role": "主服務（vLLM + Loop + 知識庫）",
       "hostnames": ["spark-03"],
-      "dest": "TODO:user@<spark-03 控制網或 192.168.17.1>:/home/user/assist_dr",
+      "dest": "TODO:user@192.168.10.12:/home/user/assist_dr",
+      "_dest_note": "192.168.10.12 = spark-03 控制網 RJ45（docs/CLAUDE.md §2）；帳號待確認。spark-02/03 SSH 主機金鑰相同，進 fab 前要各自重產",
       "push_to": ["DownGrab", "spark-02", "UpGrab"]
     },
     "spark-02": {
       "role": "熱備（與 spark-03 同模型、同映像；177/178 直連）",
       "hostnames": ["spark-02"],
-      "dest": "TODO:user@<spark-02 控制網或 192.168.3.x>:/home/user/assist_dr",
+      "dest": "TODO:user@192.168.3.1:/home/user/assist_dr",
+      "_dest_note": "192.168.3.1 = spark-02 port0（控制網經 UpGrab 轉送）；帳號待確認",
       "push_to": ["DownGrab", "UpGrab"]
     },
     "UpGrab": {
