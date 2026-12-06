@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="左側選單：主控台（每天生產，第 8 章）、裝機設定（新機台、換相機，第 13 章）、相機工作台（單台架設，第 18 章）、自動調整（換型號，第 12 章）、檢測複判（有疑問時重測，第 18 章）、缺陷分類（標 T / P，第 18 章）、系統設定（狀態、重啟、診斷包，第 17 章）、操作手冊。" font-family="inherit">
+<title id="en-title">左側選單：主控台（每天生產，第 8 章）、裝機設定（新機台、換相機，第 13 章）、相機工作台（單台架設，第 18 章）、自動調整（換型號，第 12 章）、檢測複判（有疑問時重測，第 18 章）、缺陷分類（標 T / P，第 18 章）、系統設定（狀態、重啟、診斷包，第 17 章）、操作手冊。</title>
+<defs><marker id="en-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="en-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="en-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="en-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="en-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="en-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="en-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="en-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="400.0" height="680.0" rx="16" class="s-f-ink2"/>
+<rect x="56.0" y="40.0" width="368.0" height="66.0" rx="10" class="s-f-card"/>
+<rect x="76.0" y="61.0" width="24.0" height="24.0" rx="5" class="s-f-acc"/>
+<text x="118.0" y="84.0" class="s-t-acc s-z30 s-b">主控台</text>
+<path d="M440.0,73.0 L520.0,73.0" class="s-hair"/>
+<text x="540.0" y="84.0" class="s-txt s-z28">每天生產：看燈號、異常卡</text>
+<a href="#sec-issue">
+<rect x="1380.0" y="46.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="83.0" class="s-txt s-z26 s-b s-mid">第 8 章 →</text>
+</a>
+<rect x="56.0" y="122.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="143.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="166.0" class="s-on s-z30 s-b">裝機設定</text>
+<path d="M440.0,155.0 L520.0,155.0" class="s-hair"/>
+<text x="540.0" y="166.0" class="s-txt s-z28">新機台・換相機・換主機</text>
+<a href="#sec-setup">
+<rect x="1380.0" y="128.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="165.0" class="s-txt s-z26 s-b s-mid">第 13 章 →</text>
+</a>
+<rect x="56.0" y="204.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="225.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="248.0" class="s-on s-z30 s-b">相機工作台</text>
+<path d="M440.0,237.0 L520.0,237.0" class="s-hair"/>
+<text x="540.0" y="248.0" class="s-txt s-z28">單台相機架設</text>
+<a href="#sec-tools">
+<rect x="1380.0" y="210.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="247.0" class="s-txt s-z26 s-b s-mid">第 18 章 →</text>
+</a>
+<rect x="56.0" y="286.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="307.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="330.0" class="s-on s-z30 s-b">自動調整</text>
+<path d="M440.0,319.0 L520.0,319.0" class="s-hair"/>
+<text x="540.0" y="330.0" class="s-txt s-z28">線上換型號</text>
+<a href="#sec-autotune">
+<rect x="1380.0" y="292.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="329.0" class="s-txt s-z26 s-b s-mid">第 12 章 →</text>
+</a>
+<rect x="56.0" y="368.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="389.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="412.0" class="s-on s-z30 s-b">檢測複判</text>
+<path d="M440.0,401.0 L520.0,401.0" class="s-hair"/>
+<text x="540.0" y="412.0" class="s-txt s-z28">有疑問時重測</text>
+<a href="#sub-review">
+<rect x="1380.0" y="374.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="411.0" class="s-txt s-z26 s-b s-mid">第 18 章 →</text>
+</a>
+<rect x="56.0" y="450.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="471.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="494.0" class="s-on s-z30 s-b">缺陷分類</text>
+<path d="M440.0,483.0 L520.0,483.0" class="s-hair"/>
+<text x="540.0" y="494.0" class="s-txt s-z28">小圖標 T / P</text>
+<a href="#sub-defectsort">
+<rect x="1380.0" y="456.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="493.0" class="s-txt s-z26 s-b s-mid">第 18 章 →</text>
+</a>
+<rect x="56.0" y="532.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="553.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="576.0" class="s-on s-z30 s-b">系統設定</text>
+<path d="M440.0,565.0 L520.0,565.0" class="s-hair"/>
+<text x="540.0" y="576.0" class="s-txt s-z28">狀態・重啟・診斷包</text>
+<a href="#sec-status">
+<rect x="1380.0" y="538.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="575.0" class="s-txt s-z26 s-b s-mid">第 17 章 →</text>
+</a>
+<rect x="56.0" y="614.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="635.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="658.0" class="s-on s-z30 s-b">操作手冊</text>
+<path d="M440.0,647.0 L520.0,647.0" class="s-hair"/>
+<text x="540.0" y="658.0" class="s-txt s-z28">開啟本手冊</text>
+</svg>

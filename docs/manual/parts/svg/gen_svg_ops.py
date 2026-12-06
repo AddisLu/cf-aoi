@@ -1043,11 +1043,374 @@ def machine_top():
     s.save("machine_top.svg")
 
 
+# ════════════════════════════════════════════════════════════════════
+# 既有頁改圖（原本是表格或大段文字）
+# ════════════════════════════════════════════════════════════════════
+def ex_safety2():
+    s = S("es", 1600, 600, "改設定前五件事：改 IP 或相機名稱前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；"
+                          "降級運轉只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。")
+    W = 290
+    data = [("改 IP / 名稱", ["先確認", "沒在跑片"], "warn"),
+            ("改網口", ["用「試套用」", "120 秒自動還原"], "info"),
+            ("降級運轉", ["兩片之間切", "恢復要人按"], "warn"),
+            ("異常卡", ["1-2-3 做完", "再關"], "info"),
+            ("Control 電腦", ["不連外網", "不自動更新"], "bad")]
+    for i, (t, ls, tone) in enumerate(data):
+        x = 40 + i * 312
+        cx = x + W / 2
+        s.rect(x, 20, W, 560, f"s-s-{tone}", 18)
+        s.circ(cx, 170, 92, "s-f-card")
+        if i == 0:
+            ic_cam(s, cx - 10, 170, "upper", 2.4)
+            s.circ(cx + 50, 215, 28, "s-f-warn")
+            s.rect(cx + 39, 200, 8, 30, "s-on", 2)
+            s.rect(cx + 53, 200, 8, 30, "s-on", 2)
+        elif i == 1:
+            s.circ(cx, 170, 62, "s-k-info")
+            s.path(f"M{cx},{108} A62,62 0 1 1 {cx - 59},{151}", "s-line s-c-info s-w7")
+            T(s, cx, 182, "120 秒", 30, "s-txt", "m", True)
+        elif i == 2:
+            arrow(s, cx - 60, 145, cx + 60, 145, "warn", 7)
+            arrow(s, cx + 60, 200, cx - 60, 200, "ink", 7)
+            T(s, cx, 260, "片 ｜ 片", 24, "s-txt2", "m")
+        elif i == 3:
+            s.rect(cx - 55, 105, 110, 130, "s-box", 8)
+            s.rect(cx - 55, 105, 12, 130, "s-f-warn", 4)
+            for j in range(3):
+                N(s, cx - 15, 135 + j * 36, j + 1, "info", 13, 18)
+                s.rect(cx + 4, 128 + j * 36, 38, 10, "s-bar", 3)
+        else:
+            ic_pc(s, cx - 15, 165, "acc", 1.7)
+            s.circ(cx + 50, 215, 28, "s-f-bad")
+            s.add(f'<path d="M{cx + 38},{203} L{cx + 62},{227} M{cx + 62},{203} L{cx + 38},{227}" class="s-x"/>')
+        T(s, cx, 340, t, 32, "s-txt", "m", True)
+        for j, l in enumerate(ls):
+            T(s, cx, 400 + j * 44, l, 28, "s-txt2", "m")
+    s.save("ex_safety2.svg")
+
+
+def ex_devices():
+    s = S("ed", 1600, 600, "設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；"
+                          "下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。")
+    data = [("上位機", "pc", "acc", "送 CF_ 命令", "→ Control :8787"),
+            ("Control", "pc", "acc", "唯一操作畫面", "192.168.10.1"),
+            ("上 Grab", "server", "upper", "CCD01–37 取像", "192.168.10.21"),
+            ("下 Grab", "server", "lower", "CCD38–55 取像", "192.168.10.22"),
+            ("5945", "switch", "info", "相機交換機", "相機插任一埠"),
+            ("spark-02", "spark", "upper", "上排檢測", "192.168.3.1"),
+            ("spark-03", "spark", "lower", "下排檢測", "192.168.17.1")]
+    for i, (n, ic, tone, role, ip) in enumerate(data):
+        r, c = divmod(i, 4)
+        x = 40 + c * 392 + (196 if r else 0)
+        y = 20 + r * 300
+        s.rect(x, y, 370, 270, f"s-s-{tone}", 16)
+        ICONS[ic](s, x + 70, y + 70, tone, 1.3)
+        T(s, x + 130, y + 84, n, 34, "s-txt", b=True)
+        T(s, x + 30, y + 170, role, 28, "s-txt")
+        T(s, x + 30, y + 225, ip, 26, "s-txt", b=True, mono=True)
+    s.save("ex_devices.svg")
+
+
+def ex_nav():
+    s = S("en", 1600, 720, "左側選單：主控台（每天生產，第 8 章）、裝機設定（新機台、換相機，第 13 章）、相機工作台（單台架設，第 18 章）、"
+                          "自動調整（換型號，第 12 章）、檢測複判（有疑問時重測，第 18 章）、缺陷分類（標 T / P，第 18 章）、"
+                          "系統設定（狀態、重啟、診斷包，第 17 章）、操作手冊。")
+    items = [("主控台", "每天生產：看燈號、異常卡", "8", "sec-issue"), ("裝機設定", "新機台・換相機・換主機", "13", "sec-setup"),
+             ("相機工作台", "單台相機架設", "18", "sec-tools"), ("自動調整", "線上換型號", "12", "sec-autotune"),
+             ("檢測複判", "有疑問時重測", "18", "sub-review"), ("缺陷分類", "小圖標 T / P", "18", "sub-defectsort"),
+             ("系統設定", "狀態・重啟・診斷包", "17", "sec-status"), ("操作手冊", "開啟本手冊", "", "")]
+    s.rect(40, 20, 400, 680, "s-f-ink2", 16)
+    for i, (n, d, ch, href) in enumerate(items):
+        y = 40 + i * 82
+        hot = i == 0
+        s.rect(56, y, 368, 66, "s-f-card" if hot else "s-f-ink2", 10)
+        s.rect(76, y + 21, 24, 24, "s-f-acc" if hot else "s-f-card", 5)
+        T(s, 118, y + 44, n, 30, "s-t-acc" if hot else "s-on", b=True)
+        s.line(440, y + 33, 520, y + 33, "s-hair")
+        T(s, 540, y + 44, d, 28, "s-txt")
+        if ch:
+            s.add(f'<a href="#{href}">')
+            s.rect(1380, y + 6, 180, 54, "s-s-acc", 27)
+            T(s, 1470, y + 43, f"第 {ch} 章 →", 26, "s-txt", "m", True)
+            s.add("</a>")
+    s.save("ex_nav.svg")
+
+
+def ex_lamps():
+    s = S("el", 1600, 560, "開好了沒：主控台右上 IP、Grab、上位機三個燈全綠，而且沒有異常卡 → 上位機問 CF_READY 會回就緒，可以送料。"
+                          "有燈是紅的 → 看第 15 章主機離線。")
+    s.rect(40, 60, 900, 300, "s-f-ink2", 20)
+    for i, t in enumerate(["IP", "Grab", "上位機"]):
+        cx = 170 + i * 230
+        lamp(s, cx, 170, 44, "ok")
+        T(s, cx, 290, t, 34, "s-on", "m", True)
+    s.rect(740, 110, 170, 110, "s-f-card", 14)
+    T(s, 825, 160, "異常", 26, "s-txt2", "m")
+    T(s, 825, 205, "0", 40, "s-t-ok", "m", True)
+    arrow(s, 950, 210, 1030, 210, "ok", 7)
+    s.rect(1040, 60, 520, 300, "s-s-ok", 20)
+    ok_mark(s, 1120, 150, 36)
+    T(s, 1180, 166, "就緒", 44, "s-txt", b=True)
+    T(s, 1080, 250, "上位機可以送料", 32, "s-txt", b=True)
+    T(s, 1080, 300, "CF_READY → OK", 26, "s-txt2", mono=True)
+    s.rect(40, 420, 1520, 100, "s-s-bad", 16)
+    lamp(s, 100, 470, 18, "bad")
+    T(s, 140, 482, "有紅燈 → 第 15 章「主機離線」", 32, "s-txt", b=True)
+    s.save("ex_lamps.svg")
+
+
+def ex_cmds():
+    s = S("ec", 1600, 700, "上位機命令：CF_READY 確認全部連線，回 OK 代表可送料；CF_LOAD_RECIPE 送配方、相機預熱，回 OK 代表 55 台都開好；"
+                          "CF_GRAB_START 55 台同時取像，每台 63 張；CF_GET_RESULT 取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。")
+    T(s, 250, 40, "上位機送", 26, "s-txt2", "m", True)
+    T(s, 800, 40, "Control 做", 26, "s-txt2", "m", True)
+    T(s, 1340, 40, "回 OK 代表", 26, "s-txt2", "m", True)
+    rows = [("CF_READY", "查全部連線", "可以送料"), ("CF_LOAD_RECIPE", "送配方・相機預熱", "55 台都開好"),
+            ("CF_GRAB_START", "55 台取像（63 張）", "取像開始"), ("CF_GET_RESULT", "取回這一片結果", "缺陷數＋待確認")]
+    for i, (c, d, r) in enumerate(rows):
+        y = 70 + i * 120
+        N(s, 30, y + 50, i + 1, "acc", 22, 26)
+        s.rect(60, y, 400, 100, "s-f-acc", 50)
+        T(s, 260, y + 62, c, 30, "s-on", "m", True, mono=True)
+        arrow(s, 466, y + 50, 534, y + 50, "ink", 5)
+        s.rect(540, y, 520, 100, "s-box", 16)
+        T(s, 800, y + 62, d, 30, "s-txt", "m", True)
+        arrow(s, 1066, y + 50, 1134, y + 50, "ok", 5)
+        s.rect(1140, y, 420, 100, "s-s-ok", 16)
+        T(s, 1350, y + 62, r, 30, "s-txt", "m", True)
+    s.rect(60, 580, 1500, 96, "s-s-warn", 16)
+    s.warn_icon(110, 628, 1.0)
+    T(s, 150, 640, "「待確認」≠ PASS：不確定的片不會回成 0 缺陷", 32, "s-txt", b=True)
+    s.save("ex_cmds.svg")
+
+
+def ex_issue_steps():
+    s = S("ei", 1600, 700, "異常卡處理步驟：1 點黃色「N 項異常」；2 看發生什麼、這片會怎樣；3 照 1-2-3 做，有按鈕直接按；"
+                          "4 看即時紀錄，自動恢復時卡片自己消失；5 按「我已處理，關閉這張」。代碼顏色：藍 = 系統已自動處理、橘 = 操作員照卡片做、紅 = 找工程師先收診斷包。")
+    steps = [("點黃色", "「N 項異常」"), ("看發生什麼", "這片會怎樣"), ("照 1-2-3 做", "有按鈕直接按"),
+             ("看即時紀錄", "自動恢復會消失"), ("按「我已處理」", "關閉這張")]
+    W = 286
+    for i, (t, sub) in enumerate(steps):
+        x = 40 + i * 306
+        s.rect(x, 20, W, 380, "s-box", 16)
+        N(s, x + W / 2, 20, i + 1, "acc", 28, 30)
+        cx = x + W / 2
+        if i == 0:
+            s.rect(cx - 110, 100, 220, 70, "s-f-warn", 35)
+            T(s, cx, 146, "3 項異常", 28, "s-on", "m", True)
+            cursor(s, cx + 60, 140, 1.2)
+        elif i == 1:
+            s.rect(cx - 90, 90, 180, 130, "s-box2", 10)
+            s.rect(cx - 90, 90, 12, 130, "s-f-warn", 4)
+            for j in range(3):
+                s.rect(cx - 64, 112 + j * 34, 130 - j * 30, 12, "s-bar", 4)
+        elif i == 2:
+            for j in range(3):
+                N(s, cx - 60 + j * 60, 150, j + 1, "warn", 24, 28)
+        elif i == 3:
+            for j in range(4):
+                s.circ(cx - 80, 108 + j * 34, 7, "s-f-info")
+                s.rect(cx - 62, 102 + j * 34, 140, 12, "s-bar", 4)
+        else:
+            btn(s, cx - 120, 120, 240, 70, "我已處理", "ok", 28)
+        T(s, cx, 290, t, 30, "s-txt", "m", True)
+        T(s, cx, 340, sub, 24, "s-txt2", "m")
+        if i < 4:
+            arrow(s, x + W + 2, 210, x + 304, 210, "ink", 3)
+    chips = [("P05", "auto", "acc", "藍：系統已自動處理"), ("P02", "op", "warn", "橘：照卡片做"), ("P07", "eng", "bad", "紅：找工程師（先收診斷包）")]
+    for i, (code, _, tone, t) in enumerate(chips):
+        x = 40 + i * 515
+        s.rect(x, 460, 495, 110, f"s-s-{tone}", 16)
+        s.rect(x + 24, 487, 96, 56, f"s-f-{tone}", 10)
+        T(s, x + 72, 525, code, 28, "s-on", "m", True, mono=True)
+        T(s, x + 140, 526, t, 28, "s-txt", b=True)
+    tip(s, 40, 600, 1520, ["右上「代碼」打 P04 → 直接跳到故障排除表"], "info", 28, 84)
+    s.save("ex_issue_steps.svg")
+
+
+def ex_tune_state():
+    s = S("et", 1600, 720, "自動調整結果狀態：可用 → 直接套用；重調 → 下一片自動再調（第 n/3 次）；要人看 → 檢查修正，門檻拉到 20 顆以下；"
+                          "略過 → 查光源、對焦、鏡頭後重調這台；沒結果 → Spark 恢復後按「重調未完成的台」。找不到 Mark（T07）：先調亮度、換一段或手動框選、或這台不對位。")
+    rows = [("可用", "ok", "直接套用"), ("重調", "info", "下一片自動再調（n/3）"), ("要人看", "warn", "檢查修正：門檻 ≤ 20 顆"),
+            ("略過", "bad", "查光源・對焦・鏡頭 → 重調這台"), ("沒結果", "ink2", "Spark 恢復後「重調未完成的台」")]
+    for i, (t, tone, act) in enumerate(rows):
+        y = 20 + i * 108
+        if tone == "ink2":
+            s.rect(40, y, 260, 88, "s-box2", 44)
+            T(s, 170, y + 56, t, 32, "s-txt2", "m", True)
+        else:
+            s.rect(40, y, 260, 88, f"s-s-{tone}", 44)
+            T(s, 170, y + 56, t, 32, f"s-t-{tone}" if tone != "warn" else "s-txt", "m", True)
+        arrow(s, 310, y + 44, 380, y + 44, "ink", 5)
+        T(s, 400, y + 56, act, 32, "s-txt", b=(i == 2))
+    s.rect(40, 580, 1520, 120, "s-box", 16)
+    T(s, 70, 630, "找不到對位 Mark（T07）三選一", 28, "s-txt", b=True)
+    for j, t in enumerate(["先調亮度", "換一段 / 手動框選", "這台不對位"]):
+        x = 560 + j * 330
+        N(s, x, 640, j + 1, "acc", 20, 24)
+        T(s, x + 30, 650, t, 26, "s-txt")
+    s.save("ex_tune_state.svg")
+
+
+def ex_tune_fix():
+    s = S("ef", 1600, 640, "檢查修正：1 在總覽點黃色台號（要人看 / 重調）；2 拉門檻看即時檢出數，降到 20 顆以下；"
+                          "3 必要時改晶片框、重選對位 Mark；4 修不好的台按「略過」並回報。")
+    W = 350
+    xs = [40, 430, 820, 1210]
+    heads = ["點黃色台號", "拉門檻", "改框 / 重選 Mark", "修不好就略過"]
+    for i, x in enumerate(xs):
+        s.rect(x, 20, W, 500, "s-box" if i < 3 else "s-s-warn", 16)
+        N(s, x + 40, 60, i + 1, "acc", 24, 28)
+        T(s, x + W / 2, 440, heads[i], 32, "s-txt", "m", True)
+        if i < 3:
+            arrow(s, x + W + 4, 270, xs[i + 1] - 6, 270, "ink", 5)
+    x = xs[0]
+    for r in range(3):
+        for c in range(4):
+            tone = "warn" if (r, c) == (1, 2) else "ok"
+            s.rect(x + 50 + c * 64, 140 + r * 64, 54, 54, f"s-s-{tone}" if tone == "ok" else "s-f-warn", 8)
+    cursor(s, x + 210, 230, 1.2)
+    x = xs[1]
+    s.rect(x + 40, 250, 270, 12, "s-bar", 6)
+    s.rect(x + 40, 250, 150, 12, "s-f-acc", 6)
+    s.circ(x + 190, 256, 22, "s-f-acc")
+    T(s, x + W / 2, 180, "18 顆", 44, "s-t-ok", "m", True)
+    T(s, x + W / 2, 340, "目標 ≤ 20 顆", 26, "s-txt2", "m")
+    x = xs[2]
+    s.rect(x + 50, 130, 250, 220, "s-box2", 8)
+    s.rect(x + 80, 160, 190, 130, "s-k-acc", 4)
+    s.rect(x + 200, 290, 50, 40, "s-k-warn", 4)
+    T(s, x + 225, 318, "Mark", 18, "s-t-warn", "m", True)
+    x = xs[3]
+    btn_ghost(s, x + 75, 170, 200, 70, "略過", "warn", 30)
+    T(s, x + W / 2, 330, "並回報工程師", 26, "s-txt2", "m")
+    s.save("ex_tune_fix.svg")
+
+
+def ex_setup_colors():
+    s = S("ec2", 1600, 700, "裝機設定顏色：① 相機格子 綠 = 在線且名稱 IP 相符、青 = 已綁定還沒掃描、灰 = 沒掃到查電源與網路線（S02）、"
+                          "紅 = 名稱或 IP 衝突（S04）、暗底 = 還沒綁。② Spark 負載 綠 < 85%、黃 ≥ 85%、紅 > 100% 會延遲出資料（S06）；套用分配後要重啟 Grab（S08）。")
+    T(s, 40, 50, "① 相機格子", 34, "s-txt", b=True)
+    rows = [("s-s-ok", "在線、相符", ""), ("s-s-info", "還沒掃", "按「掃描相機」"), ("s-f-line", "沒掃到", "查電源、網路線 S02"),
+            ("s-s-bad", "衝突", "名稱 / IP 撞到 S04"), ("s-f-ink2", "還沒綁", "")]
+    for i, (cls, t, sub) in enumerate(rows):
+        y = 80 + i * 108
+        s.rect(40, y, 90, 90, cls, 12)
+        T(s, 85, y + 56, f"{i + 1:02d}" if i < 4 else "", 26, "s-txt", "m", True, mono=True)
+        T(s, 160, y + 46, t, 32, "s-txt", b=True)
+        if sub:
+            T(s, 160, y + 84, sub, 24, "s-txt2")
+    x0 = 860
+    T(s, x0, 50, "② Spark 負載", 34, "s-txt", b=True)
+    s.rect(x0, 120, 500, 60, "s-f-ok", 0)
+    s.rect(x0 + 500, 120, 100, 60, "s-f-warn", 0)
+    s.rect(x0 + 600, 120, 100, 60, "s-f-bad", 0)
+    T(s, x0 + 500, 220, "85%", 26, "s-txt", "m", True)
+    T(s, x0 + 600, 220, "100%", 26, "s-txt", "m", True)
+    T(s, x0 + 250, 162, "正常", 28, "s-on", "m", True)
+    T(s, x0 + 550, 162, "偏高", 24, "s-on", "m", True)
+    T(s, x0 + 650, 162, "超過", 24, "s-on", "m", True)
+    s.rect(x0, 280, 700, 110, "s-s-bad", 16)
+    T(s, x0 + 30, 330, "紅 > 100%（S06）", 30, "s-txt", b=True)
+    T(s, x0 + 30, 372, "依負載平衡，或降級 / 加 Spark", 24, "s-txt2")
+    s.rect(x0, 420, 700, 130, "s-s-warn", 16)
+    s.warn_icon(x0 + 50, 482, 1.0)
+    T(s, x0 + 90, 474, "按「套用分配」後", 30, "s-txt", b=True)
+    T(s, x0 + 90, 518, "要重新啟動 Grab 才生效（S08）", 26, "s-txt2")
+    s.save("ex_setup_colors.svg")
+
+
+def ex_degrade_kinds():
+    s = S("eg", 1600, 680, "三種降級：A 停用相機，缺的台列入未檢 CCD；B 改用一台 Grab 取兩排；C 改由一台 Spark 算，變慢但不漏檢。"
+                          "規則：先按「檢查」，全部打勾才能「確認切換」；只在兩片之間切；修好後按「恢復正常配置」，不會自動切回。")
+    data = [("A", "停用相機", ["缺的台列入", "「未檢 CCD」"]), ("B", "改用一台 Grab", ["活著的 Grab", "取兩排"]),
+            ("C", "改由一台 Spark 算", ["變慢", "但不漏檢"])]
+    for i, (k_, t, ls) in enumerate(data):
+        x = 40 + i * 515
+        s.rect(x, 20, 495, 390, "s-s-warn", 18)
+        N(s, x + 50, 70, k_, "warn", 30, 34)
+        cx = x + 247
+        if i == 0:
+            ic_cam(s, cx, 150, "upper", 2.6)
+            bad_mark(s, cx + 50, 190, 22)
+        elif i == 1:
+            ic_server(s, cx - 60, 150, "upper", 1.4)
+            ic_server(s, cx + 60, 150, "lower", 1.4)
+            bad_mark(s, cx + 90, 185, 20)
+        else:
+            ic_spark(s, cx - 60, 150, "upper", 1.4)
+            ic_spark(s, cx + 60, 150, "lower", 1.4)
+            bad_mark(s, cx + 90, 185, 20)
+        T(s, cx, 280, t, 32, "s-txt", "m", True)
+        for j, l in enumerate(ls):
+            T(s, cx, 330 + j * 38, l, 26, "s-txt2", "m")
+    flow = [("檢查", "acc", True), ("全部 ✓", "ok", False), ("確認切換", "acc", True), ("修好後", "ink2", False), ("恢復正常配置", "ok", True)]
+    x = 40
+    for i, (t, tone, solid) in enumerate(flow):
+        w = len(t) * 30 + 70
+        if tone == "ink2":
+            T(s, x + w / 2, 530, t, 28, "s-txt2", "m", True)
+        elif solid:
+            btn(s, x, 490, w, 64, t, tone, 28)
+        else:
+            btn_ghost(s, x, 490, w, 64, t, tone, 28)
+        x += w
+        if i < 4:
+            arrow(s, x + 8, 522, x + 56, 522, "ink", 3)
+            x += 64
+    T(s, 40, 640, "只在兩片之間切；不會自動切回", 28, "s-t-warn", b=True)
+    s.save("ex_degrade_kinds.svg")
+
+
+def ex_status_btns():
+    s = S("eb", 1600, 420, "系統狀態按鈕：重新啟動 / 停止 / 啟動（停止中不取像也不檢測，做完記得按啟動）；看 log（最近 300 行給工程師）；"
+                          "收診斷包（全部主機的 log 與設定打包）；一鍵健檢（相機、取像、交換機、RDMA、GPU 全部檢查）。")
+    data = [("重新啟動", "acc", ["停止中不取像", "做完按「啟動」"]), ("看 log", "info", ["最近 300 行", "給工程師"]),
+            ("收診斷包", "warn", ["全部主機打包", "交給工程師"]), ("一鍵健檢", "ok", ["相機・交換機", "RDMA・GPU"])]
+    for i, (t, tone, ls) in enumerate(data):
+        x = 40 + i * 390
+        s.rect(x, 20, 370, 380, "s-box", 18)
+        btn(s, x + 45, 70, 280, 84, t, tone, 34)
+        cursor(s, x + 290, 125, 1.1)
+        for j, l in enumerate(ls):
+            T(s, x + 185, 260 + j * 52, l, 30, "s-txt", "m", j == 0)
+    s.save("ex_status_btns.svg")
+
+
+def ex_tools_notes():
+    s = S("eo", 1600, 560, "工程師工具注意：檢測複判改的是配方，按「儲存配方」前先確認，換型號請用自動調整；"
+                          "缺陷分類標 T（真缺陷）/ P（微粒）即時存檔；相機工作台照 1 綁定、2 取像、3 對位、4 調參、5 套用的順序做。")
+    s.rect(40, 20, 740, 250, "s-s-warn", 18)
+    T(s, 80, 80, "檢測複判", 34, "s-txt", b=True)
+    T(s, 80, 140, "「儲存配方」前先確認", 30, "s-txt")
+    T(s, 80, 196, "換型號 → 用自動調整", 28, "s-txt2")
+    s.rect(820, 20, 740, 250, "s-s-ok", 18)
+    T(s, 860, 80, "缺陷分類", 34, "s-txt", b=True)
+    for j, (k_, t) in enumerate([("T", "真缺陷"), ("P", "微粒")]):
+        x = 860 + j * 280
+        s.rect(x, 116, 64, 64, "s-f-acc", 10)
+        T(s, x + 32, 160, k_, 34, "s-on", "m", True, mono=True)
+        T(s, x + 80, 160, t, 30, "s-txt")
+    T(s, 860, 236, "每標一張即時存檔", 28, "s-txt2")
+    s.rect(40, 310, 1520, 230, "s-box", 18)
+    T(s, 80, 370, "相機工作台：照順序做", 34, "s-txt", b=True)
+    for j, t in enumerate(["綁定", "取像", "對位", "調參", "套用"]):
+        x = 80 + j * 300
+        s.rect(x, 410, 240, 90, "s-s-acc", 45)
+        N(s, x + 46, 455, j + 1, "acc", 24, 28)
+        T(s, x + 140, 466, t, 32, "s-txt", "m", True)
+        if j < 4:
+            arrow(s, x + 246, 455, x + 296, 455, "ink", 3)
+    s.save("ex_tools_notes.svg")
+
+
 ALL = [net_all, net_ctrl, net_cam, net_rdma,
        assist_open, assist_panel, assist_ask, assist_fix, assist_stop,
        nc_layers, nc_colors, nc_result,
        wire_three, wire_swap, wire_port, wire_newcam, wire_paths,
-       dr_where, dr_spark03, dr_both, machine_top]
+       dr_where, dr_spark03, dr_both, machine_top,
+       ex_safety2, ex_devices, ex_nav, ex_lamps, ex_cmds, ex_issue_steps, ex_tune_state, ex_tune_fix,
+       ex_setup_colors, ex_degrade_kinds, ex_status_btns, ex_tools_notes]
 
 if __name__ == "__main__":
     for f in ALL:

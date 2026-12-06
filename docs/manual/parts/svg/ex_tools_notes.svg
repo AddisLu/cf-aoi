@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" class="s-fig" role="img" aria-label="工程師工具注意：檢測複判改的是配方，按「儲存配方」前先確認，換型號請用自動調整；缺陷分類標 T（真缺陷）/ P（微粒）即時存檔；相機工作台照 1 綁定、2 取像、3 對位、4 調參、5 套用的順序做。" font-family="inherit">
+<title id="eo-title">工程師工具注意：檢測複判改的是配方，按「儲存配方」前先確認，換型號請用自動調整；缺陷分類標 T（真缺陷）/ P（微粒）即時存檔；相機工作台照 1 綁定、2 取像、3 對位、4 調參、5 套用的順序做。</title>
+<defs><marker id="eo-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="eo-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="eo-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="eo-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="eo-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="eo-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="eo-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="eo-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="740.0" height="250.0" rx="18" class="s-s-warn"/>
+<text x="80.0" y="80.0" class="s-txt s-z34 s-b">檢測複判</text>
+<text x="80.0" y="140.0" class="s-txt s-z30">「儲存配方」前先確認</text>
+<text x="80.0" y="196.0" class="s-txt2 s-z28">換型號 → 用自動調整</text>
+<rect x="820.0" y="20.0" width="740.0" height="250.0" rx="18" class="s-s-ok"/>
+<text x="860.0" y="80.0" class="s-txt s-z34 s-b">缺陷分類</text>
+<rect x="860.0" y="116.0" width="64.0" height="64.0" rx="10" class="s-f-acc"/>
+<text x="892.0" y="160.0" class="s-on s-z34 s-b s-mono s-mid">T</text>
+<text x="940.0" y="160.0" class="s-txt s-z30">真缺陷</text>
+<rect x="1140.0" y="116.0" width="64.0" height="64.0" rx="10" class="s-f-acc"/>
+<text x="1172.0" y="160.0" class="s-on s-z34 s-b s-mono s-mid">P</text>
+<text x="1220.0" y="160.0" class="s-txt s-z30">微粒</text>
+<text x="860.0" y="236.0" class="s-txt2 s-z28">每標一張即時存檔</text>
+<rect x="40.0" y="310.0" width="1520.0" height="230.0" rx="18" class="s-box"/>
+<text x="80.0" y="370.0" class="s-txt s-z34 s-b">相機工作台：照順序做</text>
+<rect x="80.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="126.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="126.0" y="465.1" class="s-on s-z28 s-b s-mid">1</text>
+<text x="220.0" y="466.0" class="s-txt s-z32 s-b s-mid">綁定</text>
+<path d="M326.0,455.0 L376.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="380.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="426.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="426.0" y="465.1" class="s-on s-z28 s-b s-mid">2</text>
+<text x="520.0" y="466.0" class="s-txt s-z32 s-b s-mid">取像</text>
+<path d="M626.0,455.0 L676.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="680.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="726.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="726.0" y="465.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="820.0" y="466.0" class="s-txt s-z32 s-b s-mid">對位</text>
+<path d="M926.0,455.0 L976.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="980.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="1026.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="1026.0" y="465.1" class="s-on s-z28 s-b s-mid">4</text>
+<text x="1120.0" y="466.0" class="s-txt s-z32 s-b s-mid">調參</text>
+<path d="M1226.0,455.0 L1276.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="1280.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="1326.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="1326.0" y="465.1" class="s-on s-z28 s-b s-mid">5</text>
+<text x="1420.0" y="466.0" class="s-txt s-z32 s-b s-mid">套用</text>
+</svg>

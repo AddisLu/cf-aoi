@@ -891,6 +891,16 @@ html.deck section.page .stage h3 { font-size: 32px; margin: 0; padding-left: 14p
 html.deck .stage .shot .co b { font: 700 23px/1 var(--mono) !important; width: 38px; height: 38px; left: -19px; top: -19px; transform: none; }
 html.deck .stage .shot .co { border-width: 3px; }
 
+/* 改版紀錄：兩欄、字級 23px，一頁放得下 */
+html.deck .stage > .body.changes { display: block; column-count: 2; column-gap: 40px; }
+html.deck .stage > .body.changes > .card { font-size: 23px; line-height: 1.4; margin: 0 0 16px !important; padding: 12px 20px; }
+html.deck .stage > .body.changes ul { margin: 6px 0 0; padding-left: 26px; }
+html.deck .stage > .body.changes li { margin: 2px 0; }
+
+/* 目錄卡：18 章，卡片矮一點 */
+html.deck .stage .toc-grid { gap: 14px; }
+html.deck .stage .toc-card { padding: 12px 20px; }
+
 </style>
 </head>
 <body>
@@ -985,7 +995,7 @@ html.deck .stage .shot .co { border-width: 3px; }
 <a href="#sec-codes" class="toc-l1"><span class="toc-no">14</span>故障排除表</a>
 <a href="#sub-codes-t" class="toc-l2">T　換型號（自動調整）</a>
 <a href="#sub-codes-p" class="toc-l2">P　生產（P01–P05）</a>
-<a href="#sub-codes-p2" class="toc-l2">P　生產（P06–P10）</a>
+<a href="#sub-codes-p2" class="toc-l2">P　生產（P06–P11）</a>
 <a href="#sec-offline" class="toc-l1"><span class="toc-no">15</span>主機離線與降級運轉</a>
 <a href="#sub-degrade" class="toc-l2">降級運轉：先讓機台跑起來</a>
 <a href="#sub-degrade-shot" class="toc-l2">降級運轉畫面</a>
@@ -1468,11 +1478,64 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-safety-2" data-ch="2" data-title="安全注意事項" data-sub="改設定前"><div class="stage"><header class="page-head"><span class="page-no">2</span><div class="ttl"><h2>安全注意事項</h2><span class="page-sub">改設定前</span></div></header>
   <div class="body">
-    <div class="warn"><b>改 IP / 相機名稱前先確認沒在跑片。</b>生產中（60 秒內有取像）系統會擋下；必要時按「暫停這台 Grab 並設定」，設完自動恢復。</div>
-    <div class="warn"><b>改主機網口 IP 一律用「試套用」。</b>120 秒內沒按「確認保留」會自動還原，改錯也不會失聯。</div>
-    <div class="warn"><b>降級運轉只在兩片之間切換。</b>恢復正常配置要人按，原設備回來不會自動切回。</div>
-    <div class="note"><b>異常卡不要沒看就關。</b>按「我已處理，關閉這張」前，確認卡片的 1-2-3 都做完；關掉的卡在系統設定可查。</div>
-    <div class="note"><b>Control 工控機不連外網、不開自動更新。</b>產線中 Windows 重開機 = 停線。</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="改設定前五件事：改 IP 或相機名稱前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；降級運轉只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。" font-family="inherit">
+<title id="es-title">改設定前五件事：改 IP 或相機名稱前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；降級運轉只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。</title>
+<defs><marker id="es-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="es-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="es-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="es-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="es-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="es-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="es-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="es-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-warn"/>
+<circle cx="185.0" cy="170.0" r="92" class="s-f-card"/>
+<rect x="131.8" y="136.4" width="72.0" height="67.2" rx="4" class="s-f-upper"/>
+<rect x="203.8" y="148.4" width="21.6" height="43.2" rx="2" class="s-f-upper"/>
+<circle cx="167.8" cy="170.0" r="16.8" class="s-f-card"/>
+<circle cx="235.0" cy="215.0" r="28" class="s-f-warn"/>
+<rect x="224.0" y="200.0" width="8.0" height="30.0" rx="2" class="s-on"/>
+<rect x="238.0" y="200.0" width="8.0" height="30.0" rx="2" class="s-on"/>
+<text x="185.0" y="340.0" class="s-txt s-z32 s-b s-mid">改 IP / 名稱</text>
+<text x="185.0" y="400.0" class="s-txt2 s-z28 s-mid">先確認</text>
+<text x="185.0" y="444.0" class="s-txt2 s-z28 s-mid">沒在跑片</text>
+<rect x="352.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-info"/>
+<circle cx="497.0" cy="170.0" r="92" class="s-f-card"/>
+<circle cx="497.0" cy="170.0" r="62" class="s-k-info"/>
+<path d="M497.0,108 A62,62 0 1 1 438.0,151" class="s-line s-c-info s-w7"/>
+<text x="497.0" y="182.0" class="s-txt s-z30 s-b s-mid">120 秒</text>
+<text x="497.0" y="340.0" class="s-txt s-z32 s-b s-mid">改網口</text>
+<text x="497.0" y="400.0" class="s-txt2 s-z28 s-mid">用「試套用」</text>
+<text x="497.0" y="444.0" class="s-txt2 s-z28 s-mid">120 秒自動還原</text>
+<rect x="664.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-warn"/>
+<circle cx="809.0" cy="170.0" r="92" class="s-f-card"/>
+<path d="M749.0,145.0 L869.0,145.0" class="s-line s-c-warn s-w7" marker-end="url(#es-ah-warn)"/>
+<path d="M869.0,200.0 L749.0,200.0" class="s-line s-w7" marker-end="url(#es-ah-ink)"/>
+<text x="809.0" y="260.0" class="s-txt2 s-z24 s-mid">片 ｜ 片</text>
+<text x="809.0" y="340.0" class="s-txt s-z32 s-b s-mid">降級運轉</text>
+<text x="809.0" y="400.0" class="s-txt2 s-z28 s-mid">兩片之間切</text>
+<text x="809.0" y="444.0" class="s-txt2 s-z28 s-mid">恢復要人按</text>
+<rect x="976.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-info"/>
+<circle cx="1121.0" cy="170.0" r="92" class="s-f-card"/>
+<rect x="1066.0" y="105.0" width="110.0" height="130.0" rx="8" class="s-box"/>
+<rect x="1066.0" y="105.0" width="12.0" height="130.0" rx="4" class="s-f-warn"/>
+<circle cx="1106.0" cy="135.0" r="13" class="s-f-info"/>
+<text x="1106.0" y="141.5" class="s-on s-z18 s-b s-mid">1</text>
+<rect x="1125.0" y="128.0" width="38.0" height="10.0" rx="3" class="s-bar"/>
+<circle cx="1106.0" cy="171.0" r="13" class="s-f-info"/>
+<text x="1106.0" y="177.5" class="s-on s-z18 s-b s-mid">2</text>
+<rect x="1125.0" y="164.0" width="38.0" height="10.0" rx="3" class="s-bar"/>
+<circle cx="1106.0" cy="207.0" r="13" class="s-f-info"/>
+<text x="1106.0" y="213.5" class="s-on s-z18 s-b s-mid">3</text>
+<rect x="1125.0" y="200.0" width="38.0" height="10.0" rx="3" class="s-bar"/>
+<text x="1121.0" y="340.0" class="s-txt s-z32 s-b s-mid">異常卡</text>
+<text x="1121.0" y="400.0" class="s-txt2 s-z28 s-mid">1-2-3 做完</text>
+<text x="1121.0" y="444.0" class="s-txt2 s-z28 s-mid">再關</text>
+<rect x="1288.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-bad"/>
+<circle cx="1433.0" cy="170.0" r="92" class="s-f-card"/>
+<rect x="1363.6" y="117.4" width="108.8" height="74.8" rx="5" class="s-f-acc"/>
+<rect x="1373.8" y="127.6" width="88.4" height="54.4" rx="3" class="s-f-card"/>
+<rect x="1411.2" y="192.2" width="13.6" height="15.3" rx="1" class="s-f-ink2"/>
+<rect x="1387.4" y="205.8" width="61.2" height="10.2" rx="2" class="s-f-ink2"/>
+<circle cx="1483.0" cy="215.0" r="28" class="s-f-bad"/>
+<path d="M1471.0,203 L1495.0,227 M1495.0,203 L1471.0,227" class="s-x"/>
+<text x="1433.0" y="340.0" class="s-txt s-z32 s-b s-mid">Control 電腦</text>
+<text x="1433.0" y="400.0" class="s-txt2 s-z28 s-mid">不連外網</text>
+<text x="1433.0" y="444.0" class="s-txt2 s-z28 s-mid">不自動更新</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 2. 安全注意事項</span><span class="pg">5 / 67</span></footer></div></section>
 
@@ -1747,17 +1810,78 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-overview-2" data-ch="3" data-title="系統總覽" data-sub="設備與位址"><div class="stage"><header class="page-head"><span class="page-no">3</span><div class="ttl"><h2>系統總覽</h2><span class="page-sub">設備與位址</span></div></header>
   <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>設備</th><th>數量</th><th>做什麼</th><th>位址</th></tr>
-      <tr><td><b>上位機</b></td><td>1</td><td>送 CF_ 命令（載配方、取像、取結果）</td><td class="mono">→ Control :8787</td></tr>
-      <tr><td><b>Control</b></td><td>1</td><td>操作畫面、異常中心、裝機設定</td><td class="mono">192.168.10.1</td></tr>
-      <tr><td><b>上排 Grab</b></td><td>1</td><td>CCD01–37（Basler raL8192）取像</td><td class="mono">192.168.10.21 :8100</td></tr>
-      <tr><td><b>下排 Grab</b></td><td>1</td><td>CCD38–55（L803K 經 iPORT）取像</td><td class="mono">192.168.10.22 :8100</td></tr>
-      <tr><td><b>HPE 5945</b></td><td>1</td><td>相機交換機（相機可插任一埠）</td><td class="mono">—</td></tr>
-      <tr><td><b>spark-02</b></td><td>1</td><td>上排檢測（DGX Spark）</td><td class="mono">RDMA 192.168.3.1 :8200</td></tr>
-      <tr><td><b>spark-03</b></td><td>1</td><td>下排檢測（DGX Spark）</td><td class="mono">RDMA 192.168.17.1 :8200</td></tr>
-    </table></div>
-    <div class="tip">相機的編號與 IP 存在相機本身，所以<b>相機可以插交換機任一埠</b>；主機的網口則<b>不能插錯</b>（設定綁在特定網口）。</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。" font-family="inherit">
+<title id="ed-title">設備與位址：上位機送 CF_ 命令到 Control :8787；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。</title>
+<defs><marker id="ed-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ed-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ed-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ed-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ed-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ed-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ed-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ed-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-acc"/>
+<rect x="68.4" y="53.6" width="83.2" height="57.2" rx="5" class="s-f-acc"/>
+<rect x="76.2" y="61.4" width="67.6" height="41.6" rx="3" class="s-f-card"/>
+<rect x="104.8" y="110.8" width="10.4" height="11.7" rx="1" class="s-f-ink2"/>
+<rect x="86.6" y="121.2" width="46.8" height="7.8" rx="2" class="s-f-ink2"/>
+<text x="170.0" y="104.0" class="s-txt s-z34 s-b">上位機</text>
+<text x="70.0" y="190.0" class="s-txt s-z28">送 CF_ 命令</text>
+<text x="70.0" y="245.0" class="s-txt s-z26 s-b s-mono">→ Control :8787</text>
+<rect x="432.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-acc"/>
+<rect x="460.4" y="53.6" width="83.2" height="57.2" rx="5" class="s-f-acc"/>
+<rect x="468.2" y="61.4" width="67.6" height="41.6" rx="3" class="s-f-card"/>
+<rect x="496.8" y="110.8" width="10.4" height="11.7" rx="1" class="s-f-ink2"/>
+<rect x="478.6" y="121.2" width="46.8" height="7.8" rx="2" class="s-f-ink2"/>
+<text x="562.0" y="104.0" class="s-txt s-z34 s-b">Control</text>
+<text x="462.0" y="190.0" class="s-txt s-z28">唯一操作畫面</text>
+<text x="462.0" y="245.0" class="s-txt s-z26 s-b s-mono">192.168.10.1</text>
+<rect x="824.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-upper"/>
+<rect x="855.0" y="53.6" width="78.0" height="72.8" rx="6" class="s-f-upper"/>
+<rect x="865.4" y="65.3" width="41.6" height="9.1" rx="2" class="s-f-card"/>
+<rect x="865.4" y="84.8" width="41.6" height="9.1" rx="2" class="s-f-card"/>
+<rect x="865.4" y="104.3" width="41.6" height="9.1" rx="2" class="s-f-card"/>
+<circle cx="917.4" cy="70.5" r="5.2" class="s-f-ok"/>
+<text x="954.0" y="104.0" class="s-txt s-z34 s-b">上 Grab</text>
+<text x="854.0" y="190.0" class="s-txt s-z28">CCD01–37 取像</text>
+<text x="854.0" y="245.0" class="s-txt s-z26 s-b s-mono">192.168.10.21</text>
+<rect x="1216.0" y="20.0" width="370.0" height="270.0" rx="16" class="s-s-lower"/>
+<rect x="1247.0" y="53.6" width="78.0" height="72.8" rx="6" class="s-f-lower"/>
+<rect x="1257.4" y="65.3" width="41.6" height="9.1" rx="2" class="s-f-card"/>
+<rect x="1257.4" y="84.8" width="41.6" height="9.1" rx="2" class="s-f-card"/>
+<rect x="1257.4" y="104.3" width="41.6" height="9.1" rx="2" class="s-f-card"/>
+<circle cx="1309.4" cy="70.5" r="5.2" class="s-f-ok"/>
+<text x="1346.0" y="104.0" class="s-txt s-z34 s-b">下 Grab</text>
+<text x="1246.0" y="190.0" class="s-txt s-z28">CCD38–55 取像</text>
+<text x="1246.0" y="245.0" class="s-txt s-z26 s-b s-mono">192.168.10.22</text>
+<rect x="236.0" y="320.0" width="370.0" height="270.0" rx="16" class="s-s-info"/>
+<rect x="256.6" y="369.2" width="98.8" height="41.6" rx="5" class="s-f-info"/>
+<rect x="267.0" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
+<rect x="281.3" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
+<rect x="295.6" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
+<rect x="309.9" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
+<rect x="324.2" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
+<rect x="338.5" y="382.2" width="10.4" height="10.4" rx="1" class="s-f-card"/>
+<text x="366.0" y="404.0" class="s-txt s-z34 s-b">5945</text>
+<text x="266.0" y="490.0" class="s-txt s-z28">相機交換機</text>
+<text x="266.0" y="545.0" class="s-txt s-z26 s-b s-mono">相機插任一埠</text>
+<rect x="628.0" y="320.0" width="370.0" height="270.0" rx="16" class="s-s-upper"/>
+<rect x="659.0" y="356.2" width="78.0" height="67.6" rx="10" class="s-f-upper"/>
+<circle cx="679.8" cy="379.6" r="5.2" class="s-f-card"/>
+<circle cx="679.8" cy="400.4" r="5.2" class="s-f-card"/>
+<circle cx="698.0" cy="379.6" r="5.2" class="s-f-card"/>
+<circle cx="698.0" cy="400.4" r="5.2" class="s-f-card"/>
+<circle cx="716.2" cy="379.6" r="5.2" class="s-f-card"/>
+<circle cx="716.2" cy="400.4" r="5.2" class="s-f-card"/>
+<text x="758.0" y="404.0" class="s-txt s-z34 s-b">spark-02</text>
+<text x="658.0" y="490.0" class="s-txt s-z28">上排檢測</text>
+<text x="658.0" y="545.0" class="s-txt s-z26 s-b s-mono">192.168.3.1</text>
+<rect x="1020.0" y="320.0" width="370.0" height="270.0" rx="16" class="s-s-lower"/>
+<rect x="1051.0" y="356.2" width="78.0" height="67.6" rx="10" class="s-f-lower"/>
+<circle cx="1071.8" cy="379.6" r="5.2" class="s-f-card"/>
+<circle cx="1071.8" cy="400.4" r="5.2" class="s-f-card"/>
+<circle cx="1090.0" cy="379.6" r="5.2" class="s-f-card"/>
+<circle cx="1090.0" cy="400.4" r="5.2" class="s-f-card"/>
+<circle cx="1108.2" cy="379.6" r="5.2" class="s-f-card"/>
+<circle cx="1108.2" cy="400.4" r="5.2" class="s-f-card"/>
+<text x="1150.0" y="404.0" class="s-txt s-z34 s-b">spark-03</text>
+<text x="1050.0" y="490.0" class="s-txt s-z28">下排檢測</text>
+<text x="1050.0" y="545.0" class="s-txt s-z26 s-b s-mono">192.168.17.1</text>
+</svg></figure>
+    <div class="tip"><b>相機可以插交換機任一埠</b>（編號與 IP 存在相機裡）；主機的網口<b>不能插錯</b>。</div>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 3. 系統總覽</span><span class="pg">7 / 67</span></footer></div></section>
 
@@ -2404,18 +2528,79 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-nav" data-ch="5" data-title="畫面各部名稱" data-sub="左側選單"><div class="stage"><header class="page-head"><span class="page-no">5</span><div class="ttl"><h2>畫面各部名稱</h2><span class="page-sub">左側選單</span></div></header>
   <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>選單</th><th>什麼時候用</th><th>手冊</th></tr>
-      <tr><td><b>主控台</b></td><td>每天生產；看燈號與異常卡</td><td><a href="#sec-issue">第 7 章</a></td></tr>
-      <tr><td><b>裝機設定</b></td><td>新機台、換相機、換主機</td><td><a href="#sec-setup">第 9 章</a></td></tr>
-      <tr><td><b>相機工作台</b></td><td>單台相機架設：綁定 → 取像 → 對位 → 調參 → 套用</td><td><a href="#sec-tools">第 13 章</a></td></tr>
-      <tr><td><b>自動調整</b></td><td>線上換型號</td><td><a href="#sec-autotune">第 8 章</a></td></tr>
-      <tr><td><b>檢測複判</b></td><td>Run 貨有疑問時，載入存圖重測、看檢出</td><td><a href="#sub-review">第 13 章</a></td></tr>
-      <tr><td><b>缺陷分類</b></td><td>缺陷小圖人工標 T / P（AI 訓練資料）</td><td><a href="#sub-defectsort">第 13 章</a></td></tr>
-      <tr><td><b>系統設定</b></td><td>系統狀態、重啟服務、收診斷包</td><td><a href="#sec-status">第 12 章</a></td></tr>
-      <tr><td><b>操作手冊</b></td><td>開啟本手冊</td><td>—</td></tr>
-    </table></div>
-    <div class="note">本手冊截圖取自測試環境：主機名稱（spark-01 / spark-02）與位址（127.0.0.x）和實機（spark-02 / spark-03、192.168.x.x）不同，按鈕與操作完全相同。</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="左側選單：主控台（每天生產，第 8 章）、裝機設定（新機台、換相機，第 13 章）、相機工作台（單台架設，第 18 章）、自動調整（換型號，第 12 章）、檢測複判（有疑問時重測，第 18 章）、缺陷分類（標 T / P，第 18 章）、系統設定（狀態、重啟、診斷包，第 17 章）、操作手冊。" font-family="inherit">
+<title id="en-title">左側選單：主控台（每天生產，第 8 章）、裝機設定（新機台、換相機，第 13 章）、相機工作台（單台架設，第 18 章）、自動調整（換型號，第 12 章）、檢測複判（有疑問時重測，第 18 章）、缺陷分類（標 T / P，第 18 章）、系統設定（狀態、重啟、診斷包，第 17 章）、操作手冊。</title>
+<defs><marker id="en-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="en-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="en-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="en-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="en-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="en-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="en-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="en-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="400.0" height="680.0" rx="16" class="s-f-ink2"/>
+<rect x="56.0" y="40.0" width="368.0" height="66.0" rx="10" class="s-f-card"/>
+<rect x="76.0" y="61.0" width="24.0" height="24.0" rx="5" class="s-f-acc"/>
+<text x="118.0" y="84.0" class="s-t-acc s-z30 s-b">主控台</text>
+<path d="M440.0,73.0 L520.0,73.0" class="s-hair"/>
+<text x="540.0" y="84.0" class="s-txt s-z28">每天生產：看燈號、異常卡</text>
+<a href="#sec-issue">
+<rect x="1380.0" y="46.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="83.0" class="s-txt s-z26 s-b s-mid">第 8 章 →</text>
+</a>
+<rect x="56.0" y="122.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="143.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="166.0" class="s-on s-z30 s-b">裝機設定</text>
+<path d="M440.0,155.0 L520.0,155.0" class="s-hair"/>
+<text x="540.0" y="166.0" class="s-txt s-z28">新機台・換相機・換主機</text>
+<a href="#sec-setup">
+<rect x="1380.0" y="128.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="165.0" class="s-txt s-z26 s-b s-mid">第 13 章 →</text>
+</a>
+<rect x="56.0" y="204.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="225.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="248.0" class="s-on s-z30 s-b">相機工作台</text>
+<path d="M440.0,237.0 L520.0,237.0" class="s-hair"/>
+<text x="540.0" y="248.0" class="s-txt s-z28">單台相機架設</text>
+<a href="#sec-tools">
+<rect x="1380.0" y="210.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="247.0" class="s-txt s-z26 s-b s-mid">第 18 章 →</text>
+</a>
+<rect x="56.0" y="286.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="307.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="330.0" class="s-on s-z30 s-b">自動調整</text>
+<path d="M440.0,319.0 L520.0,319.0" class="s-hair"/>
+<text x="540.0" y="330.0" class="s-txt s-z28">線上換型號</text>
+<a href="#sec-autotune">
+<rect x="1380.0" y="292.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="329.0" class="s-txt s-z26 s-b s-mid">第 12 章 →</text>
+</a>
+<rect x="56.0" y="368.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="389.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="412.0" class="s-on s-z30 s-b">檢測複判</text>
+<path d="M440.0,401.0 L520.0,401.0" class="s-hair"/>
+<text x="540.0" y="412.0" class="s-txt s-z28">有疑問時重測</text>
+<a href="#sub-review">
+<rect x="1380.0" y="374.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="411.0" class="s-txt s-z26 s-b s-mid">第 18 章 →</text>
+</a>
+<rect x="56.0" y="450.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="471.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="494.0" class="s-on s-z30 s-b">缺陷分類</text>
+<path d="M440.0,483.0 L520.0,483.0" class="s-hair"/>
+<text x="540.0" y="494.0" class="s-txt s-z28">小圖標 T / P</text>
+<a href="#sub-defectsort">
+<rect x="1380.0" y="456.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="493.0" class="s-txt s-z26 s-b s-mid">第 18 章 →</text>
+</a>
+<rect x="56.0" y="532.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="553.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="576.0" class="s-on s-z30 s-b">系統設定</text>
+<path d="M440.0,565.0 L520.0,565.0" class="s-hair"/>
+<text x="540.0" y="576.0" class="s-txt s-z28">狀態・重啟・診斷包</text>
+<a href="#sec-status">
+<rect x="1380.0" y="538.0" width="180.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1470.0" y="575.0" class="s-txt s-z26 s-b s-mid">第 17 章 →</text>
+</a>
+<rect x="56.0" y="614.0" width="368.0" height="66.0" rx="10" class="s-f-ink2"/>
+<rect x="76.0" y="635.0" width="24.0" height="24.0" rx="5" class="s-f-card"/>
+<text x="118.0" y="658.0" class="s-on s-z30 s-b">操作手冊</text>
+<path d="M440.0,647.0 L520.0,647.0" class="s-hair"/>
+<text x="540.0" y="658.0" class="s-txt s-z28">開啟本手冊</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 5. 畫面各部名稱</span><span class="pg">14 / 67</span></footer></div></section>
 
@@ -2514,13 +2699,34 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-power-ok" data-ch="6" data-title="開機 / 關機順序" data-sub="開好了沒？看主控台右上 3 個燈"><div class="stage"><header class="page-head"><span class="page-no">6</span><div class="ttl"><h2>開機 / 關機順序</h2><span class="page-sub">開好了沒？看主控台右上 3 個燈</span></div></header>
   <div class="body">
-    <div class="cols c3">
-      <div class="card center"><span class="lamp ok"></span><b>IP</b><br>兩台 Spark 都連上</div>
-      <div class="card center"><span class="lamp ok"></span><b>Grab</b><br>兩台 Grab 都連上</div>
-      <div class="card center"><span class="lamp ok"></span><b>上位機</b><br>上位機已連到 8787</div>
-    </div>
-    <p class="lead">3 燈全綠、異常中心沒有卡 → 上位機問 <b>CF_READY</b> 會回就緒，可以送料。</p>
-    <div class="shot-todo"><b>實機畫面待補</b>全綠、沒有異常卡的主控台（測試環境拍不出來）</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" class="s-fig" role="img" aria-label="開好了沒：主控台右上 IP、Grab、上位機三個燈全綠，而且沒有異常卡 → 上位機問 CF_READY 會回就緒，可以送料。有燈是紅的 → 看第 15 章主機離線。" font-family="inherit">
+<title id="el-title">開好了沒：主控台右上 IP、Grab、上位機三個燈全綠，而且沒有異常卡 → 上位機問 CF_READY 會回就緒，可以送料。有燈是紅的 → 看第 15 章主機離線。</title>
+<defs><marker id="el-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="el-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="el-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="el-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="el-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="el-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="el-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="el-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="60.0" width="900.0" height="300.0" rx="20" class="s-f-ink2"/>
+<circle cx="170.0" cy="170.0" r="83.6" class="s-glow-ok"/>
+<circle cx="170.0" cy="170.0" r="44" class="s-f-ok"/>
+<text x="170.0" y="290.0" class="s-on s-z34 s-b s-mid">IP</text>
+<circle cx="400.0" cy="170.0" r="83.6" class="s-glow-ok"/>
+<circle cx="400.0" cy="170.0" r="44" class="s-f-ok"/>
+<text x="400.0" y="290.0" class="s-on s-z34 s-b s-mid">Grab</text>
+<circle cx="630.0" cy="170.0" r="83.6" class="s-glow-ok"/>
+<circle cx="630.0" cy="170.0" r="44" class="s-f-ok"/>
+<text x="630.0" y="290.0" class="s-on s-z34 s-b s-mid">上位機</text>
+<rect x="740.0" y="110.0" width="170.0" height="110.0" rx="14" class="s-f-card"/>
+<text x="825.0" y="160.0" class="s-txt2 s-z26 s-mid">異常</text>
+<text x="825.0" y="205.0" class="s-t-ok s-z40 s-b s-mid">0</text>
+<path d="M950.0,210.0 L1030.0,210.0" class="s-line s-c-ok s-w7" marker-end="url(#el-ah-ok)"/>
+<rect x="1040.0" y="60.0" width="520.0" height="300.0" rx="20" class="s-s-ok"/>
+<circle cx="1120.0" cy="150.0" r="36" class="s-f-ok"/>
+<path d="M1103.8,150.0 L1116.4,164.4 L1138.0,135.6" class="s-on-stroke"/>
+<text x="1180.0" y="166.0" class="s-txt s-z44 s-b">就緒</text>
+<text x="1080.0" y="250.0" class="s-txt s-z32 s-b">上位機可以送料</text>
+<text x="1080.0" y="300.0" class="s-txt2 s-z26 s-mono">CF_READY → OK</text>
+<rect x="40.0" y="420.0" width="1520.0" height="100.0" rx="16" class="s-s-bad"/>
+<circle cx="100.0" cy="470.0" r="34.199999999999996" class="s-glow-bad"/>
+<circle cx="100.0" cy="470.0" r="18" class="s-f-bad"/>
+<text x="140.0" y="482.0" class="s-txt s-z32 s-b">有紅燈 → 第 15 章「主機離線」</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 6. 開機 / 關機順序</span><span class="pg">16 / 67</span></footer></div></section>
 
@@ -2689,14 +2895,58 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-panel-cmd" data-ch="7" data-title="生產：一片的流程" data-sub="上位機命令"><div class="stage"><header class="page-head"><span class="page-no">7</span><div class="ttl"><h2>生產：一片的流程</h2><span class="page-sub">上位機命令</span></div></header>
   <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>上位機命令</th><th>Control 做什麼</th><th>回 OK 代表</th></tr>
-      <tr><td class="mono">CF_READY</td><td>確認全部主機連線、沒有在診斷模式、剛恢復的主機已重送配方</td><td>可以送料</td></tr>
-      <tr><td class="mono">CF_LOAD_RECIPE</td><td>送配方給兩台 Spark；兩台 Grab 相機預熱</td><td>55 台相機都開好</td></tr>
-      <tr><td class="mono">CF_GRAB_START</td><td>55 台同時取像，每台 63 張（0.392 s / 張）</td><td>取像開始</td></tr>
-      <tr><td class="mono">CF_GET_RESULT</td><td>取回<b>這一片</b>的缺陷數 + 「未檢 / 待確認 CCD」</td><td>結果可信</td></tr>
-    </table></div>
-    <div class="note"><b>「待確認」是什麼？</b>某台這片的結果可能不可信（缺張、對位找不到 Mark、取像中斷線）。系統把它列在「未檢 CCD」回報上位機，<b>不會</b>回成 0 缺陷 PASS；上位機決定放行或人工複檢。</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="上位機命令：CF_READY 確認全部連線，回 OK 代表可送料；CF_LOAD_RECIPE 送配方、相機預熱，回 OK 代表 55 台都開好；CF_GRAB_START 55 台同時取像，每台 63 張；CF_GET_RESULT 取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。" font-family="inherit">
+<title id="ec-title">上位機命令：CF_READY 確認全部連線，回 OK 代表可送料；CF_LOAD_RECIPE 送配方、相機預熱，回 OK 代表 55 台都開好；CF_GRAB_START 55 台同時取像，每台 63 張；CF_GET_RESULT 取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。</title>
+<defs><marker id="ec-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ec-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ec-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ec-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ec-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ec-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ec-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ec-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="250.0" y="40.0" class="s-txt2 s-z26 s-b s-mid">上位機送</text>
+<text x="800.0" y="40.0" class="s-txt2 s-z26 s-b s-mid">Control 做</text>
+<text x="1340.0" y="40.0" class="s-txt2 s-z26 s-b s-mid">回 OK 代表</text>
+<circle cx="30.0" cy="120.0" r="22" class="s-f-acc"/>
+<text x="30.0" y="129.4" class="s-on s-z26 s-b s-mid">1</text>
+<rect x="60.0" y="70.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
+<text x="260.0" y="132.0" class="s-on s-z30 s-b s-mono s-mid">CF_READY</text>
+<path d="M466.0,120.0 L534.0,120.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
+<rect x="540.0" y="70.0" width="520.0" height="100.0" rx="16" class="s-box"/>
+<text x="800.0" y="132.0" class="s-txt s-z30 s-b s-mid">查全部連線</text>
+<path d="M1066.0,120.0 L1134.0,120.0" class="s-line s-c-ok s-w5" marker-end="url(#ec-ah-ok)"/>
+<rect x="1140.0" y="70.0" width="420.0" height="100.0" rx="16" class="s-s-ok"/>
+<text x="1350.0" y="132.0" class="s-txt s-z30 s-b s-mid">可以送料</text>
+<circle cx="30.0" cy="240.0" r="22" class="s-f-acc"/>
+<text x="30.0" y="249.4" class="s-on s-z26 s-b s-mid">2</text>
+<rect x="60.0" y="190.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
+<text x="260.0" y="252.0" class="s-on s-z30 s-b s-mono s-mid">CF_LOAD_RECIPE</text>
+<path d="M466.0,240.0 L534.0,240.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
+<rect x="540.0" y="190.0" width="520.0" height="100.0" rx="16" class="s-box"/>
+<text x="800.0" y="252.0" class="s-txt s-z30 s-b s-mid">送配方・相機預熱</text>
+<path d="M1066.0,240.0 L1134.0,240.0" class="s-line s-c-ok s-w5" marker-end="url(#ec-ah-ok)"/>
+<rect x="1140.0" y="190.0" width="420.0" height="100.0" rx="16" class="s-s-ok"/>
+<text x="1350.0" y="252.0" class="s-txt s-z30 s-b s-mid">55 台都開好</text>
+<circle cx="30.0" cy="360.0" r="22" class="s-f-acc"/>
+<text x="30.0" y="369.4" class="s-on s-z26 s-b s-mid">3</text>
+<rect x="60.0" y="310.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
+<text x="260.0" y="372.0" class="s-on s-z30 s-b s-mono s-mid">CF_GRAB_START</text>
+<path d="M466.0,360.0 L534.0,360.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
+<rect x="540.0" y="310.0" width="520.0" height="100.0" rx="16" class="s-box"/>
+<text x="800.0" y="372.0" class="s-txt s-z30 s-b s-mid">55 台取像（63 張）</text>
+<path d="M1066.0,360.0 L1134.0,360.0" class="s-line s-c-ok s-w5" marker-end="url(#ec-ah-ok)"/>
+<rect x="1140.0" y="310.0" width="420.0" height="100.0" rx="16" class="s-s-ok"/>
+<text x="1350.0" y="372.0" class="s-txt s-z30 s-b s-mid">取像開始</text>
+<circle cx="30.0" cy="480.0" r="22" class="s-f-acc"/>
+<text x="30.0" y="489.4" class="s-on s-z26 s-b s-mid">4</text>
+<rect x="60.0" y="430.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
+<text x="260.0" y="492.0" class="s-on s-z30 s-b s-mono s-mid">CF_GET_RESULT</text>
+<path d="M466.0,480.0 L534.0,480.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
+<rect x="540.0" y="430.0" width="520.0" height="100.0" rx="16" class="s-box"/>
+<text x="800.0" y="492.0" class="s-txt s-z30 s-b s-mid">取回這一片結果</text>
+<path d="M1066.0,480.0 L1134.0,480.0" class="s-line s-c-ok s-w5" marker-end="url(#ec-ah-ok)"/>
+<rect x="1140.0" y="430.0" width="420.0" height="100.0" rx="16" class="s-s-ok"/>
+<text x="1350.0" y="492.0" class="s-txt s-z30 s-b s-mid">缺陷數＋待確認</text>
+<rect x="60.0" y="580.0" width="1500.0" height="96.0" rx="16" class="s-s-warn"/>
+<polygon points="110.0,610.0 130.0,644.0 90.0,644.0" class="s-f-warn"/>
+<rect x="108.0" y="622.0" width="4.0" height="12.0" rx="1" class="s-on"/>
+<circle cx="110.0" cy="638.0" r="2.4" class="s-on"/>
+<text x="150.0" y="640.0" class="s-txt s-z32 s-b">「待確認」≠ PASS：不確定的片不會回成 0 缺陷</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 7. 生產：一片的流程</span><span class="pg">19 / 67</span></footer></div></section>
 
@@ -2789,21 +3039,79 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-issue-steps" data-ch="8" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色"><div class="stage"><header class="page-head"><span class="page-no">8</span><div class="ttl"><h2>異常卡怎麼處理</h2><span class="page-sub">處理步驟與代碼顏色</span></div></header>
   <div class="body">
-    <div class="cols wide-l">
-      <ol class="steps">
-        <li><div class="step-text">主控台出現黃色「<b>N 項異常需要處理</b>」→ 點左邊清單的一張卡。</div></li>
-        <li><div class="step-text">看「<b>發生什麼</b>」與「<b>這片會怎樣</b>」：哪台、這片有沒有受影響。</div></li>
-        <li><div class="step-text">照「<b>你要做的</b>」1 → 2 → 3 做；有按鈕直接按（<span class="kbd">開系統狀態</span> <span class="kbd">降級運轉</span> <span class="kbd">收診斷包</span>）。</div></li>
-        <li><div class="step-text">看「<b>即時紀錄</b>」：系統自動恢復時卡片會自己消失。</div></li>
-        <li><div class="step-text">人工處理完 → 按 <span class="kbd">我已處理，關閉這張</span>。</div></li>
-      </ol>
-      <div class="stack">
-        <div class="card"><span class="tag auto">P05</span> <b>藍：系統已自動處理</b><br>只是通知，通常不用動手。</div>
-        <div class="card"><span class="tag op">P02</span> <b>橘：操作員排除</b><br>照卡片步驟做。</div>
-        <div class="card"><span class="tag eng">P07</span> <b>紅：找工程師</b><br>先收診斷包。</div>
-        <div class="tip">「代碼」欄打卡片代碼（例 <b>P04</b>）直接跳到 <a href="#sec-codes">故障排除表</a>。</div>
-      </div>
-    </div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="異常卡處理步驟：1 點黃色「N 項異常」；2 看發生什麼、這片會怎樣；3 照 1-2-3 做，有按鈕直接按；4 看即時紀錄，自動恢復時卡片自己消失；5 按「我已處理，關閉這張」。代碼顏色：藍 = 系統已自動處理、橘 = 操作員照卡片做、紅 = 找工程師先收診斷包。" font-family="inherit">
+<title id="ei-title">異常卡處理步驟：1 點黃色「N 項異常」；2 看發生什麼、這片會怎樣；3 照 1-2-3 做，有按鈕直接按；4 看即時紀錄，自動恢復時卡片自己消失；5 按「我已處理，關閉這張」。代碼顏色：藍 = 系統已自動處理、橘 = 操作員照卡片做、紅 = 找工程師先收診斷包。</title>
+<defs><marker id="ei-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ei-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ei-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ei-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ei-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ei-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ei-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ei-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="183.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="183.0" y="30.8" class="s-on s-z30 s-b s-mid">1</text>
+<rect x="73.0" y="100.0" width="220.0" height="70.0" rx="35" class="s-f-warn"/>
+<text x="183.0" y="146.0" class="s-on s-z28 s-b s-mid">3 項異常</text>
+<polygon points="243.0,140.0 243.0,188.0 255.0,177.2 263.4,195.2 271.8,191.6 263.4,173.6 279.0,173.6" class="s-f-ink"/>
+<text x="183.0" y="290.0" class="s-txt s-z30 s-b s-mid">點黃色</text>
+<text x="183.0" y="340.0" class="s-txt2 s-z24 s-mid">「N 項異常」</text>
+<path d="M328.0,210.0 L344.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="346.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="489.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="489.0" y="30.8" class="s-on s-z30 s-b s-mid">2</text>
+<rect x="399.0" y="90.0" width="180.0" height="130.0" rx="10" class="s-box2"/>
+<rect x="399.0" y="90.0" width="12.0" height="130.0" rx="4" class="s-f-warn"/>
+<rect x="425.0" y="112.0" width="130.0" height="12.0" rx="4" class="s-bar"/>
+<rect x="425.0" y="146.0" width="100.0" height="12.0" rx="4" class="s-bar"/>
+<rect x="425.0" y="180.0" width="70.0" height="12.0" rx="4" class="s-bar"/>
+<text x="489.0" y="290.0" class="s-txt s-z30 s-b s-mid">看發生什麼</text>
+<text x="489.0" y="340.0" class="s-txt2 s-z24 s-mid">這片會怎樣</text>
+<path d="M634.0,210.0 L650.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="652.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="795.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="795.0" y="30.8" class="s-on s-z30 s-b s-mid">3</text>
+<circle cx="735.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="735.0" y="160.1" class="s-on s-z28 s-b s-mid">1</text>
+<circle cx="795.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="795.0" y="160.1" class="s-on s-z28 s-b s-mid">2</text>
+<circle cx="855.0" cy="150.0" r="24" class="s-f-warn"/>
+<text x="855.0" y="160.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="795.0" y="290.0" class="s-txt s-z30 s-b s-mid">照 1-2-3 做</text>
+<text x="795.0" y="340.0" class="s-txt2 s-z24 s-mid">有按鈕直接按</text>
+<path d="M940.0,210.0 L956.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="958.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="1101.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="1101.0" y="30.8" class="s-on s-z30 s-b s-mid">4</text>
+<circle cx="1021.0" cy="108.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="102.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<circle cx="1021.0" cy="142.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="136.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<circle cx="1021.0" cy="176.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="170.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<circle cx="1021.0" cy="210.0" r="7" class="s-f-info"/>
+<rect x="1039.0" y="204.0" width="140.0" height="12.0" rx="4" class="s-bar"/>
+<text x="1101.0" y="290.0" class="s-txt s-z30 s-b s-mid">看即時紀錄</text>
+<text x="1101.0" y="340.0" class="s-txt2 s-z24 s-mid">自動恢復會消失</text>
+<path d="M1246.0,210.0 L1262.0,210.0" class="s-line s-w3" marker-end="url(#ei-ah-ink)"/>
+<rect x="1264.0" y="20.0" width="286.0" height="380.0" rx="16" class="s-box"/>
+<circle cx="1407.0" cy="20.0" r="28" class="s-f-acc"/>
+<text x="1407.0" y="30.8" class="s-on s-z30 s-b s-mid">5</text>
+<rect x="1287.0" y="120.0" width="240.0" height="70.0" rx="35.0" class="s-f-ok"/>
+<text x="1407.0" y="165.1" class="s-on s-z28 s-b s-mid">我已處理</text>
+<text x="1407.0" y="290.0" class="s-txt s-z30 s-b s-mid">按「我已處理」</text>
+<text x="1407.0" y="340.0" class="s-txt2 s-z24 s-mid">關閉這張</text>
+<rect x="40.0" y="460.0" width="495.0" height="110.0" rx="16" class="s-s-acc"/>
+<rect x="64.0" y="487.0" width="96.0" height="56.0" rx="10" class="s-f-acc"/>
+<text x="112.0" y="525.0" class="s-on s-z28 s-b s-mono s-mid">P05</text>
+<text x="180.0" y="526.0" class="s-txt s-z28 s-b">藍：系統已自動處理</text>
+<rect x="555.0" y="460.0" width="495.0" height="110.0" rx="16" class="s-s-warn"/>
+<rect x="579.0" y="487.0" width="96.0" height="56.0" rx="10" class="s-f-warn"/>
+<text x="627.0" y="525.0" class="s-on s-z28 s-b s-mono s-mid">P02</text>
+<text x="695.0" y="526.0" class="s-txt s-z28 s-b">橘：照卡片做</text>
+<rect x="1070.0" y="460.0" width="495.0" height="110.0" rx="16" class="s-s-bad"/>
+<rect x="1094.0" y="487.0" width="96.0" height="56.0" rx="10" class="s-f-bad"/>
+<text x="1142.0" y="525.0" class="s-on s-z28 s-b s-mono s-mid">P07</text>
+<text x="1210.0" y="526.0" class="s-txt s-z28 s-b">紅：找工程師（先收診斷包）</text>
+<rect x="40.0" y="600.0" width="1520.0" height="84.0" rx="12" class="s-s-info"/>
+<circle cx="74.0" cy="642.0" r="18" class="s-f-info"/>
+<text x="74.0" y="651.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="106.0" y="652.1" class="s-txt s-z28">右上「代碼」打 P04 → 直接跳到故障排除表</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 8. 異常卡怎麼處理</span><span class="pg">21 / 67</span></footer></div></section>
 
@@ -3920,27 +4228,94 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-autotune-state" data-ch="12" data-title="換型號：自動調整" data-sub="結果狀態"><div class="stage"><header class="page-head"><span class="page-no">12</span><div class="ttl"><h2>換型號：自動調整</h2><span class="page-sub">結果狀態</span></div></header>
   <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>狀態</th><th>意思</th><th>你要做的</th></tr>
-      <tr><td><span class="pill ok">可用</span></td><td>參數已調好</td><td>直接套用（有「告警」看一下說明）</td></tr>
-      <tr><td><span class="pill info">重調</span></td><td>這片調不出來</td><td>排除原因，下一片自動再調（顯示第 n/3 次）</td></tr>
-      <tr><td><span class="pill warn">要人看</span>（人員確認）</td><td>連續 3 次不 OK / 某顆晶片收斂不了</td><td>檢查修正：手動門檻拉到 20 顆以下；或略過並回報</td></tr>
-      <tr><td><span class="pill bad">略過</span></td><td>影像太暗、找不到晶片（硬體）</td><td>查光源、對焦、鏡頭 → 「重調這台」</td></tr>
-      <tr><td><span class="pill mute">沒結果</span></td><td>Spark 中途斷線（T08）</td><td>Spark 恢復後按「重調未完成的台」</td></tr>
-    </table></div>
-    <div class="card"><b>找不到對位 Mark（T07）三選一：</b> ① 整台偏暗 → 先調亮度 ② 整段重複圖案 → 換一段找 / 手動框選 ③ 玻璃每次都放很準 → 這台不對位。</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="自動調整結果狀態：可用 → 直接套用；重調 → 下一片自動再調（第 n/3 次）；要人看 → 檢查修正，門檻拉到 20 顆以下；略過 → 查光源、對焦、鏡頭後重調這台；沒結果 → Spark 恢復後按「重調未完成的台」。找不到 Mark（T07）：先調亮度、換一段或手動框選、或這台不對位。" font-family="inherit">
+<title id="et-title">自動調整結果狀態：可用 → 直接套用；重調 → 下一片自動再調（第 n/3 次）；要人看 → 檢查修正，門檻拉到 20 顆以下；略過 → 查光源、對焦、鏡頭後重調這台；沒結果 → Spark 恢復後按「重調未完成的台」。找不到 Mark（T07）：先調亮度、換一段或手動框選、或這台不對位。</title>
+<defs><marker id="et-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="et-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="et-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="et-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="et-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="et-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="et-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="et-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="260.0" height="88.0" rx="44" class="s-s-ok"/>
+<text x="170.0" y="76.0" class="s-t-ok s-z32 s-b s-mid">可用</text>
+<path d="M310.0,64.0 L380.0,64.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="76.0" class="s-txt s-z32">直接套用</text>
+<rect x="40.0" y="128.0" width="260.0" height="88.0" rx="44" class="s-s-info"/>
+<text x="170.0" y="184.0" class="s-t-info s-z32 s-b s-mid">重調</text>
+<path d="M310.0,172.0 L380.0,172.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="184.0" class="s-txt s-z32">下一片自動再調（n/3）</text>
+<rect x="40.0" y="236.0" width="260.0" height="88.0" rx="44" class="s-s-warn"/>
+<text x="170.0" y="292.0" class="s-txt s-z32 s-b s-mid">要人看</text>
+<path d="M310.0,280.0 L380.0,280.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="292.0" class="s-txt s-z32 s-b">檢查修正：門檻 ≤ 20 顆</text>
+<rect x="40.0" y="344.0" width="260.0" height="88.0" rx="44" class="s-s-bad"/>
+<text x="170.0" y="400.0" class="s-t-bad s-z32 s-b s-mid">略過</text>
+<path d="M310.0,388.0 L380.0,388.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="400.0" class="s-txt s-z32">查光源・對焦・鏡頭 → 重調這台</text>
+<rect x="40.0" y="452.0" width="260.0" height="88.0" rx="44" class="s-box2"/>
+<text x="170.0" y="508.0" class="s-txt2 s-z32 s-b s-mid">沒結果</text>
+<path d="M310.0,496.0 L380.0,496.0" class="s-line s-w5" marker-end="url(#et-ah-ink)"/>
+<text x="400.0" y="508.0" class="s-txt s-z32">Spark 恢復後「重調未完成的台」</text>
+<rect x="40.0" y="580.0" width="1520.0" height="120.0" rx="16" class="s-box"/>
+<text x="70.0" y="630.0" class="s-txt s-z28 s-b">找不到對位 Mark（T07）三選一</text>
+<circle cx="560.0" cy="640.0" r="20" class="s-f-acc"/>
+<text x="560.0" y="648.6" class="s-on s-z24 s-b s-mid">1</text>
+<text x="590.0" y="650.0" class="s-txt s-z26">先調亮度</text>
+<circle cx="890.0" cy="640.0" r="20" class="s-f-acc"/>
+<text x="890.0" y="648.6" class="s-on s-z24 s-b s-mid">2</text>
+<text x="920.0" y="650.0" class="s-txt s-z26">換一段 / 手動框選</text>
+<circle cx="1220.0" cy="640.0" r="20" class="s-f-acc"/>
+<text x="1220.0" y="648.6" class="s-on s-z24 s-b s-mid">3</text>
+<text x="1250.0" y="650.0" class="s-txt s-z26">這台不對位</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 12. 換型號：自動調整</span><span class="pg">38 / 67</span></footer></div></section>
 
 <section class="page" id="sub-autotune-fix" data-ch="12" data-title="換型號：自動調整" data-sub="檢查修正"><div class="stage"><header class="page-head"><span class="page-no">12</span><div class="ttl"><h2>換型號：自動調整</h2><span class="page-sub">檢查修正</span></div></header>
   <div class="body">
-    <div class="shot-todo"><b>實機畫面待補</b>自動調整 › 檢查修正（測試環境拍不出來）</div>
-    <ol class="steps">
-      <li><div class="step-text">在總覽點黃色台號（要人看 / 重調）進入檢查修正。</div></li>
-      <li><div class="step-text">拉門檻，看即時檢出數；降到 20 顆以下。</div></li>
-      <li><div class="step-text">必要時改晶片框、重選對位 Mark。</div></li>
-      <li><div class="step-text">修不好的台「略過」並回報。</div></li>
-    </ol>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" class="s-fig" role="img" aria-label="檢查修正：1 在總覽點黃色台號（要人看 / 重調）；2 拉門檻看即時檢出數，降到 20 顆以下；3 必要時改晶片框、重選對位 Mark；4 修不好的台按「略過」並回報。" font-family="inherit">
+<title id="ef-title">檢查修正：1 在總覽點黃色台號（要人看 / 重調）；2 拉門檻看即時檢出數，降到 20 顆以下；3 必要時改晶片框、重選對位 Mark；4 修不好的台按「略過」並回報。</title>
+<defs><marker id="ef-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ef-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ef-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ef-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ef-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ef-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ef-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ef-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-box"/>
+<circle cx="80.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="80.0" y="70.1" class="s-on s-z28 s-b s-mid">1</text>
+<text x="215.0" y="440.0" class="s-txt s-z32 s-b s-mid">點黃色台號</text>
+<path d="M394.0,270.0 L424.0,270.0" class="s-line s-w5" marker-end="url(#ef-ah-ink)"/>
+<rect x="430.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-box"/>
+<circle cx="470.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="470.0" y="70.1" class="s-on s-z28 s-b s-mid">2</text>
+<text x="605.0" y="440.0" class="s-txt s-z32 s-b s-mid">拉門檻</text>
+<path d="M784.0,270.0 L814.0,270.0" class="s-line s-w5" marker-end="url(#ef-ah-ink)"/>
+<rect x="820.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-box"/>
+<circle cx="860.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="860.0" y="70.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="995.0" y="440.0" class="s-txt s-z32 s-b s-mid">改框 / 重選 Mark</text>
+<path d="M1174.0,270.0 L1204.0,270.0" class="s-line s-w5" marker-end="url(#ef-ah-ink)"/>
+<rect x="1210.0" y="20.0" width="350.0" height="500.0" rx="16" class="s-s-warn"/>
+<circle cx="1250.0" cy="60.0" r="24" class="s-f-acc"/>
+<text x="1250.0" y="70.1" class="s-on s-z28 s-b s-mid">4</text>
+<text x="1385.0" y="440.0" class="s-txt s-z32 s-b s-mid">修不好就略過</text>
+<rect x="90.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="154.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="218.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="282.0" y="140.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="90.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="154.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="218.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-f-warn"/>
+<rect x="282.0" y="204.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="90.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="154.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="218.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<rect x="282.0" y="268.0" width="54.0" height="54.0" rx="8" class="s-s-ok"/>
+<polygon points="250.0,230.0 250.0,278.0 262.0,267.2 270.4,285.2 278.8,281.6 270.4,263.6 286.0,263.6" class="s-f-ink"/>
+<rect x="470.0" y="250.0" width="270.0" height="12.0" rx="6" class="s-bar"/>
+<rect x="470.0" y="250.0" width="150.0" height="12.0" rx="6" class="s-f-acc"/>
+<circle cx="620.0" cy="256.0" r="22" class="s-f-acc"/>
+<text x="605.0" y="180.0" class="s-t-ok s-z44 s-b s-mid">18 顆</text>
+<text x="605.0" y="340.0" class="s-txt2 s-z26 s-mid">目標 ≤ 20 顆</text>
+<rect x="870.0" y="130.0" width="250.0" height="220.0" rx="8" class="s-box2"/>
+<rect x="900.0" y="160.0" width="190.0" height="130.0" rx="4" class="s-k-acc"/>
+<rect x="1020.0" y="290.0" width="50.0" height="40.0" rx="4" class="s-k-warn"/>
+<text x="1045.0" y="318.0" class="s-t-warn s-z18 s-b s-mid">Mark</text>
+<rect x="1285.0" y="170.0" width="200.0" height="70.0" rx="35.0" class="s-s-warn"/>
+<text x="1385.0" y="215.8" class="s-txt s-z30 s-b s-mid">略過</text>
+<text x="1385.0" y="330.0" class="s-txt2 s-z26 s-mid">並回報工程師</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 12. 換型號：自動調整</span><span class="pg">39 / 67</span></footer></div></section>
 
@@ -4055,27 +4430,47 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-setup-colors" data-ch="13" data-title="裝機設定 ⓪①②" data-sub="顏色怎麼看"><div class="stage"><header class="page-head"><span class="page-no">13</span><div class="ttl"><h2>裝機設定 ⓪①②</h2><span class="page-sub">顏色怎麼看</span></div></header>
   <div class="body">
-    <div class="cols">
-      <div class="stack">
-        <h3>① 相機格子</h3>
-        <div class="tbl-wrap"><table class="tbl">
-          <tr><td><span class="pill ok">綠</span></td><td>在線且名稱 / IP 相符</td></tr>
-          <tr><td><span class="pill info">青</span></td><td>已綁定、還沒掃描 → 按「掃描相機」</td></tr>
-          <tr><td><span class="pill mute">灰</span></td><td>已綁定但沒掃到 → 查電源與網路線（S02）</td></tr>
-          <tr><td><span class="pill bad">紅</span></td><td>衝突：名稱或 IP 撞到別台（S04）</td></tr>
-          <tr><td><span class="pill mute">暗底</span></td><td>這個編號還沒綁相機</td></tr>
-        </table></div>
-      </div>
-      <div class="stack">
-        <h3>② Spark 負載</h3>
-        <div class="tbl-wrap"><table class="tbl">
-          <tr><td><span class="pill ok">綠</span></td><td>&lt; 85%：正常</td></tr>
-          <tr><td><span class="pill warn">黃</span></td><td>≥ 85%：偏高</td></tr>
-          <tr><td><span class="pill bad">紅</span></td><td>&gt; 100%：掃描完要延遲出資料（S06）</td></tr>
-        </table></div>
-        <div class="note">一台 Spark 算上排 37 台約 110%，兩台分流是必要的。<span class="kbd">套用分配</span> 後要<b>重新啟動 Grab</b> 才生效（S08）。</div>
-      </div>
-    </div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="裝機設定顏色：① 相機格子 綠 = 在線且名稱 IP 相符、青 = 已綁定還沒掃描、灰 = 沒掃到查電源與網路線（S02）、紅 = 名稱或 IP 衝突（S04）、暗底 = 還沒綁。② Spark 負載 綠 &lt; 85%、黃 ≥ 85%、紅 &gt; 100% 會延遲出資料（S06）；套用分配後要重啟 Grab（S08）。" font-family="inherit">
+<title id="ec2-title">裝機設定顏色：① 相機格子 綠 = 在線且名稱 IP 相符、青 = 已綁定還沒掃描、灰 = 沒掃到查電源與網路線（S02）、紅 = 名稱或 IP 衝突（S04）、暗底 = 還沒綁。② Spark 負載 綠 &lt; 85%、黃 ≥ 85%、紅 &gt; 100% 會延遲出資料（S06）；套用分配後要重啟 Grab（S08）。</title>
+<defs><marker id="ec2-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ec2-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ec2-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ec2-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ec2-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ec2-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ec2-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ec2-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="50.0" class="s-txt s-z34 s-b">① 相機格子</text>
+<rect x="40.0" y="80.0" width="90.0" height="90.0" rx="12" class="s-s-ok"/>
+<text x="85.0" y="136.0" class="s-txt s-z26 s-b s-mono s-mid">01</text>
+<text x="160.0" y="126.0" class="s-txt s-z32 s-b">在線、相符</text>
+<rect x="40.0" y="188.0" width="90.0" height="90.0" rx="12" class="s-s-info"/>
+<text x="85.0" y="244.0" class="s-txt s-z26 s-b s-mono s-mid">02</text>
+<text x="160.0" y="234.0" class="s-txt s-z32 s-b">還沒掃</text>
+<text x="160.0" y="272.0" class="s-txt2 s-z24">按「掃描相機」</text>
+<rect x="40.0" y="296.0" width="90.0" height="90.0" rx="12" class="s-f-line"/>
+<text x="85.0" y="352.0" class="s-txt s-z26 s-b s-mono s-mid">03</text>
+<text x="160.0" y="342.0" class="s-txt s-z32 s-b">沒掃到</text>
+<text x="160.0" y="380.0" class="s-txt2 s-z24">查電源、網路線 S02</text>
+<rect x="40.0" y="404.0" width="90.0" height="90.0" rx="12" class="s-s-bad"/>
+<text x="85.0" y="460.0" class="s-txt s-z26 s-b s-mono s-mid">04</text>
+<text x="160.0" y="450.0" class="s-txt s-z32 s-b">衝突</text>
+<text x="160.0" y="488.0" class="s-txt2 s-z24">名稱 / IP 撞到 S04</text>
+<rect x="40.0" y="512.0" width="90.0" height="90.0" rx="12" class="s-f-ink2"/>
+<text x="85.0" y="568.0" class="s-txt s-z26 s-b s-mono s-mid"></text>
+<text x="160.0" y="558.0" class="s-txt s-z32 s-b">還沒綁</text>
+<text x="860.0" y="50.0" class="s-txt s-z34 s-b">② Spark 負載</text>
+<rect x="860.0" y="120.0" width="500.0" height="60.0" rx="0" class="s-f-ok"/>
+<rect x="1360.0" y="120.0" width="100.0" height="60.0" rx="0" class="s-f-warn"/>
+<rect x="1460.0" y="120.0" width="100.0" height="60.0" rx="0" class="s-f-bad"/>
+<text x="1360.0" y="220.0" class="s-txt s-z26 s-b s-mid">85%</text>
+<text x="1460.0" y="220.0" class="s-txt s-z26 s-b s-mid">100%</text>
+<text x="1110.0" y="162.0" class="s-on s-z28 s-b s-mid">正常</text>
+<text x="1410.0" y="162.0" class="s-on s-z24 s-b s-mid">偏高</text>
+<text x="1510.0" y="162.0" class="s-on s-z24 s-b s-mid">超過</text>
+<rect x="860.0" y="280.0" width="700.0" height="110.0" rx="16" class="s-s-bad"/>
+<text x="890.0" y="330.0" class="s-txt s-z30 s-b">紅 &gt; 100%（S06）</text>
+<text x="890.0" y="372.0" class="s-txt2 s-z24">依負載平衡，或降級 / 加 Spark</text>
+<rect x="860.0" y="420.0" width="700.0" height="130.0" rx="16" class="s-s-warn"/>
+<polygon points="910.0,464.0 930.0,498.0 890.0,498.0" class="s-f-warn"/>
+<rect x="908.0" y="476.0" width="4.0" height="12.0" rx="1" class="s-on"/>
+<circle cx="910.0" cy="492.0" r="2.4" class="s-on"/>
+<text x="950.0" y="474.0" class="s-txt s-z30 s-b">按「套用分配」後</text>
+<text x="950.0" y="518.0" class="s-txt2 s-z26">要重新啟動 Grab 才生效（S08）</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 13. 裝機設定 ⓪①②</span><span class="pg">47 / 67</span></footer></div></section>
 
@@ -4089,8 +4484,8 @@ html.deck .stage .shot .co { border-width: 3px; }
 <section class="page" id="sub-codes-p" data-ch="14" data-title="故障排除表" data-sub="P　生產（P01–P05）"><div class="stage"><header class="page-head"><span class="page-no">14</span><div class="ttl"><h2>故障排除表</h2><span class="page-sub">P　生產（P01–P05）</span></div></header>
   <div class="body"><div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th><th>系統會自動</th><th>你要做的</th></tr></thead><tbody><tr class="code-row" id="code-P01"><td><span class="tag op">P01</span></td><td><b>Grab / Spark 離線</b></td><td>連續 2 次沒回應才判離線；自動三項檢查；恢復後重送配方才回就緒</td><td>照卡片步驟（依離線種類不同）；等不及 → 降級運轉 <a class="see" href="#sec-offline">詳見 →</a></td></tr><tr class="code-row" id="code-P02"><td><span class="tag op">P02</span></td><td><b>相機開不起來 / 被其他程式佔用</b></td><td>這片不取像，回報上位機原因（少哪台 / 被佔用）</td><td>掃描找少的台查線；被佔用 → 關掉一鍵取像 / pylon Viewer；急 → 降級停用缺的相機 <a class="see" href="#sec-safety">詳見 →</a></td></tr><tr class="code-row" id="code-P03"><td><span class="tag op">P03</span></td><td><b>取像中某台相機斷線</b></td><td>其他台照常，這台這片回報「待確認」</td><td>查那台電源與網路線；反覆斷 → 收診斷包</td></tr><tr class="code-row" id="code-P04"><td><span class="tag op">P04</span></td><td><b>某台對位找不到 Mark</b></td><td>這台用原位置檢測，這片回報「待確認」</td><td>看現場圖 → 重新定位 / 清潔；連續失敗 → 重選 Mark</td></tr><tr class="code-row" id="code-P05"><td><span class="tag auto">P05</span></td><td><b>這片有缺張</b></td><td>這台這片回報「待確認」；下一片正常自動解除</td><td>偶爾不用處理；每片都缺 → 查網路線 / 交換機埠</td></tr></tbody></table></div></div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 14. 故障排除表</span><span class="pg">50 / 67</span></footer></div></section>
-<section class="page" id="sub-codes-p2" data-ch="14" data-title="故障排除表" data-sub="P　生產（P06–P10）"><div class="stage"><header class="page-head"><span class="page-no">14</span><div class="ttl"><h2>故障排除表</h2><span class="page-sub">P　生產（P06–P10）</span></div></header>
-  <div class="body"><div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th><th>系統會自動</th><th>你要做的</th></tr></thead><tbody><tr class="code-row" id="code-P06"><td><span class="tag op">P06</span></td><td><b>某台缺陷爆量（達 10000）</b></td><td>這片判 NG（不會當 PASS）</td><td>剛換型號 → 重新自動調整；否則查鏡頭髒污、光源</td></tr><tr class="code-row" id="code-P07"><td><span class="tag eng">P07</span></td><td><b>配方被拒載</b></td><td>保留上一個配方，這片不跑，回報原因</td><td>確認配方名 → 重新套用自動調整結果；仍拒 → 收診斷包</td></tr><tr class="code-row" id="code-P08"><td><span class="tag eng">P08</span></td><td><b>取不到檢測結果</b></td><td>回報上位機「結果取得失敗」（不會當 0 缺陷）</td><td>看 Spark 是否斷線；恢復後請上位機重送這片</td></tr><tr class="code-row" id="code-P09"><td><span class="tag op">P09</span></td><td><b>上位機問「就緒」：未就緒</b></td><td>主控台顯示原因</td><td>照原因處理（某台未連線 / 診斷模式中 / 剛恢復正在重送配方） <a class="see" href="#sec-power">詳見 →</a></td></tr><tr class="code-row" id="code-P10"><td><span class="tag auto">P10</span></td><td><b>Spark 重新啟動過</b></td><td>自動重送目前配方</td><td>不用處理；一天多次 → 收診斷包</td></tr></tbody></table></div></div>
+<section class="page" id="sub-codes-p2" data-ch="14" data-title="故障排除表" data-sub="P　生產（P06–P11）"><div class="stage"><header class="page-head"><span class="page-no">14</span><div class="ttl"><h2>故障排除表</h2><span class="page-sub">P　生產（P06–P11）</span></div></header>
+  <div class="body"><div class="tbl-wrap"><table class="tbl codes"><thead><tr><th>代碼</th><th>你看到</th><th>系統會自動</th><th>你要做的</th></tr></thead><tbody><tr class="code-row" id="code-P06"><td><span class="tag op">P06</span></td><td><b>某台缺陷爆量（達 10000）</b></td><td>這片判 NG（不會當 PASS）</td><td>剛換型號 → 重新自動調整；否則查鏡頭髒污、光源</td></tr><tr class="code-row" id="code-P07"><td><span class="tag eng">P07</span></td><td><b>配方被拒載</b></td><td>保留上一個配方，這片不跑，回報原因</td><td>確認配方名 → 重新套用自動調整結果；仍拒 → 收診斷包</td></tr><tr class="code-row" id="code-P08"><td><span class="tag eng">P08</span></td><td><b>取不到檢測結果</b></td><td>回報上位機「結果取得失敗」（不會當 0 缺陷）</td><td>看 Spark 是否斷線；恢復後請上位機重送這片</td></tr><tr class="code-row" id="code-P09"><td><span class="tag op">P09</span></td><td><b>上位機問「就緒」：未就緒</b></td><td>主控台顯示原因</td><td>照原因處理（某台未連線 / 診斷模式中 / 剛恢復正在重送配方） <a class="see" href="#sec-power">詳見 →</a></td></tr><tr class="code-row" id="code-P10"><td><span class="tag auto">P10</span></td><td><b>Spark 重新啟動過</b></td><td>自動重送目前配方</td><td>不用處理；一天多次 → 收診斷包</td></tr><tr class="code-row" id="code-P11"><td><span class="tag op">P11</span></td><td><b>候選點異常多（提醒）</b></td><td>只提醒，這片結果照常回報上位機（不改判）</td><td>剛換型號 → 確認 Pitch / 對位；沒換 → 查鏡頭、光源、玻璃放置；連續多片 → 收診斷包</td></tr></tbody></table></div></div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 14. 故障排除表</span><span class="pg">51 / 67</span></footer></div></section>
 
 <!-- ═════════ 15 離線 + 降級 ═════════ -->
@@ -4169,8 +4564,9 @@ html.deck .stage .shot .co { border-width: 3px; }
 <text x="410.0" y="576.0" class="s-txt s-sm">Grab 離線 → 改用一台 Grab ・ Spark 離線 → 改由一台 Spark 算</text>
 </svg></figure>
       <div class="stack">
-        <div class="card"><b>判定規則</b><br>每 2.5 秒問一次（每次最多等 5 秒）；<b>連續 2 次沒回應</b>才判離線（約 5–12 秒）。Control 開機 15 秒後仍連不上的主機也會開卡。</div>
-        <div class="card"><b>恢復</b><br>連上後先<b>重送配方 / 重新預熱</b>，完成前上位機問就緒仍回「未就緒」；完成後卡片自動消失。</div>
+        <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–12 秒）。</div>
+        <div class="card"><b>恢復</b><br>自動<b>重送配方</b>；好了卡片自己消失。</div>
+        <div class="tip">網路問題先跑 <a href="#sec-netcheck">網路健檢</a>。</div>
       </div>
     </div>
   </div>
@@ -4324,13 +4720,75 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-degrade-kinds" data-ch="15" data-title="主機離線與降級運轉" data-sub="三種降級與規則"><div class="stage"><header class="page-head"><span class="page-no">15</span><div class="ttl"><h2>主機離線與降級運轉</h2><span class="page-sub">三種降級與規則</span></div></header>
   <div class="body">
-    <div class="cols c3">
-      <div class="card"><b>A 停用相機</b><br>缺的相機每片列入「未檢 CCD」，其他照常。停用超過 3 台會提醒漏檢範圍變大。</div>
-      <div class="card"><b>B 改用一台 Grab</b><br>活著的 Grab 開接替程式取另一排；交換機要接得到那排相機。</div>
-      <div class="card"><b>C 改由一台 Spark 算</b><br><b>會變慢但不漏檢</b>（例：55 台一台算約 163%，每片 40.6 s）。</div>
-    </div>
-    <div class="warn">先 <span class="kbd">檢查</span>，全部 ✓ 才能 <span class="kbd">確認切換</span>；只在兩片之間切；修好後按 <span class="kbd">恢復正常配置</span>（不會自動切回）。</div>
-    <div class="shot-todo"><b>實機畫面待補</b>降級後的狀態（顯示「恢復正常配置」按鈕）</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" class="s-fig" role="img" aria-label="三種降級：A 停用相機，缺的台列入未檢 CCD；B 改用一台 Grab 取兩排；C 改由一台 Spark 算，變慢但不漏檢。規則：先按「檢查」，全部打勾才能「確認切換」；只在兩片之間切；修好後按「恢復正常配置」，不會自動切回。" font-family="inherit">
+<title id="eg-title">三種降級：A 停用相機，缺的台列入未檢 CCD；B 改用一台 Grab 取兩排；C 改由一台 Spark 算，變慢但不漏檢。規則：先按「檢查」，全部打勾才能「確認切換」；只在兩片之間切；修好後按「恢復正常配置」，不會自動切回。</title>
+<defs><marker id="eg-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="eg-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="eg-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="eg-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="eg-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="eg-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="eg-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="eg-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="495.0" height="390.0" rx="18" class="s-s-warn"/>
+<circle cx="90.0" cy="70.0" r="30" class="s-f-warn"/>
+<text x="90.0" y="82.2" class="s-on s-z34 s-b s-mid">A</text>
+<rect x="240.2" y="113.6" width="78.0" height="72.8" rx="4" class="s-f-upper"/>
+<rect x="318.2" y="126.6" width="23.4" height="46.8" rx="2" class="s-f-upper"/>
+<circle cx="279.2" cy="150.0" r="18.2" class="s-f-card"/>
+<circle cx="337.0" cy="190.0" r="22" class="s-f-bad"/>
+<path d="M327.8,180.8 L346.2,199.2 M346.2,180.8 L327.8,199.2" class="s-x"/>
+<text x="287.0" y="280.0" class="s-txt s-z32 s-b s-mid">停用相機</text>
+<text x="287.0" y="330.0" class="s-txt2 s-z26 s-mid">缺的台列入</text>
+<text x="287.0" y="368.0" class="s-txt2 s-z26 s-mid">「未檢 CCD」</text>
+<rect x="555.0" y="20.0" width="495.0" height="390.0" rx="18" class="s-s-warn"/>
+<circle cx="605.0" cy="70.0" r="30" class="s-f-warn"/>
+<text x="605.0" y="82.2" class="s-on s-z34 s-b s-mid">B</text>
+<rect x="700.0" y="110.8" width="84.0" height="78.4" rx="6" class="s-f-upper"/>
+<rect x="711.2" y="123.4" width="44.8" height="9.8" rx="2" class="s-f-card"/>
+<rect x="711.2" y="144.4" width="44.8" height="9.8" rx="2" class="s-f-card"/>
+<rect x="711.2" y="165.4" width="44.8" height="9.8" rx="2" class="s-f-card"/>
+<circle cx="767.2" cy="129.0" r="5.6" class="s-f-ok"/>
+<rect x="820.0" y="110.8" width="84.0" height="78.4" rx="6" class="s-f-lower"/>
+<rect x="831.2" y="123.4" width="44.8" height="9.8" rx="2" class="s-f-card"/>
+<rect x="831.2" y="144.4" width="44.8" height="9.8" rx="2" class="s-f-card"/>
+<rect x="831.2" y="165.4" width="44.8" height="9.8" rx="2" class="s-f-card"/>
+<circle cx="887.2" cy="129.0" r="5.6" class="s-f-ok"/>
+<circle cx="892.0" cy="185.0" r="20" class="s-f-bad"/>
+<path d="M883.6,176.6 L900.4,193.4 M900.4,176.6 L883.6,193.4" class="s-x"/>
+<text x="802.0" y="280.0" class="s-txt s-z32 s-b s-mid">改用一台 Grab</text>
+<text x="802.0" y="330.0" class="s-txt2 s-z26 s-mid">活著的 Grab</text>
+<text x="802.0" y="368.0" class="s-txt2 s-z26 s-mid">取兩排</text>
+<rect x="1070.0" y="20.0" width="495.0" height="390.0" rx="18" class="s-s-warn"/>
+<circle cx="1120.0" cy="70.0" r="30" class="s-f-warn"/>
+<text x="1120.0" y="82.2" class="s-on s-z34 s-b s-mid">C</text>
+<rect x="1215.0" y="113.6" width="84.0" height="72.8" rx="10" class="s-f-upper"/>
+<circle cx="1237.4" cy="138.8" r="5.6" class="s-f-card"/>
+<circle cx="1237.4" cy="161.2" r="5.6" class="s-f-card"/>
+<circle cx="1257.0" cy="138.8" r="5.6" class="s-f-card"/>
+<circle cx="1257.0" cy="161.2" r="5.6" class="s-f-card"/>
+<circle cx="1276.6" cy="138.8" r="5.6" class="s-f-card"/>
+<circle cx="1276.6" cy="161.2" r="5.6" class="s-f-card"/>
+<rect x="1335.0" y="113.6" width="84.0" height="72.8" rx="10" class="s-f-lower"/>
+<circle cx="1357.4" cy="138.8" r="5.6" class="s-f-card"/>
+<circle cx="1357.4" cy="161.2" r="5.6" class="s-f-card"/>
+<circle cx="1377.0" cy="138.8" r="5.6" class="s-f-card"/>
+<circle cx="1377.0" cy="161.2" r="5.6" class="s-f-card"/>
+<circle cx="1396.6" cy="138.8" r="5.6" class="s-f-card"/>
+<circle cx="1396.6" cy="161.2" r="5.6" class="s-f-card"/>
+<circle cx="1407.0" cy="185.0" r="20" class="s-f-bad"/>
+<path d="M1398.6,176.6 L1415.4,193.4 M1415.4,176.6 L1398.6,193.4" class="s-x"/>
+<text x="1317.0" y="280.0" class="s-txt s-z32 s-b s-mid">改由一台 Spark 算</text>
+<text x="1317.0" y="330.0" class="s-txt2 s-z26 s-mid">變慢</text>
+<text x="1317.0" y="368.0" class="s-txt2 s-z26 s-mid">但不漏檢</text>
+<rect x="40.0" y="490.0" width="130.0" height="64.0" rx="32.0" class="s-f-acc"/>
+<text x="105.0" y="532.1" class="s-on s-z28 s-b s-mid">檢查</text>
+<path d="M178.0,522.0 L226.0,522.0" class="s-line s-w3" marker-end="url(#eg-ah-ink)"/>
+<rect x="234.0" y="490.0" width="190.0" height="64.0" rx="32.0" class="s-s-ok"/>
+<text x="329.0" y="532.1" class="s-txt s-z28 s-b s-mid">全部 ✓</text>
+<path d="M432.0,522.0 L480.0,522.0" class="s-line s-w3" marker-end="url(#eg-ah-ink)"/>
+<rect x="488.0" y="490.0" width="190.0" height="64.0" rx="32.0" class="s-f-acc"/>
+<text x="583.0" y="532.1" class="s-on s-z28 s-b s-mid">確認切換</text>
+<path d="M686.0,522.0 L734.0,522.0" class="s-line s-w3" marker-end="url(#eg-ah-ink)"/>
+<text x="822.0" y="530.0" class="s-txt2 s-z28 s-b s-mid">修好後</text>
+<path d="M910.0,522.0 L958.0,522.0" class="s-line s-w3" marker-end="url(#eg-ah-ink)"/>
+<rect x="966.0" y="490.0" width="250.0" height="64.0" rx="32.0" class="s-f-ok"/>
+<text x="1091.0" y="532.1" class="s-on s-z28 s-b s-mid">恢復正常配置</text>
+<text x="40.0" y="640.0" class="s-t-warn s-z28 s-b">只在兩片之間切；不會自動切回</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 15. 主機離線與降級運轉</span><span class="pg">55 / 67</span></footer></div></section>
 
@@ -4541,12 +4999,34 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-status-btns" data-ch="17" data-title="系統狀態與診斷包" data-sub="按鈕做什麼"><div class="stage"><header class="page-head"><span class="page-no">17</span><div class="ttl"><h2>系統狀態與診斷包</h2><span class="page-sub">按鈕做什麼</span></div></header>
   <div class="body">
-    <div class="cols">
-      <div class="card"><b>重新啟動 / 停止 / 啟動</b><br>每個服務一列。停止期間這台不取像也不檢測，做完記得按「啟動」。</div>
-      <div class="card"><b>看 log</b><br>最近 300 行，給工程師看。</div>
-      <div class="card"><b>收診斷包</b><br>所有主機的 log、設定、行車紀錄打包到 Control，交給工程師。</div>
-      <div class="card"><b>一鍵健檢</b><br>相機 / 取像 / 交換機 / RDMA / GPU 全部檢查，出一份報告。</div>
-    </div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 420" class="s-fig" role="img" aria-label="系統狀態按鈕：重新啟動 / 停止 / 啟動（停止中不取像也不檢測，做完記得按啟動）；看 log（最近 300 行給工程師）；收診斷包（全部主機的 log 與設定打包）；一鍵健檢（相機、取像、交換機、RDMA、GPU 全部檢查）。" font-family="inherit">
+<title id="eb-title">系統狀態按鈕：重新啟動 / 停止 / 啟動（停止中不取像也不檢測，做完記得按啟動）；看 log（最近 300 行給工程師）；收診斷包（全部主機的 log 與設定打包）；一鍵健檢（相機、取像、交換機、RDMA、GPU 全部檢查）。</title>
+<defs><marker id="eb-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="eb-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="eb-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="eb-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="eb-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="eb-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="eb-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="eb-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="85.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-acc"/>
+<text x="225.0" y="124.2" class="s-on s-z34 s-b s-mid">重新啟動</text>
+<polygon points="330.0,125.0 330.0,169.0 341.0,159.1 348.7,175.6 356.4,172.3 348.7,155.8 363.0,155.8" class="s-f-ink"/>
+<text x="225.0" y="260.0" class="s-txt s-z30 s-b s-mid">停止中不取像</text>
+<text x="225.0" y="312.0" class="s-txt s-z30 s-mid">做完按「啟動」</text>
+<rect x="430.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="475.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-info"/>
+<text x="615.0" y="124.2" class="s-on s-z34 s-b s-mid">看 log</text>
+<polygon points="720.0,125.0 720.0,169.0 731.0,159.1 738.7,175.6 746.4,172.3 738.7,155.8 753.0,155.8" class="s-f-ink"/>
+<text x="615.0" y="260.0" class="s-txt s-z30 s-b s-mid">最近 300 行</text>
+<text x="615.0" y="312.0" class="s-txt s-z30 s-mid">給工程師</text>
+<rect x="820.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="865.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-warn"/>
+<text x="1005.0" y="124.2" class="s-on s-z34 s-b s-mid">收診斷包</text>
+<polygon points="1110.0,125.0 1110.0,169.0 1121.0,159.1 1128.7,175.6 1136.4,172.3 1128.7,155.8 1143.0,155.8" class="s-f-ink"/>
+<text x="1005.0" y="260.0" class="s-txt s-z30 s-b s-mid">全部主機打包</text>
+<text x="1005.0" y="312.0" class="s-txt s-z30 s-mid">交給工程師</text>
+<rect x="1210.0" y="20.0" width="370.0" height="380.0" rx="18" class="s-box"/>
+<rect x="1255.0" y="70.0" width="280.0" height="84.0" rx="42.0" class="s-f-ok"/>
+<text x="1395.0" y="124.2" class="s-on s-z34 s-b s-mid">一鍵健檢</text>
+<polygon points="1500.0,125.0 1500.0,169.0 1511.0,159.1 1518.7,175.6 1526.4,172.3 1518.7,155.8 1533.0,155.8" class="s-f-ink"/>
+<text x="1395.0" y="260.0" class="s-txt s-z30 s-b s-mid">相機・交換機</text>
+<text x="1395.0" y="312.0" class="s-txt s-z30 s-mid">RDMA・GPU</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 17. 系統狀態與診斷包</span><span class="pg">60 / 67</span></footer></div></section>
 
@@ -4565,9 +5045,49 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-tools-notes" data-ch="18" data-title="工程師工具" data-sub="注意事項"><div class="stage"><header class="page-head"><span class="page-no">18</span><div class="ttl"><h2>工程師工具</h2><span class="page-sub">注意事項</span></div></header>
   <div class="body">
-    <div class="note">檢測複判改的是配方參數，<b>按「儲存配方」前先確認</b>；生產換型號請用 <a href="#sec-autotune">自動調整</a>。</div>
-    <div class="tip">缺陷分類標 <b>T</b>（真缺陷）/ <b>P</b>（微粒）的結果就是之後 AI 重訓的資料；每標一張即時存檔，中途離開不會遺失。</div>
-    <div class="card">相機工作台照 ① 綁定 → ② 取像 → ③ 對位 → ④ 調參 → ⑤ 套用 的順序做；沒有候選相機時先查接線與電源再按「重新列舉」。</div>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 560" class="s-fig" role="img" aria-label="工程師工具注意：檢測複判改的是配方，按「儲存配方」前先確認，換型號請用自動調整；缺陷分類標 T（真缺陷）/ P（微粒）即時存檔；相機工作台照 1 綁定、2 取像、3 對位、4 調參、5 套用的順序做。" font-family="inherit">
+<title id="eo-title">工程師工具注意：檢測複判改的是配方，按「儲存配方」前先確認，換型號請用自動調整；缺陷分類標 T（真缺陷）/ P（微粒）即時存檔；相機工作台照 1 綁定、2 取像、3 對位、4 調參、5 套用的順序做。</title>
+<defs><marker id="eo-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="eo-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="eo-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="eo-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="eo-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="eo-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="eo-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="eo-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="740.0" height="250.0" rx="18" class="s-s-warn"/>
+<text x="80.0" y="80.0" class="s-txt s-z34 s-b">檢測複判</text>
+<text x="80.0" y="140.0" class="s-txt s-z30">「儲存配方」前先確認</text>
+<text x="80.0" y="196.0" class="s-txt2 s-z28">換型號 → 用自動調整</text>
+<rect x="820.0" y="20.0" width="740.0" height="250.0" rx="18" class="s-s-ok"/>
+<text x="860.0" y="80.0" class="s-txt s-z34 s-b">缺陷分類</text>
+<rect x="860.0" y="116.0" width="64.0" height="64.0" rx="10" class="s-f-acc"/>
+<text x="892.0" y="160.0" class="s-on s-z34 s-b s-mono s-mid">T</text>
+<text x="940.0" y="160.0" class="s-txt s-z30">真缺陷</text>
+<rect x="1140.0" y="116.0" width="64.0" height="64.0" rx="10" class="s-f-acc"/>
+<text x="1172.0" y="160.0" class="s-on s-z34 s-b s-mono s-mid">P</text>
+<text x="1220.0" y="160.0" class="s-txt s-z30">微粒</text>
+<text x="860.0" y="236.0" class="s-txt2 s-z28">每標一張即時存檔</text>
+<rect x="40.0" y="310.0" width="1520.0" height="230.0" rx="18" class="s-box"/>
+<text x="80.0" y="370.0" class="s-txt s-z34 s-b">相機工作台：照順序做</text>
+<rect x="80.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="126.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="126.0" y="465.1" class="s-on s-z28 s-b s-mid">1</text>
+<text x="220.0" y="466.0" class="s-txt s-z32 s-b s-mid">綁定</text>
+<path d="M326.0,455.0 L376.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="380.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="426.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="426.0" y="465.1" class="s-on s-z28 s-b s-mid">2</text>
+<text x="520.0" y="466.0" class="s-txt s-z32 s-b s-mid">取像</text>
+<path d="M626.0,455.0 L676.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="680.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="726.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="726.0" y="465.1" class="s-on s-z28 s-b s-mid">3</text>
+<text x="820.0" y="466.0" class="s-txt s-z32 s-b s-mid">對位</text>
+<path d="M926.0,455.0 L976.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="980.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="1026.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="1026.0" y="465.1" class="s-on s-z28 s-b s-mid">4</text>
+<text x="1120.0" y="466.0" class="s-txt s-z32 s-b s-mid">調參</text>
+<path d="M1226.0,455.0 L1276.0,455.0" class="s-line s-w3" marker-end="url(#eo-ah-ink)"/>
+<rect x="1280.0" y="410.0" width="240.0" height="90.0" rx="45" class="s-s-acc"/>
+<circle cx="1326.0" cy="455.0" r="24" class="s-f-acc"/>
+<text x="1326.0" y="465.1" class="s-on s-z28 s-b s-mid">5</text>
+<text x="1420.0" y="466.0" class="s-txt s-z32 s-b s-mid">套用</text>
+</svg></figure>
   </div>
 <footer class="slide-foot"><span>CF-AOI Control 操作手冊 ・ 18. 工程師工具</span><span class="pg">64 / 67</span></footer></div></section>
 
@@ -4603,6 +5123,11 @@ html.deck .stage .shot .co { border-width: 3px; }
 
 <section class="page" id="sub-changes" data-ch="19" data-title="規格與改版紀錄" data-sub="改版紀錄"><div class="stage"><header class="page-head"><span class="page-no">19</span><div class="ttl"><h2>規格與改版紀錄</h2><span class="page-sub">改版紀錄</span></div></header>
   <div class="body changes">
+<div class="card"><b>2026-12-06（圖解改版）</b>
+<ul>
+<li>新增章節：三段網路、維運小助手、網路健檢、接線與換硬體、備援；既有文字 / 表格頁改成圖解。</li>
+<li>3D 互動：機台 3D（點元件看 IP 與燈號）、接線 3D（正確 / 對調）。使用 three.js r158（MIT），內嵌、離線可用；不能顯示 3D 時改顯示平面圖。</li>
+</ul></div>
 <div class="card"><b>2026-12-05（手冊改版）</b>
 <ul>
 <li>手冊改為設備手冊格式：A4 章節、系統總覽立體圖、流程圖、截圖 ①–⑧ 標註；加入全文搜尋、代碼查詢、返回、深色切換、A4 列印。</li>
