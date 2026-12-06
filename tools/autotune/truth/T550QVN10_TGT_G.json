@@ -1,118 +1,1087 @@
 {
-  "glass": "T550QVN10_TGT_G",
-  "note": "人工確認（Addis）。座標 = 該張 slice 的本地座標（GlobalPosX/Y）。label: true = 真缺陷、false = 誤判（回歸時不得再報）",
-  "defects": [
-    {
-      "ccd": "IP04",
-      "slice": 27,
-      "x": 5894,
-      "y": 725,
-      "label": true,
-      "src": "舊機台批次報告"
-    },
-    {
-      "ccd": "IP04",
-      "slice": 28,
-      "x": 1852,
-      "y": 2372,
-      "label": true,
-      "src": "2026-10-05 自動調參發現，Addis 確認"
-    },
-    {
-      "ccd": "IP02",
-      "slice": 23,
-      "x": 7284,
-      "y": 511,
-      "label": true,
-      "src": "2026-10-06 Addis 確認"
-    },
-    {
-      "ccd": "IP03",
-      "slice": 2,
-      "x": 4038,
-      "y": 4741,
-      "label": true,
-      "src": "2026-10-06 Addis 確認"
-    },
-    {
-      "ccd": "IP03",
-      "slice": 20,
-      "x": 6189,
-      "y": 1496,
-      "label": true,
-      "src": "2026-10-06 Addis 確認"
-    },
-    {
-      "ccd": "IP05",
-      "slice": 29,
-      "x": 4714,
-      "y": 926,
-      "label": true,
-      "src": "2026-10-06 Addis 確認"
-    },
-    {
-      "ccd": "IP08",
-      "slice": 25,
-      "x": 3782,
-      "y": 1469,
-      "label": true,
-      "src": "2026-10-06 Addis 確認"
-    },
-    {
-      "ccd": "IP08",
-      "slice": 27,
-      "x": 6819,
-      "y": 2465,
-      "label": false,
-      "src": "2026-10-06 Addis：誤判（IP08 偏暗區）"
-    },
-    {
-      "ccd": "IP08",
-      "slice": 8,
-      "x": 5,
-      "y": 4934,
-      "label": false,
-      "src": "CCD 左緣全黑區（VLM 判否、人看同）"
-    },
-    {
-      "ccd": "IP08",
-      "slice": 22,
-      "x": 47,
-      "y": 3721,
-      "label": false,
-      "src": "CCD 左緣全黑區（VLM 判否、人看同）"
-    },
-    {
-      "ccd": "IP01",
-      "slice": 29,
-      "x": 3671,
-      "y": 650,
-      "label": false,
-      "src": "晶片邊第一欄（VLM 判否、人看同）"
-    },
-    {
-      "ccd": "IP04",
-      "slice": 21,
-      "x": 4464,
-      "y": 1124,
-      "label": true,
-      "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
-    },
-    {
-      "ccd": "IP04",
-      "slice": 24,
-      "x": 4549,
-      "y": 3001,
-      "label": true,
-      "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
-    },
-    {
-      "ccd": "IP04",
-      "slice": 25,
-      "x": 6996,
-      "y": 4996,
-      "label": true,
-      "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
-    }
-  ]
+ "glass": "T550QVN10_TGT_G",
+ "note": "人工確認（Addis）。座標 = 該張 slice 的本地座標（GlobalPosX/Y）。label: true = 真缺陷、false = 誤判（回歸時不得再報）",
+ "defects": [
+  {
+   "ccd": "IP04",
+   "slice": 27,
+   "x": 5894,
+   "y": 725,
+   "label": true,
+   "src": "舊機台批次報告"
+  },
+  {
+   "ccd": "IP04",
+   "slice": 28,
+   "x": 1852,
+   "y": 2372,
+   "label": true,
+   "src": "2026-10-05 自動調參發現，Addis 確認"
+  },
+  {
+   "ccd": "IP02",
+   "slice": 23,
+   "x": 7284,
+   "y": 511,
+   "label": true,
+   "src": "2026-10-06 Addis 確認"
+  },
+  {
+   "ccd": "IP03",
+   "slice": 2,
+   "x": 4038,
+   "y": 4741,
+   "label": true,
+   "src": "2026-10-06 Addis 確認"
+  },
+  {
+   "ccd": "IP03",
+   "slice": 20,
+   "x": 6189,
+   "y": 1496,
+   "label": true,
+   "src": "2026-10-06 Addis 確認"
+  },
+  {
+   "ccd": "IP05",
+   "slice": 29,
+   "x": 4714,
+   "y": 926,
+   "label": true,
+   "src": "2026-10-06 Addis 確認"
+  },
+  {
+   "ccd": "IP08",
+   "slice": 25,
+   "x": 3782,
+   "y": 1469,
+   "label": true,
+   "src": "2026-10-06 Addis 確認"
+  },
+  {
+   "ccd": "IP08",
+   "slice": 27,
+   "x": 6819,
+   "y": 2465,
+   "label": false,
+   "src": "2026-10-06 Addis：誤判（IP08 偏暗區）"
+  },
+  {
+   "ccd": "IP08",
+   "slice": 8,
+   "x": 5,
+   "y": 4934,
+   "label": false,
+   "src": "CCD 左緣全黑區（VLM 判否、人看同）"
+  },
+  {
+   "ccd": "IP08",
+   "slice": 22,
+   "x": 47,
+   "y": 3721,
+   "label": false,
+   "src": "CCD 左緣全黑區（VLM 判否、人看同）"
+  },
+  {
+   "ccd": "IP01",
+   "slice": 29,
+   "x": 3671,
+   "y": 650,
+   "label": false,
+   "src": "晶片邊第一欄（VLM 判否、人看同）"
+  },
+  {
+   "ccd": "IP04",
+   "slice": 21,
+   "x": 4464,
+   "y": 1124,
+   "label": true,
+   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
+  },
+  {
+   "ccd": "IP04",
+   "slice": 24,
+   "x": 4549,
+   "y": 3001,
+   "label": true,
+   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
+  },
+  {
+   "ccd": "IP04",
+   "slice": 25,
+   "x": 6996,
+   "y": 4996,
+   "label": true,
+   "src": "2026-10-06 兩段式暗缺陷新抓到，Addis 確認"
+  },
+  {
+   "ccd": "IP02",
+   "slice": 4,
+   "x": 7415,
+   "y": 2629,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.294
+  },
+  {
+   "ccd": "IP02",
+   "slice": 11,
+   "x": 7515,
+   "y": 548,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.337
+  },
+  {
+   "ccd": "IP02",
+   "slice": 22,
+   "x": 6282,
+   "y": 4661,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "dark",
+   "contrast": -0.28
+  },
+  {
+   "ccd": "IP02",
+   "slice": 23,
+   "x": 7797,
+   "y": 4810,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.357
+  },
+  {
+   "ccd": "IP03",
+   "slice": 3,
+   "x": 5690,
+   "y": 49,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "dark",
+   "contrast": -0.294
+  },
+  {
+   "ccd": "IP03",
+   "slice": 3,
+   "x": 6953,
+   "y": 83,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "dark",
+   "contrast": -0.291
+  },
+  {
+   "ccd": "IP03",
+   "slice": 3,
+   "x": 8008,
+   "y": 162,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.271
+  },
+  {
+   "ccd": "IP03",
+   "slice": 6,
+   "x": 7599,
+   "y": 1448,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.311
+  },
+  {
+   "ccd": "IP03",
+   "slice": 6,
+   "x": 7705,
+   "y": 1615,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.278
+  },
+  {
+   "ccd": "IP03",
+   "slice": 6,
+   "x": 8023,
+   "y": 1708,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.283
+  },
+  {
+   "ccd": "IP03",
+   "slice": 6,
+   "x": 7633,
+   "y": 2221,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.309
+  },
+  {
+   "ccd": "IP03",
+   "slice": 7,
+   "x": 7611,
+   "y": 4255,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.282
+  },
+  {
+   "ccd": "IP03",
+   "slice": 7,
+   "x": 7433,
+   "y": 4825,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.279
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 7433,
+   "y": 453,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.293
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 7433,
+   "y": 2867,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.284
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 7615,
+   "y": 3250,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.273
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 7615,
+   "y": 3438,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.287
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 7640,
+   "y": 3457,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.289
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 8077,
+   "y": 3695,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.27
+  },
+  {
+   "ccd": "IP03",
+   "slice": 8,
+   "x": 7433,
+   "y": 3713,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.31
+  },
+  {
+   "ccd": "IP03",
+   "slice": 9,
+   "x": 7565,
+   "y": 4574,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.27
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7591,
+   "y": 128,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.294
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7615,
+   "y": 166,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.3
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7744,
+   "y": 166,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.309
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 8080,
+   "y": 382,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.318
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7591,
+   "y": 400,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.299
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 8081,
+   "y": 400,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.307
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7749,
+   "y": 453,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.28
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7544,
+   "y": 471,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.275
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7569,
+   "y": 695,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.285
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 8033,
+   "y": 695,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.291
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 8059,
+   "y": 695,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.303
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7773,
+   "y": 733,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.288
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 8081,
+   "y": 751,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.294
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7616,
+   "y": 970,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.275
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 8081,
+   "y": 988,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.275
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7613,
+   "y": 3096,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.341
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7615,
+   "y": 3351,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.272
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7590,
+   "y": 3665,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.285
+  },
+  {
+   "ccd": "IP03",
+   "slice": 10,
+   "x": 7588,
+   "y": 3703,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.273
+  },
+  {
+   "ccd": "IP03",
+   "slice": 12,
+   "x": 7616,
+   "y": 233,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.27
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 8061,
+   "y": 101,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.278
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7569,
+   "y": 138,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.296
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 8033,
+   "y": 635,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.282
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 8059,
+   "y": 635,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.318
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7620,
+   "y": 654,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.27
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 8057,
+   "y": 673,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.293
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7619,
+   "y": 674,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.27
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7722,
+   "y": 674,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.294
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 5096,
+   "y": 2319,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "dark",
+   "contrast": -0.29
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 8057,
+   "y": 2754,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.3
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 8036,
+   "y": 2826,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.297
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7599,
+   "y": 3014,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.275
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7572,
+   "y": 3033,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.287
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7675,
+   "y": 3033,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.313
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7545,
+   "y": 3052,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.333
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7673,
+   "y": 3071,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.293
+  },
+  {
+   "ccd": "IP03",
+   "slice": 13,
+   "x": 7543,
+   "y": 3090,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.284
+  },
+  {
+   "ccd": "IP03",
+   "slice": 18,
+   "x": 7705,
+   "y": 2077,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.3
+  },
+  {
+   "ccd": "IP03",
+   "slice": 20,
+   "x": 7332,
+   "y": 3692,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.38
+  },
+  {
+   "ccd": "IP03",
+   "slice": 22,
+   "x": 8081,
+   "y": 3096,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.286
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 8084,
+   "y": 3925,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.27
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 8087,
+   "y": 4272,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.287
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 7595,
+   "y": 4532,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.283
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 7622,
+   "y": 4551,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.275
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 7751,
+   "y": 4551,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.279
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 7599,
+   "y": 4589,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.282
+  },
+  {
+   "ccd": "IP03",
+   "slice": 24,
+   "x": 8037,
+   "y": 4589,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.303
+  },
+  {
+   "ccd": "IP03",
+   "slice": 25,
+   "x": 7631,
+   "y": 1913,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.28
+  },
+  {
+   "ccd": "IP03",
+   "slice": 25,
+   "x": 8019,
+   "y": 1932,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.298
+  },
+  {
+   "ccd": "IP03",
+   "slice": 25,
+   "x": 7433,
+   "y": 1964,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.282
+  },
+  {
+   "ccd": "IP03",
+   "slice": 26,
+   "x": 8101,
+   "y": 1130,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.336
+  },
+  {
+   "ccd": "IP03",
+   "slice": 26,
+   "x": 8081,
+   "y": 3837,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.299
+  },
+  {
+   "ccd": "IP03",
+   "slice": 26,
+   "x": 8057,
+   "y": 4096,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.319
+  },
+  {
+   "ccd": "IP03",
+   "slice": 27,
+   "x": 7445,
+   "y": 974,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.281
+  },
+  {
+   "ccd": "IP03",
+   "slice": 27,
+   "x": 7346,
+   "y": 3258,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 5,
+   "pol": "dark",
+   "contrast": -0.287
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 8077,
+   "y": 1366,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.273
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 7433,
+   "y": 1385,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.293
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 7433,
+   "y": 2563,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.289
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 8005,
+   "y": 3172,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.273
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 8086,
+   "y": 3962,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.285
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 8086,
+   "y": 4259,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.323
+  },
+  {
+   "ccd": "IP03",
+   "slice": 28,
+   "x": 8087,
+   "y": 4278,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.302
+  },
+  {
+   "ccd": "IP04",
+   "slice": 21,
+   "x": 1544,
+   "y": 297,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "dark",
+   "contrast": -0.273
+  },
+  {
+   "ccd": "IP05",
+   "slice": 21,
+   "x": 6557,
+   "y": 1478,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "dark",
+   "contrast": -0.316
+  },
+  {
+   "ccd": "IP05",
+   "slice": 22,
+   "x": 5038,
+   "y": 190,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "dark",
+   "contrast": -0.328
+  },
+  {
+   "ccd": "IP05",
+   "slice": 28,
+   "x": 3727,
+   "y": 1458,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 4,
+   "pol": "dark",
+   "contrast": -0.318
+  },
+  {
+   "ccd": "IP05",
+   "slice": 28,
+   "x": 1642,
+   "y": 1986,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "dark",
+   "contrast": -0.373
+  }
+ ],
+ "note2": "2026-12-06 起加入 Claude 自建標註（src 註明）；交叉處亮點（IP02/IP03 X>7400 縱線×橫帶）為影像結構，判 false。"
 }

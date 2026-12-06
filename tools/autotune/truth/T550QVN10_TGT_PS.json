@@ -1,0 +1,128 @@
+{
+ "glass": "T550QVN10_TGT_PS",
+ "note": "座標 = 該張 slice 的本地座標。label: true = 真缺陷、false = 誤判（回歸時不得再報）。",
+ "defects": [
+  {
+   "ccd": "IP02",
+   "slice": 2,
+   "x": 5802,
+   "y": 1642,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 12,
+   "pol": "bright",
+   "contrast": 0.46
+  },
+  {
+   "ccd": "IP02",
+   "slice": 3,
+   "x": 7519,
+   "y": 4570,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 19,
+   "pol": "bright",
+   "contrast": 0.47
+  },
+  {
+   "ccd": "IP02",
+   "slice": 6,
+   "x": 7541,
+   "y": 2069,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.271
+  },
+  {
+   "ccd": "IP02",
+   "slice": 20,
+   "x": 7382,
+   "y": 2282,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.275
+  },
+  {
+   "ccd": "IP02",
+   "slice": 24,
+   "x": 6994,
+   "y": 4853,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 9,
+   "pol": "bright",
+   "contrast": 0.35
+  },
+  {
+   "ccd": "IP02",
+   "slice": 26,
+   "x": 7981,
+   "y": 3131,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.321
+  },
+  {
+   "ccd": "IP18",
+   "slice": 1,
+   "x": 3723,
+   "y": 1217,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.31
+  },
+  {
+   "ccd": "IP18",
+   "slice": 1,
+   "x": 5016,
+   "y": 4174,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.329
+  },
+  {
+   "ccd": "IP18",
+   "slice": 2,
+   "x": 5827,
+   "y": 4003,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 2,
+   "pol": "bright",
+   "contrast": 0.349
+  },
+  {
+   "ccd": "IP18",
+   "slice": 3,
+   "x": 2881,
+   "y": 1404,
+   "label": false,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.285
+  },
+  {
+   "ccd": "IP18",
+   "slice": 25,
+   "x": 7113,
+   "y": 4664,
+   "label": true,
+   "src": "2026-12-06 Claude 自建（參考偵測器 truth_builder + 目視判定）",
+   "size": 3,
+   "pol": "bright",
+   "contrast": 0.295
+  }
+ ],
+ "note2": "2026-12-06 起加入 Claude 自建標註（src 註明）；交叉處亮點（IP02/IP03 X>7400 縱線×橫帶）為影像結構，判 false。"
+}
