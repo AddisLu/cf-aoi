@@ -631,6 +631,17 @@ svg.s-fig text{font-family:inherit}
 .s-z16{font-size:16px}.s-z18{font-size:18px}.s-z19{font-size:19px}.s-z21{font-size:21px}.s-z23{font-size:23px}.s-z25{font-size:25px}.s-z38{font-size:38px}.s-z48{font-size:48px}
 .s-c-line{stroke:var(--line)}
 
+/* 實物材質（依 vendor_img/ 原廠產品圖取色；固定色，淺色 / 深色相同）—— gen_svg_hw.py */
+.s-gold{fill:#c9ad72;stroke:#8a6d2f;stroke-width:1.5}
+.s-gold2{fill:#b5965a;stroke:#8a6d2f;stroke-width:1.5}
+.s-goldmesh{fill:#d9c393;stroke:none}
+.s-chassis{fill:#23272d;stroke:#0b0d10;stroke-width:1.5}
+.s-chassis2{fill:#30353c;stroke:#4a5058;stroke-width:1.2}
+.s-metal{fill:#c9ced4;stroke:#7b828a;stroke-width:1.5}
+.s-cage{fill:#9aa1a9;stroke:#5d646c;stroke-width:1}
+.s-hole{fill:#2a2f35}
+.s-ondark{fill:#e8ecf2}
+
 /* ===== 本手冊專用元件（manual.css 之後載入；只用 token，淺色 / 深色 / 列印自動跟著換） ===== */
 .mono{font-family:Consolas,"JetBrains Mono",monospace}
 
@@ -2326,105 +2337,105 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
     <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="相機網：相機的網路線插在 5945 交換機正面右區（小孔）任一孔都可以；上 Grab 網卡 ② 孔用粗線接中間大孔左起第 1 個上面（印 25），下 Grab 網卡 ② 孔接左起第 2 個上面（印 27）。左區目前空著。相機位址：上排 192.168.5.編號、下排 192.168.4.編號（存在相機裡）。" font-family="inherit">
 <title id="nm-title">相機網：相機的網路線插在 5945 交換機正面右區（小孔）任一孔都可以；上 Grab 網卡 ② 孔用粗線接中間大孔左起第 1 個上面（印 25），下 Grab 網卡 ② 孔接左起第 2 個上面（印 27）。左區目前空著。相機位址：上排 192.168.5.編號、下排 192.168.4.編號（存在相機裡）。</title>
 <defs><marker id="nm-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nm-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nm-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nm-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nm-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nm-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nm-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nm-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
-<rect x="40.0" y="250.0" width="1100.0" height="154.0" rx="8" class="s-box"/>
-<rect x="54.7" y="276.4" width="392.3" height="117.3" rx="8" class="s-f-card2"/>
+<rect x="40.0" y="250.0" width="1100.0" height="154.0" rx="8" class="s-chassis"/>
+<rect x="54.7" y="276.4" width="392.3" height="117.3" rx="8" class="s-chassis2"/>
 <rect x="461.7" y="276.4" width="223.7" height="117.3" rx="8" class="s-s-acc"/>
 <rect x="696.3" y="276.4" width="432.7" height="117.3" rx="8" class="s-s-info"/>
-<rect x="64.2" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="64.2" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="68.3" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="64.2" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="64.2" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="68.3" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="95.7" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="95.7" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="99.7" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="95.7" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="95.7" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="99.7" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="127.1" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="127.1" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="131.2" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="127.1" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="127.1" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="131.2" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="158.6" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="158.6" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="162.7" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="158.6" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="158.6" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="162.7" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="190.1" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="190.1" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="194.1" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="190.1" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="190.1" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="194.1" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="221.6" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="221.6" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="225.6" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="221.6" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="221.6" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="225.6" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="253.0" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="253.0" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="257.1" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="253.0" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="253.0" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="257.1" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="284.5" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="284.5" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="288.6" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="284.5" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="284.5" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="288.6" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="316.0" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="316.0" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="320.0" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="316.0" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="316.0" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="320.0" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="347.4" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="347.4" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="351.5" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="347.4" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="347.4" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="351.5" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="378.9" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="378.9" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="383.0" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="378.9" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="378.9" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="383.0" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="410.4" y="291.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="410.4" y="291.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="414.5" y="300.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="410.4" y="339.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="410.4" y="339.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="414.5" y="348.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="705.9" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="705.9" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="710.4" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="705.9" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="705.9" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="710.4" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="740.7" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="740.7" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="745.3" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="740.7" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="740.7" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="745.3" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="775.5" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="775.5" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="780.1" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="775.5" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="775.5" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="780.1" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="810.4" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="810.4" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="814.9" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="810.4" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="810.4" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="814.9" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="845.2" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="845.2" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="849.8" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="845.2" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="845.2" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="849.8" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="880.0" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="880.0" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="884.6" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="880.0" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="880.0" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="884.6" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="914.9" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="914.9" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="919.4" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="914.9" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="914.9" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="919.4" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="949.7" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="949.7" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="954.3" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="949.7" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="949.7" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="954.3" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="984.5" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="984.5" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="989.1" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="984.5" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="984.5" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="989.1" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1019.4" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1019.4" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1023.9" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1019.4" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1019.4" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1023.9" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1054.2" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1054.2" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1058.8" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1054.2" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1054.2" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1058.8" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1089.0" y="291.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1089.0" y="291.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1093.6" y="300.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1089.0" y="339.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1089.0" y="339.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1093.6" y="348.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="463.0" y="282.1" width="57.5" height="57.5" rx="6" class="s-k-upper"/>
 <rect x="462.0" y="281.1" width="59.5" height="59.5" rx="7" class="s-k-upper"/>
@@ -2446,12 +2457,12 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <rect x="632.5" y="296.3" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
 <rect x="628.9" y="342.4" width="45.5" height="45.5" rx="3" class="s-f-ink2"/>
 <rect x="632.5" y="350.6" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
-<text x="62.0" y="272.0" class="s-txt2 s-z18 s-mono">△1  2▽</text>
-<text x="439.7" y="272.0" class="s-txt2 s-z18 s-mono s-end">△23  24▽</text>
-<text x="469.0" y="272.0" class="s-txt2 s-z18 s-mono">△25</text>
-<text x="626.7" y="272.0" class="s-txt2 s-z18 s-mono s-end">32▽</text>
-<text x="703.7" y="272.0" class="s-txt2 s-z18 s-mono">△33  34▽</text>
-<text x="1121.7" y="272.0" class="s-txt2 s-z18 s-mono s-end">△55  56▽</text>
+<text x="62.0" y="272.0" class="s-ondark s-z18 s-mono">△1  2▽</text>
+<text x="439.7" y="272.0" class="s-ondark s-z18 s-mono s-end">△23  24▽</text>
+<text x="469.0" y="272.0" class="s-ondark s-z18 s-mono">△25</text>
+<text x="626.7" y="272.0" class="s-ondark s-z18 s-mono s-end">32▽</text>
+<text x="703.7" y="272.0" class="s-ondark s-z18 s-mono">△33  34▽</text>
+<text x="1121.7" y="272.0" class="s-ondark s-z18 s-mono s-end">△55  56▽</text>
 <text x="250.5" y="432.0" class="s-txt2 s-z24 s-b s-mid">左區：空著</text>
 <text x="641.3" y="432.0" class="s-t-acc s-z24 s-b s-mid">中間：100G 粗線</text>
 <text x="912.7" y="432.0" class="s-t-info s-z24 s-b s-mid">右區：相機哪個孔都可以</text>
@@ -2528,16 +2539,16 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <title id="nr-title">取像直連（RDMA，粗線 100G）：上 Grab 網卡印「1」的孔（上面）接 spark-02 背面左邊的 QSFP 孔；下 Grab 網卡印「1」的孔接 spark-03 背面左邊的 QSFP 孔；網卡印「2」的孔接交換機中間大孔；兩台 Spark 背面右邊的 QSFP 孔互接，只給小助手用。①↔左 QSFP 這條線不能插錯。位址：上 192.168.3.2 ↔ 192.168.3.1，下 192.168.17.2 ↔ 192.168.17.1。</title>
 <defs><marker id="nr-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nr-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nr-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nr-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nr-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nr-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nr-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nr-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <text x="60.0" y="40.0" class="s-t-upper s-z28 s-b">上 Grab 網卡</text>
-<rect x="154.0" y="60.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="154.0" y="60.0" width="75.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="207.5" cy="67.0" r="6" class="s-k-ink"/>
 <path d="M203.9,67.0 L211.1,67.0" class="s-line"/>
-<rect x="160.0" y="70.0" width="50.0" height="250.0" rx="6" class="s-box"/>
-<rect x="175.0" y="320.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
-<rect x="167.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="115.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="192.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="167.5" y="129.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="129.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="160.0" y="70.0" width="50.0" height="250.0" rx="6" class="s-metal"/>
+<rect x="175.0" y="320.0" width="20.0" height="18.0" rx="3" class="s-metal"/>
+<rect x="167.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="115.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="192.5" y="115.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="167.5" y="129.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="129.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="162.0" y="139.0" width="43.0" height="72.0" rx="6" class="s-k-upper"/>
 <rect x="161.0" y="138.0" width="45.0" height="74.0" rx="7" class="s-k-upper"/>
 <rect x="168.0" y="145.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
@@ -2550,9 +2561,9 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <text x="205.0" y="259.0" class="s-txt s-z22 s-b s-mono s-mid">2</text>
 <text x="130.0" y="185.0" class="s-t-upper s-z30 s-b s-mid">①</text>
 <text x="130.0" y="260.0" class="s-t-info s-z30 s-b s-mid">②</text>
-<rect x="820.0" y="60.0" width="700.0" height="214.4" rx="10" class="s-box"/>
-<rect x="841.3" y="64.0" width="657.5" height="107.2" rx="6" class="s-f-card2"/>
-<rect x="871.4" y="178.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-box2"/>
+<rect x="820.0" y="60.0" width="700.0" height="214.4" rx="10" class="s-gold"/>
+<rect x="841.3" y="64.0" width="657.5" height="107.2" rx="6" class="s-goldmesh"/>
+<rect x="871.4" y="178.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-gold2"/>
 <rect x="890.9" y="193.6" width="14.9" height="41.8" rx="4.253164556962025" class="s-k-ink"/>
 <circle cx="898.3" cy="214.5" r="2.481012658227848" class="s-f-ink2"/>
 <rect x="926.3" y="192.7" width="18.4" height="44.3" rx="9.215189873417721" class="s-f-ink2"/>
@@ -2572,11 +2583,11 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <rect x="1197.3" y="195.7" width="24.4" height="10.7" rx="2" class="s-f-ink2"/>
 <rect x="1190.0" y="216.1" width="39.0" height="20.4" rx="2" class="s-f-card2"/>
 <rect x="1271.9" y="192.9" width="178.3" height="45.4" rx="6" class="s-f-ink2"/>
-<rect x="1276.5" y="200.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1276.5" y="200.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1281.5" y="205.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1268.5" y="192.0" width="95.4" height="49.7" rx="6" class="s-k-upper"/>
 <rect x="1266.5" y="190.0" width="99.4" height="53.7" rx="7" class="s-k-upper"/>
-<rect x="1365.1" y="200.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1365.1" y="200.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1370.1" y="205.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1357.1" y="192.0" width="95.4" height="49.7" rx="6" class="s-k-ink2"/>
 <rect x="1355.1" y="190.0" width="99.4" height="53.7" rx="7" class="s-k-ink2"/>
@@ -2589,16 +2600,16 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <path d="M183.5,250.0 L273.5,250.0 L273.5,320" class="s-line s-c-info s-w5"/>
 <text x="287.5" y="320.0" class="s-t-info s-z22 s-b">→ 交換機中間大孔（印 25）</text>
 <text x="60.0" y="400.0" class="s-t-lower s-z28 s-b">下 Grab 網卡</text>
-<rect x="154.0" y="420.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="154.0" y="420.0" width="75.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="207.5" cy="427.0" r="6" class="s-k-ink"/>
 <path d="M203.9,427.0 L211.1,427.0" class="s-line"/>
-<rect x="160.0" y="430.0" width="50.0" height="250.0" rx="6" class="s-box"/>
-<rect x="175.0" y="680.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
-<rect x="167.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="475.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="192.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="167.5" y="489.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="180.0" y="489.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="160.0" y="430.0" width="50.0" height="250.0" rx="6" class="s-metal"/>
+<rect x="175.0" y="680.0" width="20.0" height="18.0" rx="3" class="s-metal"/>
+<rect x="167.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="475.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="192.5" y="475.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="167.5" y="489.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="180.0" y="489.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="162.0" y="499.0" width="43.0" height="72.0" rx="6" class="s-k-lower"/>
 <rect x="161.0" y="498.0" width="45.0" height="74.0" rx="7" class="s-k-lower"/>
 <rect x="168.0" y="505.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
@@ -2611,9 +2622,9 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <text x="205.0" y="619.0" class="s-txt s-z22 s-b s-mono s-mid">2</text>
 <text x="130.0" y="545.0" class="s-t-lower s-z30 s-b s-mid">①</text>
 <text x="130.0" y="620.0" class="s-t-info s-z30 s-b s-mid">②</text>
-<rect x="820.0" y="420.0" width="700.0" height="214.4" rx="10" class="s-box"/>
-<rect x="841.3" y="424.0" width="657.5" height="107.2" rx="6" class="s-f-card2"/>
-<rect x="871.4" y="538.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-box2"/>
+<rect x="820.0" y="420.0" width="700.0" height="214.4" rx="10" class="s-gold"/>
+<rect x="841.3" y="424.0" width="657.5" height="107.2" rx="6" class="s-goldmesh"/>
+<rect x="871.4" y="538.7" width="599.0" height="72.7" rx="14.177215189873419" class="s-gold2"/>
 <rect x="890.9" y="553.6" width="14.9" height="41.8" rx="4.253164556962025" class="s-k-ink"/>
 <circle cx="898.3" cy="574.5" r="2.481012658227848" class="s-f-ink2"/>
 <rect x="926.3" y="552.7" width="18.4" height="44.3" rx="9.215189873417721" class="s-f-ink2"/>
@@ -2633,11 +2644,11 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <rect x="1197.3" y="555.7" width="24.4" height="10.7" rx="2" class="s-f-ink2"/>
 <rect x="1190.0" y="576.1" width="39.0" height="20.4" rx="2" class="s-f-card2"/>
 <rect x="1271.9" y="552.9" width="178.3" height="45.4" rx="6" class="s-f-ink2"/>
-<rect x="1276.5" y="560.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1276.5" y="560.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1281.5" y="565.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1268.5" y="552.0" width="95.4" height="49.7" rx="6" class="s-k-lower"/>
 <rect x="1266.5" y="550.0" width="99.4" height="53.7" rx="7" class="s-k-lower"/>
-<rect x="1365.1" y="560.0" width="79.4" height="33.7" rx="2" class="s-f-card2"/>
+<rect x="1365.1" y="560.0" width="79.4" height="33.7" rx="2" class="s-cage"/>
 <rect x="1370.1" y="565.0" width="69.5" height="23.7" rx="2" class="s-f-ink2"/>
 <rect x="1357.1" y="552.0" width="95.4" height="49.7" rx="6" class="s-k-ink2"/>
 <rect x="1355.1" y="550.0" width="99.4" height="53.7" rx="7" class="s-k-ink2"/>
@@ -2673,8 +2684,8 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <!-- ═════════ 5 認識機器背面（背板依原廠官方文件重畫；來源頁碼見 parts/svg/gen_svg_hw.py 檔頭） ═════════ -->
 <section class="page page-diagram" id="sec-hw" data-ch="5" data-title="認識機器背面" data-sub="每台設備一頁：哪個孔接什麼線、燈號代表什麼"><div class="stage"><header class="page-head"><span class="page-no">5</span><div class="ttl"><h2>認識機器背面</h2><span class="page-sub">每台設備一頁：哪個孔接什麼線、燈號代表什麼</span></div><a class="to-nav" href="#sec-nav" title="回導覽（Home 鍵）">⌂ 回導覽</a></header>
   <div class="body">
-    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。" font-family="inherit">
-<title id="hm-title">認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；最後一頁教你用「閃燈」找孔。</title>
+    <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；正式上線用的 SN2201（尚未到貨）；最後一頁教你用「閃燈」找孔。每台設備都有原廠產品圖加編號，下一頁是插拔注意與線材。" font-family="inherit">
+<title id="hm-title">認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；正式上線用的 SN2201（尚未到貨）；最後一頁教你用「閃燈」找孔。每台設備都有原廠產品圖加編號，下一頁是插拔注意與線材。</title>
 <defs><marker id="hm-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hm-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hm-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hm-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hm-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hm-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hm-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hm-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <a href="#sub-hw-spark">
 <rect x="40.0" y="30.0" width="290.0" height="300.0" rx="18" class="s-box"/>
@@ -2749,11 +2760,22 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <circle cx="799.0" cy="470.0" r="14.0" class="s-f-card"/>
 <text x="805.0" y="600.0" class="s-txt s-z32 s-b s-mid">下排相機</text>
 </a>
+<a href="#sub-hw-sn2201">
+<rect x="970.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-box"/>
+<rect x="1039.0" y="438.0" width="152.0" height="64.0" rx="5" class="s-f-acc"/>
+<rect x="1055.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1077.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1099.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1121.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1143.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<rect x="1165.0" y="458.0" width="16.0" height="16.0" rx="1" class="s-f-card"/>
+<text x="1115.0" y="600.0" class="s-txt s-z32 s-b s-mid">SN2201（未到貨）</text>
+</a>
 <a href="#sub-hw-blink">
-<rect x="970.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-s-ok"/>
-<circle cx="1115.0" cy="470.0" r="64.6" class="s-glow-warn"/>
-<circle cx="1115.0" cy="470.0" r="34" class="s-f-warn"/>
-<text x="1115.0" y="600.0" class="s-txt s-z32 s-b s-mid">找孔：讓燈閃</text>
+<rect x="1280.0" y="360.0" width="290.0" height="300.0" rx="18" class="s-s-ok"/>
+<circle cx="1425.0" cy="470.0" r="64.6" class="s-glow-warn"/>
+<circle cx="1425.0" cy="470.0" r="34" class="s-f-warn"/>
+<text x="1425.0" y="600.0" class="s-txt s-z32 s-b s-mid">找孔：讓燈閃</text>
 </a>
 </svg></figure>
     <div class="tip">圖都是<b>依原廠官方文件重畫</b>的線稿；官方沒有圖的標「示意：待現場照片確認」。現場照片拍好放進手冊後會自動出現在每頁右邊。</div>
@@ -2805,7 +2827,7 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <text x="40.0" y="44.0" class="s-txt s-z28 s-b">① 主機板背板 I/O</text>
 <rect x="300.0" y="18.0" width="146.0" height="36.0" rx="18.0" class="s-s-ok"/>
 <text x="373.0" y="41.0" class="s-txt s-z20 s-b s-mid">依官方背板圖</text>
-<rect x="40.0" y="80.0" width="1160.0" height="232.0" rx="8" class="s-box"/>
+<rect x="40.0" y="80.0" width="1160.0" height="232.0" rx="8" class="s-metal"/>
 <rect x="60.2" y="110.8" width="121.0" height="76.1" rx="3" class="s-f-ink2"/>
 <rect x="96.5" y="94.1" width="48.4" height="20.4" rx="2" class="s-f-ink2"/>
 <rect x="82.0" y="133.1" width="77.5" height="39.0" rx="2" class="s-f-card2"/>
@@ -2859,16 +2881,16 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <text x="40.0" y="420.0" class="s-txt s-z28 s-b">② ConnectX-6 Dx 網卡擋板（插在背面擴充槽）</text>
 <rect x="40.0" y="436.0" width="296.0" height="34.0" rx="17.0" class="s-s-ok"/>
 <text x="188.0" y="457.0" class="s-txt s-z18 s-b s-mid">擋板依官方圖（印 1 / 2）</text>
-<rect x="101.4" y="480.0" width="108.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="101.4" y="480.0" width="108.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="178.4" cy="487.0" r="6" class="s-k-ink"/>
 <path d="M174.8,487.0 L182.0,487.0" class="s-line"/>
-<rect x="110.0" y="490.0" width="72.0" height="360.0" rx="6" class="s-box"/>
-<rect x="131.6" y="850.0" width="28.8" height="18.0" rx="3" class="s-box2"/>
-<rect x="120.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="138.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="156.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="120.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="138.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="110.0" y="490.0" width="72.0" height="360.0" rx="6" class="s-metal"/>
+<rect x="131.6" y="850.0" width="28.8" height="18.0" rx="3" class="s-metal"/>
+<rect x="120.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="138.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="156.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="120.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="138.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="115.5" y="592.0" width="56.6" height="98.4" rx="6" class="s-k-lower"/>
 <rect x="114.5" y="591.0" width="58.6" height="100.4" rx="7" class="s-k-lower"/>
 <rect x="121.5" y="598.0" width="44.6" height="86.4" rx="3" class="s-f-ink2"/>
@@ -2896,16 +2918,16 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <text x="300.0" y="838.0" class="s-txt2 s-z19">燈：綠亮 = 接通・黃亮 = 接通但較慢・黃慢閃 = 閃燈點到</text>
 <text x="300.0" y="866.0" class="s-txt2 s-z19">　　黃快閃 = 錯誤・旁邊小綠燈閃 = 有資料</text>
 <text x="740.0" y="470.0" class="s-txt s-z24 s-b">③ 調機用 PoE 網卡（生產不用）</text>
-<rect x="770.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="770.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="854.1" cy="517.0" r="6" class="s-k-ink"/>
 <path d="M850.5,517.0 L857.7,517.0" class="s-line"/>
-<rect x="780.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-box"/>
-<rect x="803.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-box2"/>
-<rect x="791.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="811.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="830.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="791.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="811.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="780.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-metal"/>
+<rect x="803.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-metal"/>
+<rect x="791.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="811.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="830.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="791.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="811.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="792.5" y="616.6" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
 <rect x="807.0" y="610.0" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
 <rect x="801.2" y="625.3" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
@@ -2918,16 +2940,16 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <rect x="792.5" y="756.1" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
 <rect x="807.0" y="749.5" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
 <rect x="801.2" y="764.8" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
-<rect x="950.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="950.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="1034.1" cy="517.0" r="6" class="s-k-ink"/>
 <path d="M1030.5,517.0 L1037.7,517.0" class="s-line"/>
-<rect x="960.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-box"/>
-<rect x="983.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-box2"/>
-<rect x="971.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="991.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="1010.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="971.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="991.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="960.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-metal"/>
+<rect x="983.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-metal"/>
+<rect x="971.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="991.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="1010.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="971.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="991.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="972.5" y="618.7" width="48.4" height="39.7" rx="3" class="s-f-ink2"/>
 <rect x="987.0" y="610.0" width="19.3" height="10.6" rx="2" class="s-f-ink2"/>
 <rect x="981.2" y="630.3" width="31.0" height="20.3" rx="2" class="s-f-card2"/>
@@ -3078,16 +3100,16 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <polygon points="410.0,180.0 410.0,220.0 420.0,211.0 427.0,226.0 434.0,223.0 427.0,208.0 440.0,208.0" class="s-f-ink"/>
 <rect x="140.0" y="380.0" width="311.0" height="35.0" rx="17.5" class="s-s-warn"/>
 <text x="295.5" y="402.0" class="s-txt s-z19 s-b s-mid">Control 閃燈鈕：待實作</text>
-<rect x="659.0" y="130.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="659.0" y="130.0" width="75.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="712.5" cy="137.0" r="6" class="s-k-ink"/>
 <path d="M708.9,137.0 L716.1,137.0" class="s-line"/>
-<rect x="665.0" y="140.0" width="50.0" height="250.0" rx="6" class="s-box"/>
-<rect x="680.0" y="390.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
-<rect x="672.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="685.0" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="697.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="672.5" y="199.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="685.0" y="199.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="665.0" y="140.0" width="50.0" height="250.0" rx="6" class="s-metal"/>
+<rect x="680.0" y="390.0" width="20.0" height="18.0" rx="3" class="s-metal"/>
+<rect x="672.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="685.0" y="185.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="697.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="672.5" y="199.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="685.0" y="199.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="667.0" y="209.0" width="43.0" height="72.0" rx="6" class="s-k-warn"/>
 <rect x="666.0" y="208.0" width="45.0" height="74.0" rx="7" class="s-k-warn"/>
 <rect x="673.0" y="215.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
@@ -4478,105 +4500,105 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
     <figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="相機插到別的孔：在交換機正面右區（小孔）裡換孔不算錯，系統靠相機名字自動跟上，不用處理；插到左區或中間大孔，或插到另一台交換機（上下排分開以後），才要處理：照小助手提示改插回右區任一孔。" font-family="inherit">
 <title id="wp-title">相機插到別的孔：在交換機正面右區（小孔）裡換孔不算錯，系統靠相機名字自動跟上，不用處理；插到左區或中間大孔，或插到另一台交換機（上下排分開以後），才要處理：照小助手提示改插回右區任一孔。</title>
 <defs><marker id="wp-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="wp-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="wp-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="wp-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="wp-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="wp-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="wp-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="wp-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
-<rect x="40.0" y="300.0" width="1100.0" height="154.0" rx="8" class="s-box"/>
-<rect x="54.7" y="326.4" width="392.3" height="117.3" rx="8" class="s-f-card2"/>
+<rect x="40.0" y="300.0" width="1100.0" height="154.0" rx="8" class="s-chassis"/>
+<rect x="54.7" y="326.4" width="392.3" height="117.3" rx="8" class="s-chassis2"/>
 <rect x="461.7" y="326.4" width="223.7" height="117.3" rx="8" class="s-s-acc"/>
 <rect x="696.3" y="326.4" width="432.7" height="117.3" rx="8" class="s-s-info"/>
-<rect x="64.2" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="64.2" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="68.3" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="64.2" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="64.2" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="68.3" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="95.7" y="341.1" width="27.1" height="41.1" rx="2" class="s-s-bad"/>
 <rect x="99.7" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-ink2"/>
-<rect x="95.7" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="95.7" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="99.7" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="127.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="127.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="131.2" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="127.1" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="127.1" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="131.2" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="158.6" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="158.6" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="162.7" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="158.6" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="158.6" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="162.7" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="190.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="190.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="194.1" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="190.1" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="190.1" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="194.1" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="221.6" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="221.6" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="225.6" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="221.6" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="221.6" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="225.6" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="253.0" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="253.0" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="257.1" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="253.0" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="253.0" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="257.1" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="284.5" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="284.5" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="288.6" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="284.5" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="284.5" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="288.6" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="316.0" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="316.0" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="320.0" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="316.0" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="316.0" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="320.0" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="347.4" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="347.4" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="351.5" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="347.4" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="347.4" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="351.5" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="378.9" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="378.9" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="383.0" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="378.9" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="378.9" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="383.0" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="410.4" y="341.1" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="410.4" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="414.5" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="410.4" y="389.5" width="27.1" height="41.1" rx="2" class="s-box2"/>
+<rect x="410.4" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="414.5" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="705.9" y="341.1" width="30.4" height="41.1" rx="2" class="s-s-ok"/>
 <rect x="710.4" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-ink2"/>
-<rect x="705.9" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="705.9" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="710.4" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="740.7" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="740.7" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="745.3" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="740.7" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="740.7" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="745.3" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="775.5" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="775.5" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="780.1" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="775.5" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="775.5" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="780.1" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="810.4" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="810.4" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="814.9" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="810.4" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="810.4" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="814.9" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="845.2" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="845.2" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="849.8" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="845.2" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="845.2" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="849.8" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="880.0" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="880.0" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="884.6" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="880.0" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="880.0" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="884.6" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="914.9" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="914.9" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="919.4" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="914.9" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="914.9" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="919.4" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="949.7" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="949.7" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="954.3" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="949.7" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="949.7" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="954.3" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="984.5" y="341.1" width="30.4" height="41.1" rx="2" class="s-s-ok"/>
 <rect x="989.1" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-ink2"/>
-<rect x="984.5" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="984.5" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="989.1" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1019.4" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1019.4" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1023.9" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1019.4" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1019.4" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1023.9" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1054.2" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1054.2" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1058.8" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1054.2" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1054.2" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1058.8" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1089.0" y="341.1" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1089.0" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1093.6" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="1089.0" y="389.5" width="30.4" height="41.1" rx="2" class="s-box2"/>
+<rect x="1089.0" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="1093.6" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="469.0" y="338.1" width="45.5" height="45.5" rx="3" class="s-f-ink2"/>
 <rect x="472.6" y="346.3" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
@@ -4596,12 +4618,12 @@ details.line-art .eng-body svg { width: 100%; height: auto; max-height: 520px; }
 <rect x="632.5" y="346.3" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
 <rect x="628.9" y="392.4" width="45.5" height="45.5" rx="3" class="s-f-ink2"/>
 <rect x="632.5" y="400.6" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
-<text x="62.0" y="322.0" class="s-txt2 s-z18 s-mono">△1  2▽</text>
-<text x="439.7" y="322.0" class="s-txt2 s-z18 s-mono s-end">△23  24▽</text>
-<text x="469.0" y="322.0" class="s-txt2 s-z18 s-mono">△25</text>
-<text x="626.7" y="322.0" class="s-txt2 s-z18 s-mono s-end">32▽</text>
-<text x="703.7" y="322.0" class="s-txt2 s-z18 s-mono">△33  34▽</text>
-<text x="1121.7" y="322.0" class="s-txt2 s-z18 s-mono s-end">△55  56▽</text>
+<text x="62.0" y="322.0" class="s-ondark s-z18 s-mono">△1  2▽</text>
+<text x="439.7" y="322.0" class="s-ondark s-z18 s-mono s-end">△23  24▽</text>
+<text x="469.0" y="322.0" class="s-ondark s-z18 s-mono">△25</text>
+<text x="626.7" y="322.0" class="s-ondark s-z18 s-mono s-end">32▽</text>
+<text x="703.7" y="322.0" class="s-ondark s-z18 s-mono">△33  34▽</text>
+<text x="1121.7" y="322.0" class="s-ondark s-z18 s-mono s-end">△55  56▽</text>
 <text x="912.7" y="482.0" class="s-t-info s-z24 s-b s-mid">右區：相機區</text>
 <text x="250.5" y="482.0" class="s-txt2 s-z24 s-b s-mid">左區</text>
 <text x="641.3" y="482.0" class="s-t-acc s-z24 s-b s-mid">中間大孔</text>
@@ -6795,6 +6817,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return new T.MeshStandardMaterial(o);
   }
   function boxMesh(T, w, h, d, color) { return new T.Mesh(new T.BoxGeometry(w, h, d), mat(T, color)); }
+  /* 實物材質（依 vendor_img/ 原廠產品圖取色；不跟深淺色主題變）：
+     DGX Spark 金色機身（nvidia_dgx-spark_front.jpg / _stack.jpg）、HPE 5945 黑色 1U（hpe_5945_front.png）、
+     網卡擋板與 QSFP 籠銀色金屬（nvidia_cx5_dual_bracket.png / nvidia_cx6dx_dual_bracket.png）、DAC 黑線藍拉環（nvidia_mcp1600_dac.jpg） */
+  var REAL = { gold: 0xe0c48a, goldDark: 0x9c8250, black: 0x1f2328, panel: 0x2c3138, metal: 0xc4c9cf, port: 0x15181c,
+    grab: 0x3b4148, dac: 0x202326, tab: 0x2f5bd3 };
+  function realMesh(T, w, h, d, key, extra) {
+    var o = { metalness: key === 'gold' || key === 'metal' ? 0.25 : 0.1, roughness: key === 'gold' ? 0.5 : 0.6 };
+    if (extra) for (var k in extra) o[k] = extra[k];
+    return new T.Mesh(new T.BoxGeometry(w, h, d), mat(T, REAL[key], o));
+  }
 
   /* ── 機台 3D：上排 37、下排 18 台相機、玻璃、機櫃 ── */
   function buildMachine(box) {
@@ -6846,12 +6878,24 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       ['spark-03', 'lo', -2.8, 1.0, { name: 'spark-03（下排檢測）', ip: '192.168.10.12', role: '下排檢測；小助手主力（只在這台跑）', lamp: '背面左 QSFP 接下 Grab、右 QSFP 接 spark-02、RJ45 接控制網' }]];
     var rack = add(boxMesh(T, 4.4, 10.6, 3.2, C.line), 'line'); rack.position.set(rx, 0.4, -4);
     rack.material.transparent = true; rack.material.opacity = 0.35;
+    // 尺寸比例：5945 = 1U 黑色機架式（寬 44 cm、高 4.4 cm）；Grab = 工業主機（深灰）；Spark = 15×15×5 cm 金色小盒，兩台疊放
+    var dims = { '5945 交換機': [3.8, 0.38, 2.6, 'black'], '上 Grab': [3.8, 1.4, 2.6, 'grab'], '下 Grab': [3.8, 1.4, 2.6, 'grab'],
+      'spark-02': [1.3, 0.44, 1.3, 'gold'], 'spark-03': [1.3, 0.44, 1.3, 'gold'] };
     items.forEach(function (it) {
-      var m = boxMesh(T, 3.8, it[3], 2.6, C[it[1]]); m.position.set(rx, it[2], -4);
-      m.userData.info = it[4]; add(m, it[1]); V.pick.push(m);
-      var led = add(new T.Mesh(new T.SphereGeometry(0.16, 12, 12), mat(T, C.ok, { emissive: new T.Color(C.ok), emissiveIntensity: 0.8 })), 'ok');
-      led.position.set(rx - 1.5, it[2], -2.68);
-      V.label(it[0], [rx + 2.6, it[2], -4], 'side');
+      var d = dims[it[0]], y = it[0] === 'spark-02' ? -1.6 : it[0] === 'spark-03' ? -2.06 : it[2];
+      var m = realMesh(T, d[0], d[1], d[2], d[3]); m.position.set(rx, y, -4);
+      m.userData.info = it[4]; add(m); V.pick.push(m);
+      if (it[0] === '5945 交換機') {          // 正面三區：左 1–24、中間大孔 25–32、右 33–56（hpe_5945_front.png）
+        [[-1.05, 1.55, 'panel'], [0.05, 0.6, 'metal'], [1.15, 1.45, 'panel']].forEach(function (z) {
+          var f = add(realMesh(T, z[1], 0.24, 0.04, z[2])); f.position.set(rx + z[0] - 0.08, y, -2.68);
+        });
+      }
+      if (d[3] === 'gold') {                   // 金色機身正面的 NVIDIA 標誌板（示意）
+        var lg = add(realMesh(T, 0.18, 0.3, 0.02, 'goldDark')); lg.position.set(rx - 0.45, y, -3.34);
+      }
+      var led = add(new T.Mesh(new T.SphereGeometry(0.1, 12, 12), mat(T, C.ok, { emissive: new T.Color(C.ok), emissiveIntensity: 0.8 })), 'ok');
+      led.position.set(rx - 1.5 + (d[3] === 'gold' ? 0.9 : 0), y, d[3] === 'gold' ? -3.34 : -2.68);
+      V.label(it[0], [rx + 2.6, y, -4], 'side');
     });
     // Control
     var desk = add(boxMesh(T, 4, 0.3, 2.4, C.ink2), 'ink2'); desk.position.set(rx, -2.2, 6);
@@ -6898,13 +6942,25 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     floor.rotation.x = -Math.PI / 2; floor.position.y = -5;
 
     var ports = {};
-    function dev(name, key, x, y, info, portDefs) {
-      var m = boxMesh(T, 6, 1.6, 4, C[key]); m.position.set(x, y, 0); m.userData.info = info;
-      add(m, key); V.pick.push(m);
+    // 外觀依原廠產品圖：Spark 金色 15×15×5 cm，背面由左到右 ON/OFF、電源 USB-C、USB-C ×3、HDMI、RJ45、左 QSFP、右 QSFP
+    // （nvidia_dgx-spark_rear.png：孔位比例 = 機身寬的 16% / 21–31% / 42% / 56% / 71% / 84%）；
+    // Grab 背面的網卡擋板銀色直立、印 1 在上 2 在下（nvidia_cx5_dual_bracket.png）
+    function dev(name, key, x, y, info, portDefs, kind) {
+      var spark = kind === 'spark', W = spark ? 4.5 : 6, H = spark ? 1.5 : 1.6;
+      var m = realMesh(T, W, H, spark ? 4.5 : 4, spark ? 'gold' : 'grab'); m.position.set(x, y, 0); m.userData.info = info;
+      add(m); V.pick.push(m);
       V.label(name, [x, y + 1.1, -1.6], key === 'up' ? 'up' : 'lo');
+      var face = spark ? 2.25 : 2.0;
+      if (spark) {   // 不用接的孔（灰色小塊）：電源 USB-C、USB-C ×3、HDMI
+        [[-1.53, 0.16, 0.42], [-1.08, 0.16, 0.42], [-0.86, 0.16, 0.42], [-0.64, 0.16, 0.42], [-0.37, 0.5, 0.22]].forEach(function (q) {
+          var d0 = add(realMesh(T, q[1], q[2], 0.06, 'port')); d0.position.set(x + q[0], y - 0.15, face + 0.03);
+        });
+      } else {       // 網卡擋板（銀色直立）
+        var br = add(realMesh(T, 0.5, 1.5, 0.05, 'metal')); br.position.set(x + 2.2, y, face + 0.03);
+      }
       portDefs.forEach(function (p) {
-        var pm = add(boxMesh(T, p[4] || 0.9, 0.5, 0.3, C.ink2), 'ink2');
-        var px = x + p[1], py = y + (p[3] || 0), pz = 2.1;
+        var pm = add(realMesh(T, p[4] || 0.7, spark ? 0.42 : 0.5, 0.25, p[0].indexOf('QSFP') >= 0 || p[0].indexOf('網卡') === 0 ? 'metal' : 'port'));
+        var px = x + p[1], py = y + (p[3] || (spark ? -0.15 : 0)), pz = face + 0.1;
         pm.position.set(px, py, pz);
         pm.userData.info = { name: name + '：' + p[0], role: p[2] };
         V.pick.push(pm);
@@ -6913,14 +6969,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         V.label(p[0], [px + lo[0], py + lo[1], pz + 0.3], 'port');
       });
     }
-    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.8, [-1.3, -0.25]]]);
-    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：① 上、② 下）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '兩孔綠燈亮 = 有接通' },
-      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.8, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.8, [-1.3, -0.25]]]);
-    dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測）', role: '由左到右：RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -2.3, '沒接（控制網經上 Grab 轉送）', 0, 0.6], ['左 QSFP', 0.0, '粗線：接上 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-03 右 QSFP（小助手用）']]);
-    dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測）', role: '由左到右：RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', -2.3, '細網路線：接控制網', 0, 0.6], ['左 QSFP', 0.0, '粗線：接下 Grab 網卡 ①'], ['右 QSFP', 2.0, '粗線：接 spark-02 右 QSFP（小助手用）']]);
+    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
+      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.4, [-1.3, -0.25]]]);
+    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
+      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.4, [-1.3, -0.25]]]);
+    dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', 0.25, '沒接（控制網經上 Grab 轉送）', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接上 Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 spark-03 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
+    dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', 0.25, '細網路線：接控制網', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接下 Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 spark-02 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
 
     function cable(a, b, key, info, lift) {
       var p0 = ports[a], p1 = ports[b], mid = p0.clone().lerp(p1, 0.5); mid.z += lift || 3;

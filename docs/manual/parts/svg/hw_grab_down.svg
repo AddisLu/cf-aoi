@@ -4,7 +4,7 @@
 <text x="40.0" y="44.0" class="s-txt s-z28 s-b">① 主機板背板 I/O</text>
 <rect x="300.0" y="18.0" width="146.0" height="36.0" rx="18.0" class="s-s-ok"/>
 <text x="373.0" y="41.0" class="s-txt s-z20 s-b s-mid">依官方背板圖</text>
-<rect x="40.0" y="80.0" width="1160.0" height="232.0" rx="8" class="s-box"/>
+<rect x="40.0" y="80.0" width="1160.0" height="232.0" rx="8" class="s-metal"/>
 <rect x="60.2" y="110.8" width="121.0" height="76.1" rx="3" class="s-f-ink2"/>
 <rect x="96.5" y="94.1" width="48.4" height="20.4" rx="2" class="s-f-ink2"/>
 <rect x="82.0" y="133.1" width="77.5" height="39.0" rx="2" class="s-f-card2"/>
@@ -58,16 +58,16 @@
 <text x="40.0" y="420.0" class="s-txt s-z28 s-b">② ConnectX-6 Dx 網卡擋板（插在背面擴充槽）</text>
 <rect x="40.0" y="436.0" width="296.0" height="34.0" rx="17.0" class="s-s-ok"/>
 <text x="188.0" y="457.0" class="s-txt s-z18 s-b s-mid">擋板依官方圖（印 1 / 2）</text>
-<rect x="101.4" y="480.0" width="108.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="101.4" y="480.0" width="108.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="178.4" cy="487.0" r="6" class="s-k-ink"/>
 <path d="M174.8,487.0 L182.0,487.0" class="s-line"/>
-<rect x="110.0" y="490.0" width="72.0" height="360.0" rx="6" class="s-box"/>
-<rect x="131.6" y="850.0" width="28.8" height="18.0" rx="3" class="s-box2"/>
-<rect x="120.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="138.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="156.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="120.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="138.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="110.0" y="490.0" width="72.0" height="360.0" rx="6" class="s-metal"/>
+<rect x="131.6" y="850.0" width="28.8" height="18.0" rx="3" class="s-metal"/>
+<rect x="120.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="138.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="156.8" y="554.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="120.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="138.8" y="568.8" width="13.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="115.5" y="592.0" width="56.6" height="98.4" rx="6" class="s-k-lower"/>
 <rect x="114.5" y="591.0" width="58.6" height="100.4" rx="7" class="s-k-lower"/>
 <rect x="121.5" y="598.0" width="44.6" height="86.4" rx="3" class="s-f-ink2"/>
@@ -95,16 +95,16 @@
 <text x="300.0" y="838.0" class="s-txt2 s-z19">燈：綠亮 = 接通・黃亮 = 接通但較慢・黃慢閃 = 閃燈點到</text>
 <text x="300.0" y="866.0" class="s-txt2 s-z19">　　黃快閃 = 錯誤・旁邊小綠燈閃 = 有資料</text>
 <text x="740.0" y="470.0" class="s-txt s-z24 s-b">③ 調機用 PoE 網卡（生產不用）</text>
-<rect x="770.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="770.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="854.1" cy="517.0" r="6" class="s-k-ink"/>
 <path d="M850.5,517.0 L857.7,517.0" class="s-line"/>
-<rect x="780.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-box"/>
-<rect x="803.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-box2"/>
-<rect x="791.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="811.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="830.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="791.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="811.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="780.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-metal"/>
+<rect x="803.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-metal"/>
+<rect x="791.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="811.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="830.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="791.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="811.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="792.5" y="616.6" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
 <rect x="807.0" y="610.0" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
 <rect x="801.2" y="625.3" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
@@ -117,16 +117,16 @@
 <rect x="792.5" y="756.1" width="48.4" height="29.9" rx="3" class="s-f-ink2"/>
 <rect x="807.0" y="749.5" width="19.3" height="8.0" rx="2" class="s-f-ink2"/>
 <rect x="801.2" y="764.8" width="31.0" height="15.3" rx="2" class="s-f-card2"/>
-<rect x="950.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="950.6" y="510.0" width="117.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="1034.1" cy="517.0" r="6" class="s-k-ink"/>
 <path d="M1030.5,517.0 L1037.7,517.0" class="s-line"/>
-<rect x="960.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-box"/>
-<rect x="983.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-box2"/>
-<rect x="971.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="991.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="1010.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="971.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="991.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="960.0" y="520.0" width="78.0" height="300.0" rx="6" class="s-metal"/>
+<rect x="983.4" y="820.0" width="31.2" height="18.0" rx="3" class="s-metal"/>
+<rect x="971.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="991.2" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="1010.7" y="574.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="971.7" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="991.2" y="588.0" width="14.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="972.5" y="618.7" width="48.4" height="39.7" rx="3" class="s-f-ink2"/>
 <rect x="987.0" y="610.0" width="19.3" height="10.6" rx="2" class="s-f-ink2"/>
 <rect x="981.2" y="630.3" width="31.0" height="20.3" rx="2" class="s-f-card2"/>

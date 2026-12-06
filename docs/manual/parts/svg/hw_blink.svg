@@ -28,16 +28,16 @@
 <polygon points="410.0,180.0 410.0,220.0 420.0,211.0 427.0,226.0 434.0,223.0 427.0,208.0 440.0,208.0" class="s-f-ink"/>
 <rect x="140.0" y="380.0" width="311.0" height="35.0" rx="17.5" class="s-s-warn"/>
 <text x="295.5" y="402.0" class="s-txt s-z19 s-b s-mid">Control 閃燈鈕：待實作</text>
-<rect x="659.0" y="130.0" width="75.0" height="14.0" rx="3" class="s-box2"/>
+<rect x="659.0" y="130.0" width="75.0" height="14.0" rx="3" class="s-metal"/>
 <circle cx="712.5" cy="137.0" r="6" class="s-k-ink"/>
 <path d="M708.9,137.0 L716.1,137.0" class="s-line"/>
-<rect x="665.0" y="140.0" width="50.0" height="250.0" rx="6" class="s-box"/>
-<rect x="680.0" y="390.0" width="20.0" height="18.0" rx="3" class="s-box2"/>
-<rect x="672.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="685.0" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="697.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="672.5" y="199.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
-<rect x="685.0" y="199.0" width="9.0" height="9.0" rx="2" class="s-f-line"/>
+<rect x="665.0" y="140.0" width="50.0" height="250.0" rx="6" class="s-metal"/>
+<rect x="680.0" y="390.0" width="20.0" height="18.0" rx="3" class="s-metal"/>
+<rect x="672.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="685.0" y="185.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="697.5" y="185.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="672.5" y="199.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
+<rect x="685.0" y="199.0" width="9.0" height="9.0" rx="2" class="s-hole"/>
 <rect x="667.0" y="209.0" width="43.0" height="72.0" rx="6" class="s-k-warn"/>
 <rect x="666.0" y="208.0" width="45.0" height="74.0" rx="7" class="s-k-warn"/>
 <rect x="673.0" y="215.0" width="31.0" height="60.0" rx="3" class="s-f-ink2"/>
