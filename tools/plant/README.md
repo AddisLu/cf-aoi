@@ -58,14 +58,108 @@ CCDnn 的慣例位址（`docs/CLAUDE.md` §2）內建：raL8192 → `192.168.5.n
 SN2201 到貨後在 `Sn2201Driver` 補上連線與指令即可，`plantctl` 和宣告檔都不用改
 （只要把 `plant.json` 的 `driver` 從 `comware` 改成 `sn2201`）。
 
+## 接線對帳與自動設定（2026-12-06）
+
+目標：人員只接線、確認 Power 燈亮，其餘由系統判斷並設定回生產狀態。
+情境、人員動作、判斷依據、驗證方式見 [docs/runbook/接線錯誤與換硬體自動設定.md](../../docs/runbook/接線錯誤與換硬體自動設定.md)。
+
+```bash
+python3 tools/plant/plantctl.py check --layer wiring [--json]          # 誰接誰：一句話結論
+python3 tools/plant/plantctl.py plan  --fix wiring  [--json]           # 每個情境的 A（改線）/ B（軟體配合）
+python3 tools/plant/plantctl.py apply --fix wiring  [--dry-run] [--json]                 # 預設就是 dry-run
+python3 tools/plant/plantctl.py apply --fix wiring  --yes [--allow-production] [--finding <id>|--ccd CCDnn] --json
+python3 tools/plant/plantctl.py detect-changes [--json] [--learn [--yes]]                # 換硬體
+python3 tools/plant/plantctl.py apply --fix new_camera [--ccd CCDnn] --yes --allow-production --json
+# 離線 / 預演：觀測可以存檔、重放
+python3 tools/plant/plantctl.py check --layer wiring --save-obs /tmp/obs.json
+python3 tools/plant/simulate.py rdma_swap > /tmp/obs.json      # 造假觀測（情境見 simulate.py scenario()）
+python3 tools/plant/plantctl.py check --layer wiring --obs /tmp/obs.json
+```
+
+| 檔案 | 做什麼 |
+|---|---|
+| `wiring.py` | 蒐集觀測（交換機 MAC 表、各主機 `ip -j addr` + arping / ping6 ff02::1 後的 `ip -j neigh`、CAMNET 相機）+ 純函式分析 |
+| `fixplan.py` | 情境 → A / B 修法，每步標動作等級 |
+| `applier.py` | 執行 B（只呼叫既有工具），逐步驗證、失敗還原、寫紀錄 |
+| `hwchange.py` | 換硬體偵測與復原 plan |
+| `simulate.py` | 由宣告檔造假觀測（離線測試 / 下週模擬預演） |
+
+觀測來源（每台主機依序試）：本機 → `ssh` 欄位 → 節點代理 `agent` 欄位（NETINFO，只有網卡、沒有鄰居表）。
+直連線（Grab↔Spark、Spark↔Spark、控制網）沒有交換機可問，靠「arping 對端可能的位址 → 讀 neigh 的 MAC →
+MAC 是哪台主機哪張網卡」認對端；arping 不受網段限制，線對調時兩端位址不在同網段也認得出來。
+任一端看得到就夠（例：DownGrab 連不到時，只靠 UpGrab 這一端也能判 100G 對調）。
+
+宣告檔為此新增的欄位：`nic.peer = {host, iface}`（直連對端，lint 檢查雙向對稱）、`nic.mac`、
+`host.agent` / `host.grab`（代理 8300 / Grab 8100）、`host.camera_kinds`（這台取像程式收哪種相機）、
+`camera.link.port`（沒寫 = 任一埠都可）、`switch.serial`、`switch.row_host` / `switch.port_groups`（埠屬哪一排）。
+Spark 兩台與 Control 也列進 `hosts`（`role: ip` / `control`；Control `collect: false` 只用來認控制網對端）。
+
+### 接線對帳 JSON（`check --layer wiring --json`）
+
+頂層欄位**以 Control 的 `control/src/Services/WiringReport.cs` 檔頭為準**（代理外層 `{rc, args, result}`，下面是 `result`）：
+
+| 欄位 | 型別 | 說明 |
+|---|---|---|
+| `ok` | bool | 接線與硬體全部一致 |
+| `summary` | string | 一句話（只有一項時就是那一項的結論，例「CCD12 插在 WGE1/0/33，宣告在 /35」） |
+| `links[]` | `{grab, grab_label, expected_peer, expected_label, actual_peer, actual_label, ok}` | **只放 Grab↔Spark 100G**；peer = 主機名（`spark-02`）。對調時兩條互為對方的 `expected_peer`（Control 畫紅色交叉）。沒 link → `actual_peer` 空字串 |
+| `cameras[]` | `{ccd, switch, expected_port, actual_port, ok}` | 接交換機的相機；沒宣告埠的 `expected_port` 空字串、`ok=true` |
+| `switch_ports` | `{switch, ports[]}` | 第一台（目前階段）交換機上出現過的相機埠，照埠號排序 |
+| `changes[]` | `{ccd, kind, old_serial, new_serial}` | **只放相機 / iPORT**；`kind` = `serial_changed`（`check` 只會出這個）/ `new` / `missing`（後兩者只有 `detect-changes` 出） |
+| `can_auto_fix` | bool | 有結論、而且每一項都有 B 方案 →「自動設定好」可按 |
+| `teach_steps[]` | `{text, from_port, to_port}` | A 方案教學，一步一條線（沒有圖，`image_png_base64` 不給） |
+
+另外附完整資料（Control 不用、plan / apply / 人看的摘要用）：
+
+| 欄位 | 說明 |
+|---|---|
+| `connections[]` | 每條宣告有另一頭的線：`{a:{host,iface}, b_expected:{host,iface}\|{switch,port}, b_actual, status: ok/swapped/moved/down/unknown, use}`，含 Spark↔Spark、控制網、Grab 上行 |
+| `port_grid[]` | `{switch, port, expected, actual, status: ok/moved/down/unexpected/unknown}`（expected / actual 是 `CCD12` 或 `UpGrab/enp1s0f1np1`） |
+| `findings[]` | `{id, kind, kind_label, summary, subjects, data, fix_a_steps[], teach_steps[], fix_b_available, fix_b_reason, level, level_label}` |
+| `hardware[]` | 換過的硬體（含網卡 / 交換機）：`{kind: camera/iport/nic/switch, id, change, old_serial, new_serial, …}`；網卡的「序號」是 MAC |
+
+`findings[].kind`：`rdma_swapped` / `grab_ports_swapped` / `control_wrong_port` / `spark_link_swapped` / `nic_swapped` /
+`p2p_wrong_port` / `cam_port_moved` / `cam_wrong_row` / `cam_nic_moved` / `cam_missing` / `link_down` / `host_unreachable` /
+`uplink_port_moved` / `uplink_wrong_switch`。`id` = `<kind>:<主體>`（例 `cam_port_moved:CCD12`），可給 `apply --finding`。
+
+`level`（B 方案裡最高的動作等級；B 不可行 = `forbidden`）：`readonly` 唯讀 / `reversible` 可還原 / `production` 影響生產 / `forbidden` 禁止。
+
+`check --layer wiring` 有任何結論或換過的硬體 → 回傳碼 1。
+
+### `plan --fix wiring --json`
+
+`{ok, summary, can_auto_fix, teach_steps, plans[]}`；每個 plan：
+`{id, kind, summary, fix_a:{steps[], teach_steps[]}, fix_b:{available, reason, level, level_label, manual_steps, steps[]}}`，
+B 的每步：`{desc, level, level_label, action:{type,…}, verify[], undo, manual}`。`manual=true` 的步驟 apply 不執行（沒有既有工具可做）。
+
+### `apply … --json`
+
+Control 格式 `{ok, rolled_back, message, verify:{ok, note}}`，另附 `dry_run`、`plant_written`、`manual_pending[]`、
+`items[]`（每個情境的每一步結果與驗證）。
+
+- 預設 dry-run；`--yes` 才執行；B 含「影響生產」步驟另要 `--allow-production`（沒加 → 該項 `blocked`，什麼都不動）。
+- 動作只走既有工具：代理 `NETSET`（set apply=true → 驗證 → `confirm`；驗證沒過 → `rollback`）、`ROUTES`、`SERVICE`、`CAMNET`；
+  `grab/build/cam_provision` / `iport_provision`、`tools/cam_align/gvcp_setip.py`；Grab 8100 `SET_CAM_PARAMS` / `SET_CAM_MAP`；plant.json。
+- 每步驗證：link（carrier）、`ping -I`、MTU（`ping -M do -s <MTU-28>`，9000 → 8972）、RDMA（`rdma link show` 該 netdev `state ACTIVE`）、
+  相機列舉（CAMNET）。失敗 → 該步還原，前面完成的步驟照相反順序還原，`rolled_back=true`。
+- 宣告檔延到最後一起寫（寫前 lint、留 `plant.json.bak`）。
+- 紀錄：每次 `--yes` 都寫一行 JSON 到 `~/cfaoi_output/plant_apply_log.jsonl`（`--log` 或環境變數 `PLANT_APPLY_LOG` 可改）：
+  時間、每個情境、修法、每步結果、驗證結果、是否寫了宣告檔。
+- `verify.note` 列的是上述網路 / 相機驗證；**沒有取像確認**（Control 的「完成後自動取一張影像確認」要另接）。
+
+### `detect-changes --json`
+
+`{changes[], hardware[], plans[], learn[], learn_written}`；`changes[]` 同上（Control 格式）。
+宣告檔沒填 MAC / 序號的偵測不到「換過」→ 一切正常時跑一次 `detect-changes --learn --yes` 補基準。
+
 ## 限制
 
-- `plan` 只印出要做的事，**還不會真的動手**。各層原本的工具都能做，先維持手動確認。
+- 三層 `plan`（`--layer` 非 wiring）只印出要做的事，**不會動手**；接線的 B 方案才有 `apply`。
 - 交換器走 USB console，**序列埠同時只能一個程式用**；跑之前確認沒有別的工具開著。
 - 相機層要在相機接著的那台主機上跑（GVCP 是廣播）。
 
 ## 測試
 
 ```bash
-python3 tools/plant/test_offline.py     # 27 項，不碰任何硬體
+python3 tools/plant/test_offline.py     # 124 項（原 27 + 接線 / 修法 / 套用 / 換硬體 97），不碰任何硬體
 ```
