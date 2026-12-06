@@ -23,6 +23,7 @@
 #include <cfloat>
 #include <vector>
 #include <cmath>
+#include <algorithm>
 
 // Maximum number of unique labels we expect (should be much smaller than 40M)
 // This enables sparse buffer optimization: 65K elements vs 40M elements
@@ -1506,13 +1507,19 @@ void launchFastCCLKernel(
 }
 
 // ============================================================================
-// 2026-12-06 新增（非 Demo kernel；舊版對照 B18–B21 / B83）——Blob 形狀特徵與不過濾的收集
-//   kernelBlobShapeFeatures：對每個缺陷像素（binary≠0，label 已由 kernelFusedFlattenBlobStats 壓成根）
-//     ① 8 個角度（0°, 22.5°, …, 157.5°）投影的 min / max（定點 ×8，int atomic → 決定性）→ Feret 寬度
-//     ② 4 鄰邊界邊數（鄰點出界、非缺陷或不同 label 各算 1 邊）→ 周長
-//     只在配方設了 BlobElongation / BlobFeretElong 時執行；只碰缺陷像素（約 0.1%），全圖掃一次 binary。
-//   kernelCollectDefectsAll：同 kernelSparseCollectDefects 但**不做任何大小 / 長寬比過濾**，另填形狀欄位。
+// 2026-12-06 新增（非 Demo kernel；舊版對照 B18–B21 / B83 + 雜湊碰撞修正）——Blob 統計 / 形狀 / 收集
+//   原 Demo 統計用 `label % 65536` 直接當格子：不同 blob 的根 label 差 65536 的倍數就撞在同一格 → 統計混在一起
+//   （spark-03 2026-12-06 實測：一顆 size 107、外框橫跨 x 531–6508 的假 blob；真缺陷也會被併掉）。
+//   舊版 300 px / 長寬比過濾剛好把多數這種假 blob 濾掉，拿掉過濾後就露出來 → 一併修。
+//   kernelBlobStatsHashed：同 kernelFusedFlattenBlobStats 的 flatten + 統計，但
+//     ① 開放定址雜湊（atomicCAS 認領格子、線性探測），格子真正屬於這個 label 才累加；表大小 2^18
+//     ② 座標 / 亮度總和用 64 位元整數（大 blob 不失精度、加總順序不影響結果 → 決定性）
+//   kernelBlobShapeFeatures：8 角度 Feret 寬（定點 ×8）+ 4 鄰周長；配方設 BlobElongation / FeretElong 才跑
+//   kernelCollectDefectsAll：不做任何大小 / 長寬比過濾，全部交給 CPU apply_blob 依配方處理
 // ============================================================================
+#define CFAOI_HB_SLOTS (1 << 18)
+#define CFAOI_HB_MASK  (CFAOI_HB_SLOTS - 1)
+#define CFAOI_HB_PROBE 256
 #define CFAOI_FERET_ANGLES 8
 #define CFAOI_FERET_SCALE 8.0f
 __constant__ float c_feret_cos[CFAOI_FERET_ANGLES] = {
@@ -1520,17 +1527,73 @@ __constant__ float c_feret_cos[CFAOI_FERET_ANGLES] = {
 __constant__ float c_feret_sin[CFAOI_FERET_ANGLES] = {
     0.0f, 0.38268343f, 0.70710678f, 0.92387953f, 1.0f, 0.92387953f, 0.70710678f, 0.38268343f};
 
-struct ShapeBuffers {
-    int* d_proj = nullptr;    // [MAX_UNIQUE_LABELS][8][2]：每角度 min、max
-    int* d_perim = nullptr;   // [MAX_UNIQUE_LABELS]
+struct HashedBlobBuffers {
+    int* keys = nullptr;                         // 格子擁有者 label（-1 = 空）
+    int* counts = nullptr;
+    unsigned long long *sum_x = nullptr, *sum_y = nullptr, *sum_b = nullptr;
+    int *min_x = nullptr, *max_x = nullptr, *min_y = nullptr, *max_y = nullptr, *is_bright = nullptr;
+    int* unique_slots = nullptr;                 // 被認領的格子（依認領順序）
+    int* unique_count = nullptr;
+    int* overflow = nullptr;                     // 探測用完仍找不到格子的像素數（極端爆量；會走觸頂判 NG）
+    int* proj = nullptr;                         // [slot][8][min,max]
+    int* perim = nullptr;
 };
-static ShapeBuffers g_shape;
+static HashedBlobBuffers g_hb;
 
-__global__ void kernelBlobShapeFeatures(
+__device__ __forceinline__ unsigned hbHash(int label) {
+    return ((unsigned)label * 2654435761u) >> (32 - 18);
+}
+
+// 認領 / 找到 label 的格子；失敗回 -1
+__device__ __forceinline__ int hbClaim(int* keys, int label, int* unique_slots, int* unique_count) {
+    unsigned h = hbHash(label);
+    for (int p = 0; p < CFAOI_HB_PROBE; ++p) {
+        const int s = (int)((h + p) & CFAOI_HB_MASK);
+        const int prev = atomicCAS(&keys[s], -1, label);
+        if (prev == -1) {
+            const int u = atomicAdd(unique_count, 1);
+            if (u < CFAOI_HB_SLOTS) unique_slots[u] = s;
+            return s;
+        }
+        if (prev == label) return s;
+    }
+    return -1;
+}
+
+__device__ __forceinline__ int hbFind(const int* keys, int label) {
+    unsigned h = hbHash(label);
+    for (int p = 0; p < CFAOI_HB_PROBE; ++p) {
+        const int s = (int)((h + p) & CFAOI_HB_MASK);
+        const int k = keys[s];
+        if (k == label) return s;
+        if (k == -1) return -1;
+    }
+    return -1;
+}
+
+__global__ void kernelHbInit(HashedBlobBuffers b, const int with_shape) {
+    const int s = blockIdx.x * blockDim.x + threadIdx.x;
+    if (s >= CFAOI_HB_SLOTS) return;
+    b.keys[s] = -1;
+    b.counts[s] = 0;
+    b.sum_x[s] = 0ULL; b.sum_y[s] = 0ULL; b.sum_b[s] = 0ULL;
+    b.min_x[s] = 0x7FFFFFFF; b.min_y[s] = 0x7FFFFFFF;
+    b.max_x[s] = (int)0x80000000; b.max_y[s] = (int)0x80000000;
+    b.is_bright[s] = 0;
+    if (with_shape) {
+        int* p = b.proj + (size_t)s * (CFAOI_FERET_ANGLES * 2);
+        #pragma unroll
+        for (int k = 0; k < CFAOI_FERET_ANGLES; ++k) { p[2 * k] = 0x7FFFFFFF; p[2 * k + 1] = (int)0x80000000; }
+        b.perim[s] = 0;
+    }
+    if (s == 0) { *b.unique_count = 0; *b.overflow = 0; }
+}
+
+__global__ void kernelBlobStatsHashed(
+    const uint8_t* __restrict__ d_input,
     const uint8_t* __restrict__ d_binary,
-    const int* __restrict__ d_labels,
-    int* __restrict__ d_proj,
-    int* __restrict__ d_perim,
+    int* __restrict__ d_labels,
+    HashedBlobBuffers b,
     const int width, const int height)
 {
     const int x = blockIdx.x * blockDim.x + threadIdx.x;
@@ -1538,18 +1601,46 @@ __global__ void kernelBlobShapeFeatures(
     if (x >= width || y >= height) return;
     const int idx = y * width + x;
     if (d_binary[idx] == 0) return;
-    const int label = d_labels[idx];
+    int label = d_labels[idx];
     if (label < 0) return;
-    const int h = label % MAX_UNIQUE_LABELS;
+    while (d_labels[label] != label) label = d_labels[label];   // flatten（同 Demo：壓到根）
+    d_labels[idx] = label;
+
+    const int s = hbClaim(b.keys, label, b.unique_slots, b.unique_count);
+    if (s < 0) { atomicAdd(b.overflow, 1); return; }
+    atomicAdd(&b.counts[s], 1);
+    atomicAdd(&b.sum_x[s], (unsigned long long)x);
+    atomicAdd(&b.sum_y[s], (unsigned long long)y);
+    atomicAdd(&b.sum_b[s], (unsigned long long)d_input[idx]);
+    atomicMin(&b.min_x[s], x); atomicMax(&b.max_x[s], x);
+    atomicMin(&b.min_y[s], y); atomicMax(&b.max_y[s], y);
+    if (d_binary[idx] == 255) b.is_bright[s] = 1;
+}
+
+__global__ void kernelBlobShapeFeatures(
+    const uint8_t* __restrict__ d_binary,
+    const int* __restrict__ d_labels,
+    HashedBlobBuffers b,
+    const int width, const int height)
+{
+    const int x = blockIdx.x * blockDim.x + threadIdx.x;
+    const int y = blockIdx.y * blockDim.y + threadIdx.y;
+    if (x >= width || y >= height) return;
+    const int idx = y * width + x;
+    if (d_binary[idx] == 0) return;
+    const int label = d_labels[idx];          // 統計 kernel 已壓成根
+    if (label < 0) return;
+    const int s = hbFind(b.keys, label);
+    if (s < 0) return;
 
     int edges = 0;
     if (x == 0          || d_binary[idx - 1]     == 0 || d_labels[idx - 1]     != label) ++edges;
     if (x == width - 1  || d_binary[idx + 1]     == 0 || d_labels[idx + 1]     != label) ++edges;
     if (y == 0          || d_binary[idx - width] == 0 || d_labels[idx - width] != label) ++edges;
     if (y == height - 1 || d_binary[idx + width] == 0 || d_labels[idx + width] != label) ++edges;
-    if (edges) atomicAdd(&d_perim[h], edges);
+    if (edges) atomicAdd(&b.perim[s], edges);
 
-    int* p = d_proj + (size_t)h * (CFAOI_FERET_ANGLES * 2);
+    int* p = b.proj + (size_t)s * (CFAOI_FERET_ANGLES * 2);
     #pragma unroll
     for (int k = 0; k < CFAOI_FERET_ANGLES; ++k) {
         const int v = __float2int_rn(((float)x * c_feret_cos[k] + (float)y * c_feret_sin[k]) * CFAOI_FERET_SCALE);
@@ -1558,73 +1649,36 @@ __global__ void kernelBlobShapeFeatures(
     }
 }
 
-__global__ void kernelInitShapeBuffers(int* __restrict__ d_proj, int* __restrict__ d_perim, const int n_pairs)
-{
-    const int i = blockIdx.x * blockDim.x + threadIdx.x;
-    if (i >= n_pairs) return;
-    d_proj[2 * i]     = 0x7FFFFFFF;
-    d_proj[2 * i + 1] = (int)0x80000000;
-    if (i < MAX_UNIQUE_LABELS) d_perim[i] = 0;
-}
-
-static void launchBlobShapeFeatures(const uint8_t* d_binary, const int* d_labels,
-                                    int width, int height, cudaStream_t stream)
-{
-    if (!g_shape.d_proj) {
-        CUDA_CHECK(cudaMalloc(&g_shape.d_proj, (size_t)MAX_UNIQUE_LABELS * CFAOI_FERET_ANGLES * 2 * sizeof(int)));
-        CUDA_CHECK(cudaMalloc(&g_shape.d_perim, (size_t)MAX_UNIQUE_LABELS * sizeof(int)));
-    }
-    // min / max 交錯存放：min 初值 INT_MAX、max 初值 INT_MIN（一個小 kernel 一次設好）
-    {
-        const int n = MAX_UNIQUE_LABELS * CFAOI_FERET_ANGLES;
-        kernelInitShapeBuffers<<<(n + 255) / 256, 256, 0, stream>>>(g_shape.d_proj, g_shape.d_perim, n);
-    }
-    dim3 b(32, 32), g((width + 31) / 32, (height + 31) / 32);
-    kernelBlobShapeFeatures<<<g, b, 0, stream>>>(d_binary, d_labels, g_shape.d_proj, g_shape.d_perim, width, height);
-    CUDA_CHECK(cudaGetLastError());
-}
-
 __global__ void kernelCollectDefectsAll(
-    const int* __restrict__ d_unique_labels,
+    HashedBlobBuffers b,
     const int unique_count,
-    const int* __restrict__ d_counts,
-    const float* __restrict__ d_sum_x,
-    const float* __restrict__ d_sum_y,
-    const float* __restrict__ d_sum_brightness,
-    const int* __restrict__ d_min_x,
-    const int* __restrict__ d_max_x,
-    const int* __restrict__ d_min_y,
-    const int* __restrict__ d_max_y,
-    const int* __restrict__ d_is_bright,
-    const int* __restrict__ d_proj,     // nullptr = 沒算形狀
-    const int* __restrict__ d_perim,
+    const int with_shape,
     DefectInfo* __restrict__ d_defects,
     int* __restrict__ d_defect_count,
     const int max_defects)
 {
     const int tid = blockIdx.x * blockDim.x + threadIdx.x;
     if (tid >= unique_count) return;
-    const int label = d_unique_labels[tid];
-    const int h = label % MAX_UNIQUE_LABELS;
-    const int count = d_counts[h];
+    const int s = b.unique_slots[tid];
+    const int count = b.counts[s];
     if (count <= 0) return;
-    if (d_max_x[h] < d_min_x[h]) return;
+    if (b.max_x[s] < b.min_x[s]) return;
 
     const int def_idx = atomicAdd(d_defect_count, 1);
     if (def_idx >= max_defects) return;
 
     DefectInfo d;
-    d.label = label;
+    d.label = b.keys[s];
     d.size = count;
-    d.center_x = d_sum_x[h] / count;
-    d.center_y = d_sum_y[h] / count;
-    d.avg_brightness = d_sum_brightness[h] / count;
-    d.min_x = d_min_x[h]; d.max_x = d_max_x[h];
-    d.min_y = d_min_y[h]; d.max_y = d_max_y[h];
-    d.is_bright = d_is_bright[h];
+    d.center_x = (float)((double)b.sum_x[s] / count);
+    d.center_y = (float)((double)b.sum_y[s] / count);
+    d.avg_brightness = (float)((double)b.sum_b[s] / count);
+    d.min_x = b.min_x[s]; d.max_x = b.max_x[s];
+    d.min_y = b.min_y[s]; d.max_y = b.max_y[s];
+    d.is_bright = b.is_bright[s];
     d.feret_max = 0.0f; d.feret_min = 0.0f; d.perimeter = 0; d.merge_type = 0;
-    if (d_proj) {
-        const int* p = d_proj + (size_t)h * (CFAOI_FERET_ANGLES * 2);
+    if (with_shape) {
+        const int* p = b.proj + (size_t)s * (CFAOI_FERET_ANGLES * 2);
         float fmax = 0.0f, fmin = 3.0e38f;
         for (int k = 0; k < CFAOI_FERET_ANGLES; ++k) {
             const float w = (float)(p[2 * k + 1] - p[2 * k]) / CFAOI_FERET_SCALE + 1.0f;   // +1 = 像素本身寬度
@@ -1633,9 +1687,29 @@ __global__ void kernelCollectDefectsAll(
         }
         d.feret_max = fmax;
         d.feret_min = fmin;
-        d.perimeter = d_perim[h];
+        d.perimeter = b.perim[s];
     }
     d_defects[def_idx] = d;
+}
+
+static void hbAllocate() {
+    if (g_hb.keys) return;
+    const size_t N = CFAOI_HB_SLOTS;
+    CUDA_CHECK(cudaMalloc(&g_hb.keys, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.counts, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.sum_x, N * sizeof(unsigned long long)));
+    CUDA_CHECK(cudaMalloc(&g_hb.sum_y, N * sizeof(unsigned long long)));
+    CUDA_CHECK(cudaMalloc(&g_hb.sum_b, N * sizeof(unsigned long long)));
+    CUDA_CHECK(cudaMalloc(&g_hb.min_x, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.max_x, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.min_y, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.max_y, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.is_bright, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.unique_slots, N * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.unique_count, sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.overflow, sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.proj, N * CFAOI_FERET_ANGLES * 2 * sizeof(int)));
+    CUDA_CHECK(cudaMalloc(&g_hb.perim, N * sizeof(int)));
 }
 
 void launchFastBlobAnalysis(
@@ -1650,79 +1724,41 @@ void launchFastBlobAnalysis(
     cudaStream_t stream,
     bool shape_features
 ) {
-    size_t total_pixels = (size_t)width * height;
-    initPersistentBuffers(total_pixels);
-    
+    // 2026-12-06：改走新增的雜湊統計（見上方 kernelBlobStatsHashed 說明）；Demo 的
+    // kernelFusedFlattenBlobStats / kernelSparseCollectDefects 本體保留不動、不再呼叫。
+    hbAllocate();
+    const int ws = shape_features ? 1 : 0;
+    kernelHbInit<<<(CFAOI_HB_SLOTS + 255) / 256, 256, 0, stream>>>(g_hb, ws);
+
     dim3 blockDim2D(32, 32);
-    dim3 gridDim2D(
-        (width + blockDim2D.x - 1) / blockDim2D.x,
-        (height + blockDim2D.y - 1) / blockDim2D.y
-    );
-    
-    // OPTIMIZATION: Use cudaMemsetAsync instead of kernel launch for sparse buffer init
-    // For int buffers that need 0: memset to 0x00
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_counts, 0, MAX_UNIQUE_LABELS * sizeof(int), stream));
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_is_bright, 0, MAX_UNIQUE_LABELS * sizeof(int), stream));
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_unique_count, 0, sizeof(int), stream));
-    // For float buffers that need 0.0: memset to 0x00 (IEEE 754: 0x00000000 = 0.0f)
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_sum_x, 0, MAX_UNIQUE_LABELS * sizeof(float), stream));
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_sum_y, 0, MAX_UNIQUE_LABELS * sizeof(float), stream));
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_sum_brightness, 0, MAX_UNIQUE_LABELS * sizeof(float), stream));
-    // For min/max: 0x7F7F7F7F for min_x/min_y (large positive), 0x80808080 for max_x/max_y (large negative)
-    // Actually use kernel only for min/max initialization since they need INT_MAX/-1
-    // But we can use 0xFF for min (=0xFFFFFFFF = -1 as signed, but we want INT_MAX)
-    // Better: just use 0x7F for min (0x7F7F7F7F = 2139062143, close to INT_MAX)
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_min_x, 0x7F, MAX_UNIQUE_LABELS * sizeof(int), stream));
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_min_y, 0x7F, MAX_UNIQUE_LABELS * sizeof(int), stream));
-    // For max: 0x80 = 0x80808080 = -2139062144, a large negative
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_max_x, 0x80, MAX_UNIQUE_LABELS * sizeof(int), stream));
-    CUDA_CHECK(cudaMemsetAsync(g_sparse.d_max_y, 0x80, MAX_UNIQUE_LABELS * sizeof(int), stream));
-    
-    // Fused Flatten + BlobStats: combines two full-image scans into one
-    kernelFusedFlattenBlobStats<<<gridDim2D, blockDim2D, 0, stream>>>(
-        d_input, d_binary, const_cast<int*>(d_labels),
-        g_sparse.d_counts, g_sparse.d_sum_x, g_sparse.d_sum_y, g_sparse.d_sum_brightness,
-        g_sparse.d_min_x, g_sparse.d_max_x, g_sparse.d_min_y, g_sparse.d_max_y,
-        g_sparse.d_is_bright,
-        g_sparse.d_unique_labels, g_sparse.d_unique_count,
-        width, height
-    );
-    
-    // Get unique label count (need sync here but sparse collection is much faster)
-    int unique_count = 0;
-    CUDA_CHECK(cudaMemcpyAsync(&unique_count, g_sparse.d_unique_count, sizeof(int), cudaMemcpyDeviceToHost, stream));
+    dim3 gridDim2D((width + blockDim2D.x - 1) / blockDim2D.x, (height + blockDim2D.y - 1) / blockDim2D.y);
+    kernelBlobStatsHashed<<<gridDim2D, blockDim2D, 0, stream>>>(
+        d_input, d_binary, const_cast<int*>(d_labels), g_hb, width, height);
+    if (shape_features)
+        kernelBlobShapeFeatures<<<gridDim2D, blockDim2D, 0, stream>>>(d_binary, d_labels, g_hb, width, height);
+
+    int hc[2] = {0, 0};
+    CUDA_CHECK(cudaMemcpyAsync(&hc[0], g_hb.unique_count, sizeof(int), cudaMemcpyDeviceToHost, stream));
+    CUDA_CHECK(cudaMemcpyAsync(&hc[1], g_hb.overflow, sizeof(int), cudaMemcpyDeviceToHost, stream));
     CUDA_CHECK(cudaStreamSynchronize(stream));
-    
+    int unique_count = std::min(hc[0], CFAOI_HB_SLOTS);
+
     CUDA_CHECK(cudaMemsetAsync(d_defect_count, 0, sizeof(int), stream));
-    
     if (unique_count > 0) {
-        unique_count = min(unique_count, MAX_UNIQUE_LABELS);
-        
-        // Collect defects only from unique labels (hundreds of threads vs 65K)
-        int collectBlockDim = 256;
-        int collectGridDim = (unique_count + collectBlockDim - 1) / collectBlockDim;
-        
-        // 2026-12-06 舊版對照 B18 / B83：原本呼叫 Demo 的 kernelSparseCollectDefects(…, 1, 300, 5.0f)，
-        // kernel 內寫死「面積 > 300 丟、長寬比 > 8 丟、細長稀疏丟」→ 大顆缺陷與刮傷在配方規則之前就沒了（舊版沒有這些規則）。
-        // 改用新增的 kernelCollectDefectsAll：不做任何形狀 / 大小過濾，交給 CPU defect_rules::apply_blob 依配方做（舊版順序）。
-        // Demo kernel 本體不動（不變式 1）。
-        const int* d_shape = nullptr;
-        const int* d_perim = nullptr;
-        if (shape_features) {
-            launchBlobShapeFeatures(d_binary, d_labels, width, height, stream);
-            d_shape = g_shape.d_proj;
-            d_perim = g_shape.d_perim;
-        }
-        kernelCollectDefectsAll<<<collectGridDim, collectBlockDim, 0, stream>>>(
-            g_sparse.d_unique_labels,
-            unique_count,
-            g_sparse.d_counts, g_sparse.d_sum_x, g_sparse.d_sum_y, g_sparse.d_sum_brightness,
-            g_sparse.d_min_x, g_sparse.d_max_x, g_sparse.d_min_y, g_sparse.d_max_y,
-            g_sparse.d_is_bright, d_shape, d_perim,
-            d_defects, d_defect_count,
-            max_defects
-        );
+        const int bd = 256, gd = (unique_count + bd - 1) / bd;
+        kernelCollectDefectsAll<<<gd, bd, 0, stream>>>(g_hb, unique_count, ws, d_defects, d_defect_count, max_defects);
     }
+    if (hc[1] > 0) {
+        // 雜湊表探測用完（數十萬個 blob 級的爆量）：有像素沒算進任何 blob → 不可能是乾淨結果。
+        // 把缺陷數設成上限 → 走觸頂判 NG（main.cpp gpu_capped），不會被當 PASS。
+        fprintf(stderr, "[blob] 雜湊表探測用完：%d 個缺陷像素沒歸到 blob（unique=%d）→ 視同觸頂\n", hc[1], hc[0]);
+        int capped = max_defects;
+        int cur = 0;
+        CUDA_CHECK(cudaMemcpyAsync(&cur, d_defect_count, sizeof(int), cudaMemcpyDeviceToHost, stream));
+        CUDA_CHECK(cudaStreamSynchronize(stream));
+        if (cur >= max_defects) CUDA_CHECK(cudaMemcpyAsync(d_defect_count, &capped, sizeof(int), cudaMemcpyHostToDevice, stream));
+    }
+    CUDA_CHECK(cudaGetLastError());
 }
 
 // ============================================================================

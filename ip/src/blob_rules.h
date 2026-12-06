@@ -23,14 +23,14 @@
  *     與 8 角度 Feret 寬度近似（1 像素寬的直線兩者都 = 長度，與 MIL 一致；斜線 / 不規則形狀數值會有小差）。
  *     沒算形狀的 blob（feret_max == 0，例：兩段式 CPU 連通路徑）不做形狀排除。
  *   - 新版的爆量保護不變：GPU 觸頂 / 第一段爆量的 zone 不進這裡（main.cpp），維持判 NG。
- * 效能：合併用格子分區（格寬 = 距離）只比相鄰格，O(n) 級；原本 O(n²) 在 1 萬顆時要秒級（code_review I18）。
+ * 效能：先丟「小於 MinSize 且合併距離內沒有鄰居」的點（結果不變）；合併用排序後的格子索引（格寬 = 距離）只比相鄰格。
+ *       原本 O(n²) 在 1 萬顆時要秒級（code_review I18）；第一版 unordered_map 在 spark-03 每張多 15 ms。
  * 全部參數 0 → 原樣返回（不改結果、不破 bit-exact 不變式 #10）。
  */
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <unordered_map>
 #include <vector>
 
 #include "gpu/defect_info.h"
@@ -45,6 +45,7 @@ struct BlobParams {
     int   dark_merge = 0;        // BlobDarkMergeDistance
     float elongation = 0.0f;     // BlobElongation（0 = 關）
     float feret_elong = 0.0f;    // BlobFeretElong（0 = 關）
+    bool  no_prefilter = false;  // 只給 blob_verify 比對「有 / 無預篩結果相同」用
     bool any() const {
         return min_size > 0 || max_size > 0 || all_merge > 0 || bright_merge > 0 || dark_merge > 0 ||
                elongation > 0.0f || feret_elong > 0.0f;
@@ -93,6 +94,60 @@ inline bool severity_before(const DefectInfo& a, const DefectInfo& b) {
     return a.center_x < b.center_x;
 }
 
+// 格子索引：元素依 (cellY, cellX, 原序號) 排序成一個陣列，再用平面開放定址雜湊表記每格的起點與個數
+// → 查一格 O(1)，不配置 per-cell 容器（ARM 上 unordered_map<vector> 很慢：第一版在 spark-03 每張多 15 ms）。
+struct CellIndex {
+    struct E { long long cy, cx; int i; };
+    struct Slot { long long cy, cx; int start, count; };
+    std::vector<E> e;
+    std::vector<Slot> tab;
+    size_t mask = 0;
+    static long long cell_of(long long v, long long m) { return v >= 0 ? v / m : -((-v + m - 1) / m); }
+    static size_t hash(long long cy, long long cx) {
+        unsigned long long h = (unsigned long long)cy * 0x9E3779B97F4A7C15ULL ^ ((unsigned long long)cx + 0x632BE59BD9B4E019ULL) * 0xC2B2AE3D27D4EB4FULL;
+        return (size_t)(h ^ (h >> 29));
+    }
+    template <class GX, class GY, class Alive>
+    void build(int n, long long m, GX gx, GY gy, Alive alive) {
+        e.clear();
+        e.reserve(n);
+        for (int i = 0; i < n; ++i)
+            if (alive(i)) e.push_back({cell_of(gy(i), m), cell_of(gx(i), m), i});
+        std::sort(e.begin(), e.end(), [](const E& a, const E& b) {
+            if (a.cy != b.cy) return a.cy < b.cy;
+            if (a.cx != b.cx) return a.cx < b.cx;
+            return a.i < b.i;
+        });
+        size_t cap = 16;
+        while (cap < e.size() * 2 + 2) cap <<= 1;
+        mask = cap - 1;
+        tab.assign(cap, Slot{0, 0, -1, 0});
+        for (size_t k = 0; k < e.size();) {
+            size_t k2 = k;
+            while (k2 < e.size() && e[k2].cy == e[k].cy && e[k2].cx == e[k].cx) ++k2;
+            size_t h = hash(e[k].cy, e[k].cx) & mask;
+            while (tab[h].start >= 0) h = (h + 1) & mask;
+            tab[h] = Slot{e[k].cy, e[k].cx, (int)k, (int)(k2 - k)};
+            k = k2;
+        }
+    }
+    // 對 (cy, cx) 格內每個元素（依原序號由小到大）呼叫 f(i)
+    template <class F>
+    void for_cell(long long cy, long long cx, F f) const {
+        size_t h = hash(cy, cx) & mask;
+        while (tab[h].start >= 0) {
+            if (tab[h].cy == cy && tab[h].cx == cx) {
+                for (int k = tab[h].start, end = tab[h].start + tab[h].count; k < end; ++k) f(e[k].i);
+                return;
+            }
+            h = (h + 1) & mask;
+        }
+    }
+};
+
+inline long long gx_of(const DefectInfo& d) { return (long long)(int)d.center_x; }   // 舊版 GC 存 int（截斷）
+inline long long gy_of(const DefectInfo& d) { return (long long)(int)d.center_y; }
+
 // 舊版 DefectMerge::Merge。items 依嚴重度排好；removed[i] = 已被吸收 / 已當種子（舊版 Filter != NoFilter）。
 // 新的合併缺陷附加在 items 尾端（removed = false），不參與本輪。
 inline void legacy_merge(std::vector<DefectInfo>& items, std::vector<uint8_t>& removed,
@@ -100,38 +155,29 @@ inline void legacy_merge(std::vector<DefectInfo>& items, std::vector<uint8_t>& r
     const int n = (int)items.size();
     if (md <= 0 || n < 2) return;
     const long long md2 = (long long)md * md;
-    auto gx = [](const DefectInfo& d) { return (long long)(int)d.center_x; };   // 舊版 GC 存 int（截斷）
-    auto gy = [](const DefectInfo& d) { return (long long)(int)d.center_y; };
-
-    // 格子分區：格寬 = md → 距離 < md 的一定在相鄰 3×3 格
-    auto cell = [md](long long v) { return v >= 0 ? v / md : -((-v + md - 1) / md); };
-    auto key = [](long long cx, long long cy) { return (cx << 32) ^ (cy & 0xffffffffLL); };
-    std::unordered_map<long long, std::vector<int>> grid;
-    grid.reserve((size_t)n * 2);
-    for (int i = 0; i < n; ++i)
-        if (!removed[i]) grid[key(cell(gx(items[i])), cell(gy(items[i])))].push_back(i);
+    CellIndex idx;
+    idx.build(n, md, [&](int i) { return gx_of(items[i]); }, [&](int i) { return gy_of(items[i]); },
+              [&](int i) { return !removed[i]; });
 
     std::vector<int> hit;
     std::vector<DefectInfo> out;
     for (int i = 0; i < n - 1; ++i) {
         if (removed[i]) continue;
         const DefectInfo& s = items[i];
-        const long long sx = gx(s), sy = gy(s), cx = cell(sx), cy = cell(sy);
+        const long long sx = gx_of(s), sy = gy_of(s);
+        const long long cx = CellIndex::cell_of(sx, md), cy = CellIndex::cell_of(sy, md);
         hit.clear();
         for (long long dy = -1; dy <= 1; ++dy)
-            for (long long dx = -1; dx <= 1; ++dx) {
-                auto it = grid.find(key(cx + dx, cy + dy));
-                if (it == grid.end()) continue;
-                for (int j : it->second) {
-                    if (j <= i || removed[j]) continue;
-                    const long long ddx = sx - gx(items[j]), ddy = sy - gy(items[j]);
+            for (long long dx = -1; dx <= 1; ++dx)
+                idx.for_cell(cy + dy, cx + dx, [&](int j) {
+                    if (j <= i || removed[j]) return;
+                    const long long ddx = sx - gx_of(items[j]), ddy = sy - gy_of(items[j]);
                     if (ddx * ddx + ddy * ddy < md2) hit.push_back(j);
-                }
-            }
+                });
         if (hit.empty()) continue;
         std::sort(hit.begin(), hit.end());   // 依舊版順序（j 由小到大）累加 → 浮點結果決定性
 
-        double w = s.size, wx = (double)gx(s) * s.size, wy = (double)gy(s) * s.size;
+        double w = s.size, wx = (double)sx * s.size, wy = (double)sy * s.size;
         double gl = (double)s.avg_brightness * s.size;
         DefectInfo m = s;
         removed[i] = 1;
@@ -139,8 +185,8 @@ inline void legacy_merge(std::vector<DefectInfo>& items, std::vector<uint8_t>& r
             const DefectInfo& d = items[j];
             removed[j] = 1;
             w  += d.size;
-            wx += (double)gx(d) * d.size;
-            wy += (double)gy(d) * d.size;
+            wx += (double)gx_of(d) * d.size;
+            wy += (double)gy_of(d) * d.size;
             gl += (double)d.avg_brightness * d.size;
             m.size += d.size;
             m.min_x = std::min(m.min_x, d.min_x); m.max_x = std::max(m.max_x, d.max_x);
@@ -157,6 +203,58 @@ inline void legacy_merge(std::vector<DefectInfo>& items, std::vector<uint8_t>& r
         out.push_back(m);
     }
     for (auto& m : out) { items.push_back(m); removed.push_back(0); }
+}
+
+// 預篩（結果完全不變的加速）：size < MinSize、而且在「最大合併距離」內沒有任何其他缺陷的點，
+// 不會當種子吸收別人、也不會被吸收（距離條件不成立）→ 最後一定被大小過濾丟掉 → 先丟。
+// 實測：GPU 不再預濾後一張常有數千顆 1–2 px 雜訊，原本全部進合併（spark-03 每張多 15 ms）。
+inline void drop_isolated_small(std::vector<DefectInfo>& v, int min_size, int md_max) {
+    if (min_size <= 0 || v.empty()) return;
+    if (md_max <= 0) {   // 不合併 → 小的直接丟
+        v.erase(std::remove_if(v.begin(), v.end(), [&](const DefectInfo& d) { return d.size < min_size; }), v.end());
+        return;
+    }
+    const int n = (int)v.size();
+    if (md_max == 1) {
+        // 距離 1（舊版預設）：中心距² < 1 ⇔ 整數中心完全相同 → 排序後看前後是否同鍵即可
+        std::vector<std::pair<long long, int>> k(n);
+        for (int i = 0; i < n; ++i) k[i] = {(gy_of(v[i]) << 32) ^ (gx_of(v[i]) & 0xffffffffLL), i};
+        std::sort(k.begin(), k.end());
+        std::vector<uint8_t> keep(n, 1);
+        for (int t = 0; t < n; ++t) {
+            const int i = k[t].second;
+            if (v[i].size >= min_size) continue;
+            const bool dup = (t > 0 && k[t - 1].first == k[t].first) || (t + 1 < n && k[t + 1].first == k[t].first);
+            if (!dup) keep[i] = 0;
+        }
+        std::vector<DefectInfo> out;
+        out.reserve(n);
+        for (int i = 0; i < n; ++i) if (keep[i]) out.push_back(v[i]);
+        v = std::move(out);
+        return;
+    }
+    const long long md2 = (long long)md_max * md_max;
+    CellIndex idx;
+    idx.build(n, md_max, [&](int i) { return gx_of(v[i]); }, [&](int i) { return gy_of(v[i]); }, [](int) { return true; });
+    std::vector<uint8_t> keep(n, 1);
+    for (int i = 0; i < n; ++i) {
+        if (v[i].size >= min_size) continue;
+        const long long sx = gx_of(v[i]), sy = gy_of(v[i]);
+        const long long cx = CellIndex::cell_of(sx, md_max), cy = CellIndex::cell_of(sy, md_max);
+        bool near = false;
+        for (long long dy = -1; dy <= 1 && !near; ++dy)
+            for (long long dx = -1; dx <= 1 && !near; ++dx)
+                idx.for_cell(cy + dy, cx + dx, [&](int j) {
+                    if (near || j == i) return;
+                    const long long ddx = sx - gx_of(v[j]), ddy = sy - gy_of(v[j]);
+                    if (ddx * ddx + ddy * ddy < md2) near = true;
+                });
+        if (!near) keep[i] = 0;
+    }
+    std::vector<DefectInfo> out;
+    out.reserve(n);
+    for (int i = 0; i < n; ++i) if (keep[i]) out.push_back(v[i]);
+    v = std::move(out);
 }
 
 inline void sort_alive(std::vector<DefectInfo>& items, std::vector<uint8_t>& removed) {
@@ -181,6 +279,24 @@ inline void apply_blob(std::vector<DefectInfo>& defects, const BlobParams& p) {
         if (p.feret_elong > 0.0f) { double e = blob_feret_elong_of(d); if (e > 0.0 && e > p.feret_elong) continue; }
         if (p.elongation  > 0.0f) { double e = blob_elongation_of(d);  if (e > 0.0 && e > p.elongation)  continue; }
         (d.is_bright ? bright : dark).push_back(d);
+    }
+
+    // 預篩孤立小點（結果不變）。半徑要涵蓋「先亮 / 暗合併、再全部合併」：合併後的中心在種子 md_b / md_d 內
+    // （加權平均落在成員範圍內，再加四捨五入 1 px），全部合併再比 md_all → 半徑 = md_all + max(md_b, md_d) + 1。
+    // 全部合併跨類型 → 亮暗一起找鄰居。
+    if (p.min_size > 0 && !p.no_prefilter) {
+        const int md_bd = std::max(p.bright_merge, p.dark_merge);
+        if (p.all_merge > 0) {
+            const int r = std::max(md_bd, p.all_merge + (md_bd > 0 ? md_bd + 1 : 0));
+            std::vector<DefectInfo> both = bright;
+            both.insert(both.end(), dark.begin(), dark.end());
+            detail::drop_isolated_small(both, p.min_size, r);
+            bright.clear(); dark.clear();
+            for (auto& d : both) (d.is_bright ? bright : dark).push_back(d);
+        } else {
+            detail::drop_isolated_small(bright, p.min_size, p.bright_merge);
+            detail::drop_isolated_small(dark, p.min_size, p.dark_merge);
+        }
     }
 
     // ② 亮合併、③ 暗合併

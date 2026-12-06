@@ -160,6 +160,45 @@ int main() {
         check("正常量（50 顆）每次 < 0.2 ms", per < 0.2, std::to_string(per) + " ms");
     }
 
+    {   // 預篩不改結果：隨機密集資料、隨機參數，有 / 無預篩逐筆相同
+        std::mt19937 rng(777);
+        int bad = 0, trials = 400;
+        for (int t = 0; t < trials; ++t) {
+            std::uniform_real_distribution<float> uc(0, 60);
+            std::uniform_int_distribution<int> us(1, 60), ub(0, 1), um(0, 8), umin(0, 90);
+            std::vector<DefectInfo> base;
+            int n = 20 + (int)(rng() % 200);
+            for (int i = 0; i < n; ++i) base.push_back(blob(uc(rng), uc(rng), us(rng), ub(rng) == 1, 3, 3));
+            BlobParams p; p.min_size = umin(rng); p.all_merge = um(rng); p.bright_merge = um(rng); p.dark_merge = um(rng);
+            if (rng() % 3 == 0) p.all_merge = 0;
+            auto a = base, b = base;
+            defect_rules::apply_blob(a, p);
+            p.no_prefilter = true;
+            defect_rules::apply_blob(b, p);
+            bool same = a.size() == b.size();
+            for (size_t i = 0; same && i < a.size(); ++i)
+                same = a[i].label == b[i].label && a[i].size == b[i].size && a[i].center_x == b[i].center_x &&
+                       a[i].center_y == b[i].center_y && a[i].merge_type == b[i].merge_type && a[i].min_x == b[i].min_x;
+            if (!same) ++bad;
+        }
+        check("預篩孤立小點不改結果（隨機 400 組密集資料 × 隨機距離 / MinSize）", bad == 0, std::to_string(bad) + " 組不同");
+    }
+    {   // 實際分布：大量 1–2 px 雜訊 + 少數真缺陷，舊版預設參數（Min 80、三種距離 1）
+        std::mt19937 rng(99);
+        std::uniform_real_distribution<float> ux(0, 8000), uy(0, 5000);
+        std::vector<DefectInfo> base;
+        for (int i = 0; i < 9950; ++i) base.push_back(blob(ux(rng), uy(rng), 1 + (int)(rng() % 2), rng() % 2 == 0, 1, 1));
+        for (int i = 0; i < 50; ++i) base.push_back(blob(ux(rng), uy(rng), 80 + (int)(rng() % 200), rng() % 2 == 0, 12, 12));
+        BlobParams p; p.min_size = 80; p.max_size = 100000; p.all_merge = 1; p.bright_merge = 1; p.dark_merge = 1;
+        auto t0 = std::chrono::steady_clock::now();
+        int reps = 20;
+        size_t left = 0;
+        for (int k = 0; k < reps; ++k) { auto c = base; defect_rules::apply_blob(c, p); left = c.size(); }
+        double per = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / reps;
+        check("9950 顆雜訊 + 50 顆真缺陷、舊版預設參數：每次 < 2 ms", per < 2.0 && left == 50,
+              std::to_string(per) + " ms，剩 " + std::to_string(left));
+    }
+
     std::printf("\n結果: PASS %d / FAIL %d (共 %d)%s\n", g_pass, g_fail, g_pass + g_fail, g_fail ? "" : " — ALL PASS");
     return g_fail ? 1 : 0;
 }
