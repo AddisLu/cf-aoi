@@ -321,6 +321,8 @@ public sealed class AssistantService
     public async Task<FixResult> ExecuteFixAsync(FixAction fix, CancellationToken ct = default)
     {
         if (Disabled) return new FixResult(false, "小助手已停用：不執行任何修復");
+        // 與設定頁一致：生產中不改設定、不重啟服務（UpGrab 審查 12-06）
+        if (_svc.InProduction && !fix.IsGuide) return new FixResult(false, "生產中：先停線（兩片之間）再按「幫我修」");
         if (fix.IsGuide) return new FixResult(false, "照下面步驟做，做完按「重新檢查」", Steps: fix.Steps);
         var a = _agent(fix.AgentHost, fix.AgentPort);
         try

@@ -107,7 +107,9 @@ public sealed partial class AssistantViewModel
     private void AskWiring(string text, Func<Task> act)
     {
         if (Disabled) { WiringMessage = "小助手已停用：不執行設定"; return; }
-        WiringConfirmText = (_svc.InProduction ? "正在生產：" : "") + text;
+        // 生產中擋住（與設定頁一致），不是只加字（UpGrab 審查 12-06）
+        if (_svc.InProduction) { WiringMessage = "生產中：先停線再自動設定（可先按「教我把線改回」看步驟）"; return; }
+        WiringConfirmText = text;
         _wiringPending = act;
         WiringAwaitingConfirm = true;
     }
@@ -144,7 +146,10 @@ public sealed partial class AssistantViewModel
         {
             var r = WiringReport.ParseApply(await a.PlantAsync("apply", fix, ccd, confirm: true));
             _svc.Log.Warn($"小助手 接線：apply --fix {fix}{(ccd is null ? "" : " " + ccd)} → {(r.Ok ? "成功" : "失敗")} {r.Message}");
-            WiringMessage = r.Ok ? "設定好了" + (r.VerifyNote != "" ? $"：{r.VerifyNote}" : r.VerifyOk ? "，已取一張影像確認" : "")
+            // 驗證目前是 link / ping / MTU / RDMA / 相機列舉（尚未取像）→ 不宣稱「已取影像」（12-06 審查）
+            var needStop = !r.Ok && (r.Message.Contains("allow-production") || r.Message.Contains("影響生產"));
+            WiringMessage = r.Ok ? "設定好了" + (r.VerifyNote != "" ? $"：{r.VerifyNote}" : r.VerifyOk ? "，連線驗證通過" : "")
+                         : needStop ? "這一步要暫停取像：請停線後，由工程師在 Grab 上執行（plantctl apply --allow-production）"
                          : r.RolledBack ? $"設定失敗，已自動復原（{r.Message}）" : $"設定失敗：{r.Message}";
         }
         catch (Exception ex) { WiringMessage = $"設定失敗：{ex.Message}"; }

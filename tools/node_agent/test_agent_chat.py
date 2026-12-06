@@ -127,15 +127,40 @@ def call(port, cmd, params=None):
     return json.loads(buf)
 
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
-JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 64
+def _png(w, h):
+    return b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\x0dIHDR" + w.to_bytes(4, "big") + h.to_bytes(4, "big") + b"\x08\x00\x00\x00\x00" + b"\x00" * 40
+
+
+PNG = _png(640, 200)
+HUGE_PNG = _png(100000, 100000)                      # 檔很小、宣告 100 億像素
+JPG = (b"\xff\xd8" + b"\xff\xe0\x00\x10" + b"JFIF\x00" + b"\x00" * 9
+       + b"\xff\xc0\x00\x11\x08" + (300).to_bytes(2, "big") + (400).to_bytes(2, "big") + b"\x01" + b"\x00" * 8)
 Q = [{"role": "user", "content": "下排不能跑"}]
 
-print("1. 未設定機況助手：chat 拒絕、ocr 照常（只用本機 tesseract）")
+print("0. 未設定機況助手（生產 Grab / Spark）：chat、ocr 都拒絕（UpGrab 審查 12-06：不讓生產機跑 tesseract）")
 p, port = start_agent({})
 try:
     r = call(port, "LOOP", {"action": "chat", "messages": Q})
     check("chat 被拒並說明 LOOP_ENABLED", r["status"] == "ERR" and "LOOP_ENABLED" in r["error"], r)
+    r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(PNG).decode()})
+    check("ocr 被拒並說明 LOOP_ENABLED", r["status"] == "ERR" and "LOOP_ENABLED" in r["error"], r)
+    long_cmd = {"cmd": "STATUS", "seq": 1, "params": {"pad": "x" * (200 * 1024)}}
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as c:
+        c.sendall((json.dumps(long_cmd) + "\n").encode())
+        buf = b""
+        while not buf.endswith(b"\n"):
+            chunk = c.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    rr = json.loads(buf or b"{}")
+    check("非 LOOP 命令超過 64 KB → 命令過長（不給每條連線 8 MB 緩衝）", rr.get("status") == "ERR" and "過長" in rr.get("error", ""), rr)
+finally:
+    p.terminate(); p.wait()
+
+print("1. 主 Spark：ocr（只用本機 tesseract，不需要 Loop 在跑）")
+p, port = start_agent({"LOOP_ENABLED": "1", "LOOP_URL": "http://127.0.0.1:9", "LOOP_MODEL": "m"})
+try:
     r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(PNG).decode()})
     check("ocr 回文字", r["status"] == "OK" and "169.254.12.7" in r["data"]["text"] and "連線逾時" in r["data"]["text"], r)
     args = open(tess_args).read()
@@ -144,6 +169,10 @@ try:
     check("暫存圖片已刪", not os.path.exists(args.split()[0]), args)
     r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(JPG).decode()})
     check("jpg 也收", r["status"] == "OK" and ".jpg" in open(tess_args).read(), r)
+    r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(HUGE_PNG).decode()})
+    check("宣告超大像素的 PNG → 解碼前就拒絕（防 OOM）", r["status"] == "ERR" and "太大" in r["error"], r)
+    r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(b"\x89PNG\r\n\x1a\n" + b"\0" * 4).decode()})
+    check("PNG 檔頭不完整 → ERR", r["status"] == "ERR", r)
     r = call(port, "LOOP", {"action": "ocr", "image": base64.b64encode(b"GIF89a" + b"\0" * 20).decode()})
     check("gif 被拒（只收 png / jpg）", r["status"] == "ERR" and "png" in r["error"], r)
     r = call(port, "LOOP", {"action": "ocr", "image": "不是base64!!"})
@@ -164,7 +193,7 @@ finally:
     p.terminate(); p.wait()
 
 print("2. 沒有 tesseract")
-p, port = start_agent({}, path_bins=False)
+p, port = start_agent({"LOOP_ENABLED": "1", "LOOP_URL": "http://127.0.0.1:9", "LOOP_MODEL": "m"}, path_bins=False)
 try:
     if shutil.which("tesseract", path="/usr/bin:/bin"):
         print("  （本機 /usr/bin 有真的 tesseract，略過此項）")
@@ -230,6 +259,7 @@ try:
     r = call(port, "LOOP", {"action": "chat", "messages": Q})
     check("chat 走 LOOP_CHAT_URL（副本）", r["status"] == "OK" and r["data"]["answer"].startswith("副本")
           and len(MAIN["bodies"]) == n0, r)
+    check("主 Loop 的 token 不送到副本（UpGrab 審查 12-06）", CHAT["auth"][-1] is None, CHAT["auth"])
 finally:
     p.terminate(); p.wait()
 

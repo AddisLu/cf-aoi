@@ -186,6 +186,13 @@ public static partial class SelfTest
         Console.WriteLine("assistant：幫我修（FixAction、試套用、保留）");
         var fix = new FixAction("netset", "下 Grab enp1s0f0np0 MTU 改回 9000", "SparkA", "127.0.0.1", ports["SparkA"],
                                 new JsonObject { ["iface"] = "enp1s0f0np0", ["mtu"] = 9000 }, new[] { "步驟" });
+        // 生產中（60 秒內有取像）：幫我修一律擋，不送任何命令（與設定頁一致，12-06 審查）
+        int nAll = calls.Count;
+        svc.LastGrabStartAt = DateTime.Now;
+        var frProd = await asst.ExecuteFixAsync(fix);
+        var frProd2 = await asst.ExecuteFixAsync(new FixAction("restart", "重啟", "SparkA", "127.0.0.1", ports["SparkA"], new JsonObject { ["unit"] = "cfaoi-ip-production" }, Array.Empty<string>()));
+        svc.LastGrabStartAt = DateTime.MinValue;
+        Check(!frProd.Ok && !frProd2.Ok && frProd.Message.Contains("生產中") && calls.Count == nAll, "生產中：幫我修（改網路、重啟服務）都擋下、不送命令");
         int n0 = calls.Count(c => c.Contains(":NETSET:"));
         var fr = await asst.ExecuteFixAsync(fix);
         var ns = calls.Where(c => c.Contains(":NETSET:")).Skip(n0).ToList();

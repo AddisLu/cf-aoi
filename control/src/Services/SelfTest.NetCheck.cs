@@ -317,8 +317,10 @@ public static partial class SelfTest
             svc.LastGrabStartAt = DateTime.Now;
             vm.CancelWiringCommand.Execute(null);
             vm.AutoFixWiringCommand.Execute(null);
-            Check(vm.WiringConfirmText.StartsWith("正在生產"), "生產中會先問你");
+            Check(!vm.WiringAwaitingConfirm && vm.WiringMessage.Contains("生產中") && !calls.Any(c => c.Contains("\"apply\"")),
+                  "生產中：擋住自動設定、不送 apply（與設定頁一致，12-06 審查）");
             svc.LastGrabStartAt = DateTime.MinValue;
+            vm.AutoFixWiringCommand.Execute(null);
             await vm.ConfirmWiringCommand.ExecuteAsync(null);
             var ap = calls.FirstOrDefault(c => c.Contains("\"apply\"")) ?? "";
             Check(ap.Contains("\"confirm\":true") && ap.Contains("\"fix\":\"wiring\""), "確認後才送 apply（confirm=true、fix=wiring）");

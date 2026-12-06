@@ -19,7 +19,7 @@ namespace CfAoiControl.Services;
 //     teach_steps[]  教學：text, from_port, to_port, image_png_base64（選填；一步一張圖）
 //   detect-changes --json → result：{ changes[] }（同上）
 //   apply --fix wiring|new_camera [--ccd CCDnn] --yes --json → result：
-//     ok, rolled_back（失敗已自動復原）, message, verify: { ok, note }（完成後自動取一張影像確認）
+//     ok, rolled_back（失敗已自動復原）, message, verify: { ok, note }（目前驗 link / ping / MTU / RDMA / 相機列舉；取像確認待補）
 // 代理外層：{ rc, args, result }。
 // ============================================================================
 

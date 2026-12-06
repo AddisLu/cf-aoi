@@ -544,6 +544,32 @@ with tempfile.TemporaryDirectory() as td:
     check('100G 對調含影響生產步驟、沒加 --allow-production → 擋下、什麼都沒動',
           not r['ok'] and r['items'][0]['status'] == 'blocked' and not ex.calls, r['message'])
 
+    # UpGrab 審查 12-06：方案同時含 production 與 forbidden 步驟時，最高等級變 forbidden，
+    # 舊判斷「== production」會放行 → 必須擋下（含 --allow-production 也不自動跑 forbidden）
+    import copy as _copy, fixplan as _fp
+    plans_f = _copy.deepcopy(plans)
+    def _inject_forbidden(obj):
+        if isinstance(obj, dict):
+            if 'steps' in obj and isinstance(obj['steps'], list) and obj.get('available'):
+                obj['steps'].append({'desc': '測試：禁止步驟', 'level': 'forbidden', 'manual': False,
+                                     'action': {'type': 'service', 'host': 'UpGrab', 'unit': 'cfaoi-grab', 'op': 'stop'}, 'verify': [], 'undo': None})
+                obj['level'] = _fp.max_level(obj['steps'])
+            for v in obj.values():
+                _inject_forbidden(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                _inject_forbidden(v)
+    _inject_forbidden(plans_f)
+    ex = FakeEx(p)
+    r = applier.apply_plans(p, plans_f, ex, yes=True, log_path=log, plant_path=pf)
+    check('production + forbidden 同一方案、沒加 --allow-production → 擋下、什麼都沒動',
+          not r['ok'] and all(it['status'] in ('blocked', 'not_available') for it in r['items']) and not ex.calls and not ex.cmds,
+          str([it['status'] for it in r['items']]))
+    ex = FakeEx(p)
+    r = applier.apply_plans(p, plans_f, ex, yes=True, allow_production=True, log_path=log, plant_path=pf)
+    check('含 forbidden 步驟的方案即使加 --allow-production 也整個不自動執行',
+          not ex.calls and not ex.cmds, str(ex.calls)[:200])
+
     pf.write_text(json.dumps(p.data, ensure_ascii=False), encoding='utf-8')
     ex = FakeEx(p)
     r = applier.apply_plans(p, plans, ex, yes=True, allow_production=True, log_path=log, plant_path=pf)

@@ -93,6 +93,7 @@ LOOP_PROXY_LISTEN = os.environ.get("LOOP_PROXY_LISTEN", "")
 # 小助手健康監看（Control 每分鐘看）：知識庫版本檔（一行文字）、備份資料夾（看最新檔的時間）。沒設 = 不回報。
 LOOP_KB_VERSION_FILE = os.path.expanduser(os.environ.get("LOOP_KB_VERSION_FILE", ""))
 LOOP_BACKUP_DIR = os.path.expanduser(os.environ.get("LOOP_BACKUP_DIR", ""))
+SMALL_LINE = 64 * 1024              # 一般命令上限（UpGrab 審查 12-06：不讓每條連線都能緩衝 8 MB）
 MAX_LINE = 8 * 1024 * 1024          # 一行命令上限：LOOP ocr 圖片 base64（≤ 5 MB 圖 ≈ 6.7 MB）、chat 20×8000 字
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
 VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
@@ -223,7 +224,7 @@ def _loop_http(method, path, body=None, timeout=3.0, base=None):
     req = urllib.request.Request((base or LOOP_URL) + path, data=data, method=method,
                                  headers={"Content-Type": "application/json"})
     tok = _loop_token()
-    if tok:
+    if tok and (base is None or base.rstrip("/") == LOOP_URL.rstrip("/")):   # token 只送主 Loop，不外流到副本 / 別台
         req.add_header("Authorization", f"Bearer {tok}")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -585,6 +586,40 @@ def cmd_plant(p):
 # ── 小助手問答 / 截圖辨識（LOOP chat / ocr；2026-12-06）──────────────────
 CHAT_MAX_MSGS, CHAT_MAX_CHARS, CHAT_TIMEOUT_S, CHAT_MAX_TOKENS = 20, 8000, 240.0, 3000
 OCR_MAX_BYTES, OCR_TIMEOUT_S, OCR_LANGS = 5 * 1024 * 1024, 60, "chi_tra+eng"
+OCR_MAX_PIXELS = 40_000_000          # 解碼前先讀 PNG IHDR / JPEG SOF 擋超大圖（5 MB 單色 PNG 可解成上百億像素）
+OCR_MEM_LIMIT = 2 * 1024 ** 3        # tesseract 子行程虛擬記憶體上限（RLIMIT_AS），不讓它把整機吃到 OOM
+_OCR_LOCK = threading.Lock()         # 一次只跑一個 OCR，其餘直接回忙碌（不排隊）
+
+
+def _image_size(raw):
+    """回 (寬, 高)；讀不到回 None。只看檔頭，不解碼。"""
+    if raw.startswith(b"\x89PNG\r\n\x1a\n") and len(raw) >= 24 and raw[12:16] == b"IHDR":
+        return int.from_bytes(raw[16:20], "big"), int.from_bytes(raw[20:24], "big")
+    if raw.startswith(b"\xff\xd8"):
+        i = 2
+        while i + 9 < len(raw):
+            if raw[i] != 0xFF:
+                i += 1
+                continue
+            m = raw[i + 1]
+            if m in (0xD8, 0x01) or 0xD0 <= m <= 0xD7:
+                i += 2
+                continue
+            seg = int.from_bytes(raw[i + 2:i + 4], "big")
+            if 0xC0 <= m <= 0xCF and m not in (0xC4, 0xC8, 0xCC):
+                return int.from_bytes(raw[i + 7:i + 9], "big"), int.from_bytes(raw[i + 5:i + 7], "big")
+            i += 2 + seg
+    return None
+
+
+def _ocr_preexec():
+    import resource
+    resource.setrlimit(resource.RLIMIT_AS, (OCR_MEM_LIMIT, OCR_MEM_LIMIT))
+    try:
+        with open("/proc/self/oom_score_adj", "w") as f:
+            f.write("1000")
+    except OSError:
+        pass
 OCR_MISSING = "這台沒有安裝 tesseract（或缺 chi_tra 語言包），無法辨識圖片 → 請打字描述"
 
 
@@ -657,17 +692,34 @@ def loop_ocr(p):
         ext = ".jpg"
     else:
         raise ValueError("只收 png / jpg 圖片")
+    wh = _image_size(raw)
+    if wh is None:
+        raise ValueError("讀不到圖片尺寸（檔頭不完整）→ 請重新截圖")
+    if wh[0] <= 0 or wh[1] <= 0 or wh[0] * wh[1] > OCR_MAX_PIXELS:
+        raise ValueError(f"圖片太大（{wh[0]}×{wh[1]}，上限 {OCR_MAX_PIXELS // 1_000_000} MP）→ 請截小一點")
+    if not _OCR_LOCK.acquire(blocking=False):
+        raise RuntimeError("正在辨識另一張圖，請稍後再試")
     import tempfile
-    fd, path = tempfile.mkstemp(prefix="cfaoi_ocr_", suffix=ext)
     try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(raw)
-        rc, out, err = run(["tesseract", path, "stdout", "-l", OCR_LANGS], timeout=OCR_TIMEOUT_S)
-    finally:
+        fd, path = tempfile.mkstemp(prefix="cfaoi_ocr_", suffix=ext)
         try:
-            os.remove(path)
-        except OSError:
-            pass
+            with os.fdopen(fd, "wb") as f:
+                f.write(raw)
+            try:
+                r = subprocess.run(["tesseract", path, "stdout", "-l", OCR_LANGS], capture_output=True, text=True,
+                                   timeout=OCR_TIMEOUT_S, preexec_fn=_ocr_preexec)
+                rc, out, err = r.returncode, r.stdout, r.stderr
+            except FileNotFoundError:
+                rc, out, err = 127, "", ""
+            except subprocess.TimeoutExpired:
+                raise RuntimeError(f"圖片辨識超過 {OCR_TIMEOUT_S} 秒 → 請打字描述") from None
+        finally:
+            try:
+                os.remove(path)
+            except OSError:
+                pass
+    finally:
+        _OCR_LOCK.release()
     if rc == 127:
         raise RuntimeError(OCR_MISSING)
     if rc != 0:
@@ -680,10 +732,10 @@ def loop_ocr(p):
 
 def cmd_loop(p):
     action = p.get("action", "status")
+    if not LOOP_ENABLED:                              # OCR 也只在主 Spark（不讓生產 Grab / Spark 跑 tesseract）
+        raise ValueError("這台沒有設定機況助手（LOOP_ENABLED=0）；Loop 只在主 Spark 上")
     if action == "ocr":                               # 只用本機 tesseract，不需要 Loop
         return loop_ocr(p)
-    if not LOOP_ENABLED:
-        raise ValueError("這台沒有設定機況助手（LOOP_ENABLED=0）；Loop 只在主 Spark 上")
     if action == "chat":
         return loop_chat(p)
     if action == "status":
@@ -2357,9 +2409,16 @@ class Handler(socketserver.StreamRequestHandler):
             print(f"[agent] 拒絕來源 {peer}（不在 ALLOW）", flush=True)
             return
         while True:
-            line = self.rfile.readline(MAX_LINE + 1)
+            line = self.rfile.readline(SMALL_LINE + 1)
             if not line:
                 return
+            if len(line) > SMALL_LINE and not line.endswith(b"\n"):
+                # 只有 LOOP（chat / ocr 帶長文字或圖片）可以超過 64 KB，其餘命令過長直接拒絕
+                if re.search(rb'"cmd"\s*:\s*"LOOP"', line[:4096]):
+                    line += self.rfile.readline(MAX_LINE + 1 - len(line))
+                else:
+                    self._send({"seq": 0, "status": "ERR", "error": "命令過長"})
+                    return
             if len(line) > MAX_LINE:
                 self._send({"seq": 0, "status": "ERR", "error": "命令過長"})
                 return

@@ -12,6 +12,7 @@
 
 Executor 把「怎麼跑指令 / 怎麼叫代理」包起來，離線測試換成假的。
 """
+import fixplan
 import copy
 import json
 import os
@@ -338,7 +339,13 @@ def apply_plans(plant, plans, ex, yes=False, allow_production=False, only=None, 
             it['status'] = 'not_available'
             it['note'] = b['reason']
             continue
-        need_prod = b['level'] == 'production' and not allow_production
+        # 等級 >= production 都要 --allow-production（UpGrab 審查 12-06：原本只比「等於 production」，
+        # 方案多一個 forbidden 步驟就讓最高等級變 forbidden → 生產關卡被繞過）
+        if any(s['level'] == 'forbidden' for s in b['steps']):
+            it['status'] = 'blocked'
+            it['note'] = '方案含「禁止自動」的步驟 → 整個方案不自動執行，請照步驟人工處理'
+            continue
+        need_prod = fixplan.ORDER.index(b['level']) >= fixplan.ORDER.index('production') and not allow_production
         if not yes:
             it['status'] = 'dry_run'
             it['steps'] = [{'desc': s['desc'], 'level': s['level'], 'manual': s['manual'], 'status': 'dry_run'}

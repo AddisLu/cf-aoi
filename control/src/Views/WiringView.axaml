@@ -109,7 +109,7 @@
           </Grid>
           <StackPanel Orientation="Horizontal" Spacing="22">
             <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoUndo}"/><TextBlock Text="設定失敗會自動復原" FontSize="13"/></StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoCamera}"/><TextBlock Text="完成後自動取一張影像確認" FontSize="13"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoCamera}"/><TextBlock Text="完成後自動驗證連線" FontSize="13"/></StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ico" Width="15" Height="15" Data="{StaticResource IcoFactory}"/><TextBlock Text="生產中會先問你" FontSize="13"/></StackPanel>
           </StackPanel>
         </StackPanel>
