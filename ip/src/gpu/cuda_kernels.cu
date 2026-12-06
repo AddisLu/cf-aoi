@@ -1261,6 +1261,13 @@ __global__ void kernelDivVoting8WayStar(
     d_binary[idx] = result;
 }
 
+// 前置宣告：定義在下方「舊版 9 區塊邊界規則」區段（2026-12-06；spark-02 編譯抓到）
+__global__ void kernelDivVoting8WayStarEdge(
+    const uint8_t* __restrict__ d_input, uint8_t* __restrict__ d_binary,
+    const int width, const int height, const int pitch_x, const int pitch_y,
+    const int pitch_times, const int choose_amount, const float BTH, const float DTH,
+    const int search_x, const int search_y, const int dark_eps);
+
 void launchDivVotingKernel(
     const uint8_t* d_input,
     uint8_t* d_binary,
