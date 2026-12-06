@@ -3,6 +3,34 @@
              xmlns:vm="using:CfAoiControl.ViewModels"
              x:Class="CfAoiControl.Views.WiringView"
              x:DataType="vm:AssistantViewModel">
+  <UserControl.Resources>
+    <!-- 交換機一區：框色 = 錯（紅）/ 相機區（綠）/ 其他（灰）；每孔一格：紅點 = 插錯區的相機、淡綠 = 相機、虛框 = 空孔 -->
+    <DataTemplate x:Key="ZoneTpl" x:DataType="vm:WiringZoneView">
+      <Border CornerRadius="10" BorderBrush="{Binding Border}" BorderThickness="{Binding BorderWidth}" Background="{Binding Back}" Padding="8">
+        <StackPanel Spacing="6">
+          <TextBlock Text="{Binding Header}" FontSize="12" FontWeight="Bold" Foreground="{Binding Ink}" TextWrapping="Wrap"
+                     TextAlignment="Center" HorizontalAlignment="Stretch"/>
+          <ItemsControl ItemsSource="{Binding Slots}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="{Binding Columns}"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:WiringSlot">
+                <Border Height="16" MinWidth="12" Margin="1.5" CornerRadius="4" Background="{Binding Fill}" BorderBrush="{Binding Stroke}"
+                        BorderThickness="1" ToolTip.Tip="{Binding Tip}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+    <DataTemplate x:Key="MovedTpl" x:DataType="x:String">
+      <Border Background="{DynamicResource AccentSoft}" BorderBrush="{DynamicResource Ok}" BorderThickness="1" CornerRadius="10" Padding="10,6" Margin="0,2">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Path Classes="ico" Width="16" Height="16" Data="{StaticResource IcoDone}" Stroke="{DynamicResource Ok}" VerticalAlignment="Center"/>
+          <TextBlock Text="{Binding}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource Ok}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
   <!-- ④ 接線檢查（設計稿 Wiring）：你只要插好線、看到 Power 燈亮；100G 對調、相機插錯埠；自動設定好 / 教我把線改回；新硬體 -->
   <ScrollViewer>
     <StackPanel Margin="22" Spacing="16" MaxWidth="1100">
@@ -21,9 +49,13 @@
       </Grid>
 
       <Border Classes="card" Padding="16" IsVisible="{Binding !WiringMismatch}">
-        <StackPanel Orientation="Horizontal" Spacing="10">
-          <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoDone}" Stroke="{DynamicResource Ok}"/>
-          <TextBlock Text="接線都對了" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+        <StackPanel Spacing="10">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <Path Classes="ico" Width="30" Height="30" Data="{StaticResource IcoDone}" Stroke="{DynamicResource Ok}"/>
+            <TextBlock Text="接線都對了" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+          </StackPanel>
+          <!-- 同區換孔（不算錯）：接線都對時也讓人知道系統看到了 -->
+          <ItemsControl ItemsSource="{Binding WiringMoved}" ItemTemplate="{StaticResource MovedTpl}"/>
         </StackPanel>
       </Border>
 
@@ -55,36 +87,36 @@
             <TextBlock Text="{Binding WiringSwapText}" TextWrapping="Wrap" HorizontalAlignment="Center" Foreground="{DynamicResource Txt2}"/>
           </StackPanel>
         </Border>
-        <!-- 2 相機插錯埠 -->
-        <Border Grid.Column="2" Classes="card" Padding="16" IsVisible="{Binding WiringHasCams}">
+        <!-- 2 相機插到錯的區（Addis 12-06：右邊整排「1G 隨便插」→ 只比區，不比孔） -->
+        <Border Grid.Column="2" Classes="card" Padding="16" IsVisible="{Binding WiringShowCams}">
           <StackPanel Spacing="12">
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Border Width="24" Height="24" CornerRadius="12" Background="{DynamicResource Bad}">
+              <Border Width="24" Height="24" CornerRadius="12" Background="{Binding WiringCamBadge}">
                 <TextBlock Text="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="White"/></Border>
-              <TextBlock Text="相機插到別的孔" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding WiringCamTitle}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+              <TextBlock Text="{Binding WiringZoneSwitch}" Classes="dim mono" FontSize="12" VerticalAlignment="Center"/>
             </StackPanel>
-            <ItemsControl ItemsSource="{Binding WiringPorts}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <!-- 交換機面板三區：左 / 中 / 右 -->
+            <Grid ColumnDefinitions="*,8,Auto,8,*" IsVisible="{Binding WiringHasZones}">
+              <ContentControl Content="{Binding WiringZoneLeft}" ContentTemplate="{StaticResource ZoneTpl}"/>
+              <ContentControl Grid.Column="2" Content="{Binding WiringZoneMid}" ContentTemplate="{StaticResource ZoneTpl}"/>
+              <ContentControl Grid.Column="4" Content="{Binding WiringZoneRight}" ContentTemplate="{StaticResource ZoneTpl}"/>
+            </Grid>
+            <!-- 插錯區：CCD12 插在左邊小孔 → 改插右邊小孔任一空孔 -->
+            <ItemsControl ItemsSource="{Binding WiringBadRows}">
               <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:WiringPortCell">
-                  <Border Height="36" Margin="3" CornerRadius="5" Background="{Binding Fill}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-                    <TextBlock Text="{Binding Label}" HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="{Binding Ink}"/>
-                  </Border>
+                <DataTemplate x:DataType="vm:WiringBadRow">
+                  <WrapPanel Orientation="Horizontal" Margin="0,2">
+                    <TextBlock Text="{Binding Wrong}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Path Classes="ico" Width="18" Height="18" Data="{StaticResource IcoArrow}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Border Background="{DynamicResource Ok}" CornerRadius="6" Padding="8,2">
+                      <TextBlock Text="{Binding Fix}" FontSize="15" FontWeight="Bold" Foreground="White"/></Border>
+                  </WrapPanel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <ItemsControl ItemsSource="{Binding WiringCams}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:WiringCamRow">
-                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,2">
-                    <Border Background="{DynamicResource Bg3}" CornerRadius="6" Padding="8,3"><TextBlock Text="{Binding Ccd}" Classes="mono" FontWeight="Bold"/></Border>
-                    <TextBlock Text="{Binding Actual}" Foreground="{DynamicResource Bad}" FontSize="15" VerticalAlignment="Center"/>
-                    <Path Classes="ico" Width="18" Height="18" Data="{StaticResource IcoArrow}" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Expected}" Foreground="{DynamicResource Ok}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <!-- 同區換孔：綠色一行，不算錯 -->
+            <ItemsControl ItemsSource="{Binding WiringMoved}" ItemTemplate="{StaticResource MovedTpl}"/>
           </StackPanel>
         </Border>
       </Grid>

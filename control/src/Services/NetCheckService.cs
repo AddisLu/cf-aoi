@@ -552,18 +552,21 @@ public sealed class NetCheckService
             rep.Wiring = w;
             if (w.HasMismatch)
             {
-                var what = w.Swapped ? "100G 線對調了" : w.BadCameras.FirstOrDefault() is { } c ? $"{c.Ccd} 在 {c.ActualPort} → 應在 {c.ExpectedPort}"
+                // 相機以區為準（5945 右邊整排「1G 隨便插」）：「CCD12 插在左邊小孔 → 改插右邊小孔任一空孔」
+                var what = w.Swapped ? "100G 線對調了" : w.BadCameras.FirstOrDefault() is { } c ? $"{c.WrongText} → {c.FixText}"
                          : w.Summary != "" ? w.Summary : "接線不一致";
                 var first = w.BadCameras.FirstOrDefault();
                 return new NetCheckItem(6, "wiring", "接線", NetState.Err,
-                    w.Swapped ? w.SwapText : first is not null ? $"{first.Ccd} 在 {first.ActualPort}" : w.Summary,
-                    w.Swapped ? "上 Grab ↔ 上 Spark、下 Grab ↔ 下 Spark" : first is not null ? $"應在 {first.ExpectedPort}" : "一致",
+                    w.Swapped ? w.SwapText : first is not null ? first.WrongText : w.Summary,
+                    w.Swapped ? "上 Grab ↔ 上 Spark、下 Grab ↔ 下 Spark" : first is not null ? first.FixText : "一致",
                     "開接線檢查：按「自動設定好」，或「教我把線改回」", $"接線不一致：{what}", WiringFix(ah, g.AgentPort), g.Key);
             }
             if (w.Changes.Count > 0)
                 return new NetCheckItem(6, "wiring", "接線", NetState.Warn, w.Changes[0].Text, "設定好",
                     "開接線檢查按「設定新相機」", w.Changes[0].Text, WiringFix(ah, g.AgentPort), g.Key);
-            return new NetCheckItem(6, "wiring", "接線", NetState.Ok, "一致", "一致", Target: g.Key);
+            // 同區換孔不算錯：照樣綠，只把「CCD05 在右邊換了孔」帶出來
+            var moved = string.Join("、", w.MovedCameras.Select(m => m.Note != "" ? m.Note : $"{m.Ccd} 在{m.ZoneExpected}換了孔"));
+            return new NetCheckItem(6, "wiring", "接線", NetState.Ok, moved != "" ? $"一致（{moved}，不用處理）" : "一致", "一致", Target: g.Key);
         }
         catch (Exception ex)
         {
