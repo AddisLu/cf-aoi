@@ -32,10 +32,10 @@ CTRL_ADDRS='192.168.10.21/24'
 #
 # ── 下排 Grab 要改成這些（2026-11-13 定案；docs/lower_grab_setup.md）────────
 #   CAM_ADDRS='192.168.4.2/24,169.254.0.200/16'   18× L803K 經 iPORT（CCD38–CCD55 = .38–.55）
-#   RDMA_ADDRS='192.168.6.2/24'                   對端 spark-03 = 192.168.6.1（刻意與上排 3.x 分開）
+#   RDMA_ADDRS='192.168.17.2/24'                  對端 spark-03 = 192.168.17.1（2026-12-03 起；原訂 6.x 與模組相機撞段，已廢）
 #   CTRL_ADDRS='192.168.10.22/24'                 控制網（spark-03 自己是 .12）
 #   RDMA_MAC / CAM_MAC                            下排是另一張 ConnectX-5，MAC 不同，務必改
-# 下排另需：/etc/default/cfaoi-grab 的 RDMA_DEST=192.168.6.1:18515、GRAB_EXTRA='--camera ebus'。
+# 下排另需：/etc/default/cfaoi-grab 的 RDMA_DEST=192.168.17.1:18515、GRAB_EXTRA='--camera ebus'。
 # 下排的 spark-03 有自己的控制網 RJ45（.12），不必設「控制網經 Grab 轉送」的回程路由。
 #
 # ⚠️ 上排 Grab 的 cfaoi-rdma 另有一條手動加的路由（2026-11-13）：
