@@ -734,9 +734,320 @@ def nc_result():
     s.save("nc_result.svg")
 
 
+# ════════════════════════════════════════════════════════════════════
+# 接線與換硬體
+# ════════════════════════════════════════════════════════════════════
+def plug_icon(s, cx, cy, tone="acc", k=1.0):
+    """網路線接頭插進網口。"""
+    s.rect(cx + 10 * k, cy - 40 * k, 90 * k, 80 * k, "s-box2", 8)
+    s.rect(cx + 24 * k, cy - 22 * k, 62 * k, 44 * k, "s-f-ink2", 4)
+    s.circ(cx + 90 * k, cy - 32 * k, 5 * k, "s-f-ok")
+    s.rect(cx - 70 * k, cy - 16 * k, 70 * k, 32 * k, f"s-f-{tone}", 4)
+    s.rect(cx - 4 * k, cy - 12 * k, 30 * k, 24 * k, f"s-f-{tone}", 2)
+    cable(s, f"M{cx - 70 * k},{cy} C{cx - 120 * k},{cy} {cx - 120 * k},{cy + 70 * k} {cx - 170 * k},{cy + 70 * k}", tone)
+    arrow(s, cx - 50 * k, cy - 34 * k, cx + 6 * k, cy - 34 * k, "ink", 3)
+
+
+def wire_three():
+    s = S("w3", 1600, 720, "人員只做三件事：1 接線；2 看 Power 燈亮；3 按「自動設定」。IP、名稱、相機參數、送圖路由由小助手自動完成，"
+                          "完成後自動取一張影像確認。Power 燈不亮 → 查電源線、插座、開關。")
+    W, Y, H = 470, 30, 430
+    xs = [40, 565, 1090]
+    titles = ["接線", "看 Power 燈", "按「自動設定」"]
+    subs = ["插到底、卡榫要扣上", "亮 = 有電", "其他交給小助手"]
+    for i, x in enumerate(xs):
+        s.rect(x, Y, W, H, "s-s-acc" if i < 2 else "s-s-ok", 18)
+        N(s, x + 46, Y + 46, i + 1, "acc" if i < 2 else "ok", 30, 34)
+        T(s, x + W / 2, Y + 330, titles[i], 40, "s-txt", "m", True)
+        T(s, x + W / 2, Y + 380, subs[i], 26, "s-txt2", "m")
+        if i < 2:
+            arrow(s, x + W + 4, Y + H / 2, xs[i + 1] - 6, Y + H / 2, "ink", 5)
+    plug_icon(s, xs[0] + 250, Y + 170, "acc", 1.2)
+    # Power 燈
+    x = xs[1]
+    s.rect(x + 95, Y + 90, 280, 160, "s-f-ink2", 14)
+    s.rect(x + 115, Y + 110, 140, 14, "s-f-line", 4)
+    s.rect(x + 115, Y + 134, 140, 14, "s-f-line", 4)
+    lamp(s, x + 320, Y + 170, 26, "ok")
+    T(s, x + 320, Y + 230, "POWER", 20, "s-on", "m", True, mono=True)
+    # 自動設定鈕
+    x = xs[2]
+    btn(s, x + 70, Y + 140, 330, 90, "自動設定", "ok", 40)
+    cursor(s, x + 340, Y + 200, 1.4)
+    # 自動完成
+    T(s, 40, 530, "小助手自動完成", 30, "s-txt", b=True)
+    items = ["IP", "名稱", "相機參數", "送圖路由", "取一張影像確認"]
+    x = 300
+    for t in items:
+        w = len(t) * 28 + 90
+        s.rect(x, 495, w, 56, "s-s-ok", 28)
+        ok_mark(s, x + 30, 523, 15)
+        T(s, x + 56, 533, t, 26, "s-txt", b=True)
+        x += w + 18
+    tip(s, 40, 600, 1520, ["Power 燈不亮 → 查電源線、插座、開關；還是不亮 → 找工程師"], "warn", 28, 90)
+    s.save("wire_three.svg")
+
+
+def wire_swap():
+    s = S("ws", 1600, 720, "100G 線對調：正確是上 Grab 接上 Spark（spark-02）、下 Grab 接下 Spark（spark-03）。"
+                          "對調時上 Grab 接到下 Spark、下 Grab 接到上 Spark；小助手會偵測，可選「自動設定好」或「教我把線改回」。")
+
+    def panel(x, tone, title, swapped):
+        s.rect(x, 20, 740, 540, f"s-s-{tone}", 18)
+        (ok_mark if not swapped else bad_mark)(s, x + 50, 70, 22)
+        T(s, x + 86, 82, title, 34, "s-txt", b=True)
+        boxes = [("上 Grab", "upper", x + 40, 140), ("下 Grab", "lower", x + 40, 360),
+                 ("上 Spark", "upper", x + 460, 140), ("下 Spark", "lower", x + 460, 360)]
+        for n, t, bx, by in boxes:
+            s.rect(bx, by, 240, 120, f"s-s-{t}", 14)
+            (ic_server if "Grab" in n else ic_spark)(s, bx + 50, by + 60, t, 0.9)
+            T(s, bx + 96, by + 72, n, 30, "s-txt", b=True)
+        c = "ok" if not swapped else "bad"
+        if not swapped:
+            cable(s, f"M{x + 280},200 L{x + 460},200", c)
+            cable(s, f"M{x + 280},420 L{x + 460},420", c)
+        else:
+            cable(s, f"M{x + 280},200 C{x + 370},200 {x + 370},420 {x + 460},420", c)
+            cable(s, f"M{x + 280},420 C{x + 370},420 {x + 370},200 {x + 460},200", c)
+            s.circ(x + 370, 310, 30, "s-f-card")
+            bad_mark(s, x + 370, 310, 26)
+            T(s, x + 370, 530, "上 Grab 接到下 Spark", 28, "s-t-bad", "m", True)
+
+    panel(40, "ok", "正確", False)
+    panel(820, "bad", "對調了", True)
+    T(s, 40, 640, "小助手偵測到 →", 32, "s-txt", b=True)
+    btn(s, 330, 600, 380, 76, "自動設定好", "ok", 32)
+    T(s, 520, 708, "不用動線", 22, "s-txt2", "m")
+    btn_ghost(s, 760, 600, 380, 76, "教我把線改回", "acc", 30)
+    T(s, 950, 708, "一步一張圖", 22, "s-txt2", "m")
+    s.save("wire_swap.svg")
+
+
+def wire_port():
+    s = S("wp", 1600, 700, "相機插到別的孔：例 CCD12 插在 41 號孔，設定是 35 號孔。小助手標出「在 41、應在 35」；"
+                          "可選「自動設定好」（不用動線）或「教我把線改回」。")
+    sx, sy = 160, 330
+    s.rect(sx, sy, 1100, 170, "s-s-info", 16)
+    T(s, sx + 1080, sy + 158, "相機交換機", 22, "s-txt2", "e", True)
+    ports = list(range(33, 45))
+    pos = {}
+    for i, p in enumerate(ports):
+        x = sx + 60 + i * 84
+        pos[p] = x + 30
+        s.rect(x, sy + 30, 60, 60, "s-box2", 6)
+        s.rect(x + 10, sy + 42, 40, 34, "s-f-ink2", 4)
+        T(s, x + 30, sy + 122, str(p), 24, "s-txt", "m", p in (35, 41), mono=True)
+    # 正確位置（虛線）與實際（紅）
+    ic_cam(s, 700, 120, "upper", 1.8)
+    T(s, 700, 190, "CCD12", 28, "s-txt", "m", True, mono=True)
+    cable(s, f"M680,210 C680,260 {pos[35]},270 {pos[35]},{sy + 36}", "ok", 5, dash=True)
+    cable(s, f"M720,210 C720,260 {pos[41]},270 {pos[41]},{sy + 36}", "bad")
+    s.rect(pos[35] - 40, sy + 22, 80, 76, "s-k-ok", 10)
+    s.rect(pos[41] - 40, sy + 22, 80, 76, "s-redframe", 10)
+    # 說明卡
+    s.rect(1100, 40, 460, 200, "s-s-bad", 16)
+    T(s, 1130, 100, "CCD12", 34, "s-txt", b=True, mono=True)
+    T(s, 1130, 156, "在 41", 34, "s-t-bad", b=True)
+    T(s, 1300, 156, "應在 35", 34, "s-t-ok", b=True)
+    T(s, 1130, 208, "小助手自動找出來", 24, "s-txt2")
+    T(s, 160, 590, "怎麼處理？", 32, "s-txt", b=True)
+    btn(s, 360, 550, 380, 76, "自動設定好", "ok", 32)
+    T(s, 550, 662, "不用動線", 22, "s-txt2", "m")
+    btn_ghost(s, 790, 550, 380, 76, "教我把線改回", "acc", 30)
+    T(s, 980, 662, "插完自動重查", 22, "s-txt2", "m")
+    s.save("wire_port.svg")
+
+
+def wire_newcam():
+    s = S("wn", 1600, 700, "換新相機：1 裝上新相機、接線、看 Power 燈；2 小助手偵測「CCD07 序號變了」；3 按「設定新相機」；"
+                          "4 IP、名稱、參數自動寫回，並自動取一張影像確認。")
+    W, Y, H = 350, 30, 560
+    xs = [40, 430, 820, 1210]
+    heads = ["裝上新相機", "自動偵測", "按一下", "自動寫回"]
+    for i, x in enumerate(xs):
+        s.rect(x, Y, W, H, "s-box" if i < 3 else "s-s-ok", 16)
+        N(s, x + 40, Y + 40, i + 1, "acc" if i < 3 else "ok", 24, 28)
+        T(s, x + 76, Y + 50, heads[i], 30, "s-txt", b=True)
+        if i < 3:
+            arrow(s, x + W + 4, Y + H / 2, xs[i + 1] - 6, Y + H / 2, "ink", 5)
+    x = xs[0]
+    ic_cam(s, x + 175, Y + 200, "upper", 3.0)
+    lamp(s, x + 120, Y + 330, 14, "ok")
+    T(s, x + 145, Y + 338, "Power 亮", 26, "s-txt", b=True)
+    T(s, x + W / 2, Y + 450, "接線、看燈就好", 24, "s-txt2", "m")
+    x = xs[1]
+    s.rect(x + 25, Y + 120, 300, 230, "s-s-warn", 14)
+    s.warn_icon(x + 175, Y + 180, 1.2)
+    T(s, x + 175, Y + 260, "偵測到新相機", 28, "s-txt", "m", True)
+    T(s, x + 175, Y + 310, "CCD07 序號變了", 26, "s-txt2", "m")
+    T(s, x + W / 2, Y + 450, "不用查序號", 24, "s-txt2", "m")
+    x = xs[2]
+    btn(s, x + 25, Y + 200, 300, 84, "設定新相機", "ok", 32)
+    cursor(s, x + 270, Y + 260, 1.3)
+    T(s, x + W / 2, Y + 450, "生產中會先問你", 24, "s-txt2", "m")
+    x = xs[3]
+    for j, t in enumerate(["IP 192.168.5.7", "名稱 CCD07", "曝光等參數", "取一張影像確認"]):
+        check_row(s, x + 30, Y + 150 + j * 76, t, "ok", 26)
+    T(s, x + W / 2, Y + 450, "失敗會自動復原", 24, "s-txt2", "m")
+    tip(s, 40, 610, 1520, ["相機的編號與 IP 存在相機裡：同一台相機換孔不用重設"], "info", 26, 76)
+    s.save("wire_newcam.svg")
+
+
+def wire_paths():
+    s = S("wa", 1600, 720, "小助手發現接法和設定不同時有兩條路：「自動設定好」不用動線，系統配合現在的接法；"
+                          "「教我把線改回」一步一張圖，插完自動重查。設定失敗自動復原、完成後自動取一張影像確認、生產中會先問你。")
+
+    def col(x, tone, title, tag, steps, solid):
+        s.rect(x, 20, 740, 500, f"s-s-{tone}", 18)
+        (btn if solid else btn_ghost)(s, x + 40, 50, 420, 84, title, tone, 36)
+        if tag:
+            s.rect(x + 500, 66, 130, 52, "s-f-warn", 26)
+            T(s, x + 565, 101, tag, 26, "s-on", "m", True)
+        for j, t in enumerate(steps):
+            N(s, x + 80, 210 + j * 100, j + 1, tone, 28, 30)
+            T(s, x + 130, 222 + j * 100, t, 32, "s-txt", b=(j == 0))
+
+    col(40, "ok", "自動設定好", "建議", ["不用動線", "系統配合現在的接法", "自動取一張影像確認"], True)
+    col(820, "acc", "教我把線改回", "", ["一步一張圖", "照圖拔、插", "插完自動重查"], False)
+    chips = [("設定失敗自動復原", "ok"), ("完成後自動取像確認", "ok"), ("生產中會先問你", "warn")]
+    for i, (t, tone) in enumerate(chips):
+        x = 40 + i * 515
+        s.rect(x, 580, 490, 90, f"s-s-{tone}", 45)
+        (ok_mark(s, x + 50, 625, 22) if tone == "ok" else s.warn_icon(x + 50, 625, 0.9))
+        T(s, x + 88, 636, t, 30, "s-txt", b=True)
+    s.save("wire_paths.svg")
+
+
+# ════════════════════════════════════════════════════════════════════
+# 備援
+# ════════════════════════════════════════════════════════════════════
+def dr_where():
+    s = S("dw", 1600, 720, "小助手在哪裡：spark-03 是主服務、spark-02 是熱備（同一份）；每天 03:30 把資料備份到下 Grab 與上 Grab。"
+                          "Control 電腦上的操作手冊、網路健檢、異常卡不靠 Spark，Spark 都掛了也能用。")
+    host(s, 60, 40, 420, 180, "lower", "spark", "spark-03", ["主服務", "平常小助手在這台"], z=32)
+    host(s, 1120, 40, 420, 180, "upper", "spark", "spark-02", ["熱備", "同一份，可以接手"], z=32)
+    s.rect(380, 52, 130, 44, "s-f-ok", 22)
+    T(s, 445, 82, "主", 26, "s-on", "m", True)
+    s.rect(1440, 52, 80, 44, "s-f-info", 22)
+    T(s, 1480, 82, "備", 26, "s-on", "m", True)
+    cable(s, "M480,130 L1120,130", "ink2", 3, dash=True)
+    T(s, 800, 116, "平常兩台一起跑", 24, "s-txt2", "m")
+    # 備份
+    host(s, 60, 400, 420, 170, "lower", "server", "下 Grab", ["資料備份（主檔）"], z=30)
+    host(s, 590, 400, 420, 170, "upper", "server", "上 Grab", ["資料備份（第三份）"], z=30)
+    cable(s, "M270,222 L270,300 L1330,300 L1330,222", "ink2", 3, dash=True)
+    arrow_p(s, "M270,300 L270,394", "ink", 3)
+    arrow_p(s, "M800,300 L800,394", "ink", 3)
+    T(s, 820, 286, "每天 03:30 備份", 26, "s-txt2", b=True)
+    # Control
+    s.rect(1120, 380, 440, 280, "s-s-acc", 18)
+    ic_pc(s, 1170, 430, "acc", 0.9)
+    T(s, 1220, 442, "Control 電腦", 32, "s-txt", b=True)
+    for j, t in enumerate(["操作手冊（離線）", "網路健檢", "異常卡・收診斷包"]):
+        check_row(s, 1150, 518 + j * 46, t, "ok", 26)
+    T(s, 1340, 690, "不靠 Spark，都能用", 26, "s-t-acc", "m", True)
+    s.save("dr_where.svg")
+
+
+def dr_spark03():
+    s = S("d3", 1600, 720, "spark-03 掛了：下排檢測改用降級運轉 C，由 spark-02 算（變慢不漏檢）；小助手由工程師切到 spark-02，約 1–2 小時。"
+                          "人員：看異常卡 → 降級運轉 C → 通知工程師 → 等待時網路健檢、手冊、異常卡照常可用。")
+    host(s, 40, 60, 380, 170, "bad", "spark", "spark-03", ["掛了"], z=34)
+    s.rect(30, 50, 400, 190, "s-redframe", 20)
+    host(s, 40, 380, 380, 170, "ok", "spark", "spark-02", ["接手"], z=34)
+    arrow_p(s, "M230,244 L230,370", "ok", 7)
+    # 兩件事
+    s.rect(520, 60, 1040, 150, "s-box", 16)
+    T(s, 550, 110, "下排檢測", 32, "s-txt", b=True)
+    T(s, 550, 160, "降級運轉 C：改由 spark-02 算", 28, "s-txt")
+    T(s, 1530, 160, "變慢・不漏檢", 26, "s-t-ok", "e", True)
+    s.rect(520, 240, 1040, 150, "s-box", 16)
+    T(s, 550, 290, "小助手", 32, "s-txt", b=True)
+    T(s, 550, 340, "工程師切到 spark-02", 28, "s-txt")
+    T(s, 1530, 340, "約 1–2 小時", 26, "s-t-warn", "e", True)
+    # 人員步驟
+    T(s, 520, 460, "你要做的", 30, "s-txt", b=True)
+    steps = ["看異常卡 P01", "降級運轉 C", "通知工程師", "照常用健檢・手冊"]
+    for i, t in enumerate(steps):
+        x = 520 + i * 265
+        s.rect(x, 490, 245, 120, "s-s-acc", 14)
+        N(s, x + 34, 524, i + 1, "acc", 22, 26)
+        T(s, x + 122, 580, t, 26, "s-txt", "m", True)
+        if i < 3:
+            arrow(s, x + 247, 550, x + 263, 550, "ink", 3)
+    T(s, 520, 680, "降級怎麼切 → 第 15 章", 26, "s-t-acc", b=True)
+    s.save("dr_spark03.svg")
+
+
+def dr_both():
+    s = S("db", 1600, 720, "兩台 Spark 都掛：產線停（不能檢測）。還能用：異常卡、網路健檢、操作手冊、收診斷包。不能用：檢測、小助手。"
+                          "工程師先恢復檢測（約 4 小時），小助手約 1–2 天。人員：收診斷包、通知工程師。")
+    for i, n in enumerate(["spark-02", "spark-03"]):
+        y = 40 + i * 200
+        host(s, 40, y, 380, 160, "bad", "spark", n, ["掛了"], z=32)
+        s.rect(30, y - 10, 400, 180, "s-redframe", 20)
+    s.rect(40, 450, 380, 100, "s-s-bad", 16)
+    T(s, 230, 512, "產線停", 40, "s-t-bad", "m", True)
+    # 還能用 / 不能用
+    s.rect(480, 40, 520, 510, "s-s-ok", 18)
+    T(s, 520, 100, "還能用", 36, "s-txt", b=True)
+    for j, t in enumerate(["異常卡", "網路健檢", "操作手冊", "收診斷包"]):
+        check_row(s, 520, 180 + j * 70, t, "ok", 32)
+    s.rect(520, 450, 440, 80, "s-s-bad", 14)
+    bad_mark(s, 560, 490, 18)
+    T(s, 594, 502, "不能用：檢測、小助手", 28, "s-txt", b=True)
+    # 時間線
+    s.rect(1060, 40, 500, 510, "s-box", 18)
+    T(s, 1090, 100, "工程師恢復順序", 32, "s-txt", b=True)
+    N(s, 1110, 190, 1, "warn", 26, 28)
+    T(s, 1150, 200, "先恢復檢測", 30, "s-txt", b=True)
+    T(s, 1150, 244, "約 4 小時", 26, "s-txt2")
+    arrow(s, 1110, 270, 1110, 330, "ink", 3)
+    N(s, 1110, 370, 2, "info", 26, 28)
+    T(s, 1150, 380, "再恢復小助手", 30, "s-txt", b=True)
+    T(s, 1150, 424, "約 1–2 天", 26, "s-txt2")
+    tip(s, 40, 600, 1520, ["你要做的：收診斷包 → 通知工程師"], "warn", 32, 96)
+    s.save("dr_both.svg")
+
+
+# ════════════════════════════════════════════════════════════════════
+# 3D 備用圖（WebGL 載入失敗時顯示）
+# ════════════════════════════════════════════════════════════════════
+def machine_top():
+    s = S("mt", 1600, 720, "機台俯視平面圖（3D 備用圖）：上排 37 台相機（紫）與下排 18 台相機（桃紅）橫跨玻璃；"
+                          "右側機櫃有 Control、5945 相機交換機、上 Grab、下 Grab、spark-02、spark-03。")
+    T(s, 40, 50, "俯視圖（3D 無法顯示時）", 30, "s-txt", b=True)
+    gx, gy, gw, gh = 60, 150, 1060, 460
+    s.rect(gx, gy, gw, gh, "s-box2", 10)
+    T(s, gx + gw / 2, gy + gh / 2 + 10, "玻璃基板（掃描方向 ↕）", 28, "s-ghosttxt", "m")
+    s.rect(gx - 20, gy + 70, gw + 40, 50, "s-s-upper", 8)
+    for i in range(37):
+        x = gx + 14 + i * (gw - 28) / 36
+        s.rect(x - 11, gy + 80, 22, 30, "s-f-upper", 3)
+    T(s, gx, gy + 60, "上排 CCD01–37（玻璃上方）", 24, "s-t-upper", b=True)
+    s.rect(gx - 20, gy + 330, gw + 40, 50, "s-s-lower", 8)
+    for i in range(18):
+        x = gx + 30 + i * (gw - 60) / 17
+        s.rect(x - 13, gy + 340, 26, 30, "s-f-lower", 3)
+    T(s, gx, gy + 420, "下排 CCD38–55（玻璃下方）", 24, "s-t-lower", b=True)
+    rx = 1220
+    s.rect(rx, 90, 340, 590, "s-box", 14)
+    T(s, rx + 170, 130, "機櫃", 28, "s-txt", "m", True)
+    items = [("Control", "acc", "pc"), ("5945 交換機", "info", "switch"), ("上 Grab", "upper", "server"),
+             ("下 Grab", "lower", "server"), ("spark-02", "upper", "spark"), ("spark-03", "lower", "spark")]
+    for i, (n, t, ic) in enumerate(items):
+        y = 160 + i * 86
+        s.rect(rx + 20, y, 300, 72, f"s-s-{t}", 10)
+        ICONS[ic](s, rx + 62, y + 36, t, 0.6)
+        T(s, rx + 100, y + 46, n, 26, "s-txt", b=True)
+    s.save("machine_top.svg")
+
+
 ALL = [net_all, net_ctrl, net_cam, net_rdma,
        assist_open, assist_panel, assist_ask, assist_fix, assist_stop,
-       nc_layers, nc_colors, nc_result]
+       nc_layers, nc_colors, nc_result,
+       wire_three, wire_swap, wire_port, wire_newcam, wire_paths,
+       dr_where, dr_spark03, dr_both, machine_top]
 
 if __name__ == "__main__":
     for f in ALL:

@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="兩台 Spark 都掛：產線停（不能檢測）。還能用：異常卡、網路健檢、操作手冊、收診斷包。不能用：檢測、小助手。工程師先恢復檢測（約 4 小時），小助手約 1–2 天。人員：收診斷包、通知工程師。" font-family="inherit">
+<title id="db-title">兩台 Spark 都掛：產線停（不能檢測）。還能用：異常卡、網路健檢、操作手冊、收診斷包。不能用：檢測、小助手。工程師先恢復檢測（約 4 小時），小助手約 1–2 天。人員：收診斷包、通知工程師。</title>
+<defs><marker id="db-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="db-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="db-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="db-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="db-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="db-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="db-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="db-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="40.0" width="380.0" height="160.0" rx="14" class="s-s-bad"/>
+<rect x="61.0" y="64.6" width="54.0" height="46.8" rx="10" class="s-f-bad"/>
+<circle cx="75.4" cy="80.8" r="3.6" class="s-f-card"/>
+<circle cx="75.4" cy="95.2" r="3.6" class="s-f-card"/>
+<circle cx="88.0" cy="80.8" r="3.6" class="s-f-card"/>
+<circle cx="88.0" cy="95.2" r="3.6" class="s-f-card"/>
+<circle cx="100.6" cy="80.8" r="3.6" class="s-f-card"/>
+<circle cx="100.6" cy="95.2" r="3.6" class="s-f-card"/>
+<text x="136.0" y="98.0" class="s-txt s-z32 s-b">spark-02</text>
+<text x="62.0" y="152.0" class="s-txt s-z24 s-mono">掛了</text>
+<rect x="30.0" y="30.0" width="400.0" height="180.0" rx="20" class="s-redframe"/>
+<rect x="40.0" y="240.0" width="380.0" height="160.0" rx="14" class="s-s-bad"/>
+<rect x="61.0" y="264.6" width="54.0" height="46.8" rx="10" class="s-f-bad"/>
+<circle cx="75.4" cy="280.8" r="3.6" class="s-f-card"/>
+<circle cx="75.4" cy="295.2" r="3.6" class="s-f-card"/>
+<circle cx="88.0" cy="280.8" r="3.6" class="s-f-card"/>
+<circle cx="88.0" cy="295.2" r="3.6" class="s-f-card"/>
+<circle cx="100.6" cy="280.8" r="3.6" class="s-f-card"/>
+<circle cx="100.6" cy="295.2" r="3.6" class="s-f-card"/>
+<text x="136.0" y="298.0" class="s-txt s-z32 s-b">spark-03</text>
+<text x="62.0" y="352.0" class="s-txt s-z24 s-mono">掛了</text>
+<rect x="30.0" y="230.0" width="400.0" height="180.0" rx="20" class="s-redframe"/>
+<rect x="40.0" y="450.0" width="380.0" height="100.0" rx="16" class="s-s-bad"/>
+<text x="230.0" y="512.0" class="s-t-bad s-z40 s-b s-mid">產線停</text>
+<rect x="480.0" y="40.0" width="520.0" height="510.0" rx="18" class="s-s-ok"/>
+<text x="520.0" y="100.0" class="s-txt s-z36 s-b">還能用</text>
+<circle cx="534.0" cy="172.0" r="14" class="s-f-ok"/>
+<path d="M527.7,172.0 L532.6,177.6 L541.0,166.4" class="s-on-stroke"/>
+<text x="558.0" y="180.0" class="s-txt s-z32">異常卡</text>
+<circle cx="534.0" cy="242.0" r="14" class="s-f-ok"/>
+<path d="M527.7,242.0 L532.6,247.6 L541.0,236.4" class="s-on-stroke"/>
+<text x="558.0" y="250.0" class="s-txt s-z32">網路健檢</text>
+<circle cx="534.0" cy="312.0" r="14" class="s-f-ok"/>
+<path d="M527.7,312.0 L532.6,317.6 L541.0,306.4" class="s-on-stroke"/>
+<text x="558.0" y="320.0" class="s-txt s-z32">操作手冊</text>
+<circle cx="534.0" cy="382.0" r="14" class="s-f-ok"/>
+<path d="M527.7,382.0 L532.6,387.6 L541.0,376.4" class="s-on-stroke"/>
+<text x="558.0" y="390.0" class="s-txt s-z32">收診斷包</text>
+<rect x="520.0" y="450.0" width="440.0" height="80.0" rx="14" class="s-s-bad"/>
+<circle cx="560.0" cy="490.0" r="18" class="s-f-bad"/>
+<path d="M552.4,482.4 L567.6,497.6 M567.6,482.4 L552.4,497.6" class="s-x"/>
+<text x="594.0" y="502.0" class="s-txt s-z28 s-b">不能用：檢測、小助手</text>
+<rect x="1060.0" y="40.0" width="500.0" height="510.0" rx="18" class="s-box"/>
+<text x="1090.0" y="100.0" class="s-txt s-z32 s-b">工程師恢復順序</text>
+<circle cx="1110.0" cy="190.0" r="26" class="s-f-warn"/>
+<text x="1110.0" y="200.1" class="s-on s-z28 s-b s-mid">1</text>
+<text x="1150.0" y="200.0" class="s-txt s-z30 s-b">先恢復檢測</text>
+<text x="1150.0" y="244.0" class="s-txt2 s-z26">約 4 小時</text>
+<path d="M1110.0,270.0 L1110.0,330.0" class="s-line s-w3" marker-end="url(#db-ah-ink)"/>
+<circle cx="1110.0" cy="370.0" r="26" class="s-f-info"/>
+<text x="1110.0" y="380.1" class="s-on s-z28 s-b s-mid">2</text>
+<text x="1150.0" y="380.0" class="s-txt s-z30 s-b">再恢復小助手</text>
+<text x="1150.0" y="424.0" class="s-txt2 s-z26">約 1–2 天</text>
+<rect x="40.0" y="600.0" width="1520.0" height="96.0" rx="12" class="s-s-warn"/>
+<circle cx="74.0" cy="648.0" r="18" class="s-f-warn"/>
+<text x="74.0" y="657.0" class="s-on s-z26 s-b s-mid">!</text>
+<text x="106.0" y="659.5" class="s-txt s-z32">你要做的：收診斷包 → 通知工程師</text>
+</svg>

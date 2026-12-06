@@ -60,3 +60,44 @@ a.see{white-space:nowrap;font-weight:700}
   .shot-side .legend li,.shot-side .steps li{break-inside:avoid}
   .toc-card{break-inside:avoid}
 }
+
+/* 3D 互動頁（three_pages.js）：.three-ok = 3D 啟動成功；否則顯示 .three-fallback 的 SVG 平面圖 */
+.three-box{position:relative;flex:1 1 auto;min-height:0;border-radius:16px;overflow:hidden;background:var(--card2);border:1.5px solid var(--line)}
+.three-stage{position:absolute;inset:0;display:none}
+.three-stage canvas{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.three-stage canvas.drag{cursor:grabbing}
+.three-box .three-fallback{position:absolute;inset:0;padding:24px 40px;display:flex}
+.three-box.three-ok .three-stage{display:block}
+.three-box.three-ok .three-fallback{display:none}
+.three-ui{position:absolute;left:20px;top:20px;display:none;gap:12px;z-index:2}
+.three-box.three-ok .three-ui{display:flex}
+.three-ui button{font:inherit;font-size:24px;font-weight:700;padding:8px 22px;border-radius:999px;border:2px solid var(--acc);background:var(--card);color:var(--ink);cursor:pointer}
+.three-ui button.on{background:var(--acc);color:var(--card)}
+.three-ui button[data-mode=swap].on{background:var(--bad);border-color:var(--bad)}
+.three-hint{position:absolute;left:20px;bottom:16px;font-size:23px;color:var(--ink2);display:none;background:var(--card);padding:4px 14px;border-radius:10px;opacity:.92}
+.three-box.three-ok .three-hint{display:block}
+.three-status{position:absolute;right:20px;bottom:16px;font-size:26px;font-weight:700;padding:6px 18px;border-radius:12px;display:none}
+.three-box.three-ok .three-status{display:block}
+.three-status.ok{background:var(--ok-soft);color:var(--ok);border:2px solid var(--ok)}
+.three-status.bad{background:var(--bad-soft);color:var(--bad);border:2px solid var(--bad)}
+.three-label{position:absolute;transform:translate(-50%,-100%);font-size:23px;font-weight:700;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:8px;padding:1px 10px;white-space:nowrap;pointer-events:none}
+.three-label.up{color:var(--upper);border-color:var(--upper)}
+.three-label.lo{color:var(--lower);border-color:var(--lower)}
+.three-label.side{transform:translate(0,-50%)}
+.three-label.muted{color:var(--ink2)}
+.three-label.port{font-size:20px;padding:0 6px;transform:translate(-50%,0)}
+.three-info{position:absolute;right:20px;top:20px;width:560px;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:16px 22px;box-shadow:var(--shadow);font-size:24px;z-index:3}
+.three-info[hidden]{display:none}
+.three-info .ti-name{font-size:30px;font-weight:800;margin-bottom:6px;padding-right:40px}
+.three-info .ti-row{display:flex;gap:14px}
+.three-info .ti-row span{color:var(--ink2);min-width:3em}
+.three-info .ti-lamp{margin-top:8px;padding:8px 12px;border-radius:10px;background:var(--ok-soft)}
+.three-info .ti-lamp i{display:inline-block;width:16px;height:16px;border-radius:50%;background:var(--ok);margin-right:10px;box-shadow:0 0 0 5px rgba(27,116,54,.25)}
+.three-info .ti-state{margin-top:8px;font-weight:800;padding:6px 12px;border-radius:10px}
+.three-info .ti-state.ok{background:var(--ok-soft);color:var(--ok)}
+.three-info .ti-state.bad{background:var(--bad-soft);color:var(--bad)}
+.three-info .ti-close{position:absolute;right:10px;top:8px;font-size:30px;line-height:1;border:0;background:none;color:var(--ink2);cursor:pointer}
+@media print{
+  .three-box .three-stage,.three-box .three-ui,.three-box .three-hint,.three-box .three-info,.three-box .three-status{display:none!important}
+  .three-box .three-fallback{display:flex!important}
+}

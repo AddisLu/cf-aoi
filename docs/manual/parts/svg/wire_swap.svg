@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="100G 線對調：正確是上 Grab 接上 Spark（spark-02）、下 Grab 接下 Spark（spark-03）。對調時上 Grab 接到下 Spark、下 Grab 接到上 Spark；小助手會偵測，可選「自動設定好」或「教我把線改回」。" font-family="inherit">
+<title id="ws-title">100G 線對調：正確是上 Grab 接上 Spark（spark-02）、下 Grab 接下 Spark（spark-03）。對調時上 Grab 接到下 Spark、下 Grab 接到上 Spark；小助手會偵測，可選「自動設定好」或「教我把線改回」。</title>
+<defs><marker id="ws-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ws-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ws-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ws-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ws-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ws-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ws-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ws-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="740.0" height="540.0" rx="18" class="s-s-ok"/>
+<circle cx="90.0" cy="70.0" r="22" class="s-f-ok"/>
+<path d="M80.1,70.0 L87.8,78.8 L101.0,61.2" class="s-on-stroke"/>
+<text x="126.0" y="82.0" class="s-txt s-z34 s-b">正確</text>
+<rect x="80.0" y="140.0" width="240.0" height="120.0" rx="14" class="s-s-upper"/>
+<rect x="103.0" y="174.8" width="54.0" height="50.4" rx="6" class="s-f-upper"/>
+<rect x="110.2" y="182.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="110.2" y="196.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="110.2" y="209.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<circle cx="146.2" cy="186.5" r="3.6" class="s-f-ok"/>
+<text x="176.0" y="212.0" class="s-txt s-z30 s-b">上 Grab</text>
+<rect x="80.0" y="360.0" width="240.0" height="120.0" rx="14" class="s-s-lower"/>
+<rect x="103.0" y="394.8" width="54.0" height="50.4" rx="6" class="s-f-lower"/>
+<rect x="110.2" y="402.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="110.2" y="416.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="110.2" y="429.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<circle cx="146.2" cy="406.5" r="3.6" class="s-f-ok"/>
+<text x="176.0" y="432.0" class="s-txt s-z30 s-b">下 Grab</text>
+<rect x="500.0" y="140.0" width="240.0" height="120.0" rx="14" class="s-s-upper"/>
+<rect x="523.0" y="176.6" width="54.0" height="46.8" rx="10" class="s-f-upper"/>
+<circle cx="537.4" cy="192.8" r="3.6" class="s-f-card"/>
+<circle cx="537.4" cy="207.2" r="3.6" class="s-f-card"/>
+<circle cx="550.0" cy="192.8" r="3.6" class="s-f-card"/>
+<circle cx="550.0" cy="207.2" r="3.6" class="s-f-card"/>
+<circle cx="562.6" cy="192.8" r="3.6" class="s-f-card"/>
+<circle cx="562.6" cy="207.2" r="3.6" class="s-f-card"/>
+<text x="596.0" y="212.0" class="s-txt s-z30 s-b">上 Spark</text>
+<rect x="500.0" y="360.0" width="240.0" height="120.0" rx="14" class="s-s-lower"/>
+<rect x="523.0" y="396.6" width="54.0" height="46.8" rx="10" class="s-f-lower"/>
+<circle cx="537.4" cy="412.8" r="3.6" class="s-f-card"/>
+<circle cx="537.4" cy="427.2" r="3.6" class="s-f-card"/>
+<circle cx="550.0" cy="412.8" r="3.6" class="s-f-card"/>
+<circle cx="550.0" cy="427.2" r="3.6" class="s-f-card"/>
+<circle cx="562.6" cy="412.8" r="3.6" class="s-f-card"/>
+<circle cx="562.6" cy="427.2" r="3.6" class="s-f-card"/>
+<text x="596.0" y="432.0" class="s-txt s-z30 s-b">下 Spark</text>
+<path d="M320,200 L500,200" class="s-cable s-c-ok"/>
+<path d="M320,420 L500,420" class="s-cable s-c-ok"/>
+<rect x="820.0" y="20.0" width="740.0" height="540.0" rx="18" class="s-s-bad"/>
+<circle cx="870.0" cy="70.0" r="22" class="s-f-bad"/>
+<path d="M860.8,60.8 L879.2,79.2 M879.2,60.8 L860.8,79.2" class="s-x"/>
+<text x="906.0" y="82.0" class="s-txt s-z34 s-b">對調了</text>
+<rect x="860.0" y="140.0" width="240.0" height="120.0" rx="14" class="s-s-upper"/>
+<rect x="883.0" y="174.8" width="54.0" height="50.4" rx="6" class="s-f-upper"/>
+<rect x="890.2" y="182.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="890.2" y="196.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="890.2" y="209.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<circle cx="926.2" cy="186.5" r="3.6" class="s-f-ok"/>
+<text x="956.0" y="212.0" class="s-txt s-z30 s-b">上 Grab</text>
+<rect x="860.0" y="360.0" width="240.0" height="120.0" rx="14" class="s-s-lower"/>
+<rect x="883.0" y="394.8" width="54.0" height="50.4" rx="6" class="s-f-lower"/>
+<rect x="890.2" y="402.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="890.2" y="416.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<rect x="890.2" y="429.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
+<circle cx="926.2" cy="406.5" r="3.6" class="s-f-ok"/>
+<text x="956.0" y="432.0" class="s-txt s-z30 s-b">下 Grab</text>
+<rect x="1280.0" y="140.0" width="240.0" height="120.0" rx="14" class="s-s-upper"/>
+<rect x="1303.0" y="176.6" width="54.0" height="46.8" rx="10" class="s-f-upper"/>
+<circle cx="1317.4" cy="192.8" r="3.6" class="s-f-card"/>
+<circle cx="1317.4" cy="207.2" r="3.6" class="s-f-card"/>
+<circle cx="1330.0" cy="192.8" r="3.6" class="s-f-card"/>
+<circle cx="1330.0" cy="207.2" r="3.6" class="s-f-card"/>
+<circle cx="1342.6" cy="192.8" r="3.6" class="s-f-card"/>
+<circle cx="1342.6" cy="207.2" r="3.6" class="s-f-card"/>
+<text x="1376.0" y="212.0" class="s-txt s-z30 s-b">上 Spark</text>
+<rect x="1280.0" y="360.0" width="240.0" height="120.0" rx="14" class="s-s-lower"/>
+<rect x="1303.0" y="396.6" width="54.0" height="46.8" rx="10" class="s-f-lower"/>
+<circle cx="1317.4" cy="412.8" r="3.6" class="s-f-card"/>
+<circle cx="1317.4" cy="427.2" r="3.6" class="s-f-card"/>
+<circle cx="1330.0" cy="412.8" r="3.6" class="s-f-card"/>
+<circle cx="1330.0" cy="427.2" r="3.6" class="s-f-card"/>
+<circle cx="1342.6" cy="412.8" r="3.6" class="s-f-card"/>
+<circle cx="1342.6" cy="427.2" r="3.6" class="s-f-card"/>
+<text x="1376.0" y="432.0" class="s-txt s-z30 s-b">下 Spark</text>
+<path d="M1100,200 C1190,200 1190,420 1280,420" class="s-cable s-c-bad"/>
+<path d="M1100,420 C1190,420 1190,200 1280,200" class="s-cable s-c-bad"/>
+<circle cx="1190.0" cy="310.0" r="30" class="s-f-card"/>
+<circle cx="1190.0" cy="310.0" r="26" class="s-f-bad"/>
+<path d="M1179.1,299.1 L1200.9,320.9 M1200.9,299.1 L1179.1,320.9" class="s-x"/>
+<text x="1190.0" y="530.0" class="s-t-bad s-z28 s-b s-mid">上 Grab 接到下 Spark</text>
+<text x="40.0" y="640.0" class="s-txt s-z32 s-b">小助手偵測到 →</text>
+<rect x="330.0" y="600.0" width="380.0" height="76.0" rx="38.0" class="s-f-ok"/>
+<text x="520.0" y="649.5" class="s-on s-z32 s-b s-mid">自動設定好</text>
+<text x="520.0" y="708.0" class="s-txt2 s-z22 s-mid">不用動線</text>
+<rect x="760.0" y="600.0" width="380.0" height="76.0" rx="38.0" class="s-s-acc"/>
+<text x="950.0" y="648.8" class="s-txt s-z30 s-b s-mid">教我把線改回</text>
+<text x="950.0" y="708.0" class="s-txt2 s-z22 s-mid">一步一張圖</text>
+</svg>

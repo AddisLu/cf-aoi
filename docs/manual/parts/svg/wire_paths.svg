@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="小助手發現接法和設定不同時有兩條路：「自動設定好」不用動線，系統配合現在的接法；「教我把線改回」一步一張圖，插完自動重查。設定失敗自動復原、完成後自動取一張影像確認、生產中會先問你。" font-family="inherit">
+<title id="wa-title">小助手發現接法和設定不同時有兩條路：「自動設定好」不用動線，系統配合現在的接法；「教我把線改回」一步一張圖，插完自動重查。設定失敗自動復原、完成後自動取一張影像確認、生產中會先問你。</title>
+<defs><marker id="wa-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="wa-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="wa-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="wa-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="wa-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="wa-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="wa-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="wa-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="20.0" width="740.0" height="500.0" rx="18" class="s-s-ok"/>
+<rect x="80.0" y="50.0" width="420.0" height="84.0" rx="42.0" class="s-f-ok"/>
+<text x="290.0" y="105.0" class="s-on s-z36 s-b s-mid">自動設定好</text>
+<rect x="540.0" y="66.0" width="130.0" height="52.0" rx="26" class="s-f-warn"/>
+<text x="605.0" y="101.0" class="s-on s-z26 s-b s-mid">建議</text>
+<circle cx="120.0" cy="210.0" r="28" class="s-f-ok"/>
+<text x="120.0" y="220.8" class="s-on s-z30 s-b s-mid">1</text>
+<text x="170.0" y="222.0" class="s-txt s-z32 s-b">不用動線</text>
+<circle cx="120.0" cy="310.0" r="28" class="s-f-ok"/>
+<text x="120.0" y="320.8" class="s-on s-z30 s-b s-mid">2</text>
+<text x="170.0" y="322.0" class="s-txt s-z32">系統配合現在的接法</text>
+<circle cx="120.0" cy="410.0" r="28" class="s-f-ok"/>
+<text x="120.0" y="420.8" class="s-on s-z30 s-b s-mid">3</text>
+<text x="170.0" y="422.0" class="s-txt s-z32">自動取一張影像確認</text>
+<rect x="820.0" y="20.0" width="740.0" height="500.0" rx="18" class="s-s-acc"/>
+<rect x="860.0" y="50.0" width="420.0" height="84.0" rx="42.0" class="s-s-acc"/>
+<text x="1070.0" y="105.0" class="s-txt s-z36 s-b s-mid">教我把線改回</text>
+<circle cx="900.0" cy="210.0" r="28" class="s-f-acc"/>
+<text x="900.0" y="220.8" class="s-on s-z30 s-b s-mid">1</text>
+<text x="950.0" y="222.0" class="s-txt s-z32 s-b">一步一張圖</text>
+<circle cx="900.0" cy="310.0" r="28" class="s-f-acc"/>
+<text x="900.0" y="320.8" class="s-on s-z30 s-b s-mid">2</text>
+<text x="950.0" y="322.0" class="s-txt s-z32">照圖拔、插</text>
+<circle cx="900.0" cy="410.0" r="28" class="s-f-acc"/>
+<text x="900.0" y="420.8" class="s-on s-z30 s-b s-mid">3</text>
+<text x="950.0" y="422.0" class="s-txt s-z32">插完自動重查</text>
+<rect x="40.0" y="580.0" width="490.0" height="90.0" rx="45" class="s-s-ok"/>
+<circle cx="90.0" cy="625.0" r="22" class="s-f-ok"/>
+<path d="M80.1,625.0 L87.8,633.8 L101.0,616.2" class="s-on-stroke"/>
+<text x="128.0" y="636.0" class="s-txt s-z30 s-b">設定失敗自動復原</text>
+<rect x="555.0" y="580.0" width="490.0" height="90.0" rx="45" class="s-s-ok"/>
+<circle cx="605.0" cy="625.0" r="22" class="s-f-ok"/>
+<path d="M595.1,625.0 L602.8,633.8 L616.0,616.2" class="s-on-stroke"/>
+<text x="643.0" y="636.0" class="s-txt s-z30 s-b">完成後自動取像確認</text>
+<rect x="1070.0" y="580.0" width="490.0" height="90.0" rx="45" class="s-s-warn"/>
+<polygon points="1120.0,608.8 1138.0,639.4 1102.0,639.4" class="s-f-warn"/>
+<rect x="1118.2" y="619.6" width="3.6" height="10.8" rx="1" class="s-on"/>
+<circle cx="1120.0" cy="634.0" r="2.16" class="s-on"/>
+<text x="1158.0" y="636.0" class="s-txt s-z30 s-b">生產中會先問你</text>
+</svg>

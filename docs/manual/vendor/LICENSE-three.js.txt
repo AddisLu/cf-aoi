@@ -1,0 +1,31 @@
+three.js r158（0.158.0）— 手冊 3D 頁（機台 3D、接線 3D）使用，由 build_manual.py 內嵌進 CF-AOI_Manual.html（離線可用，不連 CDN）。
+
+來源：https://cdnjs.cloudflare.com/ajax/libs/three.js/0.158.0/three.min.js（cdnjs 官方 three.js 套件，repository: https://github.com/mrdoob/three.js）
+下載日：2026-12-06
+SRI（cdnjs API 公布值，下載後比對相符）：sha512-/WaZCC76Yn6MLEoK6b9np9yiLBet/RngBS33X1P0SHuag6j2E0e5rT7jbA2CvXCydN6+FkDYNx8FBM+vkzsthw==
+sha256：3b3a1c97de3ce65ec5b28c28d9f2805a738e9651622691ba771aa95c79d41d51
+檔案未修改（開頭的 console.warn 是官方 build/three.min.js 本來就有的棄用提示）。
+
+----------------------------------------------------------------------
+
+The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

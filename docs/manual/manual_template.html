@@ -123,6 +123,18 @@
   </div>
 </section>
 
+<section class="page" id="sub-overview-3d" data-ch="3" data-title="系統總覽" data-sub="3D 機台：拖曳旋轉、點元件看 IP 與燈號">
+  <div class="body">
+    <div class="three-box" data-scene="machine" role="region" aria-label="機台 3D 模型：上排 37 台、下排 18 台相機、交換機、Grab、Spark 與 Control">
+      <div class="three-stage"></div>
+      <figure class="diagram three-fallback">{{SVG:machine_top}}</figure>
+      <div class="three-ui"><button type="button" data-act="reset">重設視角</button></div>
+      <div class="three-hint">拖曳旋轉・滾輪縮放・點元件看 IP 與燈號（相機位置為示意）</div>
+      <div class="three-info" hidden></div>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════ 4 三段網路 ═════════ -->
 <section class="page" id="sec-net" data-ch="4" data-title="三段網路" data-sub="總覽：三種線、三種顏色">
   <div class="body">
@@ -294,6 +306,50 @@
   </div>
 </section>
 
+<!-- ═════════ 11 接線與換硬體 ═════════ -->
+<section class="page" id="sec-wiring" data-ch="11" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 自動設定">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_three}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-swap" data-ch="11" data-title="接線與換硬體" data-sub="100G 線對調了">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_swap}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-port" data-ch="11" data-title="接線與換硬體" data-sub="相機插到別的孔">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_port}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-newcam" data-ch="11" data-title="接線與換硬體" data-sub="換新相機">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_newcam}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-paths" data-ch="11" data-title="接線與換硬體" data-sub="兩條路：自動設定好 / 教我把線改回">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_paths}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-3d" data-ch="11" data-title="接線與換硬體" data-sub="接線 3D：切換「正確 / 對調」，點線看對不對">
+  <div class="body">
+    <div class="three-box" data-scene="wiring" role="region" aria-label="接線 3D：上 Grab 網卡 f0 接 spark-02 port0、下 Grab 網卡 f0 接 spark-03 port0；可切換成對調的錯誤接法">
+      <div class="three-stage"></div>
+      <figure class="diagram three-fallback">{{SVG:wire_swap}}</figure>
+      <div class="three-ui"><button type="button" data-mode="ok">正確接法</button><button type="button" data-mode="swap">100G 對調</button><button type="button" data-act="reset">重設視角</button></div>
+      <div class="three-hint">拖曳旋轉・滾輪縮放・點線或網口看說明</div>
+      <div class="three-status ok">✓ 正確接法</div>
+      <div class="three-info" hidden></div>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════ 12 自動調整 ═════════ -->
 <section class="page" id="sec-autotune" data-ch="12" data-title="換型號：自動調整" data-sub="流程（每台約 3–5 分鐘）">
   <div class="body">
@@ -437,6 +493,25 @@
   </div>
 </section>
 
+<!-- ═════════ 16 備援 ═════════ -->
+<section class="page" id="sec-dr" data-ch="16" data-title="備援" data-sub="小助手在哪幾台">
+  <div class="body">
+    <figure class="diagram">{{SVG:dr_where}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-dr-spark03" data-ch="16" data-title="備援" data-sub="spark-03 掛了：spark-02 接手">
+  <div class="body">
+    <figure class="diagram">{{SVG:dr_spark03}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-dr-both" data-ch="16" data-title="備援" data-sub="兩台 Spark 都掛了：還能用什麼">
+  <div class="body">
+    <figure class="diagram">{{SVG:dr_both}}</figure>
+  </div>
+</section>
+
 <!-- ═════════ 17 系統狀態 ═════════ -->
 <section class="page" id="sec-status" data-ch="17" data-title="系統狀態與診斷包" data-sub="系統設定 › 系統狀態">
   <div class="body">{{SHOT:settings_status}}</div>
@@ -510,6 +585,13 @@
 
 </main>
 </div>
+<!-- 3D 頁用 three.js r158（MIT，vendor/three-0.158.0.min.js 內嵌，離線可用；授權全文見 #three-license） -->
+<script type="text/plain" id="three-license">
+{{THREE_LICENSE}}
+</script>
+<script>
+{{THREE_LIB}}
+</script>
 <script>
 {{JS}}
 </script>
