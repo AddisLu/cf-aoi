@@ -1257,7 +1257,14 @@ InspectionResult process_image(GpuPipeline& pipe, const std::vector<ZoneConfig>&
             if (g_stage_on && !verify) {
                 uint8_t* stage = pipe.stage_input(sub_cont.cols, sub_cont.rows);
                 cv::Mat dst(sub_cont.rows, sub_cont.cols, CV_8UC1, stage);
-                sub_cont.copyTo(dst);
+                // 大的 zone 分 4 段並行抄（純複製，結果相同）。spark-02：TGT_G IP08 第 22 張 5 個 zone 共抄約 40 MB，
+                // 單緒 3.4 ms（整張 10.2 ms，其中檢測只有 6.9 ms）。
+                if ((size_t)sub_cont.rows * sub_cont.cols >= (size_t)(2u << 20)) {
+                    const cv::Mat src = sub_cont;
+                    cv::parallel_for_(cv::Range(0, src.rows), [&](const cv::Range& rg) {
+                        for (int y = rg.start; y < rg.end; ++y) std::memcpy(dst.ptr(y), src.ptr(y), (size_t)src.cols);
+                    }, 4);
+                } else sub_cont.copyTo(dst);
                 sub_cont = dst;
             } else sub_cont = sub_cont.clone();
         }
