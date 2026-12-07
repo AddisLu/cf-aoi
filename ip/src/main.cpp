@@ -216,6 +216,8 @@ struct Args {
     std::string rdma_bind = "0.0.0.0";     // --rdma-bind
     std::string rdma_port = "18515";       // --rdma-port
     uint32_t    rdma_slots = 4;            // --rdma-slots N（N-slot ring 深度 = 初始 credit 數）
+    // rdma-process：RDMA 斷線後回去等下一條連線（2026-12-07 起預設）；這個旗標恢復舊行為（斷線就結束行程，測試用）
+    bool        rdma_exit_on_disconnect = false;  // --rdma-exit-on-disconnect
     // autotune-server（自動調參常駐服務，只綁本機）
     std::string autotune_bind = "127.0.0.1";  // --autotune-bind
     int         autotune_port = 8210;         // --autotune-port
@@ -284,6 +286,7 @@ void usage(const char* prog) {
     "  --rdma-bind <ip>      RDMA server 綁定 IP（預設 0.0.0.0）\n"
     "  --rdma-port <port>    RDMA server port（預設 18515）\n"
     "  --rdma-slots <n>      N-slot ring 深度 = 初始 credit（預設 4，4×40MB=160MB）\n"
+    "  --rdma-exit-on-disconnect  rdma-process：RDMA 斷線就結束行程（舊行為，測試用；預設斷線後等下一條連線）\n"
     "  --test-consumer-delay-ms 同樣有效：故意拖慢消費→ credit 耗盡→ Grab RNR 背壓\n";
 }
 
@@ -350,6 +353,7 @@ bool parse_args(int argc, char** argv, Args& a) {
         else if (k == "--rdma-bind")  a.rdma_bind  = next("--rdma-bind");
         else if (k == "--rdma-port")  a.rdma_port  = next("--rdma-port");
         else if (k == "--rdma-slots") a.rdma_slots = (uint32_t)std::stoul(next("--rdma-slots"));
+        else if (k == "--rdma-exit-on-disconnect") a.rdma_exit_on_disconnect = true;
         else if (k == "-h" || k == "--help") { usage(argv[0]); return false; }
         else { std::cerr << "未知參數: " << k << "\n"; usage(argv[0]); return false; }
     }
@@ -558,7 +562,7 @@ constexpr int kFloodThresholdDefault = 1000;
 // systemd watchdog 健康（商業化階段 3）：8200 命令迴圈 + 檢測主迴圈。
 //   - 8200 單一命令 >120s（LOAD_RECIPE/REVIEW 都是秒級）或 accept 迴圈退出
 //   - 單張影像處理 >60s（正常 ~9ms；overlay 已改背景寫）= GPU/存檔卡死
-// 等 Grab 連線（rdma init 阻塞）、佇列空等影像都不算 —— 那是正常閒置。
+// 等 Grab 連線、斷線後等下一條、佇列空等影像都不算 —— 那是正常閒置。
 static std::string ip_health(const ControlServer& srv, const std::atomic<int64_t>& frame_since_ms) {
     std::string why = srv.liveness().check("IP 8200", 120000);
     if (!why.empty()) return why;
@@ -2426,7 +2430,7 @@ int main(int argc, char** argv) {
         // 8200 於 rdma 模式亦開（Step 4/5 前置）：串流期間 Control 心跳/狀態查詢要通，
         // 否則相機一開 IP 燈就紅。影像注入命令擋掉（來源是 RDMA）；本模式無檢測管線 →
         // LOAD_RECIPE 誠實 ERR。
-        // ⚠️ 必須在 rdma_src.init() **之前** start：init 內 accept_conn() 會阻塞等 Grab
+        // ⚠️ 必須在 rdma_src.init() **之前** start（rdma-validate 的 init 會阻塞等 Grab；rdma-process 只 listen 就返回）
         // 的 RDMA 連線；若 8200 排在其後，IP 起動到 Grab ARM 之間心跳連不上（實測 refused）。
         ControlServer ctrl_srv(args.control_port, queue);
         ctrl_srv.set_image_ingest_enabled(false);
@@ -2585,7 +2589,7 @@ int main(int argc, char** argv) {
         // 8200 於 rdma 模式亦開（Step 4/5 前置）：串流期間 Control 心跳/LOAD_RECIPE 預熱/
         // CHECK·SET_ALIGN/CF_GET_RESULT（LIST_DEFECT_FOLDERS 鏈）都要通。
         // 影像注入命令擋掉（來源是 RDMA，混入會弄壞 seq/遺失對帳）。
-        // ⚠️ 必須在 rdma_src.init() **之前** start：init 內 accept_conn() 會阻塞等 Grab
+        // ⚠️ 必須在 rdma_src.init() **之前** start（rdma-validate 的 init 會阻塞等 Grab；rdma-process 只 listen 就返回）
         // 的 RDMA 連線；若 8200 排在其後，IP 起動到 Grab ARM 之間心跳連不上（實測 refused）。
         RdmaImageSource rdma_src;                // 先宣告（status provider 引用；計數器 pre-init 安全為 0）
         std::mutex zones_mtx;                    // LOAD_RECIPE 可在串流中更新 zones（含 cam_zones）
@@ -2713,6 +2717,9 @@ int main(int argc, char** argv) {
             s["queue"] = queue.size();
             s["recv_ok"]  = rdma_src.recv_ok();
             s["recv_err"] = rdma_src.recv_err();
+            s["rdma_connected"] = rdma_src.connected();      // 目前有沒有送端連著
+            s["rdma_conns"]     = rdma_src.conn_count();     // 本行程累計接受幾條連線
+            s["rdma_rejected"]  = rdma_src.rejected();       // 服務中被拒絕的連線請求
             s["edge_align_fail"]     = edge_ctr.align_fail.load(std::memory_order_relaxed);
             s["edge_transport_warn"] = edge_ctr.transport_warn.load(std::memory_order_relaxed);
             s["edge_last_drift_pct"] = edge_ctr.last_drift_pct.load(std::memory_order_relaxed);
@@ -2776,12 +2783,14 @@ int main(int argc, char** argv) {
             return s.dump();
         });
         if (!ctrl_srv.start()) return 3;
-        // watchdog 在 rdma init 之前就起：init 會阻塞等 Grab 連線（正常閒置，健康）
+        // watchdog 在 rdma init 之前就起；等 Grab 連線 / 斷線後等下一條都是正常閒置（健康）
         std::atomic<int64_t> frame_since_ms{0};
         sdwd::Pinger watchdog([&] { return ip_health(ctrl_srv, frame_since_ms); });
 
+        // 2026-12-07：斷線後回去等下一條連線（行程、8200、配方、每片紀錄都保留；不再觸發 Control P10 / 結果索引不會掉）
         if (!rdma_src.init(args.rdma_bind, args.rdma_port,
-                           args.rdma_slots, max_payload, queue)) {
+                           args.rdma_slots, max_payload, queue,
+                           /*reconnect=*/!args.rdma_exit_on_disconnect)) {
             std::cerr << "[rdma-process] RDMA 初始化失敗\n";
             return 3;
         }

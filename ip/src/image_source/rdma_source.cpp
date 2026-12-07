@@ -18,6 +18,9 @@
 #include <cstdio>
 #include <stdexcept>
 #include <thread>
+#include <csignal>
+#include <poll.h>
+#include <signal.h>
 
 #include <cuda_runtime.h>
 
@@ -29,19 +32,37 @@
 } while(0)
 
 // ---------------------------------------------------------------------------
+// SIGTERM / SIGINT（reconnect 模式才安裝）：收圖執行緒看到後關 queue → 主迴圈照正常路徑收尾
+// （背景存圖寫完、印統計）再結束。第二次訊號恢復預設 = 立刻結束。
+namespace {
+std::atomic<bool> g_rdma_term{false};
+extern "C" void rdma_term_handler(int sig) {
+    g_rdma_term.store(true);
+    std::signal(sig, SIG_DFL);
+}
+}  // namespace
+
+bool RdmaImageSource::stopping() const {
+    return !running_.load(std::memory_order_relaxed) || g_rdma_term.load(std::memory_order_relaxed);
+}
+
+// ---------------------------------------------------------------------------
 bool RdmaImageSource::init(const std::string& bind_ip, const std::string& port,
                             uint32_t n_slots, uint32_t max_payload,
-                            FrameQueue& queue) {
+                            FrameQueue& queue, bool reconnect) {
     n_slots_   = n_slots;
     slot_size_ = (uint32_t)(sizeof(FrameHeader) + max_payload);
     queue_     = &queue;
+    reconnect_ = reconnect;
 
     size_t ring_bytes = (size_t)n_slots_ * slot_size_;
 
-    printf("[rdma_source] 初始化 N-slot ring：n_slots=%u slot_size=%uMB total=%zuMB\n",
-           n_slots_, slot_size_ >> 20, ring_bytes >> 20);
+    printf("[rdma_source] 初始化 N-slot ring：n_slots=%u slot_size=%uMB total=%zuMB%s\n",
+           n_slots_, slot_size_ >> 20, ring_bytes >> 20,
+           reconnect_ ? "  斷線後重新等待連線（不結束行程）" : "");
 
     // ── ① 配置 N-slot pinned memory（GB10：cudaHostAlloc，不用 nvidia_peermem）────
+    //    整個行程只配一次；之後每條連線都重用同一塊（MR 也重用，見 ensure_pd_and_mrs）。
     try {
         CUDA_OK(cudaHostAlloc(&ring_buf_, ring_bytes,
                               cudaHostAllocPortable | cudaHostAllocMapped));
@@ -50,74 +71,224 @@ bool RdmaImageSource::init(const std::string& bind_ip, const std::string& port,
         fprintf(stderr, "[rdma_source] cudaHostAlloc 失敗：%s\n", e.what());
         return false;
     }
+    rx_small_ = new uint8_t[4]();
+    ctrl_buf_.assign(sizeof(MrInfoEx), 0);
 
+    // ── ② listen（不再阻塞等第一條連線；接受連線在收圖執行緒裡做）──────────────
     try {
-        // ── ② 建立 RDMA server（serve → make_qp，在 accept 前完成）──────────────
-        conn_.serve(bind_ip.c_str(), port.c_str());
-
-        // 註冊整塊 ring buffer（一個 MR，一個 rkey）
-        ring_mr_ = conn_.reg(ring_buf_, ring_bytes,
-                             IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_WRITE);
-
-        // 小 dummy buffer：保留給控制訊息路徑（資料路徑已改 SEND，不再使用）
-        rx_small_ = new uint8_t[4]();
-        rx_mr_ = conn_.reg(rx_small_, 4, IBV_ACCESS_LOCAL_WRITE);
-
-        // ── ③ 預掛 N 個 post_recv，**每個指向一個 slot**（= N 個初始 credit）──────
-        // 資料路徑改 SEND 後，資料落點由這裡的 WQE 決定（不再由 Grab 指定位址）。
-        // wr_id = slot 編號 → 完成事件可反查資料落在哪個 slot。必須在 accept_conn 前掛好。
-        for (uint32_t i = 0; i < n_slots_; ++i)
-            conn_.post_recv(ring_mr_, (uint8_t*)ring_buf_ + (size_t)i * slot_size_,
-                            slot_size_, /*wr_id=*/i);
-
-        // 接受 Grab 連線
-        conn_.accept_conn();
-
-        // ── ③.5 設小 min_rnr_timer ───────────────────────────────────────────────
-        // 預設 index 0 = 655.36ms：送端 credit 短暫耗盡 → RNR NAK → 等 655ms → 吞吐崩潰（實測 2.6fps）。
-        // 改 index 12 ≈ 0.64ms：RNR 時快速重試，吞吐回到「消費端速率」而非長等。
-        // （responder=收端 QP 的 min_rnr_timer 廣告給送端決定 RNR 等待；RTS 狀態下可改。）
-        {
-            ibv_qp_attr qa{}; qa.min_rnr_timer = 12;
-            int e = ibv_modify_qp(conn_.id->qp, &qa, IBV_QP_MIN_RNR_TIMER);
-            if (e) fprintf(stderr, "[rdma_source] WARN: set min_rnr_timer 失敗 (%d)\n", e);
-            else   printf("[rdma_source] min_rnr_timer = index 12 (~0.64ms)\n");
-        }
-
-        // ── ④ SEND MrInfoEx 給 Grab（N-slot 握手）─────────────────────────────
-        ctrl_buf_.assign(sizeof(MrInfoEx), 0);
-        ctrl_mr_ = conn_.reg(ctrl_buf_.data(), ctrl_buf_.size(), IBV_ACCESS_LOCAL_WRITE);
-
-        MrInfoEx mi{};
-        mi.addr      = (uint64_t)ring_buf_;
-        mi.rkey      = ring_mr_->rkey;
-        mi.len       = (uint32_t)ring_bytes;
-        mi.crc       = 0;
-        mi.n_slots   = n_slots_;
-        mi.slot_size = slot_size_;
-        memcpy(ctrl_buf_.data(), &mi, sizeof(mi));
-
-        conn_.post_send(ctrl_mr_, ctrl_buf_.data(), sizeof(mi));
-        conn_.poll_one();  // 吃 SEND 完成事件
-
-        printf("[rdma_source] MrInfoEx 已送出：addr=0x%lx rkey=0x%x n_slots=%u slot_size=%uMB\n",
-               (unsigned long)ring_buf_, ring_mr_->rkey, n_slots_, slot_size_ >> 20);
-        printf("[rdma_source] 開始接收幀（Grab 可送幀了）...\n");
-
+        conn_.listen_on(bind_ip.c_str(), port.c_str());
     } catch (const std::exception& e) {
-        fprintf(stderr, "[rdma_source] RDMA init 失敗：%s\n", e.what());
+        fprintf(stderr, "[rdma_source] RDMA listen 失敗：%s\n", e.what());
+        conn_.close();
         if (ring_buf_) { cudaFreeHost(ring_buf_); ring_buf_ = nullptr; }
         return false;
     }
 
-    // ── ⑤ 啟動 recv_thread ───────────────────────────────────────────────────
+    if (reconnect_) {
+        struct sigaction sa{};
+        sa.sa_handler = rdma_term_handler;
+        sigemptyset(&sa.sa_mask);
+        sigaction(SIGTERM, &sa, nullptr);
+        sigaction(SIGINT, &sa, nullptr);
+    }
+
     running_.store(true);
+    if (!reconnect_) {
+        // 舊行為：init 阻塞到第一條連線建立（rdma-validate 依賴）
+        if (!accept_one()) {
+            running_.store(false);
+            fprintf(stderr, "[rdma_source] 等待連線失敗\n");
+            return false;
+        }
+    }
+    // ── ⑤ 啟動收圖執行緒 ─────────────────────────────────────────────────────
     recv_thread_ = std::thread([this] { recv_thread_fn(); });
     return true;
 }
 
 // ---------------------------------------------------------------------------
-// recv_thread：非阻塞 poll + 100μs sleep（可被 running_=false 中斷）。
+// PD + MR：第一條連線時建立；之後的連線若在同一個 verbs context（同一張網卡）就直接重用。
+// 萬一換了 context（理論上 bind 固定 IP 不會發生）→ 解除註冊、換新 PD、重新註冊。
+bool RdmaImageSource::ensure_pd_and_mrs(ibv_context* ctx) {
+    if (conn_.pd && conn_.pd->context == ctx) return true;
+    if (conn_.pd) {
+        fprintf(stderr, "[rdma_source] WARN: 新連線的 verbs context 不同 → 重建 PD 並重新註冊 MR\n");
+        if (ctrl_mr_) { ibv_dereg_mr(ctrl_mr_); ctrl_mr_ = nullptr; }
+        if (rx_mr_)   { ibv_dereg_mr(rx_mr_);   rx_mr_   = nullptr; }
+        if (ring_mr_) { ibv_dereg_mr(ring_mr_); ring_mr_ = nullptr; }
+        ibv_dealloc_pd(conn_.pd); conn_.pd = nullptr;
+    }
+    conn_.pd = ibv_alloc_pd(ctx);
+    if (!conn_.pd) { perror("ibv_alloc_pd"); return false; }
+    const size_t ring_bytes = (size_t)n_slots_ * slot_size_;
+    ring_mr_ = conn_.reg(ring_buf_, ring_bytes, IBV_ACCESS_LOCAL_WRITE | IBV_ACCESS_REMOTE_WRITE);
+    rx_mr_   = conn_.reg(rx_small_, 4, IBV_ACCESS_LOCAL_WRITE);
+    ctrl_mr_ = conn_.reg(ctrl_buf_.data(), ctrl_buf_.size(), IBV_ACCESS_LOCAL_WRITE);
+    return true;
+}
+
+void RdmaImageSource::reject_request(rdma_cm_event* ev) {
+    rdma_cm_id* req = ev->id;
+    char who[64] = "?";
+    if (req) {
+        const sockaddr* sa = rdma_get_peer_addr(req);
+        if (sa && sa->sa_family == AF_INET)
+            inet_ntop(AF_INET, &((const sockaddr_in*)sa)->sin_addr, who, sizeof(who));
+    }
+    rdma_reject(req, nullptr, 0);
+    rdma_ack_cm_event(ev);
+    rdma_destroy_id(req);
+    ++rejected_;
+    fprintf(stderr, "[rdma_source] ⚠ 已有一條連線在服務中 → 拒絕 %s 的新連線請求（一次只接一條）\n", who);
+    FR_RECORD_INCIDENT("rdma_conn_rejected",
+        std::string("服務中又來連線請求，已 reject：peer=") + who +
+        "（兩個送端指到同一個 IP？或前一條連線卡住沒斷）");
+}
+
+// ---------------------------------------------------------------------------
+// 等一條連線：CONNECT_REQUEST → 建 QP、預掛 N 個 WQE → accept → ESTABLISHED → min_rnr_timer
+// → SEND MrInfoEx。每 200ms 看一次 stop/SIGTERM。成功回 true（connected_=true）。
+bool RdmaImageSource::accept_one() {
+    for (;;) {
+        if (stopping()) return false;
+        pollfd pfd{}; pfd.fd = conn_.ec->fd; pfd.events = POLLIN;
+        const int pr = ::poll(&pfd, 1, 200);
+        if (pr <= 0) continue;
+        rdma_cm_event* ev = nullptr;
+        if (rdma_get_cm_event(conn_.ec, &ev) != 0) continue;
+        const rdma_cm_event_type et = ev->event;
+
+        if (et == RDMA_CM_EVENT_CONNECT_REQUEST) {
+            if (conn_.id) { reject_request(ev); continue; }   // 握手進行中又來一條
+            rdma_cm_id* cm = ev->id;
+            rdma_ack_cm_event(ev);
+            try {
+                if (!ensure_pd_and_mrs(cm->verbs)) throw std::runtime_error("PD/MR 建立失敗");
+                conn_.open_conn(cm);
+                // ── ③ 預掛 N 個 post_recv，每個指向一個 slot（= N 個初始 credit）。必須在 accept 前掛好。
+                for (uint32_t i = 0; i < n_slots_; ++i)
+                    conn_.post_recv(ring_mr_, (uint8_t*)ring_buf_ + (size_t)i * slot_size_,
+                                    slot_size_, /*wr_id=*/i);
+                conn_.accept_async();
+            } catch (const std::exception& e) {
+                fprintf(stderr, "[rdma_source] 接受連線失敗：%s → 回去等下一條\n", e.what());
+                FR_RECORD_INCIDENT("rdma_conn_error", std::string("accept 失敗：") + e.what());
+                if (!conn_.id) { rdma_reject(cm, nullptr, 0); rdma_destroy_id(cm); }
+                else conn_.close_conn();
+            }
+            continue;
+        }
+
+        if (conn_.id && ev->id == conn_.id) {
+            rdma_ack_cm_event(ev);
+            if (et != RDMA_CM_EVENT_ESTABLISHED) {
+                fprintf(stderr, "[rdma_source] 握手未完成（cm event %s）→ 回去等下一條\n", rdma_event_str(et));
+                conn_.close_conn();
+                continue;
+            }
+            printf("[rdma] connection established (server)\n");
+            // ── ③.5 min_rnr_timer index 12 ≈ 0.64ms（預設 655ms 會讓吞吐崩潰，見不變式 23）
+            {
+                ibv_qp_attr qa{}; qa.min_rnr_timer = 12;
+                int e = ibv_modify_qp(conn_.id->qp, &qa, IBV_QP_MIN_RNR_TIMER);
+                if (e) fprintf(stderr, "[rdma_source] WARN: set min_rnr_timer 失敗 (%d)\n", e);
+                else   printf("[rdma_source] min_rnr_timer = index 12 (~0.64ms)\n");
+            }
+            // ── ④ SEND MrInfoEx（N-slot 握手）；等送出完成最多 5 s
+            MrInfoEx mi{};
+            mi.addr      = (uint64_t)ring_buf_;
+            mi.rkey      = ring_mr_->rkey;
+            mi.len       = (uint32_t)((size_t)n_slots_ * slot_size_);
+            mi.crc       = 0;
+            mi.n_slots   = n_slots_;
+            mi.slot_size = slot_size_;
+            memcpy(ctrl_buf_.data(), &mi, sizeof(mi));
+            bool sent = false;
+            try {
+                conn_.post_send(ctrl_mr_, ctrl_buf_.data(), sizeof(mi));
+                const auto t0 = std::chrono::steady_clock::now();
+                while (std::chrono::steady_clock::now() - t0 < std::chrono::seconds(5)) {
+                    ibv_wc wc{};
+                    const int n = ibv_poll_cq(conn_.cq, 1, &wc);
+                    if (n < 0) break;
+                    if (n == 0) { std::this_thread::sleep_for(std::chrono::microseconds(100)); continue; }
+                    sent = (wc.status == IBV_WC_SUCCESS);
+                    break;
+                }
+            } catch (const std::exception& e) {
+                fprintf(stderr, "[rdma_source] MrInfoEx 送出失敗：%s\n", e.what());
+            }
+            if (!sent) {
+                fprintf(stderr, "[rdma_source] MrInfoEx 握手沒完成 → 拆線，回去等下一條\n");
+                FR_RECORD_INCIDENT("rdma_conn_error", "MrInfoEx 握手沒完成（5 s 內沒有送出完成）");
+                conn_.close_conn();
+                continue;
+            }
+            printf("[rdma_source] MrInfoEx 已送出：addr=0x%lx rkey=0x%x n_slots=%u slot_size=%uMB\n",
+                   (unsigned long)ring_buf_, ring_mr_->rkey, n_slots_, slot_size_ >> 20);
+            ++conn_count_;
+            connected_.store(true);
+            printf("[rdma_source] 開始接收幀（第 %llu 條連線，Grab 可送幀了）...\n",
+                   (unsigned long long)conn_count_.load());
+            return true;
+        }
+
+        rdma_ack_cm_event(ev);   // 其他（舊連線的 TIMEWAIT_EXIT 等）忽略
+    }
+}
+
+// 服務中處理一個 CM 事件：回 true = 本連線已斷
+bool RdmaImageSource::handle_cm_event_while_serving() {
+    pollfd pfd{}; pfd.fd = conn_.ec->fd; pfd.events = POLLIN;
+    if (::poll(&pfd, 1, 0) <= 0) return false;
+    rdma_cm_event* ev = nullptr;
+    if (rdma_get_cm_event(conn_.ec, &ev) != 0) return false;
+    if (ev->event == RDMA_CM_EVENT_CONNECT_REQUEST) { reject_request(ev); return false; }
+    const bool mine = (ev->id == conn_.id);
+    const bool disc = mine && (ev->event == RDMA_CM_EVENT_DISCONNECTED ||
+                               ev->event == RDMA_CM_EVENT_DEVICE_REMOVAL);
+    rdma_ack_cm_event(ev);
+    return disc;
+}
+
+// ---------------------------------------------------------------------------
+// 外層：接受 → 收圖 → 拆線 →（reconnect）再接受。只有 stop()/SIGTERM 或非 reconnect 模式才關 queue。
+void RdmaImageSource::recv_thread_fn() {
+    double sum_crc_ms = 0, sum_cpy_ms = 0, sum_push_ms = 0;   // [診斷] 收端各階段累計
+    bool first = true;
+    while (!stopping()) {
+        if (!(first && !reconnect_)) {          // 非 reconnect 模式的第一條已在 init 接好
+            if (!accept_one()) break;
+        }
+        first = false;
+        try {
+            serve_conn(sum_crc_ms, sum_cpy_ms, sum_push_ms);
+        } catch (const std::exception& e) {      // 例：斷線瞬間重掛 WQE 失敗（QP 已進錯誤狀態）
+            fprintf(stderr, "[rdma_source] 收圖例外：%s → 拆這條連線\n", e.what());
+            FR_RECORD_INCIDENT("rdma_conn_error", std::string("收圖例外：") + e.what());
+        }
+        connected_.store(false);
+        conn_.close_conn();
+        if (!reconnect_) break;
+        if (!stopping())
+            printf("[rdma_source] 連線結束（累計 ok=%llu err=%llu）→ 回到等待下一條連線；配方、每片紀錄保留\n",
+                   (unsigned long long)recv_ok_.load(), (unsigned long long)recv_err_.load());
+    }
+    if (g_rdma_term.load()) printf("[rdma_source] 收到停止訊號 → 結束收圖、讓主迴圈收尾\n");
+    {
+        uint64_t n = recv_ok_.load() ? recv_ok_.load() : 1;
+        printf("[rdma_source] recv_thread 結束（ok=%llu err=%llu 連線 %llu 條、拒絕 %llu）｜每幀均: CRC=%.1fms memcpy=%.1fms push=%.1fms\n",
+               (unsigned long long)recv_ok_.load(), (unsigned long long)recv_err_.load(),
+               (unsigned long long)conn_count_.load(), (unsigned long long)rejected_.load(),
+               sum_crc_ms / n, sum_cpy_ms / n, sum_push_ms / n);
+    }
+    // 收圖結束 → 關 queue 讓主迴圈的 next_frame/pop 回 false（佇列裡已收的幀主迴圈會先處理完）。
+    // stop() 正常路徑也會呼叫 queue_->close()，重複呼叫安全（FrameQueue::close 是冪等的）。
+    if (queue_) queue_->close();
+}
+
+// ---------------------------------------------------------------------------
+// 一條連線的收圖迴圈：非阻塞 poll + 100μs sleep（可被 stop/SIGTERM 中斷）。
 //
 // ★ 釘點 1 的正確順序（sequential statements in single thread）：
 // [手冊 ch5] ring 動畫的三步就是下面 [1][2][3]——順序不可換（換了=slot 覆寫風險）
@@ -127,33 +298,45 @@ bool RdmaImageSource::init(const std::string& bind_ip, const std::string& port,
 //   C++17 happens-before + mutex release in push_blocking → 不需額外 fence。
 //   只要 post_recv 在 push_blocking 之後，slot 就不會被 Grab 在 CPU 讀期間覆蓋。
 // ---------------------------------------------------------------------------
-void RdmaImageSource::recv_thread_fn() {
-    double sum_crc_ms = 0, sum_cpy_ms = 0, sum_push_ms = 0;   // [診斷] 收端各階段累計
-    while (running_.load(std::memory_order_relaxed)) {
+void RdmaImageSource::serve_conn(double& sum_crc_ms, double& sum_cpy_ms, double& sum_push_ms) {
+    while (!stopping()) {
         ibv_wc wc{};
-        bool got = false;
-        try {
-            got = conn_.poll_one_nonblock(wc);
-        } catch (const std::exception& e) {
-            // ⚠️ 已知限制（docs/code_review_20260802.md I10）：任何非 SUCCESS 的 WC（poll_one_nonblock
-            //    會丟例外）都在此 break → recv_thread 死亡、queue close、整個 session 結束，且該幀
-            //    不進 lost_ 帳（只有 stderr，無 incident 歸類）。典型觸發：相機幀 > slot 尺寸
-            //    （INI width/height 設得比實際小）→ IBV_WC_LOC_LEN_ERR。
-            //    正解：可歸屬的錯誤 → record_lost + incident + repost 後續跑；僅 QP 級不可恢復才退出。
-            if (running_.load())
-                fprintf(stderr, "[rdma_source] poll 失敗：%s\n", e.what());
-            break;
+        const int n = ibv_poll_cq(conn_.cq, 1, &wc);
+        if (n < 0) {
+            fprintf(stderr, "[rdma_source] ibv_poll_cq 失敗 → 拆這條連線\n");
+            FR_RECORD_INCIDENT("rdma_conn_error", "ibv_poll_cq 失敗");
+            return;
         }
-
-        if (!got) {
-            // RoCE v2：Grab 斷線後 WR_FLUSH_ERR 不保證立即出現。
-            // 非阻塞輪詢 CM 事件頻道，偵測 RDMA_CM_EVENT_DISCONNECTED。
-            if (conn_.check_cm_disconnect()) {
+        if (n == 0) {
+            // RoCE v2：Grab 斷線後 WR_FLUSH_ERR 不保證立即出現 → 輪詢 CM 事件頻道（不變式 23）
+            if (handle_cm_event_while_serving()) {
                 printf("[rdma_source] 偵測到 Grab 斷線（CM DISCONNECTED）\n");
-                break;
+                return;
             }
             std::this_thread::sleep_for(std::chrono::microseconds(100));
             continue;
+        }
+        if (wc.status != IBV_WC_SUCCESS) {
+            // 斷線時未用的 WQE 會以 WR_FLUSH_ERR 出現 = 正常斷線，不算錯。
+            // 其他狀態（例：相機幀 > slot → LOC_LEN_ERR）＝ QP 已進錯誤狀態、這筆資料不可用：
+            // 記遺失（header 不可信）＋ incident，拆線後回去等下一條（code_review I10：原本整個 session 結束）。
+            if (wc.status == IBV_WC_WR_FLUSH_ERR) {
+                printf("[rdma_source] 連線已關閉（WR_FLUSH_ERR）\n");
+            } else {
+                fprintf(stderr, "[rdma_source] WC 錯誤：%s（wr_id=%llu byte_len=%u）→ 拆這條連線\n",
+                        ibv_wc_status_str(wc.status), (unsigned long long)wc.wr_id, wc.byte_len);
+                ++recv_err_;
+                {
+                    LostFrame lf; lf.header_ok = false;
+                    std::lock_guard<std::mutex> lk(lost_mtx_);
+                    if (lost_.size() < 4096) lost_.push_back(lf);
+                }
+                FR_RECORD_INCIDENT("rdma_conn_error",
+                    std::string("WC 錯誤 ") + ibv_wc_status_str(wc.status) +
+                    " byte_len=" + std::to_string(wc.byte_len) +
+                    "（LOC_LEN_ERR 多半是相機幀大於 slot：檢查 IP 的 width/height 設定）");
+            }
+            return;
         }
 
         if (wc.opcode != IBV_WC_RECV) {
@@ -164,10 +347,11 @@ void RdmaImageSource::recv_thread_fn() {
 
         // 資料落在哪個 slot 由「我們自己掛的 WQE」決定 → wr_id 即 slot 編號（不再由 seq 推算）
         uint32_t slot_id = (uint32_t)wc.wr_id;
-        if (slot_id >= n_slots_) {          // 防呆：理論上不可能，錯了寧可停也不要亂讀記憶體
+        if (slot_id >= n_slots_) {          // 防呆：理論上不可能，錯了寧可拆線也不要亂讀記憶體
             fprintf(stderr, "[rdma_source] ERR wr_id=%llu 超出 slot 範圍（n_slots=%u）\n",
                     (unsigned long long)wc.wr_id, n_slots_);
-            break;
+            FR_RECORD_INCIDENT("rdma_conn_error", "wr_id 超出 slot 範圍");
+            return;
         }
         uint8_t* slot = (uint8_t*)ring_buf_ + (size_t)slot_id * slot_size_;
 
@@ -298,15 +482,6 @@ void RdmaImageSource::recv_thread_fn() {
                    slot_id, (unsigned long long)seq);
         }
     }
-    {
-        uint64_t n = recv_ok_.load() ? recv_ok_.load() : 1;
-        printf("[rdma_source] recv_thread 結束（ok=%llu err=%llu）｜每幀均: CRC=%.1fms memcpy=%.1fms push=%.1fms\n",
-               (unsigned long long)recv_ok_.load(), (unsigned long long)recv_err_.load(),
-               sum_crc_ms / n, sum_cpy_ms / n, sum_push_ms / n);
-    }
-    // Grab 斷線後 recv_thread 自然退出，需關閉 queue 讓主迴圈的 next_frame/pop 返回 false。
-    // stop() 正常路徑也會呼叫 queue_->close()，重複呼叫安全（FrameQueue::close 是冪等的）。
-    if (queue_) queue_->close();
 }
 
 // ---------------------------------------------------------------------------

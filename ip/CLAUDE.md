@@ -488,6 +488,21 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
     **注意**：RoCE v2（非 IB）Grab 斷線後 `IBV_WC_WR_FLUSH_ERR` **不保證立即出現**；
     需在 recv_thread no-event 分支輪詢 CM event channel（`check_cm_disconnect()`），
     否則 recv_thread 永不退出，`queue_->close()` 永不呼叫，主迴圈 pop 永久阻塞（commit `de047a3` 修正）。
+    **斷線後重新接受連線（rdma-process，2026-12-07）**：原本一個行程只服務一條 RDMA 連線，連線一斷
+    （CF_STOP 的 Grab teardown、Grab 重啟、網路瞬斷、重播送完）→ queue close → 行程結束 → systemd 重開 →
+    8200 的「片號→結果夾」、`panel_report`、`cam_align` 全部清空、Control 開 P10 並重送配方，
+    **那一片的 CF_GET_RESULT 變成 ERR**（2026-12-07 實驗室實測）。現在 `RdmaImageSource::init(..., reconnect=true)`：
+    init 只 `listen_on()` 就返回；收圖執行緒「accept_one → serve_conn → close_conn → 回去 accept」循環，
+    **pinned ring、PD、MR 整個行程只配一次、每條連線重用**（新連線若 verbs context 不同才重建 PD 並重新註冊），
+    每條連線重建 CQ+QP、重新預掛 N 個 WQE（accept 前）、設 min_rnr_timer、送 MrInfoEx。斷線時佇列裡已收的幀照常處理；
+    一片中途斷線缺的張數照常由 `panel_report` 反映（Control 判 P05）。**一次仍只服務一條連線**：服務中又來的
+    CONNECT_REQUEST 直接 `rdma_reject`（送端立刻失敗，不再卡在 CONNECT）＋ incident `rdma_conn_rejected`。
+    WC 錯誤（WR_FLUSH_ERR 以外，例：LOC_LEN_ERR）＝記一筆不可歸屬的遺失＋incident `rdma_conn_error`、拆這條連線後
+    回去等下一條（code_review I10：原本整個 session 結束）。只有 SIGTERM/SIGINT（第一次 = 收尾後結束，背景存圖會寫完；
+    第二次 = 立刻結束）或 stop() 才結束行程。GET_STATUS 多 `rdma_connected` / `rdma_conns` / `rdma_rejected`。
+    `--rdma-exit-on-disconnect` 恢復舊行為（測試用）；rdma-validate 維持舊行為。釘點 1 的 [1][2][3] 順序不變。
+    驗證：DownGrab 本機（17.2 自連）連續 25 + 60 次「送 → 斷 → 再送」785 幀 0 錯、RSS / fd 不增長、送端中途被砍可再接、
+    服務中第二條連線被拒。
 24. **對位 pipeline（Gap #1）— 實作完成、待實機驗證（L1→目標 L3）**（2026-06-17）：
     - **流程**：每片一次（CF_GRAB_START 觸發），`CHECK_ALIGN` 收搜尋 ROI（Control 端裁 500×500≈250KB）→
       `run_align()`（13 角 × TM_CCOEFF_NORMED + 拋物線 sub-pixel）→ 回 ShiftX/Y；
@@ -577,9 +592,12 @@ set_property(TARGET cfaoi_ip PROPERTY CUDA_SEPARABLE_COMPILATION ON)
     **為什麼**：缺張、收圖遺失、對位失敗原本只在 ResultInfo.json / incident，CF_GET_RESULT 只回 DefectCnt →
     上位機看到乾淨 PASS。Control 在 CF_GET_RESULT 讀 `panel_report` + `cam_align`（+ Grab `panel_report`）判「待確認」的台；
     `started_at` 變了 = IP 重啟過（重啟後回 CLI 預設配方）→ Control 自動重送目前配方。純觀測、不影響檢測結果。
+    （2026-12-07 起 RDMA 斷線不再讓行程結束（見不變式 23），`started_at` 只在真的重啟 / 當機時才變。）
 31. **CF_GET_RESULT 只回這一片（LIST_DEFECT_FOLDERS `panel_hash`，2026-12-05）**：rdma-process 每存完一張呼叫
     `ControlServer::note_panel_folder(hdr.panelId, panel_dir)`（保留最近 16 片）；LIST_DEFECT_FOLDERS 帶 `panel_hash`（uint32 =
     FrameHeader.panelId = Grab 以 panel_id 字串 FNV-1a 算，`shared/FrameHeader.h`）→ 只回該片登記的結果夾，回應加
     `panel_filtered: true`、`panel_known`（false = 這片一張都沒存過）。沒帶 = 舊行為（掃整個輸出夾，DefectSort 用）。
     **為什麼**：原本 CF_GET_RESULT 走 date="" 掃全部日期 → 上位機拿到的缺陷數混入歷史片（2026-12-05 實機第 5 片回 15 張）。
+    ⚠ 片號登記只在記憶體（最近 16 片）：2026-12-07 前 RDMA 斷線就重開行程 → 登記清空 → 該片 CF_GET_RESULT 回 ERR + P08；
+    現在斷線不重開（不變式 23），只有真的重啟才會掉。
 

@@ -204,6 +204,53 @@ struct RcConn {
         return disc;
     }
 
+    // ── 斷線後可重新接受連線（rdma-process，2026-12-07）────────────────────────────
+    // 舊流程 serve() 會阻塞到第一條 CONNECT_REQUEST、一個行程只服務一條連線；連線一斷整個行程結束。
+    // 新流程：listen_on() 只建 ec/lid 並 listen；每條連線用 open_conn()（在既有 PD 上建 CQ+QP）
+    // → rdma_accept → ESTABLISHED；斷線用 close_conn() 只拆這條連線的 QP/CQ/cm_id，PD 與 MR 保留重用。
+    void listen_on(const char* bind_ip, const char* port) {
+        ec = rdma_create_event_channel();  RC_CHECK(ec, "rdma_create_event_channel");
+        RC_CHECK(rdma_create_id(ec, &lid, nullptr, RDMA_PS_TCP) == 0, "rdma_create_id");
+        addrinfo* ai = nullptr;
+        RC_CHECK(getaddrinfo(bind_ip, port, nullptr, &ai) == 0 && ai, "getaddrinfo");
+        const int rb = rdma_bind_addr(lid, ai->ai_addr);
+        freeaddrinfo(ai);
+        RC_CHECK(rb == 0, "rdma_bind_addr");
+        RC_CHECK(rdma_listen(lid, 1) == 0, "rdma_listen");
+        printf("[rdma] listening on %s:%s\n", bind_ip ? bind_ip : "*", port);
+    }
+
+    // 以 CONNECT_REQUEST 帶來的 cm_id 建這條連線的 CQ + QP（pd 須已存在且屬同一個 verbs context）。
+    void open_conn(rdma_cm_id* cm) {
+        id = cm;
+        cq = ibv_create_cq(cm->verbs, 128, nullptr, nullptr, 0); RC_CHECK(cq, "ibv_create_cq");
+        ibv_qp_init_attr qa{};
+        qa.send_cq = cq; qa.recv_cq = cq;
+        qa.qp_type = IBV_QPT_RC;
+        qa.cap.max_send_wr = 32; qa.cap.max_recv_wr = 64;
+        qa.cap.max_send_sge = 1; qa.cap.max_recv_sge = 1;
+        RC_CHECK(rdma_create_qp(cm, pd, &qa) == 0, "rdma_create_qp");
+    }
+
+    void accept_async() {
+        rdma_conn_param cp{};
+        cp.responder_resources = 1;
+        cp.initiator_depth     = 1;
+        cp.retry_count         = 7;
+        cp.rnr_retry_count     = 7;   // 7 = ∞（credit 耗盡時 Grab 無限重試）
+        RC_CHECK(rdma_accept(id, &cp) == 0, "rdma_accept");
+    }
+
+    // 只拆目前這條連線（QP → CQ → cm_id）；listen 的 lid / ec / pd 保留。
+    void close_conn() {
+        if (id) {
+            rdma_disconnect(id);              // 已斷線時回錯誤，忽略
+            if (id->qp) rdma_destroy_qp(id);
+        }
+        if (cq) { ibv_destroy_cq(cq); cq = nullptr; }
+        if (id) { rdma_destroy_id(id); id = nullptr; }
+    }
+
     void close() {
         if (id)  rdma_destroy_qp(id);
         if (cq)  ibv_destroy_cq(cq);

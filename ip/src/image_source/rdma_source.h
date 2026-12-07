@@ -49,8 +49,19 @@ public:
     // n_slots   : ring buffer slot 數（= RDMA credit 數，預設 4）
     // max_payload: 一幀最大 payload bytes（= width×height，例 8192×5000=40MB）
     // queue     : 由 main.cpp 建立的 FrameQueue（push_blocking 寫入，next_frame pop 讀出）
+    // reconnect（2026-12-07，rdma-process 預設 true）：
+    //   false = 舊行為：init 阻塞到第一條連線；連線一斷 → queue close → 主迴圈結束 → 行程退出。
+    //   true  = init 只 listen 就返回；收圖執行緒「接受 → 收圖 → 斷線 → 回去等下一條」循環，
+    //           行程與 8200、配方、每片紀錄全部保留；只有 SIGTERM/SIGINT 或 stop() 才關 queue 結束。
+    //           一次仍只服務一條連線：服務中又來的連線請求直接 reject（送端立刻收到失敗，不會卡住）。
     bool init(const std::string& bind_ip, const std::string& port,
-              uint32_t n_slots, uint32_t max_payload, FrameQueue& queue);
+              uint32_t n_slots, uint32_t max_payload, FrameQueue& queue,
+              bool reconnect = false);
+
+    // 目前有沒有連線中、本行程累計接受過幾條連線（GET_STATUS 用）
+    bool     connected()  const { return connected_.load(); }
+    uint64_t conn_count() const { return conn_count_.load(); }
+    uint64_t rejected()   const { return rejected_.load(); }
 
     // next_frame：阻塞等 FrameQueue 有幀，消費一幀。
     // 回傳 false 代表 queue 關閉（stop() 或信號）。
@@ -80,7 +91,19 @@ public:
     std::vector<LostFrame> take_lost();
 
 private:
-    void recv_thread_fn();
+    void recv_thread_fn();                 // 外層：接受 → serve_conn → 拆線 →（reconnect 時）再接受
+    bool accept_one();                     // 等一條連線到 ESTABLISHED 並送完 MrInfoEx；stop/SIGTERM 時回 false
+    bool ensure_pd_and_mrs(ibv_context* ctx);
+    void serve_conn(double& sum_crc_ms, double& sum_cpy_ms, double& sum_push_ms);
+    // 處理一個 CM 事件（服務中）：回 true = 本連線已斷
+    bool handle_cm_event_while_serving();
+    void reject_request(rdma_cm_event* ev);
+    bool stopping() const;
+
+    bool reconnect_ = false;
+    std::atomic<bool>     connected_{false};
+    std::atomic<uint64_t> conn_count_{0};
+    std::atomic<uint64_t> rejected_{0};
 
     RcConn   conn_;
     void*    ring_buf_ = nullptr;  // cudaHostAlloc N×slot_size
