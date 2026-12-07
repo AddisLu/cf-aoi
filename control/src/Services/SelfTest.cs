@@ -1041,7 +1041,7 @@ public static partial class SelfTest
             });
             return (l, ((System.Net.IPEndPoint)l.LocalEndpoint).Port);
         }
-        bool armFail = true, ipDown = false;
+        bool armFail = true, ipDown = false, ccd1Unreadable = false;
         var (li, pi) = Fake((cmd, p) => cmd switch
         {
             "LIST_DEFECT_FOLDERS" when ipDown => new JsonObject { ["status"] = "ERR", ["error"] = "disk gone" },
@@ -1052,7 +1052,7 @@ public static partial class SelfTest
             "LIST_DEFECT_FOLDERS" => new JsonObject { ["status"] = "OK", ["panel_filtered"] = true,
                 ["panel_known"] = (uint?)p["panel_hash"] == Controllers.IpClient.PanelHash("P1"),
                 ["folders"] = (uint?)p["panel_hash"] == Controllers.IpClient.PanelHash("P1") ? new JsonArray(
-                new JsonObject { ["folder_name"] = "CCD01_000001_DEFAULT", ["defect_count"] = 0 },
+                new JsonObject { ["folder_name"] = "CCD01_000001_DEFAULT", ["defect_count"] = ccd1Unreadable ? -1 : 0 },
                 new JsonObject { ["folder_name"] = "CCD02_000002_DEFAULT", ["defect_count"] = 0 }) : new JsonArray() },
             "GET_STATUS" => new JsonObject { ["status"] = "OK", ["data"] = JsonNode.Parse("""
                 {"started_at":1796462024,"recipe_loaded":true,"recipe":"DEFAULT","panel_id":"P1",
@@ -1124,6 +1124,20 @@ public static partial class SelfTest
         }
         var wire = $"OK|{r.FilePaths}|{r.DefectCounts}|{r.NotInspected}";
         Check(wire.Split('|').Length == 4, "回應欄位數不變（| 分隔）");
+
+        Console.WriteLine("issues：結果檔讀不到（P12，盤點 F1）不可當 0 缺陷");
+        Check(!svc.Issues.Has("P12:1"), "結果檔讀得到 → 沒有 P12");
+        ccd1Unreadable = true;
+        r = await up.OnGetResult!();
+        Check(r.Ok && r.NotInspected.Split(',').Contains("CCD01"),
+              $"CCD01 結果檔讀不到（defect_count = -1）→ 列入第 3 參數待確認（{r.NotInspected}）");
+        Check(svc.Issues.Has("P12:1") && svc.Issues.Active.First(i => i.Key == "P12:1").Owner == IssueOwner.Engineer,
+              "開 P12:1 異常卡（工程師）");
+        Check(!svc.Issues.Has("P12:2"), "CCD02 讀得到 → 沒有 P12");
+        ccd1Unreadable = false;
+        r = await up.OnGetResult!();
+        Check(!r.NotInspected.Split(',').Contains("CCD01") && !svc.Issues.Has("P12:1"),
+              $"下一次讀得到 → CCD01 不再待確認、P12 自動解除（{r.NotInspected}）");
 
         Console.WriteLine("issues：主 Spark 取不到結果（P08）不可回 0 缺陷");
         ipDown = true;
@@ -1696,6 +1710,15 @@ public static partial class SelfTest
             "{\"folder_name\":\"CCD02_000002_R\",\"defect_count\":4},{\"folder_name\":\"CCD10_000001_R\",\"defect_count\":0}]")!.AsArray();
         var (pp, cc) = Controllers.UpstreamWiring.PerCamSummary(folders);
         Check(pp == "CCD01,CCD02,CCD10" && cc == "1,7,0", $"CF_GET_RESULT 每台一筆、缺陷數加總（{pp} | {cc}）");
+        {
+            var withBad = System.Text.Json.Nodes.JsonNode.Parse(
+                "[{\"folder_name\":\"CCD02_000001_R\",\"defect_count\":3},{\"folder_name\":\"CCD02_000002_R\",\"defect_count\":-1}," +
+                "{\"folder_name\":\"CCD07_000001_R\",\"defect_count\":-1},{\"folder_name\":\"CCD07_000002_R\",\"defect_count\":-1}," +
+                "{\"folder_name\":\"CCD10_000001_R\",\"defect_count\":0}]")!.AsArray();
+            var ur = Controllers.UpstreamWiring.UnreadableCams(withBad);
+            Check(ur.Count == 2 && ur[2] == 1 && ur[7] == 2 && !ur.ContainsKey(10),
+                  $"結果檔讀不到（-1）的台與張數（{string.Join(",", ur.Select(kv => $"CCD{kv.Key:00}×{kv.Value}"))}）");
+        }
 
         // A#10：配方要對位、樣板缺 → CF_LOAD_RECIPE 回失敗並列出哪台；樣板補上 → 不再擋（之後才會送 IP）
         var tmp = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"cfaoi_parity_{Environment.ProcessId}");
