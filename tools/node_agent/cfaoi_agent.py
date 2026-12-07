@@ -25,6 +25,10 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
   LOOP_CHAT_URL=<小助手問答用的 Loop>（選填；預設 = LOOP_URL，之後可指到訓練好的副本）
   PLANTCTL=<plantctl.py 路徑>（選填；預設 $REPO/tools/plant/plantctl.py，接線檢查 PLANT 用）
   LOOP_KB_VERSION_FILE=<知識庫版本檔>  LOOP_BACKUP_DIR=<知識庫備份資料夾>（選填；STATUS loop.kb 回報，Control 健康監看用）
+  硬體健康（HEALTH；2026-12-08，cfaoi_health.py）：HEALTH_INTERVAL_S=15（主機取樣間隔）；
+  SWITCH_CONSOLE=/dev/ttyUSB0（只在接交換機 console 的那台設；每 SWITCH_INTERVAL_S=60 秒唯讀讀一次）、
+  SWITCH_NAME=<顯示名稱>、SWITCH_UPLINKS=HGE1/0/25,HGE1/0/27（斷線 = 紅）。
+  NVMe SMART 要 scripts/deploy/install_health_sudoers.sh 的唯讀 sudo 規則（沒裝 → 該項顯示「讀不到」，不影響燈號）。
   LOOP_PROXY_LISTEN=192.168.3.1:4711  Loop 只聽 127.0.0.1 → 代理在 RDMA 網段開轉送口給 Windows（只放行 ALLOW；
                                       不改 Loop 本身的設定，Tailscale 存取照舊）
 
@@ -770,6 +774,96 @@ def cmd_loop(p):
             raise RuntimeError(f"停止 {LOOP_UNIT} 失敗：{(err or out).strip()}")
         return loop_status()
     raise ValueError("action 須為 status / start / stop / chat / ocr")
+
+
+# ── 硬體健康（HEALTH；2026-12-08）─────────────────────────────────────
+# 24 小時跑貨：Control 頂端燈列每 15 秒來拿。取樣在背景執行緒做（每 15 秒），HEALTH 直接回快取 → 請求不會被
+# nvidia-smi / sudo nvme / console 拖慢。交換機只在設了 SWITCH_CONSOLE 的那台（UpGrab）每 60 秒經 console 唯讀讀一次，
+# 拿不到 console 鎖（健檢 / plantctl 正在用）就跳過這輪。分級邏輯在 cfaoi_health.py（可在 Windows 跑單元測試）。
+import sys as _sys                                              # noqa: E402
+_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cfaoi_health as H                                        # noqa: E402
+
+HEALTH_INTERVAL_S = float(os.environ.get("HEALTH_INTERVAL_S", "15"))
+SWITCH_CONSOLE = os.environ.get("SWITCH_CONSOLE", "")           # 例 /dev/ttyUSB0（只在接 console 的 Grab 設）
+SWITCH_NAME = os.environ.get("SWITCH_NAME", "交換機")
+SWITCH_INTERVAL_S = float(os.environ.get("SWITCH_INTERVAL_S", "60"))
+SWITCH_UPLINKS = tuple(p.strip() for p in os.environ.get("SWITCH_UPLINKS", "HGE1/0/25,HGE1/0/27").split(",") if p.strip())
+_HEALTH = {"host": None, "switch": None, "thresholds": {}, "host_state": H.State(), "sw_state": H.State(),
+           "sw_last_ok": None, "sw_error": ""}
+_HEALTH_LOCK = threading.Lock()
+
+
+def _health_ctx():
+    paths = [("/", "系統碟")]
+    if os.path.isdir(OUTPUT_DIR) and os.stat(OUTPUT_DIR).st_dev != os.stat("/").st_dev:
+        paths.append((OUTPUT_DIR, "結果碟"))
+    return {"run": _run_c, "timesync": timesync, "services": lambda: [service_info(u) for u in UNITS],
+            "is_ip": ROLE == "ip", "disk_paths": paths}
+
+
+def health_sample_host():
+    with _HEALTH_LOCK:
+        th = dict(_HEALTH["thresholds"])
+    r = H.sample_host(_health_ctx(), _HEALTH["host_state"], th)
+    with _HEALTH_LOCK:
+        _HEALTH["host"] = r
+    return r
+
+
+def health_sample_switch():
+    """讀一輪交換機；拿不到 console 鎖 → 不更新（Control 看 at 時間判斷資料多舊）。"""
+    tri = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "triage")
+    if tri not in _sys.path:
+        _sys.path.insert(0, tri)
+    try:
+        import switch_console as SC
+        with SC.Switch(SWITCH_CONSOLE, lock_wait=0) as sw:
+            data = H.read_switch(sw)
+            name = getattr(sw, "name", "") or SWITCH_NAME
+        with _HEALTH_LOCK:
+            th = dict(H.DEFAULTS, **_HEALTH["thresholds"])
+        items = H.switch_items(data, th, _HEALTH["sw_state"], time.time(), SWITCH_UPLINKS)
+        now = time.time()
+        r = {"at": now, "name": name, "level": H.worst(i["level"] for i in items), "items": items, "error": ""}
+        with _HEALTH_LOCK:
+            _HEALTH["switch"] = r
+            _HEALTH["sw_last_ok"] = now
+            _HEALTH["sw_error"] = ""
+    except Exception as e:  # noqa: BLE001 — console 被占用 / 斷線 / 交換機沒開：記原因，不讓執行緒死掉
+        with _HEALTH_LOCK:
+            _HEALTH["sw_error"] = str(e)
+
+
+def _health_loop(fn, interval):
+    while True:
+        t0 = time.time()
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"[agent] 健康取樣錯誤：{e}", flush=True)
+        time.sleep(max(1.0, interval - (time.time() - t0)))
+
+
+def cmd_health(p):
+    """HEALTH：回最新快取的主機健康（+ 交換機，若這台負責）。params.thresholds 可覆寫門檻（下一輪取樣生效）。"""
+    th = (p or {}).get("thresholds")
+    if isinstance(th, dict):
+        clean = {k: float(v) for k, v in th.items() if k in H.DEFAULTS and isinstance(v, (int, float))}
+        with _HEALTH_LOCK:
+            _HEALTH["thresholds"] = clean
+    with _HEALTH_LOCK:
+        host = _HEALTH["host"]
+    if host is None:                       # 代理剛啟動、背景還沒取樣完 → 當場取一次
+        host = health_sample_host()
+    with _HEALTH_LOCK:
+        sw = _HEALTH["switch"]
+        sw_info = None
+        if SWITCH_CONSOLE:
+            sw_info = {"configured": True, "name": SWITCH_NAME, "last_ok": _HEALTH["sw_last_ok"],
+                       "error": _HEALTH["sw_error"], "data": sw}
+    return {"role": ROLE, "hostname": socket.gethostname(), "now": time.time(),
+            "interval_s": HEALTH_INTERVAL_S, "host": host, "switch": sw_info}
 
 
 def status():
@@ -2385,6 +2479,7 @@ COMMANDS = {
     "NETSET": cmd_netset,
     "AUTOTUNE": cmd_autotune,
     "STATUS": lambda p: status(),
+    "HEALTH": cmd_health,
     "SERVICE": cmd_service,
     "LOGS": cmd_logs,
     "DIAG": cmd_diag,
@@ -2439,7 +2534,7 @@ class Handler(socketserver.StreamRequestHandler):
                 if cmd == "NETSET" and isinstance(params, dict):
                     params["_peer"] = str(peer)        # 判斷「會不會切斷 Control」用；一律以真正來源覆蓋
                 data = COMMANDS[cmd](params)
-                if cmd not in ("CHECK_HEALTH", "STATUS"):
+                if cmd not in ("CHECK_HEALTH", "STATUS", "HEALTH"):
                     print(f"[agent] {peer} {cmd} {_log_params(cmd, req.get('params') or {})} → OK", flush=True)
                 self._send({"seq": seq, "status": "OK", "data": data})
             except Exception as e:  # noqa: BLE001 — 任何錯誤都回 ERR，不讓代理死掉
@@ -2460,6 +2555,9 @@ def main():
     if LOOP_ENABLED and LOOP_PROXY_LISTEN:
         threading.Thread(target=loop_proxy, daemon=True).start()
     threading.Thread(target=netset_recover_on_start, daemon=True).start()   # 上次未確認的網路變更 → 回復
+    threading.Thread(target=_health_loop, args=(health_sample_host, HEALTH_INTERVAL_S), daemon=True).start()
+    if SWITCH_CONSOLE:
+        threading.Thread(target=_health_loop, args=(health_sample_switch, SWITCH_INTERVAL_S), daemon=True).start()
     with Server(("0.0.0.0", PORT), Handler) as srv:
         print(f"[agent] CF-AOI 節點代理 v{VERSION}  role={ROLE}  port={PORT}  "
               f"units={','.join(UNITS)}  allow={','.join(map(str, ALLOW))}"

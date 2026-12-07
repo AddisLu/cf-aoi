@@ -14,7 +14,10 @@ public sealed class AppServices
     public OfflineReviewService Review { get; }
     public UpstreamServer Upstream { get; }            // 上位機 CF_/8787 server（接線見 UpstreamWiring）
     public DiagModeState DiagMode { get; } = new();    // 機況助手（Loop + 大模型）在跑 → CF_READY 未就緒
-    public IssueService Issues { get; }                // 異常中心（主控台異常卡；S/T/P 代碼）
+    public IssueService Issues { get; }                // 異常中心（主控台異常卡；S/T/P/H 代碼）
+    public HealthService Health { get; }               // 機台健康總覽（頂端燈列；H01–H03）
+    /// <summary>Control 本機狀態來源（MainWindowViewModel 啟動時設定；沒設 = 不更新 Control 燈）。</summary>
+    public System.Func<HealthService.ControlSnapshot>? ControlProbe { get; set; }
     /// <summary>上位機最近一次成功的 CF_LOAD_RECIPE（Spark 重啟後自動重送用）。</summary>
     public (string Recipe, string PanelId)? LastLoad { get; set; }
     /// <summary>剛恢復連線、還沒重送配方的節點（節點名 → 恢復時間）；非空 = CF_READY 未就緒。</summary>
@@ -36,6 +39,7 @@ public sealed class AppServices
         Config = cfg; Log = log; Connection = conn; Recipes = recipes; RecipeStore = store; Review = review;
         Upstream = upstream;
         Issues = new IssueService(log);
+        Health = new HealthService(cfg, Issues, () => ControlProbe?.Invoke());
     }
 
     /// <summary>正式組裝（讀 appsettings.json）。</summary>

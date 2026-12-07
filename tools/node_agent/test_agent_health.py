@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""cfaoi_health 單元測試（假 sysfs、假 nvidia-smi / nvme / journalctl、假交換機 console 輸出）。
+不需要 Linux 硬體；Windows 上也能跑：python -I tools/node_agent/test_agent_health.py"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cfaoi_health as H  # noqa: E402
+
+FAIL = []
+
+
+def check(name, cond, detail=""):
+    print(("  ✓ " if cond else "  ✗ ") + name + ("" if cond else f"  → {detail}"))
+    if not cond:
+        FAIL.append(name)
+
+
+def w(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(str(text))
+
+
+TMP = tempfile.mkdtemp(prefix="agent_health_test_")
+H.HWMON_SYS = os.path.join(TMP, "hwmon")
+H.NET_SYS = os.path.join(TMP, "net")
+H.IB_SYS = os.path.join(TMP, "ib")
+H.NVME_SYS = os.path.join(TMP, "nvme")
+TH = dict(H.DEFAULTS)
+
+
+def by_id(items, prefix):
+    return [i for i in items if i["id"].startswith(prefix)]
+
+
+print("== hwmon 溫度 / 風扇")
+w(f"{H.HWMON_SYS}/hwmon0/name", "coretemp")
+w(f"{H.HWMON_SYS}/hwmon0/temp1_input", 52000)
+w(f"{H.HWMON_SYS}/hwmon0/temp1_label", "Package id 0")
+w(f"{H.HWMON_SYS}/hwmon0/temp2_input", 87000)            # 最熱的那顆 → 代表這顆晶片
+w(f"{H.HWMON_SYS}/hwmon1/name", "nvme")
+w(f"{H.HWMON_SYS}/hwmon1/temp1_input", 81500)
+w(f"{H.HWMON_SYS}/hwmon2/name", "mlx5")
+w(f"{H.HWMON_SYS}/hwmon2/temp1_input", 65000)
+w(f"{H.HWMON_SYS}/hwmon2/temp1_crit", 105000)
+w(f"{H.HWMON_SYS}/hwmon3/name", "nct6798")
+w(f"{H.HWMON_SYS}/hwmon3/temp1_input", -128000)          # 未接感測器 → 忽略
+w(f"{H.HWMON_SYS}/hwmon3/fan1_input", 0)
+w(f"{H.HWMON_SYS}/hwmon3/fan1_min", 300)                  # 有下限又 0 rpm → 停轉
+w(f"{H.HWMON_SYS}/hwmon3/fan2_input", 0)                  # 沒下限的 0 rpm → 空插座，不列
+w(f"{H.HWMON_SYS}/hwmon3/fan3_input", 1200)
+items = H.hwmon_items(TH)
+cpu = by_id(items, "temp:coretemp")
+check("CPU 取最熱 87°C、≥85 → warn", cpu and cpu[0]["value"] == 87.0 and cpu[0]["level"] == "warn", cpu)
+nv = by_id(items, "temp:nvme")
+check("NVMe 81.5°C ≥ 80 → bad、歸「儲存」", nv and nv[0]["level"] == "bad" and nv[0]["cat"] == "儲存", nv)
+mlx = by_id(items, "temp:mlx5")
+check("網卡 65°C 用自帶 crit 105 → ok", mlx and mlx[0]["level"] == "ok" and mlx[0]["crit"] == 105.0, mlx)
+check("-128°C 未接感測器不列", not by_id(items, "temp:nct6798"), by_id(items, "temp:nct6798"))
+fans = by_id(items, "fan:")
+check("風扇：停轉 → bad；空插座不列；1200 rpm ok", len(fans) == 2 and fans[0]["level"] == "bad" and fans[1]["level"] == "ok",
+      fans)
+
+print("== 記憶體 / 開機 / 校時 / 服務")
+mi = os.path.join(TMP, "meminfo")
+w(mi, "MemTotal: 1000000 kB\nMemAvailable: 40000 kB\n")
+m = H.memory_item(TH, mi)
+check("可用 4% < 5% → bad", m["level"] == "bad" and m["value"] == 4.0, m)
+w(mi, "MemTotal: 1000000 kB\nMemAvailable: 500000 kB\n")
+check("可用 50% → ok", H.memory_item(TH, mi)["level"] == "ok")
+up = os.path.join(TMP, "uptime")
+w(up, "120.5 300.0")
+check("開機 2 分鐘 → warn", H.uptime_item(TH, up)["level"] == "warn")
+w(up, "99999 1")
+check("開機很久 → ok", H.uptime_item(TH, up)["level"] == "ok")
+check("未校時 → warn", H.timesync_item({"synced": False, "daemon": "timesyncd", "source": "x"}, TH)["level"] == "warn")
+check("時間差 1.5s → warn", H.timesync_item({"synced": True, "offset_s": 1.5}, TH)["level"] == "warn")
+check("校時正常 → ok", H.timesync_item({"synced": True, "offset_s": 0.001}, TH)["level"] == "ok")
+grab = H.service_items([{"unit": "cfaoi-grab", "label": "Grab 取像", "active": "inactive", "enabled": "enabled",
+                         "restarts": 0, "installed": True}], False)
+check("Grab 開機自啟卻沒在跑 → bad", grab[0]["level"] == "bad", grab)
+grab = H.service_items([{"unit": "cfaoi-grab", "label": "Grab 取像", "active": "inactive", "enabled": "disabled",
+                         "restarts": 0, "installed": True}], False)
+check("Grab 手動未啟動 → ok（實驗室常態）", grab[0]["level"] == "ok", grab)
+grab = H.service_items([{"unit": "cfaoi-grab", "label": "Grab 取像", "active": "active", "enabled": "enabled",
+                         "restarts": 2, "installed": True}], False)
+check("Grab 異常重生 2 次 → warn", grab[0]["level"] == "warn", grab)
+ip = H.service_items([{"unit": "cfaoi-ip-production", "active": "inactive", "enabled": "enabled", "installed": True},
+                      {"unit": "cfaoi-ip-manual", "label": "IP 手動", "active": "active", "enabled": "", "installed": True},
+                      {"unit": "cfaoi-ip-offline", "active": "inactive", "enabled": "", "installed": False}], True)
+check("IP 任一模式在跑 → ok（spark-03 手動）", len(ip) == 1 and ip[0]["level"] == "ok", ip)
+ip = H.service_items([{"unit": "cfaoi-ip-production", "active": "failed", "enabled": "enabled", "installed": True}], True)
+check("IP 全沒跑且生產服務失敗 → bad", ip[0]["level"] == "bad", ip)
+
+
+print("== GPU / Xid（假指令）")
+
+
+def fake_run_factory(table):
+    def run(args, timeout):
+        key = args[0] if args[0] != "sudo" else args[2]
+        q = " ".join(args)
+        for k, v in table.items():
+            if k in q:
+                return v
+        return (127, "", f"not found: {key}")
+    return run
+
+
+run = fake_run_factory({"clocks_event_reasons": (0, "0, NVIDIA GB10, 91, 45.2, Not Active, Active, Not Active\n", "")})
+g = H.gpu_items(run, TH)
+check("GPU 91°C ≥ 90 → bad，附「軟體過熱降頻」", g[0]["level"] == "bad" and "軟體過熱降頻" in g[0]["why"], g)
+check("GPU 功耗一項", by_id(g, "gpu_power:0") and by_id(g, "gpu_power:0")[0]["value"] == 45.2, g)
+run = fake_run_factory({"clocks_event_reasons": (2, "", "bad field"),
+                        "clocks_throttle_reasons": (0, "0, A100, 60, [N/A], Not Active, Not Active, Active\n", "")})
+g = H.gpu_items(run, TH)
+check("舊驅動欄位名 → 改用 throttle；電源降頻 → warn；功耗 [N/A] 不列",
+      g[0]["level"] == "warn" and "電源降頻" in g[0]["why"] and not by_id(g, "gpu_power"), g)
+check("沒有 nvidia-smi → 不列", H.gpu_items(fake_run_factory({}), TH) == [])
+run = fake_run_factory({"journalctl": (0, "Dec 07 kernel: NVRM: Xid (PCI:0000:01:00): 79, pid=1, GPU has fallen off\n"
+                                          "Dec 07 kernel: NVRM: Xid (PCI:0000:01:00): 13, pid=2, name=cfaoi_ip\n", "")})
+x = H.xid_item(run)
+check("Xid 79 → bad", x["level"] == "bad" and "79" in x["why"], x)
+run = fake_run_factory({"journalctl": (0, "kernel: NVRM: Xid (PCI:0000:01:00): 31, pid=2\n", "")})
+check("Xid 31（程式類）→ warn", H.xid_item(run)["level"] == "warn")
+run = fake_run_factory({"journalctl": (1, "", "")})
+check("沒有 Xid（grep rc=1）→ ok", H.xid_item(run)["level"] == "ok")
+run = fake_run_factory({"journalctl": (2, "", "Hint: You are currently not seeing messages from other users")})
+check("journal 沒權限 → na", H.xid_item(run)["level"] == "na")
+
+print("== NVMe SMART")
+w(f"{H.NVME_SYS}/nvme0/model", "Samsung SSD 990 PRO")
+st = H.State()
+smart = {"critical_warning": 0, "percent_used": 3, "media_errors": 0}
+run = fake_run_factory({"smart-log": (0, json.dumps(smart), "")})
+n = H.nvme_items(run, TH, st, 1000.0)
+check("健康 NVMe → ok", n[0]["level"] == "ok" and n[0]["value"] == 3.0, n)
+smart["media_errors"] = 2
+n = H.nvme_items(fake_run_factory({"smart-log": (0, json.dumps(smart), "")}), TH, st, 1060.0)
+check("媒體錯誤增加 → warn", n[0]["level"] == "warn", n)
+smart.update(critical_warning=4)
+n = H.nvme_items(fake_run_factory({"smart-log": (0, json.dumps(smart), "")}), TH, st, 1120.0)
+check("critical_warning 可靠度下降 → bad", n[0]["level"] == "bad" and "可靠度下降" in n[0]["why"], n)
+smart = {"critical_warning": 0, "percentage_used": 96, "media_errors": 0}
+n = H.nvme_items(fake_run_factory({"smart-log": (0, json.dumps(smart), "")}), TH, H.State(), 1.0)
+check("壽命用 96% → bad", n[0]["level"] == "bad", n)
+n = H.nvme_items(fake_run_factory({"smart-log": (1, "", "sudo: a password is required")}), TH, H.State(), 1.0)
+check("沒裝 sudoers → na（不影響燈號）", n[0]["level"] == "na" and "sudoers" in n[0]["why"], n)
+
+print("== 網卡 / RDMA")
+st = H.State()
+
+
+def nic(name, carrier, speed, crc, err):
+    w(f"{H.NET_SYS}/{name}/carrier", carrier)
+    w(f"{H.NET_SYS}/{name}/speed", speed)
+    w(f"{H.NET_SYS}/{name}/statistics/rx_crc_errors", crc)
+    w(f"{H.NET_SYS}/{name}/statistics/rx_errors", err)
+    os.makedirs(f"{H.NET_SYS}/{name}/device", exist_ok=True)
+
+
+nic("enp1s0f1np1", 1, 100000, 0, 0)
+nic("enp3s0", 0, -1, 0, 0)                       # 從沒接過 → 不列
+os.makedirs(f"{H.NET_SYS}/lo", exist_ok=True)
+w(f"{H.NET_SYS}/docker0/carrier", 1)
+r = H.nic_items(TH, st, 0.0)
+check("只列接著的實體網卡", [i["id"] for i in r] == ["nic:enp1s0f1np1"], r)
+nic("enp1s0f1np1", 1, 100000, 5, 5)
+r = H.nic_items(TH, st, 60.0)
+check("每分鐘 10 筆錯誤 → warn", r[0]["level"] == "warn", r)
+nic("enp1s0f1np1", 1, 25000, 5, 5)
+r = H.nic_items(TH, st, 120.0)
+check("速率從 100G 掉到 25G → warn", r[0]["level"] == "warn" and "低於原本" in r[0]["why"], r)
+nic("enp1s0f1np1", 1, 100000, 500, 5)
+r = H.nic_items(TH, st, 180.0)
+check("每分鐘 495 筆錯誤 → bad", r[0]["level"] == "bad", r)
+nic("enp1s0f1np1", 0, -1, 500, 5)
+r = H.nic_items(TH, st, 240.0)
+check("原本有接的網卡斷線 → bad", r[0]["level"] == "bad" and r[0]["value"] == "DOWN", r)
+p = f"{H.IB_SYS}/mlx5_1/ports/1"
+w(f"{p}/state", "4: ACTIVE")
+w(f"{p}/hw_counters/out_of_sequence", 10)
+w(f"{p}/counters/symbol_error", 0)
+st = H.State()
+check("RDMA ACTIVE 第一次 → ok", H.rdma_items(st, 0.0)[0]["level"] == "ok")
+w(f"{p}/hw_counters/out_of_sequence", 40)
+check("RDMA 序號錯誤增加 → warn", H.rdma_items(st, 60.0)[0]["level"] == "warn")
+w(f"{p}/state", "1: DOWN")
+check("RDMA 原本 ACTIVE 變 DOWN → bad", H.rdma_items(st, 120.0)[0]["level"] == "bad")
+
+print("== sample_host 整合（單項壞掉不拖垮整份）")
+ctx = {"run": fake_run_factory({}), "timesync": lambda: {"synced": True, "offset_s": 0.0},
+       "services": lambda: (_ for _ in ()).throw(RuntimeError("systemctl 掛了")), "is_ip": False,
+       "disk_paths": [(TMP, "結果碟")]}
+r = H.sample_host(ctx, H.State())
+check("回傳 at / level / items", {"at", "level", "items"} <= set(r) and r["items"], r.keys())
+check("服務取樣錯誤 → 一項 na，其他照常", any(i["id"] == "sampler" and "systemctl" in i["why"] for i in r["items"]),
+      [i for i in r["items"] if i["level"] == "na"])
+check("整台燈號 = 最差一項（有 bad 的 NVMe 溫度）", r["level"] == "bad", r["level"])
+check("排序：最嚴重的在最前", r["items"][0]["level"] == "bad", r["items"][0])
+check("門檻覆寫：CPU 注意值調到 90 → 87°C 變 ok",
+      [i for i in H.sample_host(ctx, H.State(), {"cpu_temp_warn": 90.0})["items"]
+       if i["id"].startswith("temp:coretemp")][0]["level"] == "ok")
+
+print("== 交換機解析（Comware 5945 console 輸出）")
+ENV = """<HPE>display environment
+ System temperature information (degree centigrade):
+ ----------------------------------------------------------------------
+ Slot  Sensor            Temperature  Lower  Warning  Alarm  Shutdown
+ 1     hotspot 1         36           0      70       80     NA
+ 1     hotspot 2         49           0      70       80     NA
+ 1     inflow 1          30           0      55       65     NA
+"""
+FAN = """<HPE>display fan
+ Slot 1:
+ Fan 1:
+ State    : Normal
+ Fan 2:
+ State    : Normal
+ Fan 3:
+ State    : Fault
+ Fan 4:
+ State    : Normal
+ Fan 5:
+ State    : Normal
+"""
+PWR = """<HPE>display power
+ Slot 1:
+ PowerID State    Mode   Current(A)  Voltage(V)  Power(W)  FanDirection
+ 1       Normal   AC     --          --          66        Port-to-power
+ 2       Normal   AC     --          --          67        Port-to-power
+"""
+DIAG = """<HPE>display transceiver diagnosis interface
+Twenty-FiveGigE1/0/33 transceiver diagnostic information:
+  The transceiver does not support this function.
+HundredGigE1/0/25 transceiver diagnostic information:
+  Current diagnostic parameters:
+    Parameters         Temp.(°C)  Voltage(V)  Bias(mA)  RX power(dBm)  TX power(dBm)
+                       41         3.28        6.50      -2.10          -1.90
+  Alarm thresholds:
+    Parameters         Temp.(°C)  Voltage(V)  Bias(mA)  RX power(dBm)  TX power(dBm)
+    High               75         3.63        13.00     3.40           2.40
+    Low                -5         2.97        1.00      -12.00         -8.00
+  Warning thresholds:
+    Parameters         Temp.(°C)  Voltage(V)  Bias(mA)  RX power(dBm)  TX power(dBm)
+    High               40         3.46        12.00     2.40           1.40
+    Low                0          3.13        2.00      -10.00         -7.00
+"""
+CNT = """<HPE>display counters inbound interface
+Interface            Total(pkts)   Broadcast(pkts)   Multicast(pkts)  Err(pkts)
+HGE1/0/25            123456        10                20               0
+WGE1/0/33            999           1                 2                3
+"""
+env = H.parse_environment(ENV)
+check("environment 3 點，sensor 名含空白", len(env) == 3 and env[1]["sensor"] == "hotspot 2" and env[1]["alarm"] == 80, env)
+fans = H.parse_fans(FAN)
+check("fan 5 顆、第 3 顆 Fault", len(fans) == 5 and fans[2]["state"] == "Fault", fans)
+check("power 2 顆 Normal", [r["state"] for r in H.parse_power(PWR)] == ["Normal", "Normal"])
+dg = H.parse_transceiver_diag(DIAG)
+check("副廠電口模組 → nodiag", dg.get("WGE1/0/33") == {"nodiag": True}, dg.get("WGE1/0/33"))
+check("100G 模組 DOM 讀到 41°C 與 alarm / warning 門檻",
+      dg.get("HGE1/0/25", {}).get("cur", {}).get("temp") == 41.0 and dg["HGE1/0/25"]["warn"]["hi"]["temp"] == 40.0, dg)
+check("counters inbound Err 欄", H.parse_inbound_errors(CNT) == {"HGE1/0/25": 0, "WGE1/0/33": 3})
+st = H.State()
+ports = {"HGE1/0/25": {"link": "UP", "desc": "UpGrab 相機網 100G"}, "HGE1/0/27": {"link": "DOWN", "desc": ""},
+         "WGE1/0/33": {"link": "UP", "desc": "CCD00-Camera-1G"}, "WGE1/0/40": {"link": "DOWN", "desc": ""}}
+data = {"environment": ENV, "fan": FAN, "power": PWR, "ports": ports, "diag": DIAG, "crc": H.parse_inbound_errors(CNT)}
+si = H.switch_items(data, TH, st, 0.0)
+lv = {i["id"]: i["level"] for i in si}
+check("機內溫度 49°C < 70 → ok", lv.get("sw_temp") == "ok", si)
+check("風扇 1 顆 Fault → warn（備援還在）", lv.get("sw_fan") == "warn")
+check("電源全 Normal → ok", lv.get("sw_psu") == "ok")
+check("上行 HGE1/0/27 DOWN → bad", lv.get("sw_port:HGE1/0/27") == "bad")
+check("沒接過、沒描述的 WGE1/0/40 DOWN → 不列", "sw_port:WGE1/0/40" not in lv)
+check("光模組 41°C 超過 warning 40 → warn", lv.get("sw_dom:HGE1/0/25") == "warn")
+check("副廠模組列「需人工巡檢」na", lv.get("sw_dom_nodiag") == "na")
+check("第一次讀 CRC 不算增量", not any(k.startswith("sw_crc") for k in lv))
+ports["WGE1/0/33"]["link"] = "DOWN"
+data["crc"] = {"HGE1/0/25": 0, "WGE1/0/33": 3 + 200}
+si = H.switch_items(data, TH, st, 60.0)
+lv = {i["id"]: i["level"] for i in si}
+check("原本 UP 的相機埠斷線 → warn", lv.get("sw_port:WGE1/0/33") == "warn")
+check("輸入錯誤每分鐘 200 → bad", lv.get("sw_crc:WGE1/0/33") == "bad")
+check("最差一項排第一", si[0]["level"] == "bad")
+si = H.switch_items({"environment": "", "fan": "", "power": "", "ports": {}, "diag": "", "crc": {}}, TH, H.State(), 0)
+check("console 全空 → 各項 na，不誤判紅", all(i["level"] == "na" for i in si), si)
+
+shutil.rmtree(TMP, ignore_errors=True)
+print()
+if FAIL:
+    print(f"✗ {len(FAIL)} 項失敗：{FAIL}")
+    sys.exit(1)
+print("✓ 全部通過")

@@ -31,6 +31,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public AutotuneViewModel Autotune { get; }
     public AssistantViewModel Assistant { get; }             // 維運小助手（右側面板）＋ 網路健檢 / 接線檢查頁
     public SetupViewModel Setup { get; }                     // 裝機設定（① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整）
+    public HealthViewModel Health { get; }                   // 機台狀況（頂端燈列 + 細項頁；2026-12-08）
 
     // ===== 異常中心（主控台異常卡；設計稿 Claude Design「CF-AOI 操作流程與異常排除」①）=====
     public ObservableCollection<IssueItem> ActiveIssues { get; } = new();
@@ -140,7 +141,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsSetup))]
     [NotifyPropertyChangedFor(nameof(IsNetCheck))]
     [NotifyPropertyChangedFor(nameof(IsWiring))]
+    [NotifyPropertyChangedFor(nameof(IsHealth))]
     private string currentScreen = "dashboard";
+    public bool IsHealth => CurrentScreen == "health";         // 機台狀況（頂端燈列按下去）
     public bool IsNetCheck => CurrentScreen == "netcheck";     // 網路健檢（小助手 ②）
     public bool IsWiring => CurrentScreen == "wiring";         // 接線檢查（小助手 ④）
 
@@ -200,6 +203,7 @@ public partial class MainWindowViewModel : ViewModelBase
             CollectDiag = () => SysSettings.Agents.CollectDiagCommand.Execute(null),
             OpenManual = () => OpenManualCommand.Execute(null),
         };
+        Health = new HealthViewModel(svc) { Navigate = s => CurrentScreen = s };
         svc.Issues.Changed += () => Dispatcher.UIThread.Post(RefreshIssues);
         RefreshIssues();
         // （2026-07-31 導覽收斂）舊「設定頁點槽 → 跳單 CCD 頁」master→detail 已移除：
@@ -233,6 +237,12 @@ public partial class MainWindowViewModel : ViewModelBase
             CamStatusOk = _conn.IsIpConnected;
         };
         timer.Start();
+        // 機台狀況：Control 本機狀態給 HealthService（連線燈是 ConnectionManager 的值，讀取無副作用）；每 15 秒問各代理 HEALTH
+        svc.ControlProbe = () => new HealthService.ControlSnapshot(
+            _conn.IsIpConnected, _conn.IsGrabConnected, _conn.IsUpstreamConnected,
+            System.IO.Path.Combine(AppContext.BaseDirectory, "logs"),
+            svc.Issues.Active.Count(i => !i.Code.StartsWith("H")), svc.InProduction);
+        svc.Health.Start();
         // 生產巡檢（斷線 / Spark 重啟自動重送配方 / 取像中斷線）→ 異常卡
         _monitor = new ProductionMonitor(svc);
         _conn.LinkChanged += _monitor.OnLinkChanged;          // 判離線 / 恢復當下就處理（不等輪詢）

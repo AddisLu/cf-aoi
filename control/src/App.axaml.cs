@@ -1,3 +1,4 @@
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -19,6 +20,10 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var services = AppServices.Build();   // 讀 appsettings.json + 組裝服務
+            var args0 = desktop.Args ?? System.Array.Empty<string>();
+            var so0 = System.Array.IndexOf(args0, "--snapshot-only");
+            bool healthShots = so0 >= 0 && so0 + 1 < args0.Length && args0[so0 + 1] == "health";
+            if (healthShots) services.Config.Health.Enabled = false;   // 截圖用示範資料，不去輪詢真主機
             var vm = new MainWindowViewModel(services);
             // --page <畫面>：啟動直接開到指定頁（dashboard/workbench/step1/sort/settings），
             // 例如工程用捷徑直接開「系統設定」（第一個分頁 = 系統狀態）
@@ -90,6 +95,31 @@ public partial class App : Application
                     if (so >= 0 && so + 1 < args.Length && args[so + 1] == "assistant")
                     {
                         await AssistantShots();
+                        desktop.Shutdown();
+                        return;
+                    }
+                    // 機台狀況：綠 / 黃 / 紅三種情境 × A / B 主題（燈列在主控台、細項在 health 頁）
+                    if (healthShots)
+                    {
+                        var mw = (MainWindow)win;
+                        foreach (var (variant, console) in new[] { ("A", true), ("B", false) })
+                        {
+                            mw.SetVariant(console);
+                            var t0 = new System.DateTime(2026, 12, 8, 9, 0, 0);
+                            foreach (var sc in new[] { "green", "yellow", "red" })
+                            {
+                                HealthSnapshotDemo.Feed(services.Health, services.Config, sc, t0);
+                                t0 = t0.AddMinutes(5);
+                                await System.Threading.Tasks.Task.Delay(300);
+                                vm.NavigateCommand.Execute("dashboard");
+                                await Shot($"health_{variant}_{sc}_strip");
+                                var target = sc == "red" ? vm.Health.Nodes.FirstOrDefault(n => n.Level == HealthLevel.Bad)
+                                           : sc == "yellow" ? vm.Health.Nodes.FirstOrDefault(n => n.Level == HealthLevel.Warn)
+                                           : vm.Health.Nodes.FirstOrDefault(n => n.Key == "switch");
+                                vm.Health.OpenCommand.Execute(target);
+                                await Shot($"health_{variant}_{sc}_detail");
+                            }
+                        }
                         desktop.Shutdown();
                         return;
                     }

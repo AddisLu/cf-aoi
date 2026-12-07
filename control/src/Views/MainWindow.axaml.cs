@@ -17,7 +17,7 @@ public partial class MainWindow : Window
         if (this.FindControl<Button>("BtnVariantB") is { } b) b.Click += (_, _) => SetVariant(console: false);
     }
 
-    private void SetVariant(bool console)
+    public void SetVariant(bool console)
     {
         var app = Application.Current;
         if (app is null) return;

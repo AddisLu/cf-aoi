@@ -43,6 +43,23 @@ public sealed class AgentConfig
     public string Role { get; set; } = "";       // grab | ip（決定可用的按鈕）
     public string Host { get; set; } = "127.0.0.1";
     public int Port { get; set; } = 8300;
+    public string Label { get; set; } = "";      // 機台狀況燈列顯示名稱（空 = Name；例 Name=Grab、Label=DownGrab）
+}
+
+/// <summary>機台健康總覽（頂端燈列 + 機台狀況頁；HealthService，2026-12-08）。</summary>
+public sealed class HealthConfig
+{
+    public bool Enabled { get; set; } = true;
+    public int PollSeconds { get; set; } = 15;
+    /// <summary>負責經 console 讀交換機的代理（Agents 的 Name；該台代理要設 SWITCH_CONSOLE）。空 / 找不到 = 不顯示交換機燈。</summary>
+    public string SwitchAgent { get; set; } = "UpGrab";
+    public string SwitchLabel { get; set; } = "交換機";
+    public double SwitchStaleWarnSeconds { get; set; } = 180;
+    public double SwitchStaleBadSeconds { get; set; } = 600;
+    public double ControlDiskWarnPct { get; set; } = 85;
+    public double ControlDiskBadPct { get; set; } = 95;
+    /// <summary>覆寫代理端分級門檻（鍵同 cfaoi_health.DEFAULTS，例 cpu_temp_warn、gpu_temp_crit、disk_warn）。</summary>
+    public Dictionary<string, double> Thresholds { get; set; } = new();
 }
 
 public sealed class PathsConfig
@@ -69,6 +86,7 @@ public sealed class SystemConfigModel
     public GrabConfig Grab { get; set; } = new();                  // 取像設定（frames_per_panel 等）
     // ⚠️ 同 RecipeIps：List 綁定是「附加」→ 不可預填預設值
     public List<AgentConfig> Agents { get; set; } = new();          // 節點代理（系統狀態頁）
+    public HealthConfig Health { get; set; } = new();               // 機台健康總覽（頂端燈列）
     public AutotuneConfig Autotune { get; set; } = new();           // 自動調整頁（AutotuneModels.cs）
     public Services.AssistantConfig Assistant { get; set; } = new();  // 維運小助手（端點順序、知識庫版本、備份上限、停用）
 

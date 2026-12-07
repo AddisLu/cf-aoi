@@ -102,7 +102,7 @@ control/
         ├── SetupPlanner.cs            ← 裝機設定純邏輯：負載估算、快速分配（上下排/平分/平衡）、rdma_dest_map 產生、ExtraIpNodes
         ├── PitchEstimator.cs          ← 純 managed FFT 估 Pitch
         ├── LogService.cs
-        └── SelfTest.cs                ← --selftest 無頭驗證（18 個子命令，見 docs/control_程式完整說明.md §15）
+        └── SelfTest.cs                ← --selftest 無頭驗證（19 個子命令，見 docs/control_程式完整說明.md §15）
 ```
 
 ---
@@ -346,3 +346,9 @@ dotnet publish -r linux-x64 --self-contained \
       問答 / OCR 經代理 `LOOP chat/ocr`（先 spark-03 再 spark-02）；兩台都斷 → 問答停用，其餘照常；**幫我修只執行 FixAction、一律先確認，
       大模型回答只顯示不執行**；修完自動重跑健檢＋自我測試，全綠才「問題解決了」；一鍵停用；健康監看每分鐘（S01–S03 卡）。
     - 驗證：`--selftest netcheck`、`--selftest assistant`；截圖 `--snapshot <資料夾> --snapshot-only assistant`（示範資料，不連主機）。
+21. **機台狀況（紅黃綠燈，2026-12-08；設計稿 Claude Design「CF-AOI 機台狀況監控」）**：`Services/HealthService.cs` 每 `Health.PollSeconds`（15 s）
+    向每台代理要 `HEALTH`（代理端 `tools/node_agent/cfaoi_health.py` 背景取樣、分級；交換機由 `Health.SwitchAgent`（UpGrab）的代理經 console 唯讀讀）。
+    - 燈號：整台 = 最差一項；`na`（讀不到）不影響燈號；變差連 2 次、變好連 3 次才換燈；代理連不上 2 次直接紅；舊版代理（不支援 HEALTH）= 黃。
+    - 轉紅開 H01（`H01:<代理名>`）/ H02（交換機）/ H03（Control），離開紅自動解除。門檻覆寫 `Health.Thresholds` 隨 HEALTH params 送代理。
+    - 介面：頂列下方燈列（每畫面都有）→ 按燈開 `health` 頁（`Views/HealthView.axaml`）。ISA-101：顏色只表狀態，數值與原因只在細項。
+    - 驗證：`--selftest health`；Python `tools/node_agent/test_agent_health.py`；截圖 `--snapshot <資料夾> --snapshot-only health`（示範資料，綠黃紅 × A/B）。

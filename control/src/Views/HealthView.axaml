@@ -1,0 +1,123 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CfAoiControl.ViewModels"
+             x:Class="CfAoiControl.Views.HealthView"
+             x:DataType="vm:HealthViewModel"
+             x:Name="HealthRoot">
+  <!-- 機台狀況（2026-12-08）：左 = 每台一列（燈 + 名稱 + 一句話）；右 = 選到那台的細項（異常的排最前面）+ 換燈紀錄。
+       燈號規則：整台 = 最差一項；變差連 2 次、變好連 3 次才換燈；灰 = 還沒資料 / 讀不到（不影響燈號）。 -->
+  <DockPanel Margin="18" Background="{DynamicResource Bg}" TextElement.Foreground="{DynamicResource Txt}">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+      <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+        <TextBlock Classes="h1" Text="機台狀況"/>
+        <TextBlock VerticalAlignment="Center" FontSize="13" Text="{Binding OverallText}"
+                   Foreground="{Binding Overall, Converter={StaticResource HealthLevelToBrush}}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <TextBlock Classes="mono dim" FontSize="11.5" VerticalAlignment="Center" Text="{Binding LastUpdateText}"/>
+        <Button Classes="ghost" Content="立即更新" Command="{Binding RefreshNowCommand}"
+                IsEnabled="{Binding !IsRefreshing}"/>
+        <Button Classes="ghost" Content="到系統狀態操作" Command="{Binding OpenAgentsCommand}"
+                ToolTip.Tip="重啟服務、看 log、收診斷包、重開機（系統設定 → 系統狀態）"/>
+      </StackPanel>
+    </Grid>
+
+    <Grid ColumnDefinitions="280,*">
+      <!-- 左：各機台 -->
+      <ScrollViewer Grid.Column="0" Margin="0,0,14,0" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding Nodes}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HealthNodeItem">
+              <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,6"
+                      Padding="12,10"
+                      Command="{Binding #HealthRoot.((vm:HealthViewModel)DataContext).SelectNodeCommand}"
+                      CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Ellipse Width="12" Height="12" Margin="0,3,10,0" VerticalAlignment="Top" Classes.live="{Binding IsBad}"
+                           Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                  <StackPanel Grid.Column="1" Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock FontWeight="Bold" Text="{Binding Name}"/>
+                      <TextBlock Grid.Column="1" FontSize="11.5" Text="{Binding LevelText}"
+                                 Foreground="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                    </Grid>
+                    <TextBlock Classes="dim" FontSize="11.5" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis"
+                               Text="{Binding Summary}"/>
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <!-- 右：細項 -->
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" IsVisible="{Binding HasSelected}">
+        <StackPanel Spacing="12" DataContext="{Binding Selected}" x:DataType="vm:HealthNodeItem">
+          <Border Classes="card">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Ellipse Width="16" Height="16" Margin="0,0,12,0" VerticalAlignment="Center" Classes.live="{Binding IsBad}"
+                       Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+              <StackPanel Grid.Column="1" Spacing="3">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <TextBlock FontSize="16" FontWeight="Bold" Text="{Binding Name}"/>
+                  <TextBlock VerticalAlignment="Center" FontSize="13" Text="{Binding LevelText}"
+                             Foreground="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" Text="{Binding Summary}"/>
+                <TextBlock Classes="mono dim" FontSize="11">
+                  <Run Text="{Binding KindText}"/><Run Text=" · "/><Run Text="{Binding Endpoint}"/>
+                  <Run Text=" · 最後更新 "/><Run Text="{Binding UpdatedText}"/>
+                </TextBlock>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="cardHead" Text="監控項目"/>
+              <Grid ColumnDefinitions="22,60,3*,120,100,3*" Margin="0,2,0,4">
+                <TextBlock Grid.Column="1" Classes="dim" FontSize="11" Text="類別"/>
+                <TextBlock Grid.Column="2" Classes="dim" FontSize="11" Text="項目"/>
+                <TextBlock Grid.Column="3" Classes="dim" FontSize="11" Text="目前值"/>
+                <TextBlock Grid.Column="4" Classes="dim" FontSize="11" Text="注意 / 異常"/>
+                <TextBlock Grid.Column="5" Classes="dim" FontSize="11" Text="說明"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Items}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HealthItemRow">
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,6">
+                      <Grid ColumnDefinitions="22,60,3*,120,100,3*">
+                        <Ellipse Width="9" Height="9" VerticalAlignment="Center" HorizontalAlignment="Left"
+                                 Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                        <TextBlock Grid.Column="1" Classes="dim" FontSize="12" VerticalAlignment="Center" Text="{Binding Cat}"/>
+                        <TextBlock Grid.Column="2" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}"/>
+                        <TextBlock Grid.Column="3" Classes="mono" FontSize="12" VerticalAlignment="Center" Text="{Binding Value}"/>
+                        <TextBlock Grid.Column="4" Classes="mono dim" FontSize="11.5" VerticalAlignment="Center" Text="{Binding Threshold}"/>
+                        <TextBlock Grid.Column="5" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Why}"
+                                   Foreground="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                      </Grid>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" IsVisible="{Binding HasHistory}">
+            <StackPanel Spacing="4">
+              <TextBlock Classes="cardHead" Text="換燈紀錄（最近 10 次）"/>
+              <ItemsControl ItemsSource="{Binding History}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="mono" FontSize="11.5" TextWrapping="Wrap" Text="{Binding}" Margin="0,2"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

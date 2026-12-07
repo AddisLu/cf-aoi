@@ -1,8 +1,10 @@
 """switch_console.py — 經 USB console 讀 HPE Comware 交換機（5945；SN2201 到貨後另寫對應指令）。
 
 健檢只用 display 指令（唯讀）。shutdown / 限速只給故障注入實驗用（fault_inject.py），一定成對還原。
-console：/dev/ttyUSB0，9600 8N1，aux 線不需登入（2026-10-05 實測）。序列埠同時只能一個程式用。
+console：/dev/ttyUSB0，9600 8N1，aux 線不需登入（2026-10-05 實測）。序列埠同時只能一個程式用
+→ 2026-12-08 起開 console 前一律先拿檔案鎖（acquire_console_lock），健康監控每分鐘讀一次，不會跟健檢 / plantctl 撞。
 """
+import os
 import re
 import time
 
@@ -24,13 +26,40 @@ def norm_mac(m):
     return ':'.join(h[i:i + 2] for i in range(0, 12, 2)) if len(h) == 12 else m.lower()
 
 
+class ConsoleBusy(SwitchError):
+    """console 正被另一支程式用（健康監控 / 健檢 / plantctl / fault_inject 共用一條序列埠）。"""
+
+
+def lock_path(dev):
+    return os.environ.get('CFAOI_CONSOLE_LOCK') or f'/tmp/cfaoi_console_{os.path.basename(dev)}.lock'
+
+
+def acquire_console_lock(dev, wait_s):
+    """跨程式的 console 檔案鎖（flock；程式結束 / 當掉時系統自動釋放）。
+    wait_s=0 → 拿不到馬上丟 ConsoleBusy（健康監控用：這輪跳過就好）；健檢 / plantctl 預設等 60 秒。"""
+    import fcntl
+    fd = os.open(lock_path(dev), os.O_RDWR | os.O_CREAT, 0o666)
+    end = time.time() + wait_s
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except OSError:
+            if time.time() >= end:
+                os.close(fd)
+                raise ConsoleBusy(f'交換機 console {dev} 正被其他程式使用（等了 {wait_s:g} 秒）')
+            time.sleep(0.5)
+
+
 class Switch:
-    def __init__(self, dev='/dev/ttyUSB0', baud=9600):
+    def __init__(self, dev='/dev/ttyUSB0', baud=9600, lock_wait=60.0):
         if serial is None:
             raise SwitchError('沒有 pyserial')
+        self._lock = acquire_console_lock(dev, lock_wait)
         try:
             self.s = serial.Serial(dev, baud, timeout=1)
         except Exception as e:  # noqa: BLE001
+            self._release()
             raise SwitchError(f'開不了交換機 console {dev}：{e}（線沒插？被其他程式占用？）')
         self.prompt = ''
         out = self.cmd('', 2.0)
@@ -50,6 +79,15 @@ class Switch:
             self.s.close()
         except Exception:  # noqa: BLE001
             pass
+        self._release()
+
+    def _release(self):
+        fd, self._lock = getattr(self, '_lock', None), None
+        if fd is not None:
+            try:
+                os.close(fd)            # 關掉 fd 即釋放 flock
+            except OSError:
+                pass
 
     def __enter__(self):
         return self

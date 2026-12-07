@@ -92,6 +92,45 @@
       </Grid>
     </Border>
 
+    <!-- ===================== 機台狀況燈列（2026-12-08；每台一顆燈，按下去看細項）===================== -->
+    <Border DockPanel.Dock="Top" Height="34" Background="{DynamicResource Bg2}"
+            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
+      <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto">
+        <TextBlock Grid.Column="0" Text="機台狀況" Classes="mono" FontSize="10.5" Foreground="{DynamicResource Txt3}"
+                   VerticalAlignment="Center" Margin="0,0,12,0"/>
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding Health.Nodes}" VerticalAlignment="Center">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:HealthNodeItem">
+              <Button Classes="ghost" Padding="9,3" Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).Health.OpenCommand}"
+                      CommandParameter="{Binding}">
+                <ToolTip.Tip>
+                  <StackPanel MaxWidth="420" Spacing="3">
+                    <TextBlock FontWeight="Bold"><Run Text="{Binding Name}"/><Run Text="　"/><Run Text="{Binding LevelText}"/></TextBlock>
+                    <TextBlock TextWrapping="Wrap" Text="{Binding Summary}"/>
+                    <TextBlock Classes="mono dim" FontSize="11" Text="{Binding UpdatedText, StringFormat='更新 {0}'}"/>
+                  </StackPanel>
+                </ToolTip.Tip>
+                <StackPanel Orientation="Horizontal" Spacing="7">
+                  <Ellipse Width="10" Height="10" VerticalAlignment="Center" Classes.live="{Binding IsBad}"
+                           Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                  <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Txt2}"/>
+                </StackPanel>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+          <TextBlock Text="{Binding Health.OverallText}" FontSize="11.5" VerticalAlignment="Center"
+                     Foreground="{Binding Health.Overall, Converter={StaticResource HealthLevelToBrush}}"/>
+          <TextBlock Text="{Binding Health.LastUpdateText}" Classes="mono" FontSize="10.5" VerticalAlignment="Center"
+                     Foreground="{DynamicResource Txt3}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
     <!-- ===================== 底部狀態列 ===================== -->
     <Border DockPanel.Dock="Bottom" Height="28" Background="{DynamicResource Bar}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
@@ -409,6 +448,9 @@
         </Panel>
 
         <!-- ============ 網路健檢 / 接線檢查（維運小助手 ② ④） ============ -->
+        <Panel IsVisible="{Binding IsHealth}">
+          <views:HealthView DataContext="{Binding Health}"/>
+        </Panel>
         <Panel IsVisible="{Binding IsNetCheck}">
           <views:NetCheckView DataContext="{Binding Assistant}"/>
         </Panel>

@@ -41,6 +41,20 @@ public sealed class CanSortToBrushConverter : IValueConverter
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 
+/// <summary>機台狀況燈號（HealthLevel）→ 主題色：正常 Ok、注意 Warn、異常 Bad、無資料 Txt3（灰）。</summary>
+public sealed class HealthLevelToBrushConverter : IValueConverter
+{
+    public static readonly HealthLevelToBrushConverter Instance = new();
+    public object Convert(object? v, Type t, object? p, CultureInfo c) => v switch
+    {
+        HealthLevel.Ok   => ThemeBrush.Get("Ok", "#42C57E"),
+        HealthLevel.Warn => ThemeBrush.Get("Warn", "#E5B045"),
+        HealthLevel.Bad  => ThemeBrush.Get("Bad", "#E85F4D"),
+        _                => ThemeBrush.Get("Txt3", "#7A8089"),
+    };
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}
+
 /// <summary>主題色（A/B 主題切換跟著變；找不到資源用後備色）。深色主題下不可用固定的黑 / 藍字（2026-12-05 對比修正）。</summary>
 internal static class ThemeBrush
 {
