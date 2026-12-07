@@ -271,8 +271,14 @@ void RdmaImageSource::recv_thread_fn() {
         conn_.close_conn();
         if (!reconnect_) break;
         if (!stopping())
-            printf("[rdma_source] 連線結束（累計 ok=%llu err=%llu）→ 回到等待下一條連線；配方、每片紀錄保留\n",
-                   (unsigned long long)recv_ok_.load(), (unsigned long long)recv_err_.load());
+        {
+            const uint64_t n = recv_ok_.load() ? recv_ok_.load() : 1;
+            printf("[rdma_source] 連線結束（累計 ok=%llu err=%llu｜每幀均 CRC=%.1fms memcpy=%.1fms push=%.1fms）"
+                   "→ 回到等待下一條連線；配方、每片紀錄保留\n",
+                   (unsigned long long)recv_ok_.load(), (unsigned long long)recv_err_.load(),
+                   sum_crc_ms / n, sum_cpy_ms / n, sum_push_ms / n);
+            fflush(stdout);
+        }
     }
     if (g_rdma_term.load()) printf("[rdma_source] 收到停止訊號 → 結束收圖、讓主迴圈收尾\n");
     {

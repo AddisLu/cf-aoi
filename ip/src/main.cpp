@@ -2592,6 +2592,8 @@ int main(int argc, char** argv) {
         // ⚠️ 必須在 rdma_src.init() **之前** start（rdma-validate 的 init 會阻塞等 Grab；rdma-process 只 listen 就返回）
         // 的 RDMA 連線；若 8200 排在其後，IP 起動到 Grab ARM 之間心跳連不上（實測 refused）。
         RdmaImageSource rdma_src;                // 先宣告（status provider 引用；計數器 pre-init 安全為 0）
+        // 佇列塞車統計（status provider 讀，主迴圈寫 → atomic；斷線不結束行程後「完成」行不再出現，改從 GET_STATUS 看）
+        std::atomic<size_t> st_max_queue_depth{0}, st_backpressure_hits{0};
         std::mutex zones_mtx;                    // LOAD_RECIPE 可在串流中更新 zones（含 cam_zones）
         // per-cam 配方（LOAD_RECIPE cam_recipes）：camId → 該台 zones；沒有的台用預設 zones。
         // 每次 LOAD_RECIPE 整表覆寫（沒帶 = 清空）；zones_mtx 保護。
@@ -2720,6 +2722,9 @@ int main(int argc, char** argv) {
             s["rdma_connected"] = rdma_src.connected();      // 目前有沒有送端連著
             s["rdma_conns"]     = rdma_src.conn_count();     // 本行程累計接受幾條連線
             s["rdma_rejected"]  = rdma_src.rejected();       // 服務中被拒絕的連線請求
+            s["queue_max"]          = queue.max_size();
+            s["queue_peak"]         = st_max_queue_depth.load();   // 行程啟動以來佇列最高水位
+            s["backpressure_hits"]  = st_backpressure_hits.load(); // 取幀時佇列仍滿的次數（送端正被背壓）
             s["edge_align_fail"]     = edge_ctr.align_fail.load(std::memory_order_relaxed);
             s["edge_transport_warn"] = edge_ctr.transport_warn.load(std::memory_order_relaxed);
             s["edge_last_drift_pct"] = edge_ctr.last_drift_pct.load(std::memory_order_relaxed);
@@ -3223,6 +3228,10 @@ int main(int argc, char** argv) {
             size_t depth = queue.size();                      // 取出本幀後佇列殘量（塞車徵兆）
             if (depth > max_queue_depth) max_queue_depth = depth;
             if (depth >= queue.max_size()) ++backpressure_hits;
+            st_max_queue_depth = max_queue_depth; st_backpressure_hits = backpressure_hits;
+            // 壓力測試：故意拖慢消費 → 佇列滿 → 不補 WQE → 送端 RNR 背壓（原本只有 offline-tcp / rdma-validate 生效）
+            if (args.test_consumer_delay_ms > 0)
+                std::this_thread::sleep_for(std::chrono::milliseconds(args.test_consumer_delay_ms));
 
             cv::Mat gray(hdr.height, hdr.width, CV_8UC1, payload.data());
             // 命名 CCD{camId}_{seq}（camId 由 sender 設為 CCD 編號；可逆對回來源/ground-truth）
