@@ -131,6 +131,8 @@ run = fake_run_factory({"journalctl": (1, "", "")})
 check("沒有 Xid（grep rc=1）→ ok", H.xid_item(run)["level"] == "ok")
 run = fake_run_factory({"journalctl": (2, "", "Hint: You are currently not seeing messages from other users")})
 check("journal 沒權限 → na", H.xid_item(run)["level"] == "na")
+run = fake_run_factory({"journalctl": (1, "", "Hint: You are currently not seeing messages from other users and the system.\n")})
+check("rc=1 但其實看不到 kernel log → na（不是 0 次）", H.xid_item(run)["level"] == "na")
 
 print("== NVMe SMART")
 w(f"{H.NVME_SYS}/nvme0/model", "Samsung SSD 990 PRO")

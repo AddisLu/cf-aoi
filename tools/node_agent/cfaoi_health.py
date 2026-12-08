@@ -316,9 +316,11 @@ def gpu_items(run, th):
 def xid_item(run):
     """近 24 小時 kernel log 的 NVIDIA Xid：硬體類 → bad、其他 → warn。讀不到 journal（權限）→ na。"""
     rc, txt, err = run(["journalctl", "-k", "--since", "-24h", "--no-pager", "-q", "-g", "NVRM: Xid"], 10)
-    if rc not in (0, 1):
+    # 不在 systemd-journal 群組時 journalctl 照樣 rc=1（「沒有符合」）+ 提示「not seeing messages from other users
+    # and the system」→ 那其實是看不到 kernel log，不能當成 0 次（12-08 下ip：sudoers 裝了但 user 服務還沒拿到新群組）
+    if rc not in (0, 1) or re.search(r"(?i)not seeing messages|permission denied|no journal files", err or ""):
         return item("xid", "GPU", "GPU 錯誤（Xid，24 小時）", None, "", "na",
-                    f"讀不到 kernel log（{(err or '').strip()[:80] or rc}）")
+                    f"讀不到 kernel log（{(err or '').strip()[:80] or rc}）→ 代理帳號要在 systemd-journal 群組（重新登入 / 重開機後生效）")
     hw, app = [], []
     for line in (txt or "").splitlines():
         m = re.search(r"Xid \([^)]*\): (\d+)", line)
