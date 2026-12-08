@@ -53,6 +53,9 @@ public sealed class AppServices
         var review = new OfflineReviewService(conn.Ip, recipes, cfg, log);
         var upstream = new UpstreamServer(cfg.UpstreamServer.ListenPort, log.Info);   // Optional → 監聽失敗不阻塞
         var svc = new AppServices(cfg, log, conn, recipes, store, review, upstream);
+        // 重開時先顯示上次燈號（標「重新讀取中」），不從一排灰燈開始（Addis 12-08）
+        svc.Health.StatePath = System.IO.Path.Combine(System.AppContext.BaseDirectory, "health_last.json");
+        svc.Health.RestoreState(System.DateTime.Now);
         // 設定檔損毀（已用備份還原 / 無法還原）→ log + 異常卡（盤點 F5）
         if (ConfigLoader.LastLoadWarning is { } w)
         {

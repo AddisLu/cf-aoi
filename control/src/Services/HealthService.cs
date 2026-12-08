@@ -131,7 +131,66 @@ public sealed class HealthService
         try { if (_controlProbe?.Invoke() is { } snap) ApplyControl(snap, now); }
         catch (Exception) { /* UI 關閉中 */ }
         LastPoll = now;
+        SaveState(now);
         Changed?.Invoke();
+    }
+
+    // ── 上次燈號存檔：Control 重開時先顯示上次狀態（標「重新讀取中」），新資料照防抖規則接手 ──────────
+    /// <summary>存檔路徑（null = 不存不讀；selftest / 截圖示範不設）。</summary>
+    public string? StatePath { get; set; }
+    public int RestoreMaxAgeMinutes { get; set; } = 60;
+
+    private void SaveState(DateTime now)
+    {
+        if (StatePath is null) return;
+        try
+        {
+            var arr = new JsonArray();
+            lock (_lock)
+                foreach (var n in Nodes)
+                {
+                    if (n.Level == HealthLevel.Unknown) continue;
+                    var its = new JsonArray();
+                    foreach (var i in n.Items)
+                        its.Add(new JsonObject
+                        {
+                            ["id"] = i.Id, ["cat"] = i.Cat, ["label"] = i.Label, ["value"] = i.Value,
+                            ["level"] = (int)i.Level, ["na"] = i.NotAvailable, ["why"] = i.Why, ["th"] = i.Threshold,
+                        });
+                    arr.Add(new JsonObject { ["key"] = n.Key, ["level"] = (int)n.Level, ["summary"] = n.Summary, ["items"] = its });
+                }
+            var root = new JsonObject { ["saved"] = now.ToString("o"), ["nodes"] = arr };
+            AtomicFile.WriteAllText(StatePath, root.ToJsonString());
+        }
+        catch (Exception) { /* 存不了只是下次重開少了上次燈號，不影響監控 */ }
+    }
+
+    /// <summary>啟動時讀回上次燈號（超過 RestoreMaxAgeMinutes 就不用，免得顯示過時狀態）。</summary>
+    public void RestoreState(DateTime now)
+    {
+        if (StatePath is null || !File.Exists(StatePath)) return;
+        try
+        {
+            var root = JsonNode.Parse(File.ReadAllText(StatePath));
+            if (root?["saved"]?.GetValue<string>() is not { } s || !DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var saved)
+                || (now - saved).TotalMinutes > RestoreMaxAgeMinutes || saved > now.AddMinutes(1)) return;
+            lock (_lock)
+                foreach (var x in root["nodes"]!.AsArray())
+                {
+                    var n = Nodes.FirstOrDefault(k => k.Key == x!["key"]!.GetValue<string>());
+                    if (n is null) continue;
+                    n.Level = (HealthLevel)x!["level"]!.GetValue<int>();
+                    n.RawLevel = n.Level;
+                    n.Summary = $"{x["summary"]!.GetValue<string>()}（上次狀態 {saved:HH:mm}，重新讀取中）";
+                    n.UpdatedAt = saved;
+                    n.Items = x["items"]!.AsArray().Select(i => new HealthItem(
+                        i!["id"]!.GetValue<string>(), i["cat"]!.GetValue<string>(), i["label"]!.GetValue<string>(),
+                        i["value"]!.GetValue<string>(), (HealthLevel)i["level"]!.GetValue<int>(), i["na"]!.GetValue<bool>(),
+                        i["why"]!.GetValue<string>(), i["th"]!.GetValue<string>())).ToList();
+                    if (n.Level == HealthLevel.Bad) _issues.Raise(BuildIssue(n, n.Summary));   // 紅燈的異常卡跟著回來
+                }
+        }
+        catch (Exception) { /* 檔案壞了就當沒有 */ }
     }
 
     // ── 套用一台代理的 HEALTH（也供 selftest 直接餵假資料）───────────────────────
@@ -178,6 +237,14 @@ public sealed class HealthService
             node.Misses = 0;
             var host = data["host"];
             var items = ParseItems(host?["items"]);
+            if (items.Count == 0 && node.Level != HealthLevel.Unknown)
+            {
+                // 代理剛重啟、第一次取樣還沒好（host.items 空）→ 維持原燈號與上次細項（Addis 12-08：等待 / 重新掃描時維持原燈號）
+                Commit(node, node.Level, node.Summary, now);
+                if (isSwitchOwner && Find("switch") is { } swk)
+                    ApplySwitch(swk, data["switch"], data["now"]?.GetValue<double>() ?? 0, now);
+                return;
+            }
             var (lv, sum) = Summarize(items, "全部正常");
             node.Items = items;
             Commit(node, lv, sum, now);

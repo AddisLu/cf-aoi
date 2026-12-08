@@ -120,6 +120,30 @@ public static partial class SelfTest
                 hsNr.ApplyAgent("UpGrab", Never(), null, t0.AddSeconds(700));
                 hsNr.ApplyAgent("UpGrab", Never(), null, t0.AddSeconds(715));
                 Check(hsNr.Find("switch")!.Level == HealthLevel.Bad, "等超過 10 分鐘仍沒讀到 → 紅");
+
+                // 代理剛重啟、host.items 空 → 維持原燈號與細項
+                var upN = hsNr.Find("agent:UpGrab")!;
+                for (int k = 0; k < 3; k++) hsNr.ApplyAgent("UpGrab", Data(It("cpu", "warn", 88.0)), null, t0.AddSeconds(720 + k));
+                var empty = Data();
+                hsNr.ApplyAgent("UpGrab", empty, null, t0.AddSeconds(730));
+                hsNr.ApplyAgent("UpGrab", empty, null, t0.AddSeconds(745));
+                hsNr.ApplyAgent("UpGrab", empty, null, t0.AddSeconds(760));
+                hsNr.ApplyAgent("UpGrab", empty, null, t0.AddSeconds(775));
+                Check(upN.Level == HealthLevel.Warn && upN.Items.Exists(i => i.Id == "cpu"), "代理剛重啟（還沒取樣）→ 維持原燈號與細項");
+
+                // Control 重開：存檔 → 新的 HealthService 讀回上次燈號
+                var stp = Path.Combine(Path.GetTempPath(), $"health_last_{Guid.NewGuid():N}.json");
+                hsNr.StatePath = stp;
+                await hsNr.PollOnceAsync();      // 連不到 127.0.0.1:1 → 只累計 1 次 miss，燈號不變；順便存檔
+                var hsR = new HealthService(cfgNr, new IssueService()) { HostProbe = null, StatePath = stp };
+                hsR.RestoreState(DateTime.Now);
+                var upR = hsR.Find("agent:UpGrab")!;
+                Check(upR.Level == HealthLevel.Warn && upR.Summary.Contains("重新讀取中") && upR.Items.Exists(i => i.Id == "cpu"),
+                      "Control 重開 → 先顯示上次燈號（標重新讀取中）");
+                var hsOld = new HealthService(cfgNr, new IssueService()) { StatePath = stp, RestoreMaxAgeMinutes = 60 };
+                hsOld.RestoreState(DateTime.Now.AddHours(2));
+                Check(hsOld.Find("agent:UpGrab")!.Level == HealthLevel.Unknown, "存檔超過 1 小時 → 不用（避免顯示過時狀態）");
+                try { File.Delete(stp); } catch { }
             }
 
             Console.WriteLine("[5] 交換機");
