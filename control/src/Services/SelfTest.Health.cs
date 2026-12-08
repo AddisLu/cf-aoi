@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -104,6 +104,23 @@ public static partial class SelfTest
             hs2.ApplyAgent("UpGrab", null, "不支援的命令：HEALTH", t0);
             Check(hs2.Find("agent:UpGrab")!.Level == HealthLevel.Warn, "代理舊版 → 黃（主機活著）");
             Check(hs2.Find("switch")!.Level == HealthLevel.Warn, "負責交換機的代理舊版 → 交換機黃");
+            {
+                var cfgNr = new SystemConfigModel();
+                cfgNr.Agents.Add(new AgentConfig { Name = "UpGrab", Role = "grab", Host = "127.0.0.1", Port = 1 });
+                var hsNr = new HealthService(cfgNr, new IssueService()) { HostProbe = null };
+                JsonObject Never()
+                {
+                    var d = Data(It("a", "ok", 50.0));
+                    d["switch"] = new JsonObject { ["configured"] = true, ["last_ok"] = 0.0, ["error"] = "" };
+                    return d;
+                }
+                hsNr.ApplyAgent("UpGrab", Never(), null, t0);
+                hsNr.ApplyAgent("UpGrab", Never(), null, t0.AddSeconds(15));
+                Check(hsNr.Find("switch")!.Level != HealthLevel.Bad, "從沒讀到但才剛啟動 → 不紅");
+                hsNr.ApplyAgent("UpGrab", Never(), null, t0.AddSeconds(700));
+                hsNr.ApplyAgent("UpGrab", Never(), null, t0.AddSeconds(715));
+                Check(hsNr.Find("switch")!.Level == HealthLevel.Bad, "等超過 10 分鐘仍沒讀到 → 紅");
+            }
 
             Console.WriteLine("[5] 交換機");
             var sw = hs.Find("switch")!;
@@ -121,6 +138,11 @@ public static partial class SelfTest
             for (int k = 0; k < 3; k++)    // 從黃恢復要連 3 次
                 hs.ApplyAgent("UpGrab", WithSwitch(990, "", It("sw_temp", "ok", 49.0, "°C", cat: "交換機")), null, t0.AddSeconds(200 + k));
             Check(sw.Level == HealthLevel.Ok && sw.Endpoint.Contains("HPE"), "交換機資料新 → 綠、顯示交換機名稱");
+            hs.ApplyAgent("UpGrab", WithSwitch(0, ""), null, t0.AddSeconds(205));
+            hs.ApplyAgent("UpGrab", WithSwitch(0, ""), null, t0.AddSeconds(210));
+            Check(sw.Level == HealthLevel.Ok && !issues.Has("H02:switch") && sw.Items[0].Value == "等待第一次讀取"
+                  && sw.Items.Exists(i => i.Id == "sw_temp"),
+                  "代理剛重啟、還沒讀到第一筆 → 維持原燈號與上次細項，不誤報紅（12-08 實機）");
             hs.ApplyAgent("UpGrab", WithSwitch(1000 - 240, "console 正被其他程式使用", It("sw_temp", "ok", 49.0)), null, t0.AddSeconds(215));
             hs.ApplyAgent("UpGrab", WithSwitch(1000 - 240, "console 正被其他程式使用", It("sw_temp", "ok", 49.0)), null, t0.AddSeconds(230));
             Check(sw.Level == HealthLevel.Warn && sw.Items[0].Why.Contains("其他程式"), "4 分鐘沒更新 → 黃，附原因");

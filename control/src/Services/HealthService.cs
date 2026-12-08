@@ -44,6 +44,7 @@ public sealed class HealthNode
     internal HealthLevel Pending = HealthLevel.Unknown;
     internal int PendingCount;
     internal int Misses;
+    internal DateTime? NeverReadSince;     // 交換機：代理回「還沒讀到第一筆」開始的時間（代理剛重啟不算紅）
 }
 
 public sealed class HealthService
@@ -199,6 +200,23 @@ public sealed class HealthService
         var lastOk = info["last_ok"]?.GetValue<double?>() ?? 0;
         var age = lastOk > 0 && agentNow > 0 ? agentNow - lastOk : double.PositiveInfinity;
         var err = info["error"]?.GetValue<string>() ?? "";
+        // 代理剛重啟：還沒讀到第一筆（last_ok=0、沒錯誤）→ 等待中（灰），不是 console 壞了；
+        // 2026-12-08 上Grab 重啟 agent 時交換機誤報紅 + H02。等滿 SwitchStaleBadSeconds 仍沒讀到才照舊判紅。
+        if (lastOk <= 0 && string.IsNullOrEmpty(err))
+        {
+            sw.NeverReadSince ??= now;
+            if ((now - sw.NeverReadSince.Value).TotalSeconds < _cfg.Health.SwitchStaleBadSeconds)
+            {
+                // 維持上一次的燈號與細項（不閃灰），只在最前面註明正在等
+                var keep = sw.Items.FindAll(i => i.Id != "sw_reader");
+                keep.Insert(0, new HealthItem("sw_reader", "交換機", "讀取交換機", "等待第一次讀取", HealthLevel.Unknown, true,
+                    $"{_cfg.Health.SwitchAgent} 代理剛啟動，交換機每 60 秒讀一次（以下為上一次的資料）", ""));
+                sw.Items = keep;
+                Commit(sw, sw.Level, sw.Level == HealthLevel.Unknown ? "等待第一次讀取" : sw.Summary, now);
+                return;
+            }
+        }
+        else sw.NeverReadSince = null;
         var items = data is null ? new List<HealthItem>() : ParseItems(data["items"]);
         if (!string.IsNullOrEmpty(info["data"]?["name"]?.GetValue<string>()))
             sw.Endpoint = $"{info["data"]!["name"]!.GetValue<string>()}（經 {_cfg.Health.SwitchAgent} console）";
