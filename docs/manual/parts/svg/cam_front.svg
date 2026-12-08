@@ -1,0 +1,216 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 660" class="s-fig" role="img" aria-label="上排 37 台相機正視圖（站在機台正面看）：由左到右 M1、M2、M3 各 6 台，中間 C1 一台，再 M4、M5、M6 各 6 台。模組內由左到右是 _6 到 _1。全線位置 1 到 37 就是 CCD01 到 CCD37；例：M4_6 = 位置 20 = CCD20，M4_1 = CCD25。綠框是已接好的相機。" font-family="inherit">
+<title id="cf-title">上排 37 台相機正視圖（站在機台正面看）：由左到右 M1、M2、M3 各 6 台，中間 C1 一台，再 M4、M5、M6 各 6 台。模組內由左到右是 _6 到 _1。全線位置 1 到 37 就是 CCD01 到 CCD37；例：M4_6 = 位置 20 = CCD20，M4_1 = CCD25。綠框是已接好的相機。</title>
+<defs><marker id="cf-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="cf-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="cf-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="cf-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="cf-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="cf-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="cf-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="cf-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="52.0" class="s-txt s-z32 s-b">上排 37 台：名稱 ↔ 位置 ↔ CCD（正視圖，站在機台正面看）</text>
+<rect x="78.0" y="92.0" width="236.0" height="300.0" rx="12" class="s-box2"/>
+<text x="196.0" y="132.0" class="s-txt s-z30 s-b s-mid">M1</text>
+<rect x="84.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="101.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="101.0" y="192.0" class="s-on s-z23 s-b s-mid">_6</text>
+<text x="101.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">1</text>
+<text x="101.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">01</text>
+<rect x="122.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="139.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="139.0" y="192.0" class="s-on s-z23 s-b s-mid">_5</text>
+<text x="139.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">2</text>
+<text x="139.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">02</text>
+<rect x="160.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="177.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="177.0" y="192.0" class="s-on s-z23 s-b s-mid">_4</text>
+<text x="177.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">3</text>
+<text x="177.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">03</text>
+<rect x="198.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="215.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="215.0" y="192.0" class="s-on s-z23 s-b s-mid">_3</text>
+<text x="215.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">4</text>
+<text x="215.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">04</text>
+<rect x="236.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="253.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="253.0" y="192.0" class="s-on s-z23 s-b s-mid">_2</text>
+<text x="253.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">5</text>
+<text x="253.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">05</text>
+<rect x="274.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="291.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="291.0" y="192.0" class="s-on s-z23 s-b s-mid">_1</text>
+<text x="291.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">6</text>
+<text x="291.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">06</text>
+<rect x="314.0" y="92.0" width="236.0" height="300.0" rx="12" class="s-box2"/>
+<text x="432.0" y="132.0" class="s-txt s-z30 s-b s-mid">M2</text>
+<rect x="320.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="337.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="337.0" y="192.0" class="s-on s-z23 s-b s-mid">_6</text>
+<text x="337.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">7</text>
+<text x="337.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">07</text>
+<rect x="358.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="375.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="375.0" y="192.0" class="s-on s-z23 s-b s-mid">_5</text>
+<text x="375.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">8</text>
+<text x="375.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">08</text>
+<rect x="396.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="413.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="413.0" y="192.0" class="s-on s-z23 s-b s-mid">_4</text>
+<text x="413.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">9</text>
+<text x="413.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">09</text>
+<rect x="434.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="451.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="451.0" y="192.0" class="s-on s-z23 s-b s-mid">_3</text>
+<text x="451.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">10</text>
+<text x="451.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">10</text>
+<rect x="472.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="489.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="489.0" y="192.0" class="s-on s-z23 s-b s-mid">_2</text>
+<text x="489.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">11</text>
+<text x="489.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">11</text>
+<rect x="510.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="527.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="527.0" y="192.0" class="s-on s-z23 s-b s-mid">_1</text>
+<text x="527.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">12</text>
+<text x="527.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">12</text>
+<rect x="550.0" y="92.0" width="236.0" height="300.0" rx="12" class="s-box2"/>
+<text x="668.0" y="132.0" class="s-txt s-z30 s-b s-mid">M3</text>
+<rect x="556.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="573.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="573.0" y="192.0" class="s-on s-z23 s-b s-mid">_6</text>
+<text x="573.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">13</text>
+<text x="573.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">13</text>
+<rect x="594.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="611.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="611.0" y="192.0" class="s-on s-z23 s-b s-mid">_5</text>
+<text x="611.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">14</text>
+<text x="611.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">14</text>
+<rect x="632.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="649.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="649.0" y="192.0" class="s-on s-z23 s-b s-mid">_4</text>
+<text x="649.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">15</text>
+<text x="649.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">15</text>
+<rect x="670.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="687.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="687.0" y="192.0" class="s-on s-z23 s-b s-mid">_3</text>
+<text x="687.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">16</text>
+<text x="687.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">16</text>
+<rect x="708.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="725.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="725.0" y="192.0" class="s-on s-z23 s-b s-mid">_2</text>
+<text x="725.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">17</text>
+<text x="725.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">17</text>
+<rect x="746.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="763.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="763.0" y="192.0" class="s-on s-z23 s-b s-mid">_1</text>
+<text x="763.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">18</text>
+<text x="763.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">18</text>
+<rect x="786.0" y="92.0" width="46.0" height="300.0" rx="12" class="s-s-acc"/>
+<text x="809.0" y="132.0" class="s-t-acc s-z30 s-b s-mid">C1</text>
+<rect x="792.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-acc"/>
+<circle cx="809.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="809.0" y="192.0" class="s-on s-z23 s-b s-mid">C1</text>
+<text x="809.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">19</text>
+<text x="809.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">19</text>
+<rect x="832.0" y="92.0" width="236.0" height="300.0" rx="12" class="s-s-ok"/>
+<text x="950.0" y="132.0" class="s-txt s-z30 s-b s-mid">M4</text>
+<rect x="838.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="855.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="855.0" y="192.0" class="s-on s-z23 s-b s-mid">_6</text>
+<text x="855.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">20</text>
+<text x="855.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">20</text>
+<rect x="876.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="893.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="893.0" y="192.0" class="s-on s-z23 s-b s-mid">_5</text>
+<text x="893.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">21</text>
+<text x="893.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">21</text>
+<rect x="914.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="931.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="931.0" y="192.0" class="s-on s-z23 s-b s-mid">_4</text>
+<text x="931.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">22</text>
+<text x="931.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">22</text>
+<rect x="952.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="969.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="969.0" y="192.0" class="s-on s-z23 s-b s-mid">_3</text>
+<text x="969.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">23</text>
+<text x="969.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">23</text>
+<rect x="990.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1007.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1007.0" y="192.0" class="s-on s-z23 s-b s-mid">_2</text>
+<text x="1007.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">24</text>
+<text x="1007.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">24</text>
+<rect x="1028.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1045.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1045.0" y="192.0" class="s-on s-z23 s-b s-mid">_1</text>
+<text x="1045.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">25</text>
+<text x="1045.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">25</text>
+<text x="950.0" y="368.0" class="s-t-ok s-z26 s-b s-mid">已接好</text>
+<rect x="1068.0" y="92.0" width="236.0" height="300.0" rx="12" class="s-box2"/>
+<text x="1186.0" y="132.0" class="s-txt s-z30 s-b s-mid">M5</text>
+<rect x="1074.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1091.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1091.0" y="192.0" class="s-on s-z23 s-b s-mid">_6</text>
+<text x="1091.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">26</text>
+<text x="1091.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">26</text>
+<rect x="1112.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1129.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1129.0" y="192.0" class="s-on s-z23 s-b s-mid">_5</text>
+<text x="1129.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">27</text>
+<text x="1129.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">27</text>
+<rect x="1150.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1167.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1167.0" y="192.0" class="s-on s-z23 s-b s-mid">_4</text>
+<text x="1167.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">28</text>
+<text x="1167.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">28</text>
+<rect x="1188.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1205.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1205.0" y="192.0" class="s-on s-z23 s-b s-mid">_3</text>
+<text x="1205.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">29</text>
+<text x="1205.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">29</text>
+<rect x="1226.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1243.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1243.0" y="192.0" class="s-on s-z23 s-b s-mid">_2</text>
+<text x="1243.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">30</text>
+<text x="1243.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">30</text>
+<rect x="1264.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1281.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1281.0" y="192.0" class="s-on s-z23 s-b s-mid">_1</text>
+<text x="1281.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">31</text>
+<text x="1281.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">31</text>
+<rect x="1304.0" y="92.0" width="236.0" height="300.0" rx="12" class="s-box2"/>
+<text x="1422.0" y="132.0" class="s-txt s-z30 s-b s-mid">M6</text>
+<rect x="1310.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1327.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1327.0" y="192.0" class="s-on s-z23 s-b s-mid">_6</text>
+<text x="1327.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">32</text>
+<text x="1327.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">32</text>
+<rect x="1348.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1365.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1365.0" y="192.0" class="s-on s-z23 s-b s-mid">_5</text>
+<text x="1365.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">33</text>
+<text x="1365.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">33</text>
+<rect x="1386.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1403.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1403.0" y="192.0" class="s-on s-z23 s-b s-mid">_4</text>
+<text x="1403.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">34</text>
+<text x="1403.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">34</text>
+<rect x="1424.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1441.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1441.0" y="192.0" class="s-on s-z23 s-b s-mid">_3</text>
+<text x="1441.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">35</text>
+<text x="1441.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">35</text>
+<rect x="1462.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1479.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1479.0" y="192.0" class="s-on s-z23 s-b s-mid">_2</text>
+<text x="1479.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">36</text>
+<text x="1479.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">36</text>
+<rect x="1500.0" y="150.0" width="34.0" height="64.0" rx="5" class="s-f-upper"/>
+<circle cx="1517.0" cy="228.0" r="8" class="s-f-ink2"/>
+<text x="1517.0" y="192.0" class="s-on s-z23 s-b s-mid">_1</text>
+<text x="1517.0" y="280.0" class="s-txt s-z24 s-b s-mono s-mid">37</text>
+<text x="1517.0" y="316.0" class="s-t-acc s-z24 s-mono s-mid">37</text>
+<text x="22.0" y="280.0" class="s-txt2 s-z24 s-b">位置</text>
+<text x="22.0" y="316.0" class="s-t-acc s-z24 s-b">CCD</text>
+<rect x="84.0" y="410.0" width="1470.0" height="40.0" rx="6" class="s-box2"/>
+<text x="819.0" y="439.0" class="s-ghosttxt s-z24 s-mid">玻璃（相機在玻璃上方往下拍）</text>
+<text x="84.0" y="490.0" class="s-txt2 s-z24">← 左半 #1–18</text>
+<text x="1554.0" y="490.0" class="s-txt2 s-z24 s-end">右半 #20–37 →</text>
+<text x="819.0" y="490.0" class="s-t-acc s-z24 s-b s-mid">中心 #19 = C1</text>
+<rect x="40.0" y="516.0" width="1520.0" height="130.0" rx="16" class="s-s-upper"/>
+<text x="70.0" y="562.0" class="s-txt s-z28 s-b">讀法：模組 M4、序號 _6 →「M4_6」</text>
+<text x="70.0" y="612.0" class="s-txt s-z28">M4_6 = 位置 20 = CCD20</text>
+<text x="820.0" y="612.0" class="s-txt s-z28">M4_1 = 位置 25 = CCD25</text>
+</svg>

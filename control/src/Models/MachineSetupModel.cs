@@ -57,6 +57,9 @@ public sealed class GrabHost
     public string AltUnit { get; set; } = "";     // 例 cfaoi-grab-alt（--camera ebus --ctrl-port 8101）
 }
 
+/// <summary>Grab cam_map 的一筆：Mac 與 UserId 擇一（另一個空字串）。</summary>
+public sealed record CamMapEntry(string Mac, string UserId, int CamId, string CcdId);
+
 /// <summary>一個相機槽（Camera n）。Mac 空 = 尚未綁定。</summary>
 public sealed class CameraSlot
 {
@@ -68,8 +71,16 @@ public sealed class CameraSlot
     public string Grab { get; set; } = "";        // 掃描時在哪台 Grab 的代理看到（送圖路由寫到這台）
     public string Spark { get; set; } = "";       // SparkUnit.Id
     public double MsPerFrame { get; set; }        // 每張處理 ms（自動調整實測）；0 = 用 DefaultMsPerFrame
+    public string UserId { get; set; } = "";      // 相機裡寫的名字（M4_6 或 CCDnn；空 = 舊檔沒記，視同 CCDnn）
 
     public string CcdName => $"CCD{Camera:00}";
+    /// <summary>新裝 / 換相機時寫進相機的名字：上排 M 名稱（M4_6）、下排 CCDnn（2026-12-08 定案）。</summary>
+    public string WriteName => CameraLayoutModel.NameFor(Camera);
+    /// <summary>送給 Grab 的白名單條目：名字是 M 名稱 → 名稱對照（user_id）；否則 MAC 綁定。
+    /// Grab 規定一筆只能 mac / user_id 二選一，同一個 cam_id 只能出現一次。</summary>
+    public CamMapEntry MapEntry => CameraLayoutModel.Resolve(UserId).Kind == "module"
+        ? new CamMapEntry("", UserId, Camera, CcdName)
+        : new CamMapEntry(Mac, "", Camera, CcdName);
     public bool Bound => !string.IsNullOrEmpty(Mac);
 }
 
@@ -214,7 +225,7 @@ public sealed class MachineSetupModel
             ["cameras"] = new JsonArray(Cameras.Where(c => c.Camera <= Total).Select(c => (JsonNode)new JsonObject
             {
                 ["camera"] = c.Camera, ["mac"] = c.Mac, ["serial"] = c.Serial, ["model"] = c.Model, ["ip"] = c.Ip,
-                ["grab"] = c.Grab, ["spark"] = c.Spark, ["ms_per_frame"] = c.MsPerFrame,
+                ["grab"] = c.Grab, ["spark"] = c.Spark, ["ms_per_frame"] = c.MsPerFrame, ["user_id"] = c.UserId,
             }).ToArray()),
         };
     }
@@ -253,6 +264,7 @@ public sealed class MachineSetupModel
             {
                 Camera = n, Mac = S(c["mac"]).ToLowerInvariant(), Serial = S(c["serial"]), Model = S(c["model"]),
                 Ip = S(c["ip"]), Grab = S(c["grab"]), Spark = S(c["spark"]), MsPerFrame = D(c["ms_per_frame"], 0),
+                UserId = S(c["user_id"]),
             });
         }
         return m;

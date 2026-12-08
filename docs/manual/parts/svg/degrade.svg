@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" class="s-fig" role="img" aria-label="降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。" font-family="inherit">
-<title id="dg-title">降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 640" class="s-fig" role="img" aria-label="降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 ip 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。" font-family="inherit">
+<title id="dg-title">降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 ip 計算（會變慢但不漏檢）。規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。</title>
 <defs><marker id="dg-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="dg-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="dg-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="dg-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="dg-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="dg-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="dg-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="dg-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="10.0" y="16.0" width="880.0" height="156.0" rx="12" class="s-box"/>
 <rect x="10.0" y="16.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
@@ -89,8 +89,8 @@
 <rect x="10.0" y="356.0" width="150.0" height="156.0" rx="12" class="s-box2"/>
 <rect x="28.0" y="374.0" width="38.0" height="38.0" rx="8" class="s-f-info"/>
 <text x="47.0" y="401.0" class="s-on s-lg s-b s-mid">C</text>
-<text x="28.0" y="438.0" class="s-txt s-md s-b">改由一台 Spark 算</text>
-<text x="28.0" y="462.0" class="s-txt2 s-sm">Spark 離線</text>
+<text x="28.0" y="438.0" class="s-txt s-md s-b">改由一台 ip 算</text>
+<text x="28.0" y="462.0" class="s-txt2 s-sm">ip 離線</text>
 <text x="250.0" y="380.0" class="s-txt2 s-sm s-b s-mid">正常</text>
 <text x="560.0" y="380.0" class="s-t-info s-sm s-b s-mid">降級後</text>
 <path d="M395.0,436.0 L425.0,436.0" class="s-k-info s-thick" marker-end="url(#dg-ah-info)"/>

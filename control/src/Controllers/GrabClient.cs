@@ -232,6 +232,26 @@ public sealed class GrabClient : IDisposable, IHeartbeatClient, ICommandBusyInfo
         return await SendCommandAsync("SET_CAM_MAP", new JsonObject { ["entries"] = arr }, ct);
     }
 
+    /// <summary>同上，但條目可以是名稱對照（user_id = 相機名字 M4_6；V.Grab.2026.12.02 起）。
+    /// 每筆 mac / user_id 二選一。只要有一筆 user_id，Grab 就以這份為準（不保留舊檔的名稱對照）。</summary>
+    public async Task<JsonNode?> SetCamMapAsync(
+        System.Collections.Generic.IEnumerable<Models.CamMapEntry> entries, CancellationToken ct = default)
+        => await SendCommandAsync("SET_CAM_MAP", new JsonObject { ["entries"] = CamMapJson(entries) }, ct);
+
+    internal static JsonArray CamMapJson(System.Collections.Generic.IEnumerable<Models.CamMapEntry> entries)
+    {
+        var arr = new JsonArray();
+        foreach (var e in entries)
+        {
+            var o = new JsonObject();
+            if (e.UserId.Length > 0) o["user_id"] = e.UserId; else o["mac"] = e.Mac;
+            o["cam_id"] = e.CamId;
+            o["ccd_id"] = e.CcdId;
+            arr.Add(o);
+        }
+        return arr;
+    }
+
     /// <summary>送一個命令並等回應。逾時 = timeout（未給 → <see cref="Timeouts"/> 該命令預設）與 ct 先到者；
     /// 逾時丟 <see cref="CommandTimeoutException"/>（「&lt;節點&gt; &lt;命令&gt; 逾時 N 秒」）並關掉連線（下次心跳重連）。</summary>
     public Task<JsonNode?> SendCommandAsync(string cmd, JsonObject? prms, CancellationToken ct = default, TimeSpan? timeout = null)

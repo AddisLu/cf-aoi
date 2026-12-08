@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" class="s-fig" role="img" aria-label="現場只有一組螢幕鍵盤，接在 KVM 切換器上：埠 1 Control（主控台）、埠 2 上Grab、埠 3 下Grab；看完切回埠 1。上ip、下ip 沒有螢幕，維修工程師從上Grab 或下Grab 的桌面打開 RustDesk 遠端連過去。" font-family="inherit">
+<title id="kr-title">現場只有一組螢幕鍵盤，接在 KVM 切換器上：埠 1 Control（主控台）、埠 2 上Grab、埠 3 下Grab；看完切回埠 1。上ip、下ip 沒有螢幕，維修工程師從上Grab 或下Grab 的桌面打開 RustDesk 遠端連過去。</title>
+<defs><marker id="kr-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="kr-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="kr-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="kr-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="kr-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="kr-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="kr-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="kr-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="52.0" class="s-txt s-z30 s-b">要操作哪台？切 KVM 切換器；ip 用 RustDesk（維修工程師用）</text>
+<rect x="40.0" y="230.0" width="190.0" height="150.0" rx="14" class="s-box"/>
+<rect x="96.6" y="256.4" width="76.8" height="52.8" rx="5" class="s-f-ink2"/>
+<rect x="103.8" y="263.6" width="62.4" height="38.4" rx="3" class="s-f-card"/>
+<rect x="130.2" y="309.2" width="9.6" height="10.8" rx="1" class="s-f-ink2"/>
+<rect x="113.4" y="318.8" width="43.2" height="7.2" rx="2" class="s-f-ink2"/>
+<text x="135.0" y="362.0" class="s-txt s-z22 s-b s-mid">螢幕＋鍵盤</text>
+<rect x="300.0" y="250.0" width="170.0" height="110.0" rx="12" class="s-chassis"/>
+<text x="385.0" y="300.0" class="s-ondark s-z24 s-b s-mid">CS784H</text>
+<text x="385.0" y="334.0" class="s-ondark s-z20 s-mid">KVM</text>
+<path d="M232.0,305.0 L296.0,305.0" class="s-line s-w3" marker-end="url(#kr-ah-ink)"/>
+<path d="M472,305 C560,305 560,170 640,170" class="s-line s-c-acc s-w4" marker-end="url(#kr-ah-acc)"/>
+<circle cx="560.0" cy="237.5" r="20" class="s-f-acc"/>
+<text x="560.0" y="245.4" class="s-on s-z22 s-b s-mid">1</text>
+<rect x="650.0" y="120.0" width="400.0" height="100.0" rx="14" class="s-s-acc"/>
+<rect x="674.4" y="147.6" width="51.2" height="35.2" rx="5" class="s-f-acc"/>
+<rect x="679.2" y="152.4" width="41.6" height="25.6" rx="3" class="s-f-card"/>
+<rect x="696.8" y="182.8" width="6.4" height="7.2" rx="1" class="s-f-ink2"/>
+<rect x="685.6" y="189.2" width="28.8" height="4.8" rx="2" class="s-f-ink2"/>
+<text x="750.0" y="164.0" class="s-txt s-z26 s-b">Control（主控台）</text>
+<text x="750.0" y="198.0" class="s-txt2 s-z20">平常停在這台</text>
+<path d="M472,305 C560,305 560,340 640,340" class="s-line s-c-upper s-w4" marker-end="url(#kr-ah-upper)"/>
+<circle cx="560.0" cy="322.5" r="20" class="s-f-upper"/>
+<text x="560.0" y="330.4" class="s-on s-z22 s-b s-mid">2</text>
+<rect x="650.0" y="290.0" width="400.0" height="100.0" rx="14" class="s-s-upper"/>
+<rect x="676.0" y="317.6" width="48.0" height="44.8" rx="6" class="s-f-upper"/>
+<rect x="682.4" y="324.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="682.4" y="336.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="682.4" y="348.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<circle cx="714.4" cy="328.0" r="3.2" class="s-f-ok"/>
+<text x="750.0" y="334.0" class="s-txt s-z26 s-b">上Grab</text>
+<text x="750.0" y="368.0" class="s-txt2 s-z20">取像主機（上排）</text>
+<path d="M472,305 C560,305 560,510 640,510" class="s-line s-c-lower s-w4" marker-end="url(#kr-ah-lower)"/>
+<circle cx="560.0" cy="407.5" r="20" class="s-f-lower"/>
+<text x="560.0" y="415.4" class="s-on s-z22 s-b s-mid">3</text>
+<rect x="650.0" y="460.0" width="400.0" height="100.0" rx="14" class="s-s-lower"/>
+<rect x="676.0" y="487.6" width="48.0" height="44.8" rx="6" class="s-f-lower"/>
+<rect x="682.4" y="494.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="682.4" y="506.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="682.4" y="518.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<circle cx="714.4" cy="498.0" r="3.2" class="s-f-ok"/>
+<text x="750.0" y="504.0" class="s-txt s-z26 s-b">下Grab</text>
+<text x="750.0" y="538.0" class="s-txt2 s-z20">取像主機（下排）</text>
+<rect x="1180.0" y="130.0" width="396.0" height="420.0" rx="16" class="s-ghost"/>
+<text x="1378.0" y="172.0" class="s-t-warn s-z24 s-b s-mid">維修工程師用</text>
+<path d="M1052,340 C1120,340 1120,280 1190,280" class="s-line s-c-upper s-w4 s-dash" marker-end="url(#kr-ah-upper)"/>
+<text x="1120.0" y="268.0" class="s-t-upper s-z20 s-b s-mid">RustDesk</text>
+<rect x="1196.0" y="230.0" width="364.0" height="100.0" rx="14" class="s-s-upper"/>
+<rect x="1222.0" y="259.2" width="48.0" height="41.6" rx="10" class="s-f-upper"/>
+<circle cx="1234.8" cy="273.6" r="3.2" class="s-f-card"/>
+<circle cx="1234.8" cy="286.4" r="3.2" class="s-f-card"/>
+<circle cx="1246.0" cy="273.6" r="3.2" class="s-f-card"/>
+<circle cx="1246.0" cy="286.4" r="3.2" class="s-f-card"/>
+<circle cx="1257.2" cy="273.6" r="3.2" class="s-f-card"/>
+<circle cx="1257.2" cy="286.4" r="3.2" class="s-f-card"/>
+<text x="1296.0" y="274.0" class="s-txt s-z26 s-b">上ip</text>
+<text x="1296.0" y="308.0" class="s-txt2 s-z20">沒有螢幕，從上Grab 桌面連</text>
+<path d="M1052,510 C1120,510 1120,480 1190,480" class="s-line s-c-lower s-w4 s-dash" marker-end="url(#kr-ah-lower)"/>
+<text x="1120.0" y="453.0" class="s-t-lower s-z20 s-b s-mid">RustDesk</text>
+<rect x="1196.0" y="430.0" width="364.0" height="100.0" rx="14" class="s-s-lower"/>
+<rect x="1222.0" y="459.2" width="48.0" height="41.6" rx="10" class="s-f-lower"/>
+<circle cx="1234.8" cy="473.6" r="3.2" class="s-f-card"/>
+<circle cx="1234.8" cy="486.4" r="3.2" class="s-f-card"/>
+<circle cx="1246.0" cy="473.6" r="3.2" class="s-f-card"/>
+<circle cx="1246.0" cy="486.4" r="3.2" class="s-f-card"/>
+<circle cx="1257.2" cy="473.6" r="3.2" class="s-f-card"/>
+<circle cx="1257.2" cy="486.4" r="3.2" class="s-f-card"/>
+<text x="1296.0" y="474.0" class="s-txt s-z26 s-b">下ip</text>
+<text x="1296.0" y="508.0" class="s-txt2 s-z20">沒有螢幕，從下Grab 桌面連</text>
+<rect x="40.0" y="590.0" width="1520.0" height="64.0" rx="12" class="s-s-info"/>
+<circle cx="74.0" cy="622.0" r="18" class="s-f-info"/>
+<text x="74.0" y="631.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="106.0" y="629.9" class="s-txt s-z22">維修工程師用：RustDesk 是遠端桌面程式；在 Grab 桌面打開 RustDesk 連上ip／下ip。操作員平常不用</text>
+</svg>

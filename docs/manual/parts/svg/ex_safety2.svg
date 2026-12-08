@@ -1,6 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 600" class="s-fig" role="img" aria-label="改設定前五件事：改 IP 或相機名稱前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；降級運轉只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。" font-family="inherit">
-<title id="es-title">改設定前五件事：改 IP 或相機名稱前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；降級運轉只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 680" class="s-fig" role="img" aria-label="改設定前五件事。改位址或相機名稱、改網口、切換降級運轉：這些只有維修工程師能改，操作員看到要改請通知維修工程師。改位址前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；降級運轉要經班長或維修工程師同意，只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。" font-family="inherit">
+<title id="es-title">改設定前五件事。改位址或相機名稱、改網口、切換降級運轉：這些只有維修工程師能改，操作員看到要改請通知維修工程師。改位址前先確認沒在跑片；改網口用「試套用」，120 秒沒確認自動還原；降級運轉要經班長或維修工程師同意，只在兩片之間切，恢復要人按；異常卡 1-2-3 做完再關；Control 電腦不連外網、不自動更新。</title>
 <defs><marker id="es-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="es-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="es-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="es-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="es-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="es-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="es-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="es-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="0.0" width="1520.0" height="64.0" rx="14" class="s-s-bad"/>
+<text x="800.0" y="44.0" class="s-txt s-z30 s-b s-mid">前三項只有維修工程師能改：操作員看到要改 → 通知維修工程師</text>
+<g transform="translate(0,80)">
 <rect x="40.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-warn"/>
 <circle cx="185.0" cy="170.0" r="92" class="s-f-card"/>
 <rect x="131.8" y="136.4" width="72.0" height="67.2" rx="4" class="s-f-upper"/>
@@ -10,24 +13,24 @@
 <rect x="224.0" y="200.0" width="8.0" height="30.0" rx="2" class="s-on"/>
 <rect x="238.0" y="200.0" width="8.0" height="30.0" rx="2" class="s-on"/>
 <text x="185.0" y="340.0" class="s-txt s-z32 s-b s-mid">改位址 / 名稱</text>
-<text x="185.0" y="400.0" class="s-txt2 s-z28 s-mid">先確認</text>
-<text x="185.0" y="444.0" class="s-txt2 s-z28 s-mid">沒在跑片</text>
+<text x="185.0" y="400.0" class="s-txt2 s-z26 s-mid">維修工程師改</text>
+<text x="185.0" y="444.0" class="s-txt2 s-z26 s-mid">先確認沒在跑片</text>
 <rect x="352.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-info"/>
 <circle cx="497.0" cy="170.0" r="92" class="s-f-card"/>
 <circle cx="497.0" cy="170.0" r="62" class="s-k-info"/>
 <path d="M497.0,108 A62,62 0 1 1 438.0,151" class="s-line s-c-info s-w7"/>
 <text x="497.0" y="182.0" class="s-txt s-z30 s-b s-mid">120 秒</text>
 <text x="497.0" y="340.0" class="s-txt s-z32 s-b s-mid">改網口</text>
-<text x="497.0" y="400.0" class="s-txt2 s-z28 s-mid">用「試套用」</text>
-<text x="497.0" y="444.0" class="s-txt2 s-z28 s-mid">120 秒自動還原</text>
+<text x="497.0" y="400.0" class="s-txt2 s-z26 s-mid">維修工程師用</text>
+<text x="497.0" y="444.0" class="s-txt2 s-z26 s-mid">「試套用」</text>
 <rect x="664.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-warn"/>
 <circle cx="809.0" cy="170.0" r="92" class="s-f-card"/>
 <path d="M749.0,145.0 L869.0,145.0" class="s-line s-c-warn s-w7" marker-end="url(#es-ah-warn)"/>
 <path d="M869.0,200.0 L749.0,200.0" class="s-line s-w7" marker-end="url(#es-ah-ink)"/>
 <text x="809.0" y="260.0" class="s-txt2 s-z24 s-mid">片 ｜ 片</text>
 <text x="809.0" y="340.0" class="s-txt s-z32 s-b s-mid">降級運轉</text>
-<text x="809.0" y="400.0" class="s-txt2 s-z28 s-mid">兩片之間切</text>
-<text x="809.0" y="444.0" class="s-txt2 s-z28 s-mid">恢復要人按</text>
+<text x="809.0" y="400.0" class="s-txt2 s-z26 s-mid">班長或維修工程師</text>
+<text x="809.0" y="444.0" class="s-txt2 s-z26 s-mid">同意才切</text>
 <rect x="976.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-info"/>
 <circle cx="1121.0" cy="170.0" r="92" class="s-f-card"/>
 <rect x="1066.0" y="105.0" width="110.0" height="130.0" rx="8" class="s-box"/>
@@ -42,8 +45,8 @@
 <text x="1106.0" y="213.5" class="s-on s-z18 s-b s-mid">3</text>
 <rect x="1125.0" y="200.0" width="38.0" height="10.0" rx="3" class="s-bar"/>
 <text x="1121.0" y="340.0" class="s-txt s-z32 s-b s-mid">異常卡</text>
-<text x="1121.0" y="400.0" class="s-txt2 s-z28 s-mid">1-2-3 做完</text>
-<text x="1121.0" y="444.0" class="s-txt2 s-z28 s-mid">再關</text>
+<text x="1121.0" y="400.0" class="s-txt2 s-z26 s-mid">1-2-3 做完</text>
+<text x="1121.0" y="444.0" class="s-txt2 s-z26 s-mid">再關</text>
 <rect x="1288.0" y="20.0" width="290.0" height="560.0" rx="18" class="s-s-bad"/>
 <circle cx="1433.0" cy="170.0" r="92" class="s-f-card"/>
 <rect x="1363.6" y="117.4" width="108.8" height="74.8" rx="5" class="s-f-acc"/>
@@ -53,6 +56,7 @@
 <circle cx="1483.0" cy="215.0" r="28" class="s-f-bad"/>
 <path d="M1471.0,203 L1495.0,227 M1495.0,203 L1471.0,227" class="s-x"/>
 <text x="1433.0" y="340.0" class="s-txt s-z32 s-b s-mid">Control 電腦</text>
-<text x="1433.0" y="400.0" class="s-txt2 s-z28 s-mid">不連外網</text>
-<text x="1433.0" y="444.0" class="s-txt2 s-z28 s-mid">不自動更新</text>
+<text x="1433.0" y="400.0" class="s-txt2 s-z26 s-mid">不連外網</text>
+<text x="1433.0" y="444.0" class="s-txt2 s-z26 s-mid">不自動更新</text>
+</g>
 </svg>

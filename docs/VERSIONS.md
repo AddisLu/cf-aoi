@@ -16,10 +16,10 @@
 
 | 元件 | 版號 | 版號寫在哪 | 在哪裡看得到 |
 |---|---|---|---|
-| Control（上位機 Windows） | V.Control.2026.12.04 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
+| Control（上位機 Windows） | V.Control.2026.12.05 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
 | Grab（上下Grab） | V.Grab.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
 | IP（上下ip） | V.IP.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8200 `GET_STATUS` / `CHECK_HEALTH` 的 `version` |
-| 節點代理（四台 Linux） | V.Agent.2026.12.01 | `tools/node_agent/cfaoi_agent.py` 的 `RELEASE` | 8300 `STATUS` 的 `release`；Control 系統狀態頁每台代理版本 |
+| 節點代理（四台 Linux） | V.Agent.2026.12.02 | `tools/node_agent/cfaoi_agent.py` 的 `RELEASE` | 8300 `STATUS` 的 `release`；Control 系統狀態頁每台代理版本 |
 | 溫度感測（上位機） | V.Sensors.2026.12.01 | `control/sensors/Program.cs` | `host_sensors.json` 的 `version` |
 
 代理 STATUS 另外有 `repo_releases`：節點 repo 原始碼裡的 Grab / IP 版號。這是原始碼的版號；實際在跑的執行檔版號，要看 8100 / 8200 回的 `version`。兩個不一樣，代表原始碼更新了但執行檔還沒重編。
@@ -32,6 +32,23 @@
 4. 部署後到 Control 系統狀態頁確認每台版號。
 
 ## 版本紀錄
+
+### V.Control.2026.12.05（2026-12-08，未部署）
+
+- 裝機設定首頁改成「機台對照」：左邊全機 3D 接線圖（內嵌 WebView2，three.js 離線內嵌；沒有 WebView2 → 平面格子圖），右邊「🔍 檢查整台機台」→ 差異卡片。
+- 卡片種類：Grab 未連、接線、新相機待命名、名稱重複、插錯排、相機 IP 不對、需重新綁定、cam_map 未對照、相機沒看到。能自動修的按「全部自動修好」；新相機按「裝在哪」→ 在圖上點位置 → 寫名稱＋IP＋cam_map 對照＋讀回驗證。
+- 新相機上排寫 M 名稱（M4_6），下排寫 CCD38–55；SET_CAM_MAP 送名稱對照（user_id，需 V.Grab.2026.12.02）。
+- 原本 ⓪①② 頁收進「進階設定（維修工程師）」。
+- 上排格子顯示一鍵取像名稱（M4_6）；camera_layout.json 內嵌進 exe。
+- FAB 安裝包：`Install.cmd` 雙擊安裝 / 更新（自動備份、保留 appsettings.json 與 config\、檢查 WebView2、桌面圖示）。
+- 自測：`--selftest machinediff`、`setup3d`、`camlayout`。
+
+### V.Agent.2026.12.02（2026-12-08，未部署）
+
+- 相機名稱：CAMNET discover / provision、VERIFY 白名單、PLANT 參數接受 camera_layout 的名稱（M4_6、C1），回報 `name_kind`（ccd / module / factory）。
+- provision 擋重複：同一個 Camera 編號已被別台用 → 不寫。
+- PLANT apply 帶 `allow_production: true` 時加 `--allow-production`（Control 已暫停 Grab 的路徑才用）。
+- 需隨代理部署 `shared/camera_layout.json`。
 
 ### V.Grab.2026.12.02（2026-12-08）
 

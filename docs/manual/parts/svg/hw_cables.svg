@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、Spark 左右 QSFP、交換機中間大孔；細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。" font-family="inherit">
-<title id="hx-title">三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、Spark 左右 QSFP、交換機中間大孔；細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、ip 左右 QSFP、交換機中間大孔；細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。" font-family="inherit">
+<title id="hx-title">三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、ip 左右 QSFP、交換機中間大孔；細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。</title>
 <defs><marker id="hx-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hx-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hx-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hx-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hx-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hx-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hx-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hx-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="20.0" width="500.0" height="640.0" rx="18" class="s-s-acc"/>
 <text x="290.0" y="76.0" class="s-txt s-z36 s-b s-mid">粗線（100G）</text>
@@ -14,7 +14,7 @@
 <text x="116.0" y="440.0" class="s-txt s-z26">Grab 網卡 ① ② 孔</text>
 <circle cx="90.0" cy="496.0" r="13" class="s-f-ok"/>
 <path d="M84.2,496.0 L88.7,501.2 L96.5,490.8" class="s-on-stroke"/>
-<text x="116.0" y="504.0" class="s-txt s-z26">Spark 左 / 右 QSFP</text>
+<text x="116.0" y="504.0" class="s-txt s-z26">ip 左 / 右 QSFP</text>
 <circle cx="90.0" cy="560.0" r="13" class="s-f-ok"/>
 <path d="M84.2,560.0 L88.7,565.2 L96.5,554.8" class="s-on-stroke"/>
 <text x="116.0" y="568.0" class="s-txt s-z26">交換機中間大孔</text>

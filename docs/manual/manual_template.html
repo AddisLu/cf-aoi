@@ -77,22 +77,22 @@
 <section class="page" id="sub-glossary" data-ch="1" data-title="目錄與符號說明" data-sub="名詞小卡：看到英文先查這裡">
   <div class="body">
     <div class="gloss">
-      <div><b>上位機</b><span>產線主控電腦，送命令（CF_ 開頭）給 Control</span></div>
-      <div><b>Control</b><span>本系統的操作電腦，就是你看的這個畫面</span></div>
+      <div><b>上位機</b><span>產線主控電腦：送「開始取像」等命令給 Control</span></div>
+      <div><b>Control（主控台）</b><span>本系統的操作電腦，就是你看的這個畫面</span></div>
       <div><b>Grab</b><span>取像主機：上Grab、下Grab，收相機影像</span></div>
-      <div><b>ip</b><span>檢測主機：上ip、下ip（NVIDIA DGX Spark）</span></div>
-      <div><b>機台狀況燈列</b><span>主控台頂端一排燈：每台主機、交換機、Control 各一顆</span></div>
+      <div><b>ip</b><span>檢測主機：上ip、下ip；上面跑「檢測程式」</span></div>
+      <div><b>機台狀況燈列</b><span>主控台頂端一排燈：綠正常、黃注意、紅異常、灰還沒資料</span></div>
       <div><b>CCD</b><span>相機。CCD01–37 上排、CCD38–55 下排</span></div>
+      <div><b>相機名稱 M4_6</b><span>相機上貼的名字；M4_6 ＝ CCD20，報修兩個都講</span></div>
       <div><b>待確認</b><span>這台這片沒有可靠結果；<b>不是 PASS</b></span></div>
-      <div><b>粗線（QSFP）</b><span>100G 粗線的大接頭，有拉環；拉環朝上插</span></div>
-      <div><b>網路線（RJ45）</b><span>一般網路線的水晶頭，有卡榫</span></div>
-      <div><b>1G 小模組（SFP）</b><span>插在交換機孔裡，再接相機的網路線</span></div>
-      <div><b>粗線直連（RDMA）</b><span>Grab 用粗線把影像直接送進 ip</span></div>
+      <div><b>停線</b><span>停止送料（請產線停送）</span></div>
+      <div><b>取像中</b><span>主控台顯示「取像中」＝相機正在拍；不要拔線、不要關機</span></div>
+      <div><b>KVM 切換器</b><span>一組螢幕鍵盤切看 3 台電腦：1 Control、2 上Grab、3 下Grab</span></div>
       <div><b>配方</b><span>每台相機的檢測設定；換型號要換配方</span></div>
-      <div><b>ROI・Mark</b><span>ROI = 檢測框；Mark = 對位記號</span></div>
+      <div><b>檢測框（ROI）・Mark</b><span>檢測框 = 要檢查的範圍；Mark = 對位記號</span></div>
       <div><b>P01・H01・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
-      <div><b>節點代理</b><span>每台主機上的管理小程式（重啟、收診斷、回報健康）</span></div>
-      <div><b>給工程師 ▸</b><span>頁面上的摺疊區，放系統名稱；人員不用看</span></div>
+      <div><b>收診斷包</b><span>把各主機的紀錄打包，交給維修工程師</span></div>
+      <div><b>給工程師 ▸</b><span>頁面上的摺疊區，放系統名稱；操作員不用看</span></div>
     </div>
   </div>
 </section>
@@ -123,8 +123,8 @@
   <div class="body">
     <figure class="diagram">{{SVG:safety}}</figure>
     <div class="cols">
-      <div class="danger"><b>取像中不要拔插相機線、不要關交換機。</b>這片會缺張或中斷（<a href="#code-P03">P03</a> / <a href="#code-P05">P05</a>）。</div>
-      <div class="danger"><b>生產時不要開其他相機軟體</b>（一鍵取像、pylon Viewer、eBUS Player）。相機被佔用，生產開不起來（<a href="#code-P02">P02</a>）。</div>
+      <div class="danger"><b>主控台顯示「取像中」時，不要拔插相機線、不要關交換機。</b>這片會缺張或中斷（<a href="#code-P03">P03</a> / <a href="#code-P05">P05</a>）。</div>
+      <div class="danger"><b>生產時不要開其他相機程式</b>（例如一鍵取像）。相機被佔用，生產開不起來（<a href="#code-P02">P02</a>）。</div>
     </div>
   </div>
 </section>
@@ -162,6 +162,45 @@
   </div>
 </section>
 
+<section class="page" id="sub-overview-console" data-ch="3" data-title="系統總覽" data-sub="要操作哪一台？切 KVM 切換器；ip 用 RustDesk">
+  <div class="body">
+    <figure class="diagram">{{SVG:kvm_remote}}</figure>
+    <div class="tip"><b>平常只用埠 1（Control 主控台）。</b>要看上Grab、下Grab 的畫面才切 2、3；看完<b>切回 1</b>，不然看不到主控台。ip 的 RustDesk 遠端是維修工程師用的。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-overview-kvm" data-ch="3" data-title="系統總覽" data-sub="KVM 切換器怎麼切：按按鈕或按熱鍵">
+  <div class="body">
+    <figure class="diagram">{{SVG:kvm_ports}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-overview-camnames" data-ch="3" data-title="系統總覽" data-sub="相機名稱對照：M4_6 是第幾台？">
+  <div class="body">
+    <figure class="diagram">{{SVG:cam_front}}</figure>
+    <div class="tip"><b>相機上貼的名字（例 M4_6）和畫面上的 CCD 編號（例 CCD20）是同一台。</b>報修時兩個都講最清楚：「M4_6，CCD20」。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-overview-camtable" data-ch="3" data-title="系統總覽" data-sub="相機名稱對照表（上排 37 台）">
+  <div class="body">
+    {{CAMTABLE}}
+    <div class="tip">綠色列 = 已接好、已對照的相機。<b>⚠</b> = 序號和模組標號表不一樣，以相機上的實際序號為準。要換相機 → 通知維修工程師。換法很簡單：裝上新相機 → 裝機設定按「檢查整台機台」→ 卡片按「點它裝在哪」→ 點它的格子，名字、IP 自動寫好（維修手冊「裝機設定・機台對照」章）。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-overview-cam3d" data-ch="3" data-title="系統總覽" data-sub="相機對照 2D / 3D：點相機看名稱、CCD、序號">
+  <div class="body">
+    <div class="three-box" data-scene="camnames" data-cams="{{CAMJSON}}" role="region" aria-label="上排 37 台相機的 2D 正視圖與 3D 模型：點一台相機看名稱、CCD 編號、序號、接在哪台 Grab">
+      <div class="three-stage"></div>
+      <figure class="diagram three-fallback">{{SVG:cam_front}}</figure>
+      <div class="three-ui"><button type="button" data-mode="2d" class="on">2D 正視圖</button><button type="button" data-mode="3d">3D 立體</button><button type="button" data-act="reset">重設視角</button></div>
+      <div class="three-hint">點相機看名稱與 CCD・3D 可拖曳旋轉、滾輪縮放・綠框 = 已接好</div>
+      <div class="three-info" hidden></div>
+    </div>
+  </div>
+</section>
+
 <!-- ═════════ 4 畫面 ═════════ -->
 <section class="page" id="sec-screen" data-ch="4" data-title="畫面各部名稱" data-sub="主控台" data-aud="操作員" data-lead="主控台、頂端燈列與左側選單各部名稱。">
   <div class="body">{{SHOT:dash_issues}}</div>
@@ -170,12 +209,12 @@
 <section class="page" id="sub-screen-top" data-ch="4" data-title="畫面各部名稱" data-sub="畫面最上面兩列：連線燈與機台狀況燈列">
   <div class="body">
     <div class="kv c2">
-      <div><b>第一列：連線燈（右上）</b>IP、Grab、上位機三個燈＋異常數。三個都綠、沒有異常卡 → 可以送料。紅 → {{CHREF:sec-offline}}。</div>
+      <div><b>第一列：連線燈（右上）</b>IP（ip 檢測主機）、Grab、上位機三個燈＋異常數。三個都綠、沒有異常卡 → 可以送料。紅 → {{CHREF:sec-offline}}。</div>
       <div><b>第二列：機台狀況燈列（2026-12-08 新增）</b>上Grab、下Grab、上ip、下ip、交換機、Control 各一顆燈；看<b>硬體健康</b>（溫度、風扇、硬碟、網路）。按燈看細項 → {{CHREF:sec-health}}。</div>
     </div>
     <div class="kv" style="margin-top:18px">
       <div class="k-ok"><b><span class="ld l-ok"></span>綠</b>可以生產</div>
-      <div class="k-warn"><b><span class="ld l-warn"></span>黃</b>降級，可以繼續跑，排時間修</div>
+      <div class="k-warn"><b><span class="ld l-warn"></span>黃（注意）</b>可以繼續跑，排時間修</div>
       <div class="k-bad"><b><span class="ld l-bad"></span>紅</b>不能生產或硬體有立即風險 → 叫維修</div>
       <div class="k-na"><b><span class="ld l-na"></span>灰</b>剛啟動、還沒資料</div>
     </div>
@@ -207,7 +246,8 @@
 <section class="page" id="sub-power-off" data-type="sop" data-ch="5" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
-    <div class="warn">關 Grab / ip：按<b>主機電源鍵</b>（<a href="@mt#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>不要在取像中斷電</b>。</div>
+    <div class="warn">關 Grab / ip：按<b>主機電源鍵</b>（<a href="@mt#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>主控台顯示「取像中」時不要斷電</b>。</div>
+    <div class="note"><b>關 Control 電腦</b>：先關 CF-AOI Control 程式視窗，再按 Windows「開始」→「電源」→「關機」。</div>
   </div>
 </section>
 
@@ -236,7 +276,7 @@
     <div class="kv c3" style="margin-top:18px">
       <div class="k-ok"><b>結果檔讀不到 ≠ 0 缺陷</b>2026-12-08 起：某台結果檔讀不到時，這台回報「待確認」並開 P12 卡，<b>不會</b>再當成沒缺陷的 PASS。</div>
       <div class="k-ok"><b>配方、設定不會再消失</b>配方、設定檔、相機設定改用安全寫入：跑貨中存檔不會被洗掉；設定檔壞了自動用備份（<a href="#code-C01">C01</a>）。</div>
-      <div class="k-ok"><b>粗線直連斷了會自己接回</b>ip 的粗線直連（RDMA）斷線後會等下一次連線，不會整個程式結束；恢復後自動重送配方（<a href="#code-P10">P10</a>）。</div>
+      <div class="k-ok"><b>粗線斷了會自己接回</b>Grab 和 ip 之間的粗線斷了，檢測程式會等它接回，不會整個停掉；接回後自動重送配方（<a href="#code-P10">P10</a>）。</div>
     </div>
   </div>
 </section>
@@ -253,7 +293,7 @@
     <div class="tbl-wrap"><table class="tbl dense">
       <tr><th style="width:150px">燈</th><th style="width:190px">能不能生產</th><th>你要做的</th><th style="width:230px">通知誰・多快</th></tr>
       <tr><td><span class="ld l-ok"></span><b>綠</b></td><td>可以</td><td>不用做</td><td>—</td></tr>
-      <tr><td><span class="ld l-warn"></span><b>黃</b></td><td><b>可以，繼續跑</b></td><td>按燈看是哪一項（例：磁碟 88%、風扇偏低）→ 記下主機名稱、項目、時間</td><td>維修工程師・當班內（排時間修）</td></tr>
+      <tr><td><span class="ld l-warn"></span><b>黃（注意）</b></td><td><b>可以，繼續跑</b></td><td>按燈看是哪一項（例：磁碟 88%、風扇偏低）→ 記下主機名稱、項目、時間</td><td>維修工程師・當班內（排時間修）</td></tr>
       <tr><td><span class="ld l-bad"></span><b>紅：主機</b><br><a href="#code-H01">H01</a></td><td>這台<b>不能生產</b>或硬體有<b>立即風險</b></td><td>照異常卡做 → 按燈看哪一項紅；<b>不要自己重開主機、不要拔線</b></td><td>維修工程師・<b>立即</b>；停不停線照工程師指示</td></tr>
       <tr><td><span class="ld l-bad"></span><b>紅：交換機</b><br><a href="#code-H02">H02</a></td><td>相機可能斷；有焦味 → <b>立刻停線</b></td><td>到交換機旁看風扇、聞有沒有焦味；<b>不要插拔模組</b></td><td>維修工程師・<b>立即</b></td></tr>
       <tr><td><span class="ld l-bad"></span><b>紅：Control</b><br><a href="#code-H03">H03</a></td><td>看哪一項：上位機 / ip / Grab 斷線 → 不能生產</td><td>斷線類照 <a href="#code-P01">P01</a>；磁碟、溫度類照異常卡</td><td>維修工程師・<b>立即</b></td></tr>
@@ -289,7 +329,7 @@
 <section class="page" id="sub-issue-steps" data-type="sop" data-ch="8" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
   <div class="body">
     <figure class="diagram">{{SVG:ex_issue_steps}}</figure>
-    <div class="note">機台狀況卡 <a href="#code-H01">H01</a>／<a href="#code-H02">H02</a>／<a href="#code-H03">H03</a> 的按鈕：「看機台狀況」（開細項頁）、「開系統狀態」（給工程師）、「收診斷包」。</div>
+    <div class="note">機台狀況卡 <a href="#code-H01">H01</a>／<a href="#code-H02">H02</a>／<a href="#code-H03">H03</a> 的按鈕：「看機台狀況」（開細項頁）、「開系統狀態」（維修工程師用）、「收診斷包」。</div>
   </div>
 </section>
 
@@ -297,6 +337,7 @@
 <section class="page" id="sec-assist" data-ch="9" data-title="維運小助手" data-sub="開啟方式：生產中 / 停線（狀態 A–D）" data-aud="操作員" data-lead="先停線再開；結束一定按「結束並回生產」。">
   <div class="body">
     <figure class="diagram">{{SVG:assist_open}}</figure>
+    <div class="danger"><b>開小助手會關掉下ip 的檢測程式，下排相機都不能檢測。</b>開之前先停線；用完一定按「結束並回生產」。</div>
   </div>
 </section>
 
@@ -315,7 +356,7 @@
 <section class="page" id="sub-assist-fix" data-ch="9" data-title="維運小助手" data-sub="「幫我修」與自動復原">
   <div class="body">
     <figure class="diagram">{{SVG:assist_fix}}</figure>
-    <div class="tip">「網路健檢」結果怎麼看（紅框、虛線、結果卡）在 {{XREF:mt:sec-netcheck}}；人員看紅字結論、按「幫我修」即可。</div>
+    <div class="tip">操作員看紅字結論、按「幫我修」即可；<b>修完還是紅燈 → 收診斷包，通知維修工程師</b>。網路健檢細節在 {{XREF:mt:sec-netcheck}}。</div>
   </div>
 </section>
 
@@ -327,7 +368,7 @@
 </section>
 
 <!-- ═════════ 10 自動調整 ═════════ -->
-<section class="page" id="sec-autotune" data-ch="10" data-title="換型號：自動調整" data-sub="流程（每輪約 3–5 分鐘，上限 4 分鐘）" data-aud="操作員" data-lead="換型號：開存原圖 → 送一片 → 自動調整 → 套用。">
+<section class="page" id="sec-autotune" data-ch="10" data-title="換型號：自動調整" data-sub="流程（每輪最多 4 分鐘）" data-aud="操作員" data-lead="換型號：開存原圖 → 送一片 → 自動調整 → 套用。">
   <div class="body">
     <figure class="diagram">{{SVG:autotune_flow}}</figure>
   </div>
@@ -355,7 +396,7 @@
 
 <!-- ═════════ 11 看結果：檢測複判與缺陷分類（原「工程師工具」；相機工作台移到維修保養手冊） ═════════ -->
 <section class="page" id="sub-review" data-ch="11" data-title="看結果：檢測複判與缺陷分類" data-sub="檢測複判：Run 貨有疑問時重測" data-aud="操作員" data-lead="有疑問的片重測、缺陷小圖標 T / P。">
-  <div class="body">{{SHOT:step1_review}}</div>
+  <div class="body">{{SHOT:step1_review}}<div class="warn" style="margin-top:10px"><b>不要按「儲存配方」</b>：複判只用來重測看結果；存了會改到生產配方。要改配方 → 通知維修工程師。</div></div>
 </section>
 
 <section class="page" id="sub-defectsort" data-ch="11" data-title="看結果：檢測複判與缺陷分類" data-sub="缺陷分類：小圖人工標註">
@@ -393,20 +434,15 @@
 <!-- ═════════ 13 離線 + 降級 ═════════ -->
 <section class="page" id="sec-offline" data-ch="13" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）" data-aud="操作員" data-lead="主機離線先看判斷樹；等不及就降級跑貨。">
   <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:offline_tree}}</figure>
-      <div class="stack">
-        <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–13 秒）。</div>
-        <div class="card"><b>恢復</b><br>自動<b>重送配方</b>；好了卡片自己消失。</div>
-        <div class="tip">網路問題：小助手面板按「網路健檢」，看紅字、按「幫我修」；細節見 {{XREF:mt:sec-netcheck}}。</div>
-      </div>
-    </div>
+    <figure class="diagram">{{SVG:offline_tree}}</figure>
+    <div class="tip">網路問題：小助手面板按「網路健檢」，看紅字、按「幫我修」；修完還是紅燈 → 收診斷包，通知維修工程師。</div>
   </div>
 </section>
 
 <section class="page" id="sub-degrade" data-ch="13" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
   <div class="body">
     <figure class="diagram">{{SVG:degrade}}</figure>
+    <div class="warn"><b>降級運轉要經班長或維修工程師同意</b>才切換；切換由維修工程師操作。操作員看到主機離線 → 通知維修工程師。</div>
   </div>
 </section>
 
@@ -423,15 +459,11 @@
 
 <!-- ═════════ 14 改版紀錄 ═════════ -->
 <section class="page" id="sec-changes" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-08）" data-aud="操作員、維修工程師" data-lead="每次改版改了什麼。">
-  <div class="body changes">{{CHANGES_1208}}</div>
+  <div class="body changes">{{CHANGES_1208_OP}}</div>
 </section>
 
-<section class="page" id="sub-changes" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-06）">
-  <div class="body changes">{{CHANGES}}</div>
-</section>
-
-<section class="page" id="sub-changes-old" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-05）">
-  <div class="body changes">{{CHANGES_OLD}}</div>
+<section class="page" id="sub-changes" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-06、2026-12-05）">
+  <div class="body changes">{{CHANGES_OP_OLD}}</div>
 </section>
 
 </main>

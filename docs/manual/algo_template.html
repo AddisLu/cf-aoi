@@ -48,7 +48,7 @@
     <div class="cols c3" style="flex:none">
       <div class="tip"><b>一句話</b>：每個像素都跟「隔一個週期、應該長得一樣」的地方比，不一樣就是缺陷。四種方式只差在跟誰比、怎麼算。</div>
       <div class="note"><b>最終版</b>（到 e8dd824 為止都在上ip、下ip 實測過）：RowStat，三個型號同一組程式預設參數。TGT_G 每張 0.71 顆、TGT_PS 0.6 顆；整張最慢 6.8 ms，上限 10 ms。</div>
-      <div class="warn"><b>還沒解決</b>：IP04 第 25 張那一顆；邊的檢出率比中心低；T320 沒有配方 ROI；空白區的設計標記會被報。</div>
+      <div class="warn"><b>還沒解決</b>：IP04（第 4 台相機拍的測試影像，不是位址）第 25 張那一顆；邊的檢出率比中心低；T320 沒有配方 ROI；空白區的設計標記會被報。</div>
     </div>
   </div>
 </section>
@@ -62,9 +62,32 @@
       <div class="st-item"><span class="pill ok">已實測</span><b>TGT_PS：每張平均 0.6 顆</b><span class="d">15 台 × 3 張，8 台全 0；必抓 3 / 3、弱缺陷 1 / 1。植入檢出 80.6%（固定下限 8 是 70.6%）。</span></div>
       <div class="st-item"><span class="pill ok">已實測</span><b>晶片邊：每一層都檢得到</b><span class="d">轉換區每一欄用自己的上下距離比；蛇行從中間往兩端接力追蹤。IP09 第 5 張頂端 13–18 顆 → 0 顆。→ 第 6 章</span></div>
       <div class="st-item"><span class="pill ok">已實測</span><b>速度：整張最慢 6.8 ms</b><span class="d">整張實際經過時間：TGT_G 最慢 6.5 ms、TGT_PS 平均 5.26 / 最慢 6.83 ms（上限 10 ms）。GPU 純運算 1–4 ms。→ 第 9 章</span></div>
-      <div class="st-item"><span class="pill wip">已知漏</span><b>IP04 第 25 張那一顆</b><span class="d">X 6996、Y 4996：2×3 px 的小暗點，在這張的最底邊，被 K = 2 擋掉。必抓裡唯一漏的。</span></div>
+      <div class="st-item"><span class="pill wip">已知漏</span><b>IP04 第 25 張那一顆</b><span class="d">（IP04 = 配方裡第 4 台相機、即 CCD04 的測試影像）X 6996、Y 4996：2×3 px 的小暗點，在這張的最底邊，被 K = 2 擋掉。必抓裡唯一漏的。</span></div>
       <div class="st-item"><span class="pill wip">還沒解決</span><b>邊比中心低、T320</b><span class="d">邊的植入檢出比中心低 7–12 個百分點；T320 沒有可用的配方 ROI（只能整張跑）；空白區的設計標記會被報。→ 第 9 章</span></div>
       <div class="st-item"><span class="pill ok">已完成</span><b>其他</b><span class="d">照舊版改回的項目（第 7 章）；Control 已認得 RowStat 配方；to_rowstat.py 可把自動調整產出的配方轉成 RowStat。</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-glossary" data-ch="1" data-title="先看結論" data-sub="名詞小卡：看到英文先查這裡">
+  <div class="body">
+    <div class="gloss">
+      <div><b>ip</b><span>檢測程式；跑在兩台檢測主機上ip、下ip（型號 NVIDIA DGX Spark）</span></div>
+      <div><b>Grab</b><span>取像主機：上Grab、下Grab，收相機影像，用粗線直連（RDMA）送給 ip</span></div>
+      <div><b>CCD</b><span>相機。CCD01–37 上排、CCD38–55 下排；例 CCD20 = 相機名稱 M4_6</span></div>
+      <div><b>IPnn（例 IP04）</b><span>測試影像的相機編號：IP04 = 配方裡第 4 台相機（CCD04）拍的影像；不是網路位址</span></div>
+      <div><b>TGT_G・TGT_PS・T320</b><span>型號名稱：拿來測試的三種面板</span></div>
+      <div><b>配方</b><span>每台相機的檢測設定：檢測框、門檻、週期等</span></div>
+      <div><b>ROI</b><span>檢測框：只在框裡面找缺陷</span></div>
+      <div><b>Mark</b><span>對位記號：每片先找它，算出面板偏了多少</span></div>
+      <div><b>zone</b><span>配方裡的一個檢測區塊（一個檢測框）；一台相機可以有好幾個</span></div>
+      <div><b>blob</b><span>一團連在一起的缺陷像素；合併後看大小，決定算不算一顆缺陷</span></div>
+      <div><b>kernel</b><span>在 GPU 上同時對很多像素跑的一小段運算程式</span></div>
+      <div><b>CUDA</b><span>NVIDIA 顯示卡（GPU）的程式平台；kernel 用它寫</span></div>
+      <div><b>TT</b><span>節拍時間：每張影像必須在 10 ms 內做完，否則跟不上產線</span></div>
+      <div><b>RowStat</b><span>最終版比對方式：只跟同一列、隔一個週期的點比</span></div>
+      <div><b>dummy 欄</b><span>晶片邊上不是正常圖樣的過渡欄（第 6 章）</span></div>
+      <div><b>px・σ</b><span>px = 像素；σ = 雜訊大小（標準差），5σ = 雜訊的 5 倍</span></div>
     </div>
   </div>
 </section>
@@ -82,7 +105,7 @@
     </table></div>
     <div class="cols" style="flex:none">
       <div class="note"><b>怎麼確認現場是這一版</b>：ip 服務 log 第一行 <span class="mono">==== CF-AOI IP {{REL_IP}} (mode=…) ====</span>，或 8200 GET_STATUS 的 <span class="mono">version</span>；Control 看視窗標題。版號格式 V.&lt;元件&gt;.&lt;年&gt;.&lt;月&gt;.&lt;當月第幾版&gt;，每個元件各自跳號（docs/VERSIONS.md）。</div>
-      <div class="tip"><b>沒有列的</b>：12-07 之後其他改動（機台健康燈號、溫度 / 風扇 / 硬碟監控等）不影響檢測與判定，見操作手冊。演算法 kernel 在 e8dd824 之後沒有再改。</div>
+      <div class="tip"><b>沒有列的</b>：12-07 後的燈號、監控等改動不影響檢測，見操作手冊；kernel（GPU 上跑的運算程式）在 e8dd824 後沒再改。<b>盤點 Fn</b> = 12-08 程式盤點清單編號（F1 結果檔讀不到當 0 顆；F2／F5 配方、設定被洗掉）。</div>
     </div>
   </div>
 </section>
@@ -200,11 +223,11 @@
 
 <!-- ═════════ 5 後處理 ═════════ -->
 <section class="page" id="sec-blob" data-ch="5" data-title="後處理" data-sub="Blob 規則：先合併、最後才看大小">
-  <div class="body"><figure class="diagram">{{FIG:blob}}</figure></div>
+  <div class="body"><figure class="diagram">{{FIG:blob}}</figure><div class="note" style="flex:none"><b>blob</b> = 一團連在一起的缺陷像素；先把靠近的合併，最後才看大小決定算不算一顆。</div></div>
 </section>
 
 <section class="page" id="sub-flood" data-ch="5" data-title="後處理" data-sub="爆量保護：判 NG，但不拖垮時間">
-  <div class="body"><figure class="diagram">{{FIG:flood}}</figure></div>
+  <div class="body"><figure class="diagram">{{FIG:flood}}</figure><div class="note" style="flex:none"><b>TT</b>（節拍時間）= 每張影像必須在 10 ms 內做完，否則跟不上產線。</div></div>
 </section>
 
 <section class="page" id="sub-result" data-ch="5" data-title="後處理" data-sub="結果回上位機：結果檔讀不到 ≠ 0 顆（8b013b6）">
@@ -224,8 +247,8 @@
       <tr><td>某台 ip 沒回應、可信度檢查失敗、這片在 ip 找不到任何結果</td><td>P08（工程師）</td><td>整個回 ERR，不回缺陷數</td></tr>
     </table></div>
     <div class="cols" style="flex:none">
-      <div class="warn"><b>之前的風險</b>：ip 讀不到 <span class="mono">&lt;夾&gt;_ResultInfo.json</span>（斷電寫一半、硬碟壞、還沒寫完）時回 −1，Control 用 <span class="mono">Math.Max(0, −1)</span> 當 0 顆 → 那台被回報成乾淨 PASS，缺陷可能整台漏掉。</div>
-      <div class="tip"><b>原則</b>：不知道結果時，寧可回「待確認」或 ERR，也不回 0 顆。偶爾一次：請上位機重送或人工判；每片都發生：查那台 ip 的硬碟與 IP 服務 log。</div>
+      <div class="warn"><b>之前的風險</b>：ip 讀不到 <span class="mono">&lt;夾&gt;_ResultInfo.json</span>（斷電寫一半、硬碟壞、還沒寫完）時回 −1，Control 用 <span class="mono">Math.Max(0, −1)</span>（取 0 和 −1 中較大的，結果是 0）當 0 顆 → 那台被回報成乾淨 PASS，缺陷可能整台漏掉。</div>
+      <div class="tip"><b>原則</b>：不知道結果時，寧可回「待確認」或 ERR，也不回 0 顆。偶爾一次：請上位機重送或人工判；每片都發生：查那台 ip 的硬碟與檢測程式（ip 服務）log。</div>
     </div>
   </div>
 </section>
@@ -283,7 +306,7 @@
   <div class="body"><figure class="diagram">{{FIG:snake_sub}}</figure></div>
 </section>
 
-<section class="page" id="sub-edge-fp" data-ch="6" data-title="邊緣" data-sub="結果 ①：誤報（CUDA，Spark 實測）">
+<section class="page" id="sub-edge-fp" data-ch="6" data-title="邊緣" data-sub="結果 ①：誤報（CUDA，上ip／下ip 實測）">
   <div class="body"><figure class="diagram">{{FIG:fp}}</figure></div>
 </section>
 
@@ -291,7 +314,7 @@
   <div class="body"><figure class="diagram">{{FIG:inject}}</figure></div>
 </section>
 
-<section class="page" id="sub-layer-result" data-ch="6" data-title="邊緣" data-sub="結果 ③：晶片邊分層（原型的數字；Spark 實測逐格一致）">
+<section class="page" id="sub-layer-result" data-ch="6" data-title="邊緣" data-sub="結果 ③：晶片邊分層（原型的數字；ip 實測逐格一致）">
   <div class="body"><figure class="diagram">{{FIG:layer_result}}</figure></div>
 </section>
 
@@ -303,7 +326,7 @@
       <div class="st-item"><span class="pill wip">已知</span><b>空白區的設計標記會被報</b><span class="d">IP17 第 12 張 6 顆：空白區裡真的有兩個深色標記，不是誤報，但也不是缺陷。</span></div>
       <div class="st-item"><span class="pill wip">還沒解決</span><b>T320 沒有配方 ROI</b><span class="d">舊配方的週期不收斂；整張掃描在面板最上面那張與左右兩端的台會爆量（晶片外的區域）。</span></div>
       <div class="st-item"><span class="pill mute">限制</span><b>很暗的層</b><span class="d">暗帶灰階只有 22：對比 0.3 的缺陷才差 6–7 灰階（CPU 原型檢出 15–17%）。</span></div>
-      <div class="st-item"><span class="pill ok">已解決</span><b>這一章原本列的</b><span class="d">晶片邊分層已在 Spark 實測（與原型逐格一致）；IP09 第 5 張頂端殘留已清；IP08 右側多的 4 顆已回去。</span></div>
+      <div class="st-item"><span class="pill ok">已解決</span><b>這一章原本列的</b><span class="d">晶片邊分層已在 ip 實測（與原型逐格一致）；IP09 第 5 張頂端殘留已清；IP08 右側多的 4 顆已回去。</span></div>
     </div>
   </div>
 </section>
@@ -338,7 +361,7 @@
       <div class="st-item"><span class="pill ok">main</span><b>CF_GET_RESULT 每台一筆</b><span class="d">之前一片回約 1100 筆結果夾。</span></div>
       <div class="st-item"><span class="pill ok">main</span><b>ChooseAmount ≤ 0 = 每一路都要超標</b><span class="d">之前被改成「任一路」＝最鬆，會大量誤判。</span></div>
       <div class="st-item"><span class="pill info">blob-legacy</span><b>Blob 規則照舊版重寫</b><span class="d">先合併後過濾、亮暗各自合併、Elongation / FeretElong；拿掉 GPU 寫死的 300 px 與長寬比過濾。</span></div>
-      <div class="st-item"><span class="pill info">blob-legacy</span><b>ROI 邊界照舊版 9 區塊比對</b><span class="d">配方 EdgeMode 1：SUB / DIV 投票比到 zone 邊，不留盲區。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>ROI 邊界照舊版 9 區塊比對</b><span class="d">配方 EdgeMode 1：SUB / DIV 投票比到 zone（配方裡的檢測區塊）邊，不留盲區。</span></div>
       <div class="st-item"><span class="pill info">blob-legacy</span><b>原始 blob 上限與爆量判定</b><span class="d">上限 131072 與最終 10000 分開；爆量看缺陷像素比例。</span></div>
     </div>
   </div>
@@ -354,7 +377,7 @@
       <div class="st-item"><span class="pill ok">保留</span><b>爆量保護</b><span class="d">異常影像判 NG 但時間有上限；連續爆量的相機可停算。</span></div>
       <div class="st-item"><span class="pill ok">保留</span><b>每台相機自己的配方與對位</b><span class="d">每台各自的 ROI、對位 Mark，背景執行不擋主迴圈。</span></div>
       <div class="st-item"><span class="pill info">新增</span><b>RowStat、週期表、逐欄平場</b><span class="d">舊版沒有：小數週期、同列比對、暗角校正、全部台統一參數。</span></div>
-      <div class="st-item"><span class="pill info">新增</span><b>動態 ROI 追邊</b><span class="d">舊版用固定 ROI ＋ IndentLeft / Right；新做法每張自己找邊。CUDA 已在 Spark 實測（aeefef8）。</span></div>
+      <div class="st-item"><span class="pill info">新增</span><b>動態 ROI 追邊</b><span class="d">舊版用固定 ROI ＋ IndentLeft / Right；新做法每張自己找邊。GPU 版（CUDA：NVIDIA 顯示卡的程式平台）已在 ip 實測（aeefef8）。</span></div>
     </div>
     <div class="tip">原則：對齊舊版時，先把差異分成「改回」和「保留」兩類再動手，每次都附速度量測。</div>
   </div>
@@ -475,7 +498,7 @@
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>項目</th><th>狀態</th><th>在哪驗的</th><th>結果</th></tr>
-      <tr><td>上位機 5 項 ＋ ChooseAmount</td><td><span class="pill ok">已驗證</span></td><td>Spark 編譯 ＋ 自測</td><td>已合進 main</td></tr>
+      <tr><td>上位機 5 項 ＋ ChooseAmount</td><td><span class="pill ok">已驗證</span></td><td>ip 編譯 ＋ 自測</td><td>已合進 main</td></tr>
       <tr><td>Blob 規則、邊界比對（EdgeMode）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>回歸全過</td></tr>
       <tr><td>RowStat ＋ 動態 ROI ＋ 取樣相位否決</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>TGT_PS 圖樣內部全清；TGT_G 與不否決逐筆相同</td></tr>
       <tr><td>晶片邊每層各自的上下距離（92ae52a）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>nvcc 一次編過；TGT_PS IP08 / IP17 邊緣直條消失、與原型逐格一致</td></tr>

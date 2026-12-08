@@ -14,15 +14,24 @@
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
     <None Update="config\array_topology.example.json" CopyToOutputDirectory="PreserveNewest" />
     <!-- 操作手冊（單一 HTML，離線可看；docs/manual/build_manual.py 產生）→ 程式目錄 docs/CF-AOI_Manual.html（ASCII 檔名：zip 解壓在 Windows 不亂碼），左側選單「操作手冊」開啟 -->
-    <None Include="..\..\docs\manual\CF-AOI_Manual.html" Link="docs\CF-AOI_Manual.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
-          Condition="Exists('..\..\docs\manual\CF-AOI_Manual.html')" />
+    <None Include="..\..\docs\manual\CF-AOI_Manual.html" Link="docs\CF-AOI_Manual.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\docs\manual\CF-AOI_Manual.html')" />
     <!-- 維修保養手冊（2026-12-08 從操作手冊拆出；build_maintenance.py 產生）：與操作手冊同資料夾，兩本互相連結 -->
-    <None Include="..\..\docs\manual\CF-AOI_Maintenance.html" Link="docs\CF-AOI_Maintenance.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
-          Condition="Exists('..\..\docs\manual\CF-AOI_Maintenance.html')" />
+    <None Include="..\..\docs\manual\CF-AOI_Maintenance.html" Link="docs\CF-AOI_Maintenance.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('..\..\docs\manual\CF-AOI_Maintenance.html')" />
+    <!-- 裝機設定「機台對照」全機接線圖（2026-12-08；build_setup3d.py 產生，three.js 內嵌）：WebView2 從程式目錄 docs\ 開 -->
+    <None Include="..\..\docs\setup3d.html" Link="docs\setup3d.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
+          Condition="Exists('..\..\docs\setup3d.html')" />
     <None Update="config\array_topology.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config\array_topology.json')" />
     <!-- 相機安裝對照（名稱 M4_6 ↔ 位置 ↔ CCDnn；tools/cam_names/gen_layout.py 產生）：內嵌進 exe，FAB 離線機不用另外帶檔 -->
     <EmbeddedResource Include="..\..\shared\camera_layout.json" LogicalName="camera_layout.json" Condition="Exists('..\..\shared\camera_layout.json')" />
   </ItemGroup>
+
+  <!-- WebView2（裝機設定 3D 圖）：WebView2Loader.dll 放在 exe 旁邊，不包進單檔（單檔自解壓到暫存資料夾時，
+       FAB 防毒 / 權限擋暫存資料夾就載不到）。package_control_windows.* 會一起帶。 -->
+  <Target Name="CfAoiWebView2LoaderBesideExe" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" Condition="'%(Filename)%(Extension)' == 'WebView2Loader.dll'" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
 
   <!-- 最新代理版本：建置時算 tools/node_agent/cfaoi_agent.py 的 sha256 前 12 碼（= 代理 STATUS 回報的 agent_version 算法），
        嵌成組件中繼資料 CfAoiAgentHash；系統狀態頁拿它判斷各台代理「最新 / 落後」。build 與 publish（package_control_windows.sh）都會跑。
@@ -58,6 +67,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Configuration.Json" Version="8.0.1" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.11" />
   </ItemGroup>
 </Project>

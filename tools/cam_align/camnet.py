@@ -17,6 +17,7 @@ import sys
 import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import camlayout  # noqa: E402
 import provision  # noqa: E402
 from gvcp_discover import discover as gvcp_discover  # noqa: E402
 from gvcp_setip import REG_CCP, Gvcp  # noqa: E402
@@ -120,10 +121,9 @@ def discover(rounds=2, _disc=gvcp_discover, _ifaces=iface_addrs, _probe_fn=_prob
         t.join(timeout=3)
     for i in found.values():
         i.setdefault('busy', None)
-        try:
-            i['ccd'] = provision.parse_ccd(i.get('user_id', ''))   # 已命名 CCDnn → 綁定的 Camera 編號
-        except ValueError:
-            i['ccd'] = 0
+        # 已命名 → 綁定的 Camera 編號：CCDnn 直接取號；M 名稱（M4_6）查 shared/camera_layout.json；
+        # 其他（出廠名 / 空白）= 新相機（name_kind='factory'，Control 會問「裝在哪」）
+        i['ccd'], i['name_kind'] = camlayout.resolve(i.get('user_id', ''))
     with _LOCK:
         _INVENTORY.clear()
         _INVENTORY.update({k: dict(v) for k, v in found.items()})
@@ -143,10 +143,15 @@ def provision_one(mac, ccd, ip='', _ifaces=iface_addrs, _gvcp=Gvcp, _prov=provis
         return {'ok': False, 'log': ['找不到這台（先重新掃描）']}
     ccd = (ccd or '').strip().upper()
     ip = (ip or '').strip()
-    try:
-        n = provision.parse_ccd(ccd)
-    except ValueError as e:
-        return {'ok': False, 'log': [str(e)]}
+    # 名字可以是 CCDnn，或對照表內的 M 名稱（上排 M4_6 = Camera 20；2026-12-08 起新裝 / 換相機寫 M 名稱）
+    n, nkind = camlayout.resolve(ccd)
+    if not n:
+        return {'ok': False, 'log': [f'名稱須為 CCDnn（例 CCD05、CCD38）或對照表裡的名字（例 M4_6），收到「{ccd}」']}
+    # 同一個 Camera 編號不能有兩個名字（例：舊相機叫 CCD20、新相機要叫 M4_6）
+    for o in others:
+        if o.get('mac', '').lower() != mac and o.get('ccd') == n:
+            who = f"{o.get('model', '?')} {o.get('serial', '')}（{o.get('ip', '?')}，名字 {o.get('user_id', '')}）"
+            return {'ok': False, 'log': [f'✗ Camera {n} 已被 {who} 使用 → 先把那台改名或拔掉']}
     if not ip:
         try:
             ip = provision.default_ip(dev.get('kind', ''), n)
@@ -177,5 +182,5 @@ def provision_one(mac, ccd, ip='', _ifaces=iface_addrs, _gvcp=Gvcp, _prov=provis
         with _LOCK:
             d = _INVENTORY.get(mac)
             if d is not None:
-                d.update(ip=ip, user_id=ccd, ccd=n, srcip=src, reachable=True)
-    return {'ok': ok, 'log': log, 'ccd': ccd, 'ip': ip}
+                d.update(ip=ip, user_id=ccd, ccd=n, name_kind=nkind, srcip=src, reachable=True)
+    return {'ok': ok, 'log': log, 'ccd': ccd, 'cam': n, 'ip': ip}

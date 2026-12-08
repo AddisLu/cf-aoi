@@ -70,6 +70,8 @@ public static partial class SelfTest
                 case "assistant": return await AssistantTest();    // 維運小助手（SelfTest.Assistant.cs）
                 case "health":    return await HealthTest();       // 機台健康總覽（SelfTest.Health.cs）
                 case "camlayout": return await CamLayoutTest();    // 相機安裝對照（SelfTest.CamLayout.cs）
+                case "machinediff": return await MachineDiffTest(); // 檢查整台機台差異卡（SelfTest.MachineDiff.cs）
+                case "setup3d":   return await Setup3DTest();      // 機台對照首頁 3D 訊息與問位置（SelfTest.Setup3D.cs）
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;
@@ -979,8 +981,9 @@ public static partial class SelfTest
         await vm.ApplyBindCommand.ExecuteAsync(null);
         Check(vm.Model.Slot(4)!.Mac == "aa:00:00:00:00:77" && vm.Model.Slot(4)!.Ip == "192.168.5.4" && vm.Model.Slot(4)!.Grab == "UpGrab",
               "套用 → Camera 4 綁定並存檔");
-        Check(got.Any(g => (string?)g["cmd"] == "CAMNET" && (string?)g["node"] == "UpGrab" && (string?)g["params"]!["ccd"] == "CCD04"
-                           && (string?)g["params"]!["ip"] == "192.168.5.4"), "provision 送到看到它的那台 Grab（CCD04 / 192.168.5.4）");
+        Check(got.Any(g => (string?)g["cmd"] == "CAMNET" && (string?)g["node"] == "UpGrab" && (string?)g["params"]!["ccd"] == "M1_3"
+                           && (string?)g["params"]!["ip"] == "192.168.5.4"), "provision 送到看到它的那台 Grab（上排寫 M 名稱：Camera 4 = M1_3 / 192.168.5.4）");
+        Check(vm.Model.Slot(4)!.UserId == "M1_3" && vm.Model.Slot(4)!.MapEntry.UserId == "M1_3", "槽位記下相機名字 M1_3（白名單用名稱對照）");
         Check(MachineSetupModel.Load(cfg, vmPath).Slot(4)!.Mac == "aa:00:00:00:00:77", "綁定寫入 machine_setup.json");
 
         vm.SelectedDevice = vm.Devices.First(d => d.Mac == "aa:00:00:00:00:02");

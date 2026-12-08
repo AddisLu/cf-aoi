@@ -59,6 +59,6 @@
 <circle cx="1100.0" cy="290.0" r="24" class="s-f-bad"/>
 <text x="1100.0" y="299.4" class="s-on s-z26 s-b s-mid">4</text>
 <text x="1140.0" y="292.0" class="s-txt s-z30 s-b">收診斷包</text>
-<text x="1140.0" y="330.0" class="s-txt2 s-z22">打包交給工程師</text>
+<text x="1140.0" y="330.0" class="s-txt2 s-z22">打包交給維修工程師</text>
 <path d="M1076.0,290.0 L1016.0,275.0" class="s-line s-c-bad s-w3"/>
 </svg>

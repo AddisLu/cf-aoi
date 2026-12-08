@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -35,8 +35,8 @@ public sealed partial class SetupViewModel : ObservableObject
 
     // ── 畫面 ──────────────────────────────────────────────
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOverview), nameof(IsCameras), nameof(IsCompute))]
-    private string screen = "overview";
+    [NotifyPropertyChangedFor(nameof(IsOverview), nameof(IsCameras), nameof(IsCompute), nameof(IsHome))]
+    private string screen = "home";      // 首頁 = 機台對照（2026-12-08）；"overview" = 進階（維修工程師）
     public bool IsOverview => Screen == "overview";
     public bool IsCameras => Screen == "cameras";
     public bool IsCompute => Screen == "compute";
@@ -183,9 +183,10 @@ public sealed partial class SetupViewModel : ObservableObject
         if (d.Kind == "iport" && !lower) { BindCheck = $"⚠ 這台是 iPORT（下排 L803K），Camera {BindCamera} 在上排"; }
         else if (d.Kind == "basler" && lower) { BindCheck = $"⚠ 這台是 Basler（上排 raL8192），Camera {BindCamera} 在下排"; }
         else BindCheck = "";
-        var name = $"CCD{BindCamera:00}";
-        var dupName = _allDevices.FirstOrDefault(x => x.Mac != d.Mac && x.UserId == name);
-        if (dupName is not null) { BindCheck = $"✗ 名稱 {name} 已被 {dupName.Model} {dupName.Serial}（{dupName.Ip}）使用 → 先把那台改到別的編號"; return; }
+        // 寫進相機的名字：上排 M 名稱（M4_6）、下排 CCDnn（2026-12-08 定案；camera_layout.json）
+        var name = CameraLayoutModel.NameFor(BindCamera);
+        var dupName = _allDevices.FirstOrDefault(x => x.Mac != d.Mac && (x.UserId == name || x.Ccd == BindCamera));
+        if (dupName is not null) { BindCheck = $"✗ Camera {BindCamera}（{name}）已被 {dupName.Model} {dupName.Serial}（{dupName.Ip}，名字 {dupName.UserId}）使用 → 先把那台改到別的編號"; return; }
         var dupIp = _allDevices.FirstOrDefault(x => x.Mac != d.Mac && x.Ip == BindIp);
         if (dupIp is not null) { BindCheck = $"✗ IP {BindIp} 已被 {dupIp.Model} {dupIp.Serial} 使用 → 先把那台改到暫時位址（例 .101）"; return; }
         if (d.Busy == true)
@@ -220,6 +221,7 @@ public sealed partial class SetupViewModel : ObservableObject
             var seen = new Dictionary<string, SetupDevice>();
             foreach (var (name, data, err) in results)
             {
+                _grabUp[name] = err is null;
                 if (err is not null)
                 {
                     // S01：整台 Grab 沒回應（不是相機的問題）
@@ -295,8 +297,8 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             var s = Model.Slot(d.Ccd)!;
             if (_allDevices.Count(x => x.Ccd == d.Ccd) > 1) continue;    // 撞名：不自動綁，標衝突
-            if (s.Mac == d.Mac && s.Ip == d.Ip && s.Grab == d.Grab) continue;
-            s.Mac = d.Mac; s.Ip = d.Ip; s.Grab = d.Grab; s.Model = d.Model; s.Serial = d.Serial;
+            if (s.Mac == d.Mac && s.Ip == d.Ip && s.Grab == d.Grab && s.UserId == d.UserId) continue;
+            s.Mac = d.Mac; s.Ip = d.Ip; s.Grab = d.Grab; s.Model = d.Model; s.Serial = d.Serial; s.UserId = d.UserId;
             n++;
         }
         return n;
@@ -333,17 +335,19 @@ public sealed partial class SetupViewModel : ObservableObject
         if (g.Client is null) { ProvisionLog.Add($"✗ 找不到 Grab 代理 {d.Grab}"); return; }
         Busy = true;
         ProvisionLog.Clear();
-        ProvisionLog.Add($"{d.Grab}：{d.Model} {d.Serial}（{d.Mac}）→ CCD{BindCamera:00} @ {BindIp}");
+        var wname = CameraLayoutModel.NameFor(BindCamera);
+        ProvisionLog.Add($"{d.Grab}：{d.Model} {d.Serial}（{d.Mac}）→ Camera {BindCamera}，名字 {wname} @ {BindIp}");
         try
         {
-            var r = await g.Client.CamNetProvisionAsync(d.Mac, $"CCD{BindCamera:00}", BindIp);
+            var r = await g.Client.CamNetProvisionAsync(d.Mac, wname, BindIp);
             foreach (var l in (r?["log"] as JsonArray ?? new JsonArray())) ProvisionLog.Add((string?)l ?? "");
             if ((bool?)r?["ok"] != true) { Message = $"Camera {BindCamera} 設定失敗（看右側紀錄）"; return; }
             foreach (var s in Model.Cameras.Where(s => s.Mac == d.Mac && s.Camera != BindCamera))   // 同一台原本綁別的槽 → 解除
-            { s.Mac = ""; s.Ip = ""; s.Serial = ""; s.Model = ""; }
+            { s.Mac = ""; s.Ip = ""; s.Serial = ""; s.Model = ""; s.UserId = ""; }
             var slot = Model.Slot(BindCamera)!;
             slot.Mac = d.Mac; slot.Ip = (string?)r?["ip"] ?? BindIp; slot.Grab = d.Grab; slot.Model = d.Model; slot.Serial = d.Serial;
-            d.Ip = slot.Ip; d.UserId = slot.CcdName; d.Ccd = BindCamera;
+            slot.UserId = wname;
+            d.Ip = slot.Ip; d.UserId = wname; d.Ccd = BindCamera; d.NameKind = CameraLayoutModel.Resolve(wname).Kind;
             TrySave();
             MarkConflicts();
             RebuildSlots();
@@ -358,6 +362,7 @@ public sealed partial class SetupViewModel : ObservableObject
     private void PickSlot(SetupSlotItem? s)
     {
         if (s is null) return;
+        if (PickSlotForAsk(s)) return;          // 首頁「這台新相機裝在哪？」：點格子 = 選位置
         var d = _allDevices.FirstOrDefault(x => x.Ccd == s.Camera);
         if (d is not null)
         {
@@ -401,7 +406,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (BindCamera < 1) return;
         var s = Model.Slot(BindCamera);
         if (s is null) return;
-        s.Mac = ""; s.Ip = ""; s.Serial = ""; s.Model = ""; s.Grab = "";
+        s.Mac = ""; s.Ip = ""; s.Serial = ""; s.Model = ""; s.Grab = ""; s.UserId = "";
         TrySave();
         RebuildSlots();
         Message = $"Camera {BindCamera} 已解除綁定（相機本身的名稱/IP 不變）";
@@ -413,7 +418,8 @@ public sealed partial class SetupViewModel : ObservableObject
     private void RebuildSlots()
     {
         UpperSlots.Clear(); LowerSlots.Clear();
-        var online = _allDevices.ToDictionary(d => d.Mac, d => d);
+        var online = _allDevices.GroupBy(d => d.Mac).ToDictionary(g => g.Key, g => g.First());
+        var askFree = Asking is null ? null : FreeSlotsFor(Asking).ToHashSet();
         foreach (var s in SetupPlanner.Active(Model))
         {
             string state;
@@ -421,6 +427,7 @@ public sealed partial class SetupViewModel : ObservableObject
             else if (_allDevices.Count == 0) state = "bound";                    // 尚未掃描：只知道有綁
             else if (online.TryGetValue(s.Mac, out var d)) state = d.Ccd == s.Camera && d.Ip == s.Ip ? "ok" : "conflict";
             else state = "offline";
+            if (askFree is not null && askFree.Contains(s.Camera)) state = "ask";   // 首頁問「新相機裝在哪」：可以選的位置亮藍
             // 上排加一鍵取像名稱（M4_6；shared/camera_layout.json，2026-12-08）：格子第二行顯示，提示寫全線位置
             var lay = Model.IsUpper(s.Camera) ? CamLayout.FirstOrDefault(c => c.Pos == s.Camera) : null;
             var head = lay is null ? "" : $"{lay.Name}・{lay.CcdId}・由左數第 {lay.Pos} 台（站在機台正面看）\n";
@@ -542,7 +549,7 @@ public sealed partial class SetupViewModel : ObservableObject
             foreach (var gh in Model.Grabs.Where(g => g.Node.Length > 0))
             {
                 var entries = SetupPlanner.Active(Model).Where(c => c.Bound && SetupPlanner.GrabOf(Model, c) == gh.Agent)
-                    .Select(c => (c.Mac, c.Camera, c.CcdName)).ToList();
+                    .Select(c => c.MapEntry).ToList();
                 if (entries.Count == 0) continue;
                 var client = _svc.Connection.AllGrabs().FirstOrDefault(x => x.Name == gh.Node).Client;
                 if (client is null || !_svc.Connection.IsNodeConnected(gh.Node))
@@ -551,7 +558,7 @@ public sealed partial class SetupViewModel : ObservableObject
                 {
                     var r = await client.SetCamMapAsync(entries);
                     ApplyLog.Add(r?["status"]?.GetValue<string>() == "OK"
-                        ? $"✓ {gh.Agent}：只開自己的 {entries.Count} 台相機（Camera {SetupPlanner.Ranges(entries.Select(e => e.Camera))}）"
+                        ? $"✓ {gh.Agent}：只開自己的 {entries.Count} 台相機（Camera {SetupPlanner.Ranges(entries.Select(e => e.CamId))}）"
                         : $"✗ {gh.Agent} 相機白名單：{r?["error"]?.GetValue<string>() ?? "無回應"}");
                 }
                 catch (Exception ex) { ApplyLog.Add($"✗ {gh.Agent} 相機白名單：{ex.Message}"); }
@@ -593,6 +600,8 @@ public sealed partial class SetupDevice : ObservableObject
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(BindText))] private string userId = "";
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(BindText), nameof(StatusText), nameof(StatusBrush))] private int ccd;
     public string Kind { get; init; } = "";
+    /// <summary>名字種類：ccd（CCDnn）/ module（M4_6 等對照表名字）/ factory（出廠名、空白 = 新相機）。</summary>
+    public string NameKind { get; set; } = "factory";
     public string Grab { get; init; } = "";
     public string Iface { get; init; } = "";
     public bool Reachable { get; init; }
@@ -616,13 +625,15 @@ public sealed partial class SetupDevice : ObservableObject
         try { busy = o["busy"]?.GetValue<bool>(); } catch { }
         int ccd = 0;
         try { ccd = o["ccd"]?.GetValue<int>() ?? 0; } catch { }
+        if (ccd == 0) ccd = CameraLayoutModel.Resolve(S(o["user_id"])).Cam;   // 舊版代理不認 M4_6 → Control 自己換算
         bool reach = false;
         try { reach = o["reachable"]?.GetValue<bool>() ?? false; } catch { }
         return new SetupDevice
         {
             Mac = S(o["mac"]).ToLowerInvariant(), Ip = S(o["ip"]), Subnet = S(o["subnet"]), Model = S(o["model"]),
             Manufacturer = S(o["manufacturer"]), Serial = S(o["serial"]), UserId = S(o["user_id"]), Ccd = ccd,
-            Kind = S(o["kind"]), Grab = grab, Iface = S(o["iface"]), Reachable = reach, Busy = busy,
+            Kind = S(o["kind"]), Grab = grab,
+            NameKind = S(o["name_kind"]) is { Length: > 0 } nk ? nk : CameraLayoutModel.Resolve(S(o["user_id"])).Kind, Iface = S(o["iface"]), Reachable = reach, Busy = busy,
         };
     }
 }
@@ -635,6 +646,7 @@ public sealed record SetupSlotItem(int Camera, string State, string Tip, string 
     {
         "ok" => AtCcdItem.Res("Ok", "#42C57E"),
         "bound" => AtCcdItem.Res("Accent", "#1CB4C6"),
+        "ask" => AtCcdItem.Res("Accent", "#1CB4C6"),
         "offline" => AtCcdItem.Res("Txt3", "#797E86"),
         "conflict" => AtCcdItem.Res("Bad", "#E85F4D"),
         _ => AtCcdItem.Res("Bg3", "#282C32"),

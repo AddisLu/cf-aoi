@@ -102,7 +102,7 @@ LOOP_BACKUP_DIR = os.path.expanduser(os.environ.get("LOOP_BACKUP_DIR", ""))
 SMALL_LINE = 64 * 1024              # 一般命令上限（UpGrab 審查 12-06：不讓每條連線都能緩衝 8 MB）
 MAX_LINE = 8 * 1024 * 1024          # 一行命令上限：LOOP ocr 圖片 base64（≤ 5 MB 圖 ≈ 6.7 MB）、chat 20×8000 字
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
-RELEASE = "V.Agent.2026.12.01"       # 發行版號（docs/VERSIONS.md；改代理就跳號）
+RELEASE = "V.Agent.2026.12.02"       # 發行版號（docs/VERSIONS.md；改代理就跳號）
 VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
 
 
@@ -561,8 +561,9 @@ def _plant_args(p):
     fixargs = list(_PLANT_FIX[fix])
     ccd = p.get("ccd")
     if ccd is not None:
-        if not isinstance(ccd, str) or not re.fullmatch(r"CCD\d{2}", ccd):
-            raise ValueError("ccd 須為 CCDnn")
+        # plant.json 的相機 id：CCDnn 或 M 名稱（M4_6；2026-12-08 起新裝相機寫 M 名稱）
+        if not isinstance(ccd, str) or not re.fullmatch(r"CCD\d{2}|[A-Z][A-Za-z0-9]{0,3}(_\d{1,2})?", ccd):
+            raise ValueError("ccd 須為 CCDnn 或相機名稱（例 M4_6）")
         fixargs += ["--ccd", ccd]
     if action == "check_wiring":
         return ["check", "--layer", "wiring", "--json"], PLANT_CHECK_TIMEOUT_S
@@ -573,7 +574,10 @@ def _plant_args(p):
     if action == "apply":
         if p.get("confirm") is not True:
             raise ValueError("apply 會改設定：須由 Control 端人員按確認後帶 confirm=true")
-        return ["apply"] + fixargs + ["--yes", "--json"], PLANT_APPLY_TIMEOUT_S
+        # 產線 Grab 執行中時 plantctl 會拒絕（要暫停 Grab 才能設相機）。Control 只在人員按了
+        # 「暫停這台 Grab 並設定（設完自動恢復）」時帶 allow_production=true（2026-12-08）
+        extra = ["--allow-production"] if p.get("allow_production") is True else []
+        return ["apply"] + fixargs + extra + ["--yes", "--json"], PLANT_APPLY_TIMEOUT_S
     if action == "detect_changes":
         return ["detect-changes", "--json"], PLANT_CHECK_TIMEOUT_S
     raise ValueError("action 須為 check_wiring / plan / apply_dryrun / apply / detect_changes")
@@ -2079,13 +2083,21 @@ def _parse_expected(v):
         raise ValueError("cameras 需要 expected（預期相機清單，例 [1,2,3] 或 \"1-37\"）")
     items = v if isinstance(v, list) else str(v).split(",")
     out = {}
+    cl = _camlayout()
     for it in items:
         if isinstance(it, dict):
             n = it.get("ccd", it.get("cam_id"))
+            if n is None and it.get("name"):
+                n = cl.resolve(it["name"])[0] or None
+            elif isinstance(n, str) and not n.upper().replace("CCD", "").isdigit():
+                n = cl.resolve(n)[0] or None          # "M4_6" → 20
             n = int(str(n).upper().replace("CCD", "")) if n is not None else None
             if not n:
                 raise ValueError(f"expected 條目缺 ccd：{it}")
             out[n] = {"mac": it.get("mac", ""), "ip": it.get("ip", "")}
+            continue
+        if cl.resolve(str(it))[1] == "module":        # 相機名稱（M4_6）
+            out[cl.resolve(str(it))[0]] = {}
             continue
         s = str(it).strip().upper().replace("CCD", "")
         m = re.fullmatch(r"(\d{1,2})\s*-\s*(\d{1,2})", s)
@@ -2118,19 +2130,43 @@ def _grab_cam_map_path():
     return os.path.join(REPO, "grab", "cam_map.json")
 
 
+def _wl_entries(entries):
+    """cam_map 條目 → {鍵: cam_id}。鍵 = 正規化 MAC，或 "name:<相機名字>"（V.Grab.2026.12.02 名稱對照條目）。"""
+    out = {}
+    for e in entries:
+        if not isinstance(e, dict) or e.get("cam_id") is None:
+            continue
+        if e.get("mac"):
+            out[_norm_mac(e["mac"])] = int(e["cam_id"])
+        if e.get("user_id"):
+            out["name:" + str(e["user_id"]).strip().upper()] = int(e["cam_id"])
+    return out
+
+
+def _wl_lookup(wl, d):
+    """這台相機 Grab 會當成哪個 cam_id（與 grab CamManager::resolve 同順序）：
+    名字本身是 CCDnn → 直接取號；否則名稱對照（user_id）；再否則 MAC 綁定。"""
+    if d.get("name_kind") == "ccd" or (d.get("name_kind") is None and re.fullmatch(r"CCD\d{2}", str(d.get("user_id") or ""))):
+        # MAC 條目對到別的編號 = cam_map 寫錯（Grab 以名字為準，但對照檔不一致要指出來）
+        by_mac = wl.get(_norm_mac(d.get("mac")))
+        return by_mac if by_mac is not None and by_mac != d.get("ccd") else d.get("ccd")
+    got = wl.get("name:" + str(d.get("user_id") or "").strip().upper()) if d.get("user_id") else None
+    return got if got is not None else wl.get(_norm_mac(d.get("mac")))
+
+
 def _load_whitelist(p):
-    """回 ({mac: cam_id}, 來源說明)；找不到 → (None, 說明)。"""
+    """回 ({mac 或 name:名字: cam_id}, 來源說明)；找不到 → (None, 說明)。"""
     wl = p.get("whitelist")
     if isinstance(wl, dict):
         return {_norm_mac(k): int(v) for k, v in wl.items()}, "參數 whitelist"
     if isinstance(wl, list):
-        return {_norm_mac(e.get("mac")): int(e.get("cam_id")) for e in wl}, "參數 whitelist"
+        return _wl_entries(wl), "參數 whitelist"
     path = p.get("cam_map") or _grab_cam_map_path()
     if not os.path.isfile(path):
         return None, f"找不到 {path}"
     with open(path, encoding="utf-8") as f:
         j = json.load(f)
-    return {_norm_mac(e.get("mac")): int(e.get("cam_id")) for e in j.get("cameras", [])}, path
+    return _wl_entries(j.get("cameras", [])), path
 
 
 def verify_cameras(p):
@@ -2197,7 +2233,7 @@ def verify_cameras(p):
             d = (by_ccd.get(n) or [None])[0]
             if d is None:
                 continue
-            got = wl.get(_norm_mac(d.get("mac")))
+            got = _wl_lookup(wl, d)
             if got != n:
                 wl_bad.append(f"CCD{n:02d}（{d.get('mac')}）白名單 {'沒有' if got is None else f'對到 {got}'}")
         extra = sorted(v for v in wl.values() if v not in expected)
@@ -2209,7 +2245,8 @@ def verify_cameras(p):
                           "found": len(devs), "expected": sorted(expected), "missing": missing,
                           "unnamed": [{"mac": d.get("mac"), "ip": d.get("ip"), "model": d.get("model")} for d in unnamed],
                           "other_ccds_seen": others, "whitelist_source": wl_src,
-                          "devices": [{k: d.get(k) for k in ("ccd", "mac", "ip", "model", "kind", "iface", "busy", "reachable")}
+                          "devices": [{k: d.get(k) for k in ("ccd", "user_id", "name_kind", "mac", "ip", "model", "kind",
+                                                             "iface", "busy", "reachable")}
                                       for d in devs]})
 
 
@@ -2221,6 +2258,13 @@ def _provision():
     if d not in _sys.path:
         _sys.path.insert(0, d)
     return importlib.import_module("provision")
+
+
+def _camlayout():
+    """tools/cam_align/camlayout.py（相機名字 M4_6 ↔ Camera 20；讀 shared/camera_layout.json）。"""
+    _provision()                       # 同一個資料夾已加進 sys.path
+    import importlib
+    return importlib.import_module("camlayout")
 
 
 def verify_ip_status(p):

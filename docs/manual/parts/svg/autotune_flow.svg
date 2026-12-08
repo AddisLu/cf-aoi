@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。" font-family="inherit">
-<title id="at-title">自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 ip 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。" font-family="inherit">
+<title id="at-title">自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 ip 平分）；結果分為可用、重調、要人看、略過、沒結果；要人看的台進檢查修正，最後套用並自動備份舊配方。</title>
 <defs><marker id="at-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="at-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="at-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="at-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="at-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="at-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="at-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="at-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="20.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
 <circle cx="40.0" cy="46.0" r="13" class="s-f-acc"/>
@@ -17,13 +17,13 @@
 <circle cx="492.0" cy="46.0" r="13" class="s-f-acc"/>
 <text x="492.0" y="51.0" class="s-on s-md s-b s-mid">3</text>
 <text x="512.0" y="51.0" class="s-txt s-md s-b">使用最新原圖</text>
-<text x="512.0" y="74.0" class="s-txt2 s-sm">Spark 轉檔</text>
+<text x="512.0" y="74.0" class="s-txt2 s-sm">ip 轉檔</text>
 <path d="M674.0,66.0 L696.0,66.0" class="s-line" marker-end="url(#at-ah-ink)"/>
 <rect x="698.0" y="24.0" width="200.0" height="84.0" rx="10" class="s-s-acc"/>
 <circle cx="718.0" cy="46.0" r="13" class="s-f-acc"/>
 <text x="718.0" y="51.0" class="s-on s-md s-b s-mid">4</text>
 <text x="738.0" y="51.0" class="s-txt s-md s-b">開始自動調整</text>
-<text x="738.0" y="74.0" class="s-txt2 s-sm">兩台 Spark 平分</text>
+<text x="738.0" y="74.0" class="s-txt2 s-sm">兩台 ip 平分</text>
 <text x="738.0" y="93.0" class="s-txt2 s-sm">每輪上限 4 分鐘</text>
 <path d="M798.0,108 L798.0,158 L99.0,158" class="s-line"/>
 <path d="M99.0,158.0 L819.0,158.0" class="s-line"/>
@@ -59,7 +59,7 @@
 <rect x="740.0" y="196.0" width="158.0" height="34.0" rx="10" class="s-f-bad"/>
 <rect x="740.0" y="220.0" width="158.0" height="10.0" rx="0" class="s-f-bad"/>
 <text x="819.0" y="220.0" class="s-on s-md s-b s-mid">沒結果</text>
-<text x="819.0" y="256.0" class="s-txt s-sm s-mid">Spark 中途斷線</text>
+<text x="819.0" y="256.0" class="s-txt s-sm s-mid">ip 中途斷線</text>
 <rect x="290.0" y="380.0" width="230.0" height="80.0" rx="10" class="s-s-warn"/>
 <circle cx="310.0" cy="402.0" r="13" class="s-f-warn"/>
 <text x="310.0" y="407.0" class="s-on s-md s-b s-mid">5</text>

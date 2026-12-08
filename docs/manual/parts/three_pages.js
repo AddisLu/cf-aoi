@@ -91,6 +91,7 @@
     cv.addEventListener('pointermove', function (e) {
       if (!down) return;
       var dx = e.clientX - down.x, dy = e.clientY - down.y; moved = Math.max(moved, Math.abs(dx) + Math.abs(dy));
+      if (view && view.locked) return;          // 2D 正視圖：不旋轉
       var r = cv.getBoundingClientRect();
       sph.th = down.th - dx / r.width * 4.2;
       sph.ph = Math.min(Math.PI / 2 - 0.02, Math.max(0.15, down.ph - dy / r.height * 3));
@@ -104,7 +105,8 @@
         nd.set((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(nd, camera);
         var hit = ray.intersectObjects(pick, false)[0];
-        show(hit ? hit.object : null);
+        // opt.onPick(物件)：回 true = 呼叫端自己處理（裝機設定「點它裝在哪」），不開資訊框
+        if (!(opt.onPick && opt.onPick(hit ? hit.object : null))) show(hit ? hit.object : null);
       }
       down = null;
     }
@@ -121,7 +123,10 @@
     window.addEventListener('resize', function () { size(); req(); });
     document.addEventListener('fullscreenchange', function () { setTimeout(function () { size(); req(); }, 150); });
 
-    view = { T: T, scene: scene, pick: pick, label: label, req: req, render: render, size: size, show: show, renderer: renderer };
+    // 切預設視角（2D / 3D 切換用）：同時當作「重設視角」的目標
+    function setView(o) { home.r = sph.r = o.r; home.th = sph.th = o.th; home.ph = sph.ph = o.ph; req(); }
+    view = { T: T, scene: scene, pick: pick, label: label, req: req, render: render, size: size, show: show, renderer: renderer,
+      setView: setView, locked: false };
     return view;
   }
 
@@ -329,7 +334,80 @@
     return true;
   }
 
-  var BUILD = { machine: buildMachine, wiring: buildWiring };
+  /* ── 相機名稱對照 2D / 3D：上排 37 台依模組分組（資料 = data-cams，由 build_manual.py 從 shared/camera_layout.json 帶入）。
+     2D = 正視圖（站在機台正面看，鎖定不旋轉）；3D = 斜上方看，可拖曳。點相機看名稱、CCD、序號、接在哪台 Grab。 ── */
+  function buildCamNames(box) {
+    var cams = JSON.parse(box.getAttribute('data-cams') || '[]');
+    if (!cams.length) return false;
+    var V = makeView(box, { r: 27, th: 0, ph: Math.PI / 2 - 0.02, target: [0, 1.8, 0], rMin: 10, rMax: 80, fov: 40 });
+    var T = V.T, S = V.scene, C = {};
+    function colors() {
+      C = { bg: tok('--card2', '#f4f6f9'), up: tok('--upper', '#6a3cb4'), acc: tok('--acc', '#0a58a8'), info: tok('--info', '#086a74'),
+        ink2: tok('--ink2', '#4a5465'), line: tok('--line', '#c3cbd6'), ok: tok('--ok', '#1b7436') };
+    }
+    colors();
+    S.background = new T.Color(C.bg);
+    var tinted = [];
+    function add(m, key) { S.add(m); if (key) tinted.push([m, key]); return m; }
+    // 位置：模組之間空 0.6
+    var xs = [], x = 0, prev = null;
+    cams.forEach(function (c) { if (prev && prev !== c.mod) x += 0.6; xs.push(x); x += 1; prev = c.mod; });
+    var mid = (xs[0] + xs[xs.length - 1]) / 2;
+    xs = xs.map(function (v) { return v - mid; });
+    // 玻璃（相機往下拍）
+    var glass = add(new T.Mesh(new T.BoxGeometry(xs[xs.length - 1] - xs[0] + 3, 0.08, 6), mat(T, C.acc, { transparent: true, opacity: 0.16 })), 'acc');
+    glass.position.set(0, -0.6, 0);
+    V.label('玻璃', [xs[0] - 0.5, -0.2, 2.6], 'muted');
+    // 模組框
+    var mods = {};
+    cams.forEach(function (c, i) { (mods[c.mod] = mods[c.mod] || []).push(i); });
+    Object.keys(mods).forEach(function (m) {
+      var ii = mods[m], a = xs[ii[0]], b = xs[ii[ii.length - 1]];
+      var on = ii.some(function (i) { return cams[i].host; });
+      var key = on ? 'ok' : (m === 'C1' ? 'acc' : 'line');
+      var fr = add(new T.Mesh(new T.BoxGeometry(b - a + 0.9, 3.4, 0.1), mat(T, C[key], { transparent: true, opacity: on ? 0.35 : 0.22 })), key);
+      fr.position.set((a + b) / 2, 1.6, -0.6);
+      V.label(m + (on ? '（已接 ' + cams[ii[0]].host.replace('UpGrab', '上Grab').replace('DownGrab', '下Grab') + '）' : ''), [(a + b) / 2, 4.5, 0], on ? 'ok' : (m === 'C1' ? 'acc' : 'up'));
+    });
+    // 相機
+    cams.forEach(function (c, i) {
+      var key = c.mod === 'C1' ? 'info' : 'up';
+      var g = add(boxMesh(T, 0.72, 1.4, 0.8, C[key]), key);
+      g.position.set(xs[i], 2.0, 0);
+      var host = c.host ? c.host.replace('UpGrab', '上Grab').replace('DownGrab', '下Grab') : '';
+      g.userData.info = { name: c.name + '（' + c.ccd + '）', ip: c.ip || '',
+        role: '全線位置 #' + c.n + '・序號 ' + c.ser + (c.mod === 'C1' ? '・中心相機' : ''),
+        state: host ? '接在 ' + host + '，已對照' : '尚未接線 / 尚未對照', ok: !!host };
+      V.pick.push(g);
+      var lens = add(new T.Mesh(new T.CylinderGeometry(0.2, 0.24, 0.5, 16), mat(T, C.ink2)), 'ink2');
+      lens.position.set(xs[i], 1.05, 0);
+      V.label(c.mod === 'C1' ? 'C1' : '_' + c.name.split('_')[1], [xs[i], 3.05, 0.45], 'cam');
+      V.label(String(c.n), [xs[i], 0.55, 0.45], 'cam num');
+    });
+    function setMode(mode) {
+      var two = mode === '2d';
+      V.locked = two;
+      box.classList.toggle('mode-3d', !two);
+      V.setView(two ? { r: 27, th: 0, ph: Math.PI / 2 - 0.02 } : { r: 40, th: 0.55, ph: 1.05 });
+      box.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
+      V.show(null);
+    }
+    box.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); }); });
+    function retint() {
+      colors(); S.background = new T.Color(C.bg);
+      tinted.forEach(function (p) { p[0].material.color.set(C[p[1]]); });
+      V.req();
+    }
+    new MutationObserver(retint).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    setMode('2d');
+    V.size(); V.render();
+    return true;
+  }
+
+  var BUILD = { machine: buildMachine, wiring: buildWiring, camnames: buildCamNames };
+  // 給 setup3d.js（全機接線圖；Control 裝機設定與手冊共用）用的共用工具；它把場景登記在 scenes 裡
+  var API = window.CFAOI3D = window.CFAOI3D || { scenes: {} };
+  API.makeView = makeView; API.mat = mat; API.boxMesh = boxMesh; API.realMesh = realMesh; API.tok = tok; API.esc = esc; API.REAL = REAL;
 
   function setup(box) {
     var started = false;
@@ -341,7 +419,9 @@
         var t = document.createElement('canvas');
         if (!(t.getContext('webgl2') || t.getContext('webgl'))) { fail('這台電腦不支援 WebGL'); return; }
         box.classList.add('three-ok');
-        if (!BUILD[box.getAttribute('data-scene')](box)) fail('建立失敗');
+        var b = BUILD[box.getAttribute('data-scene')] || API.scenes[box.getAttribute('data-scene')];
+        if (!b) { fail('沒有這個 3D 場景'); return; }
+        if (!b(box)) fail('建立失敗');
       } catch (e) {
         if (window.console) console.warn('3D 頁改用平面圖：', e);
         fail(String(e && e.message || e));

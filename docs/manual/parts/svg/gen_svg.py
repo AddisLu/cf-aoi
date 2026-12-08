@@ -120,7 +120,7 @@ def chip(s, x, y, w, h, color, title, sub=None, num=None, title_cls="s-txt s-md 
 # ════════════════════════════════════════════════════════════════════
 def overview():
     s = S("ov", 900, 700, "系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、上ip 與 下ip（檢測主機）；"
-                         "上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 Spark 送圖（RDMA）。")
+                         "上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 ip 送圖（RDMA）。")
     # 地板
     s.y0, s.h = 70, 630
     s.poly([(450, 92), (880, 340), (450, 590), (20, 340)], "s-floor")
@@ -221,7 +221,7 @@ def overview():
     s.line(lx + 16, ly + 24, lx + 60, ly + 24, "s-line s-thick")
     s.text(lx + 70, ly + 29, "控制網（命令）", "s-txt s-sm")
     s.line(lx + 16, ly + 50, lx + 60, ly + 50, "s-line s-dash")
-    s.text(lx + 70, ly + 55, "控制網 → Spark", "s-txt s-sm")
+    s.text(lx + 70, ly + 55, "控制網 → ip", "s-txt s-sm")
     s.line(lx + 16, ly + 76, lx + 38, ly + 76, "s-k-upper s-thick")
     s.line(lx + 40, ly + 76, lx + 60, ly + 76, "s-k-lower s-thick")
     s.text(lx + 70, ly + 81, "粗線送圖 / 相機網路", "s-txt s-sm")
@@ -290,11 +290,11 @@ def steps_row(s, items, y0, arrow_color="ink"):
 
 
 def power_on():
-    s = S("pon", 900, 330, "開機順序：① 交換機與相機上電 ② 兩台 Spark 與兩台 Grab 開機 ③ 開 Control 看燈號全綠 ④ 上位機問「就緒？」（CF_READY）回就緒。順序錯也會自動重連，只是要等。")
+    s = S("pon", 900, 330, "開機順序：① 交換機與相機上電 ② 等 4 台主機（上Grab、下Grab、上ip、下ip）自己開機，電源燈亮 ③ 開 Control 看燈號全綠 ④ 上位機問「就緒？」回就緒。順序錯也會自動重連，只是要等。")
     s.text(20, 30, "開機（建議順序）", "s-txt s-lg s-b")
     items = [
         (1, "交換機 + 相機", "上電", lambda x, y: (icon_switch(s, x, y + 18), icon_camera(s, x - 22, y - 16, "upper"), icon_camera(s, x + 22, y - 16, "lower")), ["相機開機約 30 秒", "交換機孔燈亮"], "acc"),
-        (2, "Spark ×2 + Grab ×2", "開機，服務自動起", lambda x, y: (icon_server(s, x - 30, y, "upper"), icon_server(s, x + 30, y, "lower")), ["電源燈亮", "開機完成"], "acc"),
+        (2, "等 4 台主機", "自己開機（不用按）", lambda x, y: (icon_server(s, x - 30, y, "upper"), icon_server(s, x + 30, y, "lower")), ["電源燈亮", "程式自動起來"], "acc"),
         (3, "Control", "開啟，自動連線", lambda x, y: (icon_monitor(s, x, y), icon_lamps(s, x - 18, y - 5)), ["上方燈號", "全部變綠"], "acc"),
         (4, "上位機", "問「就緒？」", lambda x, y: (icon_pc(s, x - 6, y), s.ok_icon(x + 34, y + 18, 11)), ["回「就緒」", "才開始送片"], "ok"),
     ]
@@ -305,7 +305,7 @@ def power_on():
 
 
 def power_off():
-    s = S("poff", 900, 330, "關機順序：① 上位機在兩片之間停止送料 ② Grab 與 Spark 按主機電源鍵關機（系統狀態只有「重新開機」，沒有關機）③ 關閉 Control ④ 最後關交換機與相機。取像中不要斷電。")
+    s = S("poff", 900, 330, "關機順序：① 上位機在兩片之間停止送料 ② Grab 與 ip 按主機電源鍵關機（系統狀態只有「重新開機」，沒有關機）③ 先關 CF-AOI Control 程式視窗，再按 Windows 開始 → 電源 → 關機 ④ 最後關交換機與相機。主控台顯示「取像中」時不要斷電。")
     s.text(20, 30, "關機（與開機相反）", "s-txt s-lg s-b")
 
     def draw1(x, y):
@@ -321,13 +321,13 @@ def power_off():
 
     items = [
         (1, "上位機停止送料", "在兩片之間", draw1, ["這片結果", "已取完"], "acc"),
-        (2, "Grab / Spark", "按主機電源鍵關機", draw3, ["電源燈熄"], "acc"),
-        (3, "關閉 Control", "", lambda x, y: icon_monitor(s, x, y), ["視窗關閉"], "acc"),
+        (2, "Grab / ip", "按主機電源鍵關機", draw3, ["電源燈熄"], "acc"),
+        (3, "關 Control 電腦", "先關程式視窗", lambda x, y: icon_monitor(s, x, y), ["再按 開始 → 電源", "→ 關機"], "acc"),
         (4, "交換機 + 相機", "最後斷電", draw4, ["全部燈熄"], "acc"),
     ]
     steps_row(s, items, 46)
     s.stop_icon(34, 296, 13)
-    s.text(56, 302, "取像中（上位機送出 CF_GRAB_START 後）不要關機或斷電。", "s-txt s-sm")
+    s.text(56, 302, "主控台顯示「取像中」時，不要關機或斷電。", "s-txt s-sm")
     s.save("power_off.svg")
 
 
@@ -335,9 +335,10 @@ def power_off():
 # 3. 一片玻璃的流程（泳道）
 # ════════════════════════════════════════════════════════════════════
 def panel_flow():
-    s = S("pf", 900, 520, "生產時一片玻璃的流程：上位機 CF_LOAD_RECIPE 載配方並讓相機預熱，CF_GRAB_START 讓 55 台相機同時取像（每台 63 張、每張 0.392 秒），"
-                         "Grab 以 RDMA 把影像送到 Spark，Spark 先對位 Mark 再檢測，最後上位機用 CF_GET_RESULT 取回缺陷數與未檢或待確認的 CCD。")
-    lanes = [("上位機", ""), ("Control", "acc"), ("Grab ×2", "upper"), ("Spark ×2", "lower")]
+    s = S("pf", 900, 520, "生產時一片玻璃的流程：上位機（產線主控電腦）送配方並讓相機預熱，再叫 55 台相機同時取像（每台 63 張、每張 0.392 秒），"
+                         "Grab 用粗線把影像直接送到 ip，ip 先找對位記號再檢測，最後上位機要結果：缺陷數與未檢或待確認的 CCD。")
+    SUB = ' style="font-size:14px"'   # 小字放大：頁面縮放後約 22 px
+    lanes = [("上位機", ""), ("Control", "acc"), ("Grab ×2", "upper"), ("ip ×2", "lower")]
     ly0, lh, lx = 64, 108, 116
     cols = [lx + 18 + i * 128 for i in range(6)]   # 每欄左緣，寬 112
     cw = 114
@@ -356,12 +357,12 @@ def panel_flow():
         cls = f"s-s-{tone}" if tone else "s-box"
         s.rect(x, y, cw, lh - 30, cls, 8)
         s.text(x + cw / 2, y + 26, title, ("s-txt s-sm s-b s-mid s-mono" if cmd else "s-txt s-md s-b s-mid"))
-        for j, t in enumerate(sub): s.text(x + cw / 2, y + 46 + j * 17, t, "s-txt2 s-sm s-mid")
+        for j, t in enumerate(sub): s.text(x + cw / 2, y + 47 + j * 18, t, "s-txt2 s-sm s-mid", SUB)
         return x, y
 
-    box(0, 0, "CF_LOAD_RECIPE", ("載配方：配方名 + 片號",), cmd=True)
-    box(1, 0, "CF_GRAB_START", ("開始取像",), cmd=True)
-    box(5, 0, "CF_GET_RESULT", ("取結果：缺陷數",), cmd=True)
+    box(0, 0, "送配方", ("配方名＋片號",))
+    box(1, 0, "開始取像", ("55 台一起拍",))
+    box(5, 0, "要結果", ("缺陷數＋待確認",))
     box(0, 1, "轉送", ("配方全送",), "acc")
     box(1, 1, "轉送", ("取像命令",), "acc")
     box(5, 1, "合併結果", ("未檢 / 待確認", "CCD 清單"), "acc")
@@ -388,8 +389,8 @@ def panel_flow():
     s.line(cx(5), top(1), cx(5), bot(0), "s-line", "ink")
     # 時間軸
     s.line(cols[1], 500, cols[4] + cw, 500, "s-thin", "ink")
-    s.text(cols[1], 494, "掃描約 24.7 s", "s-txt2 s-sm")
-    s.text(cols[4] + cw, 494, "節拍 30 s / 片", "s-txt2 s-sm s-end")
+    s.text(cols[1], 494, "掃描約 24.7 秒", "s-txt2 s-sm", SUB)
+    s.text(cols[4] + cw, 494, "每片約 30 秒", "s-txt2 s-sm s-end", SUB)
     s.save("panel_flow.svg")
 
 
@@ -461,10 +462,10 @@ def issue_card():
 # 5. 自動調整
 # ════════════════════════════════════════════════════════════════════
 def autotune():
-    s = S("at", 900, 560, "自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 Spark 平分）；結果分為可用、重調、要人看、略過、沒結果；"
+    s = S("at", 900, 560, "自動調整流程：開存原圖、上位機送一片、使用最新原圖轉檔、開始自動調整（兩台 ip 平分）；結果分為可用、重調、要人看、略過、沒結果；"
                          "要人看的台進檢查修正，最後套用並自動備份舊配方。")
     W = 200; gap = 26; y = 24; h = 78
-    top = [(1, "開存原圖", ["存圖開關"]), (2, "送一片", ["上位機送新型號"]), (3, "使用最新原圖", ["Spark 轉檔"]), (4, "開始自動調整", ["兩台 Spark 平分", "每輪上限 4 分鐘"])]
+    top = [(1, "開存原圖", ["存圖開關"]), (2, "送一片", ["上位機送新型號"]), (3, "使用最新原圖", ["ip 轉檔"]), (4, "開始自動調整", ["兩台 ip 平分", "每輪上限 4 分鐘"])]
     for i, (n, t, sub) in enumerate(top):
         x = 20 + i * (W + gap)
         chip(s, x, y, W, h + 6, "acc", t, sub, n)
@@ -472,7 +473,7 @@ def autotune():
     # 結果分類
     res = [("ok", "可用", ["參數已調好"]), ("warn", "重調", ["下一片再調", "最多 3 次"]),
            ("bad", "要人看", ["連續 3 次不 OK", "（人員確認）"]), ("info", "略過", ["太暗 / 找不到", "晶片"]),
-           ("bad", "沒結果", ["Spark 中途斷線"])]
+           ("bad", "沒結果", ["ip 中途斷線"])]
     rw, rg, ry, rh = 158, 22, 196, 104
     xs = [20 + i * (rw + rg) for i in range(5)]
     hub_y = 158
@@ -542,61 +543,63 @@ def setup():
 # 7. 離線判斷樹
 # ════════════════════════════════════════════════════════════════════
 def offline():
-    s = S("ol", 900, 620, "離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機有沒有回應（ping）、② 主機上的管理程式（節點代理）、③ 取像 / 檢測程式（程式埠），"
-                         "分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉；恢復時先重送配方再回就緒。")
-    # 頂部
-    s.rect(250, 16, 400, 54, "s-box2", 10)
-    s.text(450, 40, "每 2.5 s 問一次", "s-txt s-md s-b s-mid")
-    s.text(450, 60, "第 1 次沒回應：只記錄", "s-txt2 s-sm s-mid")
-    s.line(450, 70, 450, 92, "s-line", "ink")
-    s.rect(250, 94, 400, 48, "s-s-warn", 10)
-    s.text(450, 124, "連續 2 次沒回應 → 判離線（P01 卡）", "s-txt s-md s-b s-mid")
-    s.line(450, 142, 450, 166, "s-line", "ink")
+    # 2026-12-08 審稿：字太小 → 改 1600 寬、字 21–24（頁面縮放約 1.08 → ≥ 22 px）；原本右側三張卡片的內容併進圖裡。
+    s = S("ol", 1600, 700, "離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應（約 5–13 秒）判離線；接著自動檢查 ① 主機有沒有回應、② 主機上的管理程式、③ 取像 / 檢測程式，"
+                         "分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉（先經班長或維修工程師同意）；恢復時先重送配方再回就緒，卡片自己消失。")
 
-    # 決策菱形（垂直排列在左）
-    def diamond(cx, cy, n, t):
-        s.poly([(cx, cy - 34), (cx + 92, cy), (cx, cy + 34), (cx - 92, cy)], "s-s-acc")
-        s.num(cx - 52, cy, n, "acc", 12)
-        s.text(cx + 8, cy + 6, t, "s-txt s-md s-b s-mid")
+    def t(x, y, txt, z=21, cls="s-txt", b=False, a=""):
+        s.text(x, y, txt, f"{cls}{' s-b' if b else ''}{' s-' + a if a else ''}", f' style="font-size:{z}px"')
 
-    ds = [(1, "主機有回應？", 204), (2, "管理程式？", 304), (3, "檢測程式？", 404)]
-    cx = 450
+    cx = 640
+    s.rect(cx - 230, 8, 460, 76, "s-box2", 12)
+    t(cx, 40, "每 2.5 秒問一次", 24, b=True, a="mid")
+    t(cx, 70, "第 1 次沒回應：只記錄", 21, "s-txt2", a="mid")
+    s.line(cx, 84, cx, 102, "s-line", "ink")
+    s.rect(cx - 300, 104, 600, 54, "s-s-warn", 12)
+    t(cx, 139, "連續 2 次沒回應（約 5–13 秒）→ 判離線（P01 卡）", 23, b=True, a="mid")
+    s.line(cx, 158, cx, 198, "s-line", "ink")
+
+    ds = [(1, "主機有回應？", 245), (2, "管理程式？", 385), (3, "檢測程式？", 525)]
     concl = [("bad", "主機關機 / 斷線", ["看電源燈 → 開機", "查網路線兩端燈號", "當機 → 長按電源重開"]),
              ("warn", "主機卡住", ["等 1 分鐘", "系統狀態「重新開機」", "不行 → 按主機電源"]),
              ("warn", "程式停了", ["自動重啟，等 30 秒", "按卡片「重新啟動取像 / 檢測服務」", "常發生 → 收診斷包"])]
-    for i, (n, t, cy) in enumerate(ds):
-        diamond(cx, cy, n, t)
-        # 不通 → 右側結論
-        s.line(cx + 92, cy, 588, cy, "s-k-bad", "bad")
-        s.text(540, cy - 8, "✕", "s-t-bad s-md s-b s-mid")
+    for i, (n, label, cy) in enumerate(ds):
+        s.poly([(cx, cy - 44), (cx + 130, cy), (cx, cy + 44), (cx - 130, cy)], "s-s-acc")
+        s.circ(cx - 84, cy, 17, "s-f-acc")
+        t(cx - 84, cy + 8, str(n), 21, "s-on", True, "mid")
+        t(cx + 14, cy + 8, label, 23, b=True, a="mid")
+        s.line(cx + 130, cy, 856, cy, "s-k-bad", "bad")
+        t(800, cy - 12, "✕", 22, "s-t-bad", True, "mid")
         c, title, steps = concl[i]
-        bx, by = 592, cy - 44
-        s.rect(bx, by, 290, 88, f"s-s-{c}", 10)
-        s.text(bx + 14, by + 22, title, "s-txt s-md s-b")
-        for j, l in enumerate(steps): s.text(bx + 14, by + 44 + j * 17, f"{j+1} {l}", "s-txt s-sm")
-        # 通 → 下一個
+        bx, by = 860, cy - 64
+        s.rect(bx, by, 720, 128, f"s-s-{c}", 12)
+        t(bx + 20, by + 34, title, 24, b=True)
+        for j, l in enumerate(steps):
+            t(bx + 20, by + 64 + j * 26, f"{j + 1}  {l}", 21)
         if i < 2:
-            s.line(cx, cy + 34, cx, ds[i + 1][2] - 36, "s-k-ok", "ok")
-            s.text(cx + 10, cy + 54, "✓ 通", "s-t-ok s-sm s-b")
-    # 全部通
-    s.line(cx, 438, cx, 470, "s-k-ok", "ok"); s.text(cx + 10, 460, "✓", "s-t-ok s-sm s-b")
-    s.rect(330, 472, 240, 44, "s-box2", 10)
-    s.text(450, 499, "判斷不出（剛恢復 / 網路抖動）", "s-txt2 s-sm s-mid")
-    # 左側：恢復
-    s.rect(18, 180, 214, 160, "s-s-ok", 10)
-    s.text(32, 206, "恢復時", "s-txt s-md s-b")
-    s.lines(32, 232, ["① 先重送配方 /", "    重新預熱", "② 完成前回「未就緒」", "③ 卡片自動消失"], "s-txt s-sm", 22)
-    # 左側：離線期間
-    s.rect(18, 360, 214, 110, "s-box2", 10)
-    s.text(32, 386, "離線期間", "s-txt s-md s-b")
-    s.lines(32, 410, ["上位機問「就緒」", "→ 回未就緒（附原因）", "不送新片"], "s-txt2 s-sm", 20)
+            s.line(cx, cy + 44, cx, ds[i + 1][2] - 46, "s-k-ok", "ok")
+            t(cx + 14, cy + 74, "✓ 通", 21, "s-t-ok", True)
+    s.line(cx, 569, cx, 590, "s-k-ok", "ok")
+    s.rect(cx - 190, 592, 380, 44, "s-box2", 10)
+    t(cx, 622, "判斷不出（剛恢復 / 網路抖動）", 21, "s-txt2", a="mid")
+    # 左側：恢復、離線期間
+    s.rect(20, 181, 380, 200, "s-s-ok", 12)
+    t(40, 218, "恢復時", 24, b=True)
+    for j, l in enumerate(["① 先重送配方、重新預熱", "② 完成前回「未就緒」", "③ 卡片自己消失"]):
+        t(40, 258 + j * 36, l, 21)
+    s.rect(20, 401, 380, 188, "s-box2", 12)
+    t(40, 438, "離線期間", 24, b=True)
+    for j, l in enumerate(["上位機問「就緒」", "→ 回「未就緒」（附原因）", "不送新片"]):
+        t(40, 478 + j * 36, l, 21, "s-txt2")
     # 底部：降級
-    s.rect(18, 540, 864, 60, "s-s-info", 12)
-    s.path("M450,516 L450,538", "s-k-info", "info")
-    s.text(40, 576, "等不及修好？", "s-txt s-md s-b")
-    s.text(160, 576, "卡片最後一步", "s-txt2 s-sm")
-    s.button(260, 556, "降級運轉", "info", 130)
-    s.text(410, 576, "Grab 離線 → 改用一台 Grab ・ Spark 離線 → 改由一台 Spark 算", "s-txt s-sm")
+    s.path(f"M{cx},636 L{cx},648", "s-k-info", "info")
+    s.rect(20, 650, 1560, 48, "s-s-info", 12)
+    t(40, 682, "等不及修好？", 23, b=True)
+    s.rect(200, 655, 150, 38, "s-f-info", 19)
+    s.poly([(216, 664), (216, 684), (232, 674)], "s-on")
+    t(242, 682, "降級運轉", 21, "s-on", True)
+    t(370, 682, "Grab 離線 → 改用一台 Grab ・ ip 離線 → 改由一台 ip 算", 21)
+    t(1560, 682, "先經班長或維修工程師同意", 21, "s-t-warn", True, "end")
     s.save("offline_tree.svg")
 
 
@@ -604,7 +607,7 @@ def offline():
 # 8. 降級
 # ════════════════════════════════════════════════════════════════════
 def degrade():
-    s = S("dg", 900, 640, "降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 Spark 計算（會變慢但不漏檢）。"
+    s = S("dg", 900, 640, "降級運轉三種：A 停用相機（缺的相機每片回報未檢）、B 改用一台 Grab（活著的 Grab 開接替程式取兩排）、C 改由一台 ip 計算（會變慢但不漏檢）。"
                          "規則：先檢查全部通過才能切、只在兩片之間切換、恢復要人按。")
 
     def node(x, y, t, tone, dead=False, w=74):
@@ -619,7 +622,7 @@ def degrade():
             else:
                 s.rect(x + i * 16, y, 12, 12, f"s-f-{tone}", 2)
 
-    rows = [("A", "停用相機", "相機找不到"), ("B", "改用一台 Grab", "Grab 離線"), ("C", "改由一台 Spark 算", "Spark 離線")]
+    rows = [("A", "停用相機", "相機找不到"), ("B", "改用一台 Grab", "Grab 離線"), ("C", "改由一台 ip 算", "ip 離線")]
     for r, (k, t, why) in enumerate(rows):
         y = 16 + r * 170
         s.rect(10, y, 880, 156, "s-box", 12)

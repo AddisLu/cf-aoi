@@ -138,6 +138,18 @@ a.see{white-space:nowrap;font-weight:700}
 .three-label.side{transform:translate(0,-50%)}
 .three-label.muted{color:var(--ink2)}
 .three-label.port{font-size:20px;padding:0 6px;transform:translate(-50%,0)}
+/* 相機名稱對照 2D / 3D（buildCamNames）與對照表 CAMTABLE 佔位（2026-12-08） */
+.three-label.cam{font-size:16px;padding:0 3px;border-radius:5px;color:var(--upper);border-color:var(--upper)}
+.three-label.cam.num{color:var(--ink);border-color:var(--line);transform:translate(-50%,0)}
+.three-label.ok{color:var(--ok);border-color:var(--ok)}
+.three-label.acc{color:var(--acc);border-color:var(--acc)}
+.three-box.mode-3d .three-label.cam{display:none!important}
+.cam-tbls{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.stage table.tbl.cam-tbl{font-size:15.5px;line-height:1.2}
+.stage table.tbl.cam-tbl th,.stage table.tbl.cam-tbl td{padding:3px 10px}
+.cam-tbl tr.cam-on td{background:var(--ok-soft)}
+.cam-tbl tr.cam-c1 td{background:var(--info-soft,var(--card2))}
+.cam-tbl .cam-warn{color:var(--warn);font-weight:700;margin-left:6px}
 .three-info{position:absolute;right:20px;top:20px;width:560px;background:var(--card);border:2px solid var(--acc);border-radius:14px;padding:16px 22px;box-shadow:var(--shadow);font-size:24px;z-index:3}
 .three-info[hidden]{display:none}
 .three-info .ti-name{font-size:30px;font-weight:800;margin-bottom:6px;padding-right:40px}

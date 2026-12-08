@@ -1,8 +1,17 @@
-CF-AOI Control（Windows 免安裝版）
+CF-AOI Control（Windows 11）
 ================================
 版本：@VERSION@。不需安裝 .NET。
 
-一、放置位置（重要）
+★ 最簡單：安裝 / 更新都一樣
+  1) 把 zip 整個解壓縮（隨便放，例如桌面）。
+  2) 打開解壓出來的「cf-aoi」資料夾，雙擊「Install.cmd」。
+  3) 照畫面回答 Y / N。完成後桌面會有「CF-AOI Control」。
+  - 已經裝過：會自動備份舊版到 cf-aoi\backup\，連線設定（appsettings.json）與裝機設定（config\）都保留不動。
+  - Control 開著：會問你要不要幫你關掉（產線沒在跑片時再更新）。
+  - 裝機設定的 3D 接線圖要用 Windows 內建的 WebView2；沒有的話畫面改顯示平面圖，其他功能照常。
+  下面「一、四」是手動做法，用了 Install.cmd 就不用看。
+
+一、放置位置（手動安裝才需要）
   把整個「cf-aoi」資料夾解壓到「使用者資料夾」，例如：
       C:\Users\<你的帳號>\cf-aoi\
   完成後應長這樣：

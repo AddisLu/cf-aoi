@@ -1,4 +1,4 @@
-using System.Linq;
+﻿using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -24,6 +24,8 @@ public partial class App : Application
             var so0 = System.Array.IndexOf(args0, "--snapshot-only");
             bool healthShots = so0 >= 0 && so0 + 1 < args0.Length && args0[so0 + 1] == "health";
             if (healthShots) services.Config.Health.Enabled = false;   // 截圖用示範資料，不去輪詢真主機
+            // 截圖模式：RenderTargetBitmap 拍不到原生視窗（WebView2）→ 一律用正視圖格子。要在建立畫面之前設
+            if (System.Array.IndexOf(args0, "--snapshot") >= 0) Views.Controls.WebView2Host.ForceFallback = true;
             var vm = new MainWindowViewModel(services);
             // --page <畫面>：啟動直接開到指定頁（dashboard/workbench/step1/sort/settings），
             // 例如工程用捷徑直接開「系統設定」（第一個分頁 = 系統狀態）
@@ -45,6 +47,25 @@ public partial class App : Application
                                                             Avalonia.Threading.DispatcherPriority.Background);
             }
             desktop.MainWindow = new MainWindow { DataContext = vm };
+            // --capture3d <png>：驗證內嵌 3D（WebView2）真的有畫出來 —— 開裝機設定首頁、放示範資料、用 WebView2 自己的截圖存檔後結束
+            var c3 = System.Array.IndexOf(args, "--capture3d");
+            if (c3 >= 0 && c3 + 1 < args.Length)
+            {
+                var png = args[c3 + 1];
+                desktop.MainWindow.Opened += async (_, _) =>
+                {
+                    vm.NavigateCommand.Execute("setup");
+                    vm.Setup.GoCommand.Execute("home");
+                    await System.Threading.Tasks.Task.Delay(6000);
+                    vm.Setup.ShowDemo(ask: true);
+                    await System.Threading.Tasks.Task.Delay(2500);
+                    var host = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(desktop.MainWindow!)
+                        .OfType<Views.Controls.WebView2Host>().FirstOrDefault();
+                    var ok = host is not null && await host.CaptureAsync(png);
+                    services.Log.Info($"[capture3d] {(ok ? "存檔 " + png : "沒有 3D")}：host={(host is null ? "無" : host.State + " visible=" + host.IsVisible + " bounds=" + host.Bounds)} why={Views.Controls.WebView2Host.WhyNot} use3d={vm.Setup.Use3D}");
+                    desktop.Shutdown(ok ? 0 : 1);
+                };
+            }
             // --snapshot <資料夾>：裝機設定三畫面依序截圖成 PNG 後結束（操作手冊 / 遠端驗證版面用；
             // 只用 Avalonia 內建 RenderTargetBitmap，Windows / Linux 相同，不需額外套件）
             var sn = System.Array.IndexOf(args, "--snapshot");
@@ -98,6 +119,18 @@ public partial class App : Application
                         vm.NavigateCommand.Execute("setup");
                         vm.Setup.GoCommand.Execute("cameras");
                         await Shot("setup_cameras_names");
+                        desktop.Shutdown();
+                        return;
+                    }
+                    // 裝機設定首頁「機台對照」（2026-12-08）：示範差異卡 + 問位置（不連任何主機）
+                    if (so >= 0 && so + 1 < args.Length && args[so + 1] == "setuphome")
+                    {
+                        vm.NavigateCommand.Execute("setup");
+                        vm.Setup.GoCommand.Execute("home");
+                        vm.Setup.ShowDemo(ask: false);
+                        await Shot("setup_home_cards");
+                        vm.Setup.ShowDemo(ask: true);
+                        await Shot("setup_home_ask");
                         desktop.Shutdown();
                         return;
                     }

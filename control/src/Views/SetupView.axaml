@@ -1,8 +1,9 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CfAoiControl.ViewModels"
              xmlns:sys="using:System"
              xmlns:m="using:CfAoiControl.Models"
+             xmlns:ctl="using:CfAoiControl.Views.Controls"
              x:Class="CfAoiControl.Views.SetupView"
              x:DataType="vm:SetupViewModel"
              x:Name="Root">
@@ -42,13 +43,124 @@
   </UserControl.Styles>
 
   <Panel>
-    <!-- ═════════════════════════════ ⓪ 總覽 ═════════════════════════════ -->
+    <!-- ═════════════════════════════ 首頁：機台對照（2026-12-08）═════════════════════════════
+         左：全機接線圖（WebView2 setup3d.html；不能用 → 正視圖格子）；右：檢查整台機台 → 要處理的事（一張卡一個按鈕）。 -->
+    <Grid IsVisible="{Binding IsHome}" Margin="18" ColumnDefinitions="*,16,420" RowDefinitions="Auto,*">
+      <StackPanel Grid.ColumnSpan="3" Spacing="2" Margin="0,0,0,12">
+        <TextBlock Classes="h1" Text="裝機設定：機台對照"/>
+        <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
+                   Text="照左邊的圖把線接好 → 按右邊「檢查整台機台」→ 照卡片做（每張卡只要按一個按鈕）。IP、名字、對照表都由系統自動設定。"/>
+      </StackPanel>
+
+      <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
+        <Panel>
+          <ctl:WebView2Host x:Name="View3D"/><!-- 顯示與否由 code-behind 決定（Use3D 且小助手沒開） -->
+          <!-- 2D 替代：正視圖格子（沒有 WebView2 / 截圖模式） -->
+          <ScrollViewer IsVisible="{Binding !Use3D}">
+            <StackPanel Margin="14" Spacing="8">
+              <TextBlock FontWeight="Bold" FontSize="16" TextWrapping="Wrap" Text="站在機台正面看（點格子看是哪一台；問位置時點空的格子）"/>
+              <TextBlock Classes="dim" FontSize="12" Text="上排 Camera 1–37（格子下面是相機上的名字，例 M4_6 = Camera 20）"/>
+              <ItemsControl ItemsSource="{Binding UpperSlots}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SetupSlotItem">
+                    <Button Classes="slot" Background="{Binding Fill}" ToolTip.Tip="{Binding Tip}"
+                            Command="{ReflectionBinding #Root.DataContext.PickSlotCommand}" CommandParameter="{Binding}">
+                      <StackPanel HorizontalAlignment="Center">
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Camera}" FontWeight="Bold" Foreground="{Binding Ink}"/>
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" FontSize="10" Foreground="{Binding Ink}" IsVisible="{Binding HasName}"/>
+                      </StackPanel>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="dim" FontSize="12" Text="下排 Camera 38–55"/>
+              <ItemsControl ItemsSource="{Binding LowerSlots}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:SetupSlotItem">
+                    <Button Classes="slot" Background="{Binding Fill}" ToolTip.Tip="{Binding Tip}"
+                            Command="{ReflectionBinding #Root.DataContext.PickSlotCommand}" CommandParameter="{Binding}">
+                      <TextBlock Text="{Binding Camera}" FontWeight="Bold" Foreground="{Binding Ink}"/>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="14">
+                <TextBlock Classes="dim2" FontSize="12" Text="■ 綠：正常"/>
+                <TextBlock Classes="dim2" FontSize="12" Text="■ 灰：沒看到"/>
+                <TextBlock Classes="dim2" FontSize="12" Text="■ 紅：有問題"/>
+                <TextBlock Classes="dim2" FontSize="12" Text="□ 還沒接"/>
+              </StackPanel>
+              <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap" x:Name="Why2D"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Panel>
+      </Border>
+
+      <DockPanel Grid.Row="1" Grid.Column="2">
+        <StackPanel DockPanel.Dock="Top" Spacing="10">
+          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,14" FontSize="20"
+                  Content="🔍 檢查整台機台" Command="{Binding CheckMachineCommand}" IsEnabled="{Binding !Busy}"/>
+          <TextBlock FontSize="14" Text="{Binding CheckSummary}" IsVisible="{Binding HasChecked}"/>
+          <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding !HasChecked}"
+                     Text="新機台、換過相機或主機、搬機台、停電之後：按一下，系統會找出哪裡不對、能自動修的就自動修。"/>
+          <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding Busy}"/>
+          <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,10" FontSize="16"
+                  Background="{DynamicResource Warn}" Content="{Binding FixAllText}" Command="{Binding FixAllCommand}"
+                  IsVisible="{Binding HasAuto}" IsEnabled="{Binding !Busy}"/>
+          <Border Classes="card" Padding="12" BorderBrush="{DynamicResource Accent}" BorderThickness="2" IsVisible="{Binding IsAsking}">
+            <StackPanel Spacing="8">
+              <TextBlock FontSize="15" FontWeight="Bold" TextWrapping="Wrap" Text="{Binding AskText}"/>
+              <Button Classes="ghost" Content="取消" Command="{Binding CancelAskCommand}"/>
+            </StackPanel>
+          </Border>
+          <Border Classes="card" Padding="14" BorderBrush="{DynamicResource Ok}" BorderThickness="2" IsVisible="{Binding AllGood}">
+            <TextBlock FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Ok}" TextWrapping="Wrap"
+                       Text="✓ 全部正常：相機、主機、對照表都對。"/>
+          </Border>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
+          <ItemsControl ItemsSource="{Binding FixLog}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="sys:String"><TextBlock FontSize="12" Classes="dim2" TextWrapping="Wrap" Text="{Binding}"/></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="dim" FontSize="13" Text="{Binding Message}" TextWrapping="Wrap"/>
+          <Button Classes="ghost" HorizontalAlignment="Left" Content="進階設定（維修工程師）→" Command="{Binding GoCommand}" CommandParameter="overview"/>
+        </StackPanel>
+        <ScrollViewer Margin="0,10,0,0">
+          <ItemsControl ItemsSource="{Binding Cards}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:DiffCardItem">
+                <Border Classes="card" Padding="12" Margin="0,0,0,8" BorderBrush="{Binding Edge}" BorderThickness="2,2,2,2">
+                  <StackPanel Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock FontSize="16" Text="{Binding Icon}"/>
+                      <TextBlock FontSize="15" FontWeight="Bold" TextWrapping="Wrap" MaxWidth="340" Text="{Binding Title}"/>
+                    </StackPanel>
+                    <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="{Binding Detail}"/>
+                    <Button Classes="primary" HorizontalAlignment="Left" Content="{Binding Button}"
+                            Command="{ReflectionBinding #Root.DataContext.CardActionCommand}" CommandParameter="{Binding}"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Grid>
+
+    <!-- ═════════════════════════════ 進階（維修工程師）：原 ⓪ 總覽 ═════════════════════════════ -->
     <ScrollViewer IsVisible="{Binding IsOverview}">
       <StackPanel Margin="18" Spacing="16">
         <StackPanel Spacing="4">
-          <TextBlock Classes="h1" Text="裝機設定"/>
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <Button Classes="ghost" Content="← 機台對照" Command="{Binding GoCommand}" CommandParameter="home"/>
+            <TextBlock Classes="h1" VerticalAlignment="Center" Text="進階設定（維修工程師）"/>
+          </StackPanel>
           <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap"
-                     Text="新機台或換相機時照順序做三步。設定存在 Control（config/machine_setup.json），套用時推到 Grab 與 Spark。"/>
+                     Text="一般裝機與復原用「機台對照」就夠了。這裡是細項：主機網路、相機逐台設定、運算分配、降級運轉。設定存在 Control（config/machine_setup.json），套用時推到 Grab 與 Spark。"/>
         </StackPanel>
 
         <Grid ColumnDefinitions="*,16,*">
@@ -171,7 +283,7 @@
     <DockPanel IsVisible="{Binding IsCameras}" Margin="18">
       <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Button Classes="ghost" Content="← 裝機設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
+          <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
           <TextBlock Classes="h1" VerticalAlignment="Center" Text="① 相機 IP 設定與綁定"/>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -333,7 +445,7 @@
       <StackPanel Margin="18" Spacing="14">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button Classes="ghost" Content="← 裝機設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
+            <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
             <TextBlock Classes="h1" VerticalAlignment="Center" Text="② 運算分配與預估負載"/>
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -480,7 +592,7 @@
       <StackPanel Margin="18" Spacing="14">
         <Grid ColumnDefinitions="Auto,*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="12">
-            <Button Classes="ghost" Content="← 裝機設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
+            <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
             <TextBlock Classes="h1" VerticalAlignment="Center" Text="⓪ 主機與網路設定"/>
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
@@ -589,7 +701,7 @@
     <ScrollViewer IsVisible="{Binding IsDegrade}">
       <StackPanel Margin="18" Spacing="14">
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Button Classes="ghost" Content="← 裝機設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
+          <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
           <TextBlock Classes="h1" VerticalAlignment="Center" Text="降級運轉：先讓機台跑起來"/>
         </StackPanel>
         <Border CornerRadius="12" Padding="14" Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}" BorderThickness="1"

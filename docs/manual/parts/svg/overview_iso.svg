@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 70 900 630" class="s-fig" role="img" aria-label="系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、上ip 與 下ip（檢測主機）；上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 Spark 送圖（RDMA）。" font-family="inherit">
-<title id="ov-title">系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、上ip 與 下ip（檢測主機）；上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 Spark 送圖（RDMA）。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 70 900 630" class="s-fig" role="img" aria-label="系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、上ip 與 下ip（檢測主機）；上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 ip 送圖（RDMA）。" font-family="inherit">
+<title id="ov-title">系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、上ip 與 下ip（檢測主機）；上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 ip 送圖（RDMA）。</title>
 <defs><marker id="ov-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ov-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ov-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ov-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ov-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ov-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ov-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ov-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <polygon points="450.0,92.0 880.0,340.0 450.0,590.0 20.0,340.0" class="s-floor"/>
 <path d="M200.0,196.0 L318.0,196.0" class="s-line s-thick" marker-end="url(#ov-ah-ink)"/>
@@ -250,7 +250,7 @@
 <path d="M576.0,584.0 L620.0,584.0" class="s-line s-thick"/>
 <text x="630.0" y="589.0" class="s-txt s-sm">控制網（命令）</text>
 <path d="M576.0,610.0 L620.0,610.0" class="s-line s-dash"/>
-<text x="630.0" y="615.0" class="s-txt s-sm">控制網 → Spark</text>
+<text x="630.0" y="615.0" class="s-txt s-sm">控制網 → ip</text>
 <path d="M576.0,636.0 L598.0,636.0" class="s-k-upper s-thick"/>
 <path d="M600.0,636.0 L620.0,636.0" class="s-k-lower s-thick"/>
 <text x="630.0" y="641.0" class="s-txt s-sm">粗線送圖 / 相機網路</text>

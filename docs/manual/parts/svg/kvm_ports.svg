@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" class="s-fig" role="img" aria-label="ATEN CS784H 四埠 HDMI KVM 切換器。正面：遙控切換孔、音源、鍵盤、滑鼠、兩個 USB、四個埠按鈕與燈。背面：電源、HDMI 輸出接螢幕、四組 USB-B 加 HDMI 輸入。埠 1 Control、埠 2 上Grab、埠 3 下Grab、埠 4 未用。熱鍵：Scroll Lock 按兩下，再按埠號和 Enter。" font-family="inherit">
+<title id="kv-title">ATEN CS784H 四埠 HDMI KVM 切換器。正面：遙控切換孔、音源、鍵盤、滑鼠、兩個 USB、四個埠按鈕與燈。背面：電源、HDMI 輸出接螢幕、四組 USB-B 加 HDMI 輸入。埠 1 Control、埠 2 上Grab、埠 3 下Grab、埠 4 未用。熱鍵：Scroll Lock 按兩下，再按埠號和 Enter。</title>
+<defs><marker id="kv-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="kv-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="kv-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="kv-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="kv-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="kv-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="kv-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="kv-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="52.0" class="s-txt s-z30 s-b">一組螢幕鍵盤切三台：ATEN CS784H</text>
+<text x="40.0" y="112.0" class="s-txt2 s-z26 s-b">正面</text>
+<rect x="40.0" y="126.0" width="1000.0" height="150.0" rx="16" class="s-chassis"/>
+<circle cx="90.0" cy="186.0" r="14" class="s-hole"/>
+<text x="90.0" y="250.0" class="s-ondark s-z19 s-mid">遙控切換</text>
+<circle cx="190.0" cy="186.0" r="14" class="s-hole"/>
+<text x="190.0" y="250.0" class="s-ondark s-z19 s-mid">音源</text>
+<rect x="274.0" y="174.0" width="52.0" height="24.0" rx="3" class="s-hole"/>
+<text x="300.0" y="250.0" class="s-ondark s-z19 s-mid">鍵盤</text>
+<rect x="384.0" y="174.0" width="52.0" height="24.0" rx="3" class="s-hole"/>
+<text x="410.0" y="250.0" class="s-ondark s-z19 s-mid">滑鼠</text>
+<rect x="494.0" y="174.0" width="52.0" height="24.0" rx="3" class="s-hole"/>
+<text x="520.0" y="250.0" class="s-ondark s-z19 s-mid">USB</text>
+<rect x="584.0" y="174.0" width="52.0" height="24.0" rx="3" class="s-hole"/>
+<text x="610.0" y="250.0" class="s-ondark s-z19 s-mid">USB</text>
+<circle cx="720.0" cy="152.0" r="7" class="s-f-ok"/>
+<rect x="690.0" y="168.0" width="60.0" height="48.0" rx="10" class="s-metal"/>
+<text x="720.0" y="202.0" class="s-txt s-z26 s-b s-mid">1</text>
+<text x="720.0" y="250.0" class="s-ondark s-z19 s-b s-mid">Control</text>
+<circle cx="806.0" cy="152.0" r="7" class="s-f-line"/>
+<rect x="776.0" y="168.0" width="60.0" height="48.0" rx="10" class="s-metal"/>
+<text x="806.0" y="202.0" class="s-txt s-z26 s-b s-mid">2</text>
+<text x="806.0" y="250.0" class="s-ondark s-z19 s-b s-mid">上Grab</text>
+<circle cx="892.0" cy="152.0" r="7" class="s-f-line"/>
+<rect x="862.0" y="168.0" width="60.0" height="48.0" rx="10" class="s-metal"/>
+<text x="892.0" y="202.0" class="s-txt s-z26 s-b s-mid">3</text>
+<text x="892.0" y="250.0" class="s-ondark s-z19 s-b s-mid">下Grab</text>
+<circle cx="978.0" cy="152.0" r="7" class="s-f-line"/>
+<rect x="948.0" y="168.0" width="60.0" height="48.0" rx="10" class="s-metal"/>
+<text x="978.0" y="202.0" class="s-txt s-z26 s-b s-mid">4</text>
+<text x="978.0" y="250.0" class="s-ondark s-z19 s-b s-mid">未用</text>
+<text x="1070.0" y="170.0" class="s-txt s-z23">按正面 1–4 按鈕 = 切到那一台</text>
+<text x="1070.0" y="206.0" class="s-txt s-z23">按鈕上方燈亮 = 目前在看這台</text>
+<text x="1070.0" y="242.0" class="s-txt s-z23">（滑鼠滾輪切換：出廠關閉，不用）</text>
+<text x="40.0" y="330.0" class="s-txt2 s-z26 s-b">背面（每台電腦一組：USB-B ＋ HDMI 輸入）</text>
+<rect x="40.0" y="344.0" width="1520.0" height="190.0" rx="16" class="s-chassis"/>
+<circle cx="96.0" cy="420.0" r="16" class="s-hole"/>
+<text x="96.0" y="500.0" class="s-ondark s-z19 s-mid">電源</text>
+<rect x="160.0" y="404.0" width="76.0" height="32.0" rx="4" class="s-hole"/>
+<text x="198.0" y="480.0" class="s-ondark s-z19 s-b s-mid">HDMI 輸出</text>
+<text x="198.0" y="504.0" class="s-ondark s-z19 s-mid">→ 螢幕</text>
+<rect x="300.0" y="360.0" width="286.0" height="158.0" rx="12" class="s-chassis2"/>
+<rect x="330.0" y="404.0" width="40.0" height="34.0" rx="4" class="s-hole"/>
+<rect x="410.0" y="404.0" width="76.0" height="32.0" rx="4" class="s-hole"/>
+<text x="350.0" y="470.0" class="s-ondark s-z18 s-mid">USB</text>
+<text x="448.0" y="470.0" class="s-ondark s-z18 s-mid">HDMI 入</text>
+<circle cx="540.0" cy="420.0" r="24" class="s-f-acc"/>
+<text x="540.0" y="429.4" class="s-on s-z26 s-b s-mid">1</text>
+<text x="443.0" y="506.0" class="s-ondark s-z20 s-b s-mid">Control（主控台）</text>
+<rect x="610.0" y="360.0" width="286.0" height="158.0" rx="12" class="s-chassis2"/>
+<rect x="640.0" y="404.0" width="40.0" height="34.0" rx="4" class="s-hole"/>
+<rect x="720.0" y="404.0" width="76.0" height="32.0" rx="4" class="s-hole"/>
+<text x="660.0" y="470.0" class="s-ondark s-z18 s-mid">USB</text>
+<text x="758.0" y="470.0" class="s-ondark s-z18 s-mid">HDMI 入</text>
+<circle cx="850.0" cy="420.0" r="24" class="s-f-upper"/>
+<text x="850.0" y="429.4" class="s-on s-z26 s-b s-mid">2</text>
+<text x="753.0" y="506.0" class="s-ondark s-z20 s-b s-mid">上Grab（取像・上排）</text>
+<rect x="920.0" y="360.0" width="286.0" height="158.0" rx="12" class="s-chassis2"/>
+<rect x="950.0" y="404.0" width="40.0" height="34.0" rx="4" class="s-hole"/>
+<rect x="1030.0" y="404.0" width="76.0" height="32.0" rx="4" class="s-hole"/>
+<text x="970.0" y="470.0" class="s-ondark s-z18 s-mid">USB</text>
+<text x="1068.0" y="470.0" class="s-ondark s-z18 s-mid">HDMI 入</text>
+<circle cx="1160.0" cy="420.0" r="24" class="s-f-lower"/>
+<text x="1160.0" y="429.4" class="s-on s-z26 s-b s-mid">3</text>
+<text x="1063.0" y="506.0" class="s-ondark s-z20 s-b s-mid">下Grab（取像・下排）</text>
+<rect x="1230.0" y="360.0" width="286.0" height="158.0" rx="12" class="s-chassis2"/>
+<rect x="1260.0" y="404.0" width="40.0" height="34.0" rx="4" class="s-hole"/>
+<rect x="1340.0" y="404.0" width="76.0" height="32.0" rx="4" class="s-hole"/>
+<text x="1280.0" y="470.0" class="s-ondark s-z18 s-mid">USB</text>
+<text x="1378.0" y="470.0" class="s-ondark s-z18 s-mid">HDMI 入</text>
+<circle cx="1470.0" cy="420.0" r="24" class="s-f-ink2"/>
+<text x="1470.0" y="429.4" class="s-on s-z26 s-b s-mid">4</text>
+<text x="1373.0" y="506.0" class="s-ondark s-z20 s-b s-mid">未用（預留）</text>
+<text x="40.0" y="592.0" class="s-txt s-z26 s-b">鍵盤熱鍵切換（不用伸手按切換器）</text>
+<text x="40.0" y="664.0" class="s-txt s-z24 s-b">切到第 n 台</text>
+<rect x="230.0" y="630.0" width="184.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="230.0" y="668.0" width="184.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="322.0" y="656.0" class="s-txt s-z22 s-b s-mono s-mid">Scroll Lock</text>
+<rect x="430.0" y="630.0" width="184.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="430.0" y="668.0" width="184.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="522.0" y="656.0" class="s-txt s-z22 s-b s-mono s-mid">Scroll Lock</text>
+<rect x="630.0" y="630.0" width="44.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="630.0" y="668.0" width="44.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="652.0" y="656.0" class="s-txt s-z22 s-b s-mono s-mid">n</text>
+<rect x="690.0" y="630.0" width="100.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="690.0" y="668.0" width="100.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="740.0" y="656.0" class="s-txt s-z22 s-b s-mono s-mid">Enter</text>
+<text x="816.0" y="664.0" class="s-txt2 s-z22">例：n = 2 → 上Grab</text>
+<text x="40.0" y="748.0" class="s-txt s-z24 s-b">切到下一台</text>
+<rect x="230.0" y="714.0" width="184.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="230.0" y="752.0" width="184.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="322.0" y="740.0" class="s-txt s-z22 s-b s-mono s-mid">Scroll Lock</text>
+<rect x="430.0" y="714.0" width="184.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="430.0" y="752.0" width="184.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="522.0" y="740.0" class="s-txt s-z22 s-b s-mono s-mid">Scroll Lock</text>
+<rect x="630.0" y="714.0" width="100.0" height="42.0" rx="8" class="s-box2"/>
+<rect x="630.0" y="752.0" width="100.0" height="4.0" rx="2" class="s-f-line"/>
+<text x="680.0" y="740.0" class="s-txt s-z22 s-b s-mono s-mid">Enter</text>
+<text x="756.0" y="748.0" class="s-txt2 s-z22">1 → 2 → 3 → 4 → 1</text>
+<rect x="40.0" y="790.0" width="1520.0" height="92.0" rx="12" class="s-s-info"/>
+<circle cx="74.0" cy="836.0" r="18" class="s-f-info"/>
+<text x="74.0" y="845.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="106.0" y="828.5" class="s-txt s-z22">Scroll Lock 是連按兩下；沒有 Scroll Lock 鍵 → 直接按切換器正面 1／2／3 按鈕</text>
+<text x="106.0" y="858.5" class="s-txt s-z22">切到埠 4 是黑畫面＝沒接電腦，不是故障；看完切回 1（Control）</text>
+</svg>

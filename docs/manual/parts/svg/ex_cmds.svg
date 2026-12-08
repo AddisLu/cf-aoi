@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="上位機命令：CF_READY 確認全部連線，回 OK 代表可送料；CF_LOAD_RECIPE 送配方、相機預熱，回 OK 代表 55 台都開好；CF_GRAB_START 55 台同時取像，每台 63 張；CF_GET_RESULT 取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。" font-family="inherit">
-<title id="ec-title">上位機命令：CF_READY 確認全部連線，回 OK 代表可送料；CF_LOAD_RECIPE 送配方、相機預熱，回 OK 代表 55 台都開好；CF_GRAB_START 55 台同時取像，每台 63 張；CF_GET_RESULT 取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="上位機（產線主控電腦）送給 Control 的四種命令：問「就緒？」確認全部連線，回 OK 代表可送料；送配方、相機預熱，回 OK 代表 55 台都開好；開始取像，55 台同時拍，每台 63 張；要結果，取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。命令的程式名稱在維修保養手冊。" font-family="inherit">
+<title id="ec-title">上位機（產線主控電腦）送給 Control 的四種命令：問「就緒？」確認全部連線，回 OK 代表可送料；送配方、相機預熱，回 OK 代表 55 台都開好；開始取像，55 台同時拍，每台 63 張；要結果，取回這一片的缺陷數與待確認 CCD。待確認不等於 PASS。命令的程式名稱在維修保養手冊。</title>
 <defs><marker id="ec-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ec-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ec-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ec-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ec-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ec-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ec-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ec-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <text x="250.0" y="40.0" class="s-txt2 s-z26 s-b s-mid">上位機送</text>
 <text x="800.0" y="40.0" class="s-txt2 s-z26 s-b s-mid">Control 做</text>
@@ -7,7 +7,7 @@
 <circle cx="30.0" cy="120.0" r="22" class="s-f-acc"/>
 <text x="30.0" y="129.4" class="s-on s-z26 s-b s-mid">1</text>
 <rect x="60.0" y="70.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
-<text x="260.0" y="132.0" class="s-on s-z30 s-b s-mono s-mid">CF_READY</text>
+<text x="260.0" y="132.0" class="s-on s-z32 s-b s-mid">問「就緒？」</text>
 <path d="M466.0,120.0 L534.0,120.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
 <rect x="540.0" y="70.0" width="520.0" height="100.0" rx="16" class="s-box"/>
 <text x="800.0" y="132.0" class="s-txt s-z30 s-b s-mid">查全部連線</text>
@@ -17,7 +17,7 @@
 <circle cx="30.0" cy="240.0" r="22" class="s-f-acc"/>
 <text x="30.0" y="249.4" class="s-on s-z26 s-b s-mid">2</text>
 <rect x="60.0" y="190.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
-<text x="260.0" y="252.0" class="s-on s-z30 s-b s-mono s-mid">CF_LOAD_RECIPE</text>
+<text x="260.0" y="252.0" class="s-on s-z32 s-b s-mid">送配方</text>
 <path d="M466.0,240.0 L534.0,240.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
 <rect x="540.0" y="190.0" width="520.0" height="100.0" rx="16" class="s-box"/>
 <text x="800.0" y="252.0" class="s-txt s-z30 s-b s-mid">送配方・相機預熱</text>
@@ -27,7 +27,7 @@
 <circle cx="30.0" cy="360.0" r="22" class="s-f-acc"/>
 <text x="30.0" y="369.4" class="s-on s-z26 s-b s-mid">3</text>
 <rect x="60.0" y="310.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
-<text x="260.0" y="372.0" class="s-on s-z30 s-b s-mono s-mid">CF_GRAB_START</text>
+<text x="260.0" y="372.0" class="s-on s-z32 s-b s-mid">開始取像</text>
 <path d="M466.0,360.0 L534.0,360.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
 <rect x="540.0" y="310.0" width="520.0" height="100.0" rx="16" class="s-box"/>
 <text x="800.0" y="372.0" class="s-txt s-z30 s-b s-mid">55 台取像（63 張）</text>
@@ -37,7 +37,7 @@
 <circle cx="30.0" cy="480.0" r="22" class="s-f-acc"/>
 <text x="30.0" y="489.4" class="s-on s-z26 s-b s-mid">4</text>
 <rect x="60.0" y="430.0" width="400.0" height="100.0" rx="50" class="s-f-acc"/>
-<text x="260.0" y="492.0" class="s-on s-z30 s-b s-mono s-mid">CF_GET_RESULT</text>
+<text x="260.0" y="492.0" class="s-on s-z32 s-b s-mid">要結果</text>
 <path d="M466.0,480.0 L534.0,480.0" class="s-line s-w5" marker-end="url(#ec-ah-ink)"/>
 <rect x="540.0" y="430.0" width="520.0" height="100.0" rx="16" class="s-box"/>
 <text x="800.0" y="492.0" class="s-txt s-z30 s-b s-mid">取回這一片結果</text>

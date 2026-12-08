@@ -1,71 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 620" class="s-fig" role="img" aria-label="離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機有沒有回應（ping）、② 主機上的管理程式（節點代理）、③ 取像 / 檢測程式（程式埠），分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉；恢復時先重送配方再回就緒。" font-family="inherit">
-<title id="ol-title">離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應判離線；接著自動檢查 ① 主機有沒有回應（ping）、② 主機上的管理程式（節點代理）、③ 取像 / 檢測程式（程式埠），分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉；恢復時先重送配方再回就緒。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 700" class="s-fig" role="img" aria-label="離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應（約 5–13 秒）判離線；接著自動檢查 ① 主機有沒有回應、② 主機上的管理程式、③ 取像 / 檢測程式，分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉（先經班長或維修工程師同意）；恢復時先重送配方再回就緒，卡片自己消失。" font-family="inherit">
+<title id="ol-title">離線判斷樹：每 2.5 秒問一次，連續 2 次沒回應（約 5–13 秒）判離線；接著自動檢查 ① 主機有沒有回應、② 主機上的管理程式、③ 取像 / 檢測程式，分別判斷為主機關機或斷線、主機卡住、程式停了，各有處理步驟；等不及修好可降級運轉（先經班長或維修工程師同意）；恢復時先重送配方再回就緒，卡片自己消失。</title>
 <defs><marker id="ol-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ol-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ol-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ol-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ol-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ol-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ol-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ol-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
-<rect x="250.0" y="16.0" width="400.0" height="54.0" rx="10" class="s-box2"/>
-<text x="450.0" y="40.0" class="s-txt s-md s-b s-mid">每 2.5 s 問一次</text>
-<text x="450.0" y="60.0" class="s-txt2 s-sm s-mid">第 1 次沒回應：只記錄</text>
-<path d="M450.0,70.0 L450.0,92.0" class="s-line" marker-end="url(#ol-ah-ink)"/>
-<rect x="250.0" y="94.0" width="400.0" height="48.0" rx="10" class="s-s-warn"/>
-<text x="450.0" y="124.0" class="s-txt s-md s-b s-mid">連續 2 次沒回應 → 判離線（P01 卡）</text>
-<path d="M450.0,142.0 L450.0,166.0" class="s-line" marker-end="url(#ol-ah-ink)"/>
-<polygon points="450.0,170.0 542.0,204.0 450.0,238.0 358.0,204.0" class="s-s-acc"/>
-<circle cx="398.0" cy="204.0" r="12" class="s-f-acc"/>
-<text x="398.0" y="209.0" class="s-on s-md s-b s-mid">1</text>
-<text x="458.0" y="210.0" class="s-txt s-md s-b s-mid">主機有回應？</text>
-<path d="M542.0,204.0 L588.0,204.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
-<text x="540.0" y="196.0" class="s-t-bad s-md s-b s-mid">✕</text>
-<rect x="592.0" y="160.0" width="290.0" height="88.0" rx="10" class="s-s-bad"/>
-<text x="606.0" y="182.0" class="s-txt s-md s-b">主機關機 / 斷線</text>
-<text x="606.0" y="204.0" class="s-txt s-sm">1 看電源燈 → 開機</text>
-<text x="606.0" y="221.0" class="s-txt s-sm">2 查網路線兩端燈號</text>
-<text x="606.0" y="238.0" class="s-txt s-sm">3 當機 → 長按電源重開</text>
-<path d="M450.0,238.0 L450.0,268.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
-<text x="460.0" y="258.0" class="s-t-ok s-sm s-b">✓ 通</text>
-<polygon points="450.0,270.0 542.0,304.0 450.0,338.0 358.0,304.0" class="s-s-acc"/>
-<circle cx="398.0" cy="304.0" r="12" class="s-f-acc"/>
-<text x="398.0" y="309.0" class="s-on s-md s-b s-mid">2</text>
-<text x="458.0" y="310.0" class="s-txt s-md s-b s-mid">管理程式？</text>
-<path d="M542.0,304.0 L588.0,304.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
-<text x="540.0" y="296.0" class="s-t-bad s-md s-b s-mid">✕</text>
-<rect x="592.0" y="260.0" width="290.0" height="88.0" rx="10" class="s-s-warn"/>
-<text x="606.0" y="282.0" class="s-txt s-md s-b">主機卡住</text>
-<text x="606.0" y="304.0" class="s-txt s-sm">1 等 1 分鐘</text>
-<text x="606.0" y="321.0" class="s-txt s-sm">2 系統狀態「重新開機」</text>
-<text x="606.0" y="338.0" class="s-txt s-sm">3 不行 → 按主機電源</text>
-<path d="M450.0,338.0 L450.0,368.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
-<text x="460.0" y="358.0" class="s-t-ok s-sm s-b">✓ 通</text>
-<polygon points="450.0,370.0 542.0,404.0 450.0,438.0 358.0,404.0" class="s-s-acc"/>
-<circle cx="398.0" cy="404.0" r="12" class="s-f-acc"/>
-<text x="398.0" y="409.0" class="s-on s-md s-b s-mid">3</text>
-<text x="458.0" y="410.0" class="s-txt s-md s-b s-mid">檢測程式？</text>
-<path d="M542.0,404.0 L588.0,404.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
-<text x="540.0" y="396.0" class="s-t-bad s-md s-b s-mid">✕</text>
-<rect x="592.0" y="360.0" width="290.0" height="88.0" rx="10" class="s-s-warn"/>
-<text x="606.0" y="382.0" class="s-txt s-md s-b">程式停了</text>
-<text x="606.0" y="404.0" class="s-txt s-sm">1 自動重啟，等 30 秒</text>
-<text x="606.0" y="421.0" class="s-txt s-sm">2 按卡片「重新啟動取像 / 檢測服務」</text>
-<text x="606.0" y="438.0" class="s-txt s-sm">3 常發生 → 收診斷包</text>
-<path d="M450.0,438.0 L450.0,470.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
-<text x="460.0" y="460.0" class="s-t-ok s-sm s-b">✓</text>
-<rect x="330.0" y="472.0" width="240.0" height="44.0" rx="10" class="s-box2"/>
-<text x="450.0" y="499.0" class="s-txt2 s-sm s-mid">判斷不出（剛恢復 / 網路抖動）</text>
-<rect x="18.0" y="180.0" width="214.0" height="160.0" rx="10" class="s-s-ok"/>
-<text x="32.0" y="206.0" class="s-txt s-md s-b">恢復時</text>
-<text x="32.0" y="232.0" class="s-txt s-sm">① 先重送配方 /</text>
-<text x="32.0" y="254.0" class="s-txt s-sm">    重新預熱</text>
-<text x="32.0" y="276.0" class="s-txt s-sm">② 完成前回「未就緒」</text>
-<text x="32.0" y="298.0" class="s-txt s-sm">③ 卡片自動消失</text>
-<rect x="18.0" y="360.0" width="214.0" height="110.0" rx="10" class="s-box2"/>
-<text x="32.0" y="386.0" class="s-txt s-md s-b">離線期間</text>
-<text x="32.0" y="410.0" class="s-txt2 s-sm">上位機問「就緒」</text>
-<text x="32.0" y="430.0" class="s-txt2 s-sm">→ 回未就緒（附原因）</text>
-<text x="32.0" y="450.0" class="s-txt2 s-sm">不送新片</text>
-<rect x="18.0" y="540.0" width="864.0" height="60.0" rx="12" class="s-s-info"/>
-<path d="M450,516 L450,538" class="s-k-info" marker-end="url(#ol-ah-info)"/>
-<text x="40.0" y="576.0" class="s-txt s-md s-b">等不及修好？</text>
-<text x="160.0" y="576.0" class="s-txt2 s-sm">卡片最後一步</text>
-<rect x="260.0" y="556.0" width="130.0" height="28.0" rx="14" class="s-f-info"/>
-<polygon points="272.0,564.0 272.0,576.0 282.0,570.0" class="s-on"/>
-<text x="288.0" y="575.0" class="s-on s-sm s-b">降級運轉</text>
-<text x="410.0" y="576.0" class="s-txt s-sm">Grab 離線 → 改用一台 Grab ・ Spark 離線 → 改由一台 Spark 算</text>
+<rect x="410.0" y="8.0" width="460.0" height="76.0" rx="12" class="s-box2"/>
+<text x="640.0" y="40.0" class="s-txt s-b s-mid" style="font-size:24px">每 2.5 秒問一次</text>
+<text x="640.0" y="70.0" class="s-txt2 s-mid" style="font-size:21px">第 1 次沒回應：只記錄</text>
+<path d="M640.0,84.0 L640.0,102.0" class="s-line" marker-end="url(#ol-ah-ink)"/>
+<rect x="340.0" y="104.0" width="600.0" height="54.0" rx="12" class="s-s-warn"/>
+<text x="640.0" y="139.0" class="s-txt s-b s-mid" style="font-size:23px">連續 2 次沒回應（約 5–13 秒）→ 判離線（P01 卡）</text>
+<path d="M640.0,158.0 L640.0,198.0" class="s-line" marker-end="url(#ol-ah-ink)"/>
+<polygon points="640.0,201.0 770.0,245.0 640.0,289.0 510.0,245.0" class="s-s-acc"/>
+<circle cx="556.0" cy="245.0" r="17" class="s-f-acc"/>
+<text x="556.0" y="253.0" class="s-on s-b s-mid" style="font-size:21px">1</text>
+<text x="654.0" y="253.0" class="s-txt s-b s-mid" style="font-size:23px">主機有回應？</text>
+<path d="M770.0,245.0 L856.0,245.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
+<text x="800.0" y="233.0" class="s-t-bad s-b s-mid" style="font-size:22px">✕</text>
+<rect x="860.0" y="181.0" width="720.0" height="128.0" rx="12" class="s-s-bad"/>
+<text x="880.0" y="215.0" class="s-txt s-b" style="font-size:24px">主機關機 / 斷線</text>
+<text x="880.0" y="245.0" class="s-txt" style="font-size:21px">1  看電源燈 → 開機</text>
+<text x="880.0" y="271.0" class="s-txt" style="font-size:21px">2  查網路線兩端燈號</text>
+<text x="880.0" y="297.0" class="s-txt" style="font-size:21px">3  當機 → 長按電源重開</text>
+<path d="M640.0,289.0 L640.0,339.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
+<text x="654.0" y="319.0" class="s-t-ok s-b" style="font-size:21px">✓ 通</text>
+<polygon points="640.0,341.0 770.0,385.0 640.0,429.0 510.0,385.0" class="s-s-acc"/>
+<circle cx="556.0" cy="385.0" r="17" class="s-f-acc"/>
+<text x="556.0" y="393.0" class="s-on s-b s-mid" style="font-size:21px">2</text>
+<text x="654.0" y="393.0" class="s-txt s-b s-mid" style="font-size:23px">管理程式？</text>
+<path d="M770.0,385.0 L856.0,385.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
+<text x="800.0" y="373.0" class="s-t-bad s-b s-mid" style="font-size:22px">✕</text>
+<rect x="860.0" y="321.0" width="720.0" height="128.0" rx="12" class="s-s-warn"/>
+<text x="880.0" y="355.0" class="s-txt s-b" style="font-size:24px">主機卡住</text>
+<text x="880.0" y="385.0" class="s-txt" style="font-size:21px">1  等 1 分鐘</text>
+<text x="880.0" y="411.0" class="s-txt" style="font-size:21px">2  系統狀態「重新開機」</text>
+<text x="880.0" y="437.0" class="s-txt" style="font-size:21px">3  不行 → 按主機電源</text>
+<path d="M640.0,429.0 L640.0,479.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
+<text x="654.0" y="459.0" class="s-t-ok s-b" style="font-size:21px">✓ 通</text>
+<polygon points="640.0,481.0 770.0,525.0 640.0,569.0 510.0,525.0" class="s-s-acc"/>
+<circle cx="556.0" cy="525.0" r="17" class="s-f-acc"/>
+<text x="556.0" y="533.0" class="s-on s-b s-mid" style="font-size:21px">3</text>
+<text x="654.0" y="533.0" class="s-txt s-b s-mid" style="font-size:23px">檢測程式？</text>
+<path d="M770.0,525.0 L856.0,525.0" class="s-k-bad" marker-end="url(#ol-ah-bad)"/>
+<text x="800.0" y="513.0" class="s-t-bad s-b s-mid" style="font-size:22px">✕</text>
+<rect x="860.0" y="461.0" width="720.0" height="128.0" rx="12" class="s-s-warn"/>
+<text x="880.0" y="495.0" class="s-txt s-b" style="font-size:24px">程式停了</text>
+<text x="880.0" y="525.0" class="s-txt" style="font-size:21px">1  自動重啟，等 30 秒</text>
+<text x="880.0" y="551.0" class="s-txt" style="font-size:21px">2  按卡片「重新啟動取像 / 檢測服務」</text>
+<text x="880.0" y="577.0" class="s-txt" style="font-size:21px">3  常發生 → 收診斷包</text>
+<path d="M640.0,569.0 L640.0,590.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
+<rect x="450.0" y="592.0" width="380.0" height="44.0" rx="10" class="s-box2"/>
+<text x="640.0" y="622.0" class="s-txt2 s-mid" style="font-size:21px">判斷不出（剛恢復 / 網路抖動）</text>
+<rect x="20.0" y="181.0" width="380.0" height="200.0" rx="12" class="s-s-ok"/>
+<text x="40.0" y="218.0" class="s-txt s-b" style="font-size:24px">恢復時</text>
+<text x="40.0" y="258.0" class="s-txt" style="font-size:21px">① 先重送配方、重新預熱</text>
+<text x="40.0" y="294.0" class="s-txt" style="font-size:21px">② 完成前回「未就緒」</text>
+<text x="40.0" y="330.0" class="s-txt" style="font-size:21px">③ 卡片自己消失</text>
+<rect x="20.0" y="401.0" width="380.0" height="188.0" rx="12" class="s-box2"/>
+<text x="40.0" y="438.0" class="s-txt s-b" style="font-size:24px">離線期間</text>
+<text x="40.0" y="478.0" class="s-txt2" style="font-size:21px">上位機問「就緒」</text>
+<text x="40.0" y="514.0" class="s-txt2" style="font-size:21px">→ 回「未就緒」（附原因）</text>
+<text x="40.0" y="550.0" class="s-txt2" style="font-size:21px">不送新片</text>
+<path d="M640,636 L640,648" class="s-k-info" marker-end="url(#ol-ah-info)"/>
+<rect x="20.0" y="650.0" width="1560.0" height="48.0" rx="12" class="s-s-info"/>
+<text x="40.0" y="682.0" class="s-txt s-b" style="font-size:23px">等不及修好？</text>
+<rect x="200.0" y="655.0" width="150.0" height="38.0" rx="19" class="s-f-info"/>
+<polygon points="216.0,664.0 216.0,684.0 232.0,674.0" class="s-on"/>
+<text x="242.0" y="682.0" class="s-on s-b" style="font-size:21px">降級運轉</text>
+<text x="370.0" y="682.0" class="s-txt" style="font-size:21px">Grab 離線 → 改用一台 Grab ・ ip 離線 → 改由一台 ip 算</text>
+<text x="1560.0" y="682.0" class="s-t-warn s-b s-end" style="font-size:21px">先經班長或維修工程師同意</text>
 </svg>

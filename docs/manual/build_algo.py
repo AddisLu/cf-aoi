@@ -789,8 +789,8 @@ def fig_fp():
         o.append('<rect x="%.1f" y="%.1f" width="70" height="%.1f" fill="var(--ok)" rx="5"/>' % (xb - 35, min(ch.py(b), ch.py(0) - 4), max(ch.py(0) - ch.py(b), 4)))
         o.append(T(xb, ch.py(b) - 12, "%.1f" % b, 26, "s-t-ok", "m", True))
         o.append(T(ch.px(i + 0.5), ch.y + ch.h + 36, "雜訊下限 %d" % f, 23, "s-txt2", "m"))
-    o.append('<rect x="130" y="640" width="30" height="24" fill="var(--bad)" rx="4"/>' + T(170, 660, "前一版 CUDA（1e79fee，Spark 實測）", 22, "s-txt"))
-    o.append('<rect x="560" y="640" width="30" height="24" fill="var(--ok)" rx="4"/>' + T(600, 660, "動態 ROI（CUDA aeefef8，Spark 實測）", 22, "s-txt"))
+    o.append('<rect x="130" y="640" width="30" height="24" fill="var(--bad)" rx="4"/>' + T(170, 660, "前一版 CUDA（1e79fee，ip 實測）", 22, "s-txt"))
+    o.append('<rect x="560" y="640" width="30" height="24" fill="var(--ok)" rx="4"/>' + T(600, 660, "動態 ROI（CUDA aeefef8，ip 實測）", 22, "s-txt"))
     X = 1040
     o.append(rect(X, 100, 520, 250, "s-box2"))
     o.append(T(X + 24, 144, "IP08（暗區）第 22 / 25 / 27 張，下限 4", 23, "s-txt2"))
@@ -863,7 +863,7 @@ def fig_parity():
 def _old_fig_speed():
     E = EVAL
     ch = Chart(330, 110, 1000, 380, 0, 12, 0, 4)
-    o = [T(30, 50, "每張影像的 GPU 處理時間（Spark GB10 實測）", 26, "s-txt", bold=True)]
+    o = [T(30, 50, "每張影像的 GPU 處理時間（ip 實測，DGX Spark GB10）", 26, "s-txt", bold=True)]
     o.append(rect(ch.x, ch.y, ch.w, ch.h, "s-box2", 4))
     for v in (0, 2, 4, 6, 8, 10, 12):
         o.append(line(ch.px(v), ch.y, ch.px(v), ch.y + ch.h, "s-hair"))
@@ -881,7 +881,7 @@ def _old_fig_speed():
     o.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="var(--bad)" stroke-width="4" stroke-dasharray="12 7"/>' % (ch.px(E["tt"]), ch.y - 20, ch.px(E["tt"]), ch.y + ch.h))
     o.append('<text x="%.1f" y="%.1f" font-size="24" font-weight="700" fill="var(--bad)" text-anchor="middle">TT 上限 10 ms</text>' % (ch.px(E["tt"]), ch.y - 30))
     cards = [("s-s-ok", "為什麼快", ["只讀同一列附近的記憶體", "99.9% 的像素看 2 個鄰點就跳出", "候選像素直接下載，免整張連通標記"]),
-             ("s-box2", "產線條件", ["L8B 55 台相機，分 28 / 27 兩台 Spark", "每張要在 10 ms 內做完", "（原本的預算是 17 ms）"]),
+             ("s-box2", "產線條件", ["L8B 55 台相機，分 28 / 27 給上ip、下ip", "每張要在 10 ms 內做完", "（原本的預算是 17 ms）"]),
              ("s-s-warn", "補充", ["不找邊（一律對稱）2.28 ms，追邊只多 0.12", "整張一個 ROI（沒配方的台）約 3.3–3.6 ms", "第一版追邊曾到 7.9 ms（分段也找邊），已改"])]
     for i, (cls, t, ls) in enumerate(cards):
         x = 30 + i * 520
@@ -1190,7 +1190,7 @@ def fig_anim_scan():
     o.append(T(X + 22, 228, "（不是配方裡固定的 ROI）", 21, "s-txt"))
     o.append(T(X + 22, 270, "不成立 → 當成配方分段，照常比", 21, "s-txt2"))
     o.append(rect(X, 320, 400, 200, "s-box2"))
-    o.append(T(X + 22, 362, "成本（Spark 實測）", 21, "s-txt2"))
+    o.append(T(X + 22, 362, "成本（ip 實測）", 21, "s-txt2"))
     o.append(T(X + 22, 408, "一張 5000 列 = 79 段", 25, "s-txt", bold=True))
     o.append(T(X + 22, 448, "主機端找邊：每側 0.076 ms", 23, "s-txt"))
     o.append(T(X + 22, 484, "整張只多 0.12 ms", 23, "s-txt"))
@@ -1308,7 +1308,7 @@ def fig_timeline():
     x, y = pos[now_i]
     nm = _kf("an-now", [(0, "opacity:1"), (50, "opacity:.15"), (100, "opacity:1")])
     o.append('<rect x="%.1f" y="%.1f" width="%d" height="%d" rx="18" fill="none" stroke="var(--ok)" stroke-width="6"%s/>' % (x - 7, y - 7, bw + 14, bh + 14, an(nm, 2.4)))
-    o.append(T(x + bw / 2, y - 14, "現在在這裡（Spark 實測，e8dd824）", 19, "s-t-ok", "m", True))
+    o.append(T(x + bw / 2, y - 14, "現在在這裡（上ip／下ip 實測，e8dd824）", 19, "s-t-ok", "m", True))
     leg = [("old", "舊版"), ("base", "新版基礎與對齊舊版"), ("rs", "RowStat"), ("edge", "邊緣處理")]
     for j, (ph, lab) in enumerate(leg):
         o.append(rect(30 + j * 300, 692, 34, 30, PH[ph][0], 6) + T(74 + j * 300, 715, lab, 21, "s-txt"))
@@ -1387,7 +1387,7 @@ def fig_evo1():
     def a(x, y, w, h):
         m, hh = _mini_mode(x + 6, y + 6, 330, [(dx * px, dy * py, YEL) for dx, dy in d8])
         o = m + T(x + 171, y + hh + 38, "中心 ÷ 8 個鄰點的平均（比值）", 20, "s-txt2", "m")
-        o += _lines(x + 360, y + 34, ["Linux ＋ CUDA", "DGX Spark（GPU）", "Grab → RDMA → IP", "連通標記、Blob", "都在 GPU 上做"], 22, 34)
+        o += _lines(x + 360, y + 34, ["Linux ＋ CUDA", "DGX Spark（GPU）", "Grab → RDMA → ip", "連通標記、Blob", "都在 GPU 上做"], 22, 34)
         return o
     return svg(_evo(2, "舊版 PrjCfAoi", "新版：全 GPU 的 DIV", ["移植", "2026-06"], b, a,
                     ["全 GPU 管線", "配方守門（對不上就拒載）", "同一張跑兩次結果相同", "爆量保護"],
@@ -1612,7 +1612,7 @@ def fig_evo9():
 
 
 def fig_evo_chart():
-    o = [T(30, 46, "RowStat 邊緣處理四個版本：誤報與時間（TGT_G、配方 ROI、全部台同一組參數、雜訊下限 8；Spark 實測）", 23, "s-txt", bold=True)]
+    o = [T(30, 46, "RowStat 邊緣處理四個版本：誤報與時間（TGT_G、配方 ROI、全部台同一組參數、雜訊下限 8；ip 實測）", 23, "s-txt", bold=True)]
     vers = [("268ba55", "外擴取樣", 15.2, 2.33), ("1e79fee", "逐像素猜邊", 17.8, 2.33), ("f4c4b79", "動態 ROI", 0.6, 7.9), ("aeefef8", "動態 ROI 加速", 0.6, 2.40)]
     ch = Chart(120, 110, 640, 430, 0, 4, 0, 22)
     o.append(ch.frame([], [0, 5, 10, 15, 20], ylabel="每張平均顆數（越低越好）"))
@@ -1742,12 +1742,12 @@ def fig_cmp_edge():
         return p + _lines(x + 10, y + hh + 44, ["每張、每 64 列自己找晶片邊（跟著蛇行走）", "分三區：空白 / dummy / 圖樣，各跟同類比", "dummy 欄改跟同一欄的上下比", "配方分段（外面還是圖樣）照常左右對稱"], 22, 36)
     return svg(_cmp("晶片邊怎麼處理", "固定 ROI ＋ 邊緣特例", "動態 ROI：每張自己追邊", l, r,
                     ["實測：面板是歪的，IP01 的晶片邊 28 張漂了 144 px；固定 ROI 一定有幾張對不準。",
-                     "IP01 第 26 / 28 張（dummy 落在 ROI 內）：一律對稱 230 / 247 顆 → 動態 2 / 1 顆（Spark 實測）。"]), "舊版與新版對照：晶片邊怎麼處理")
+                     "IP01 第 26 / 28 張（dummy 落在 ROI 內）：一律對稱 230 / 247 顆 → 動態 2 / 1 顆（ip 實測）。"]), "舊版與新版對照：晶片邊怎麼處理")
 
 
 # ══════════════════════════════════════════════════ 為什麼一定要追邊、低下限的雜訊
 def fig_why_track():
-    o = [T(30, 46, "IP01 五張（Spark GPU 實測，同一組參數）：一律左右對稱 vs 動態 ROI，每張報幾顆", 24, "s-txt", bold=True)]
+    o = [T(30, 46, "IP01 五張（ip GPU 實測，同一組參數）：一律左右對稱 vs 動態 ROI，每張報幾顆", 24, "s-txt", bold=True)]
     sl = [8, 12, 22, 26, 28]
     sym = [1, 0, 1, 230, 247]
     dyn = [1, 0, 1, 2, 1]
@@ -1814,7 +1814,7 @@ def fig_noise():
     o.append(rect(X + 390, 380, 360, 160, "s-s-ok"))
     o.append(T(X + 412, 422, "加上否決之後", 22, "s-txt2"))
     o.append(T(X + 412, 462, "下限 3 也全清", 27, "s-txt", bold=True))
-    o.append(T(X + 412, 500, "TGT_PS 15 台圖樣內部（Spark）", 20, "s-txt"))
+    o.append(T(X + 412, 500, "TGT_PS 15 台圖樣內部（ip）", 20, "s-txt"))
     o.append(rect(110, 620, 1460, 96, "s-s-info"))
     o.append(T(134, 660, "線索其實在左上：多報的幾乎全是 2 px 的亮點、位置固定——雜訊不會這麼整齊。", 22, "s-txt"))
     o.append(T(134, 696, "雜訊自適應下限也試了（第 4 章）：TGT_PS 的背景雜訊只有 0.3–0.8 灰階，幾乎沒作用；真正有效的是取樣相位否決。", 22, "s-txt"))
@@ -1957,7 +1957,7 @@ def fig_phase_veto():
     o.append(rect(X, 400, 790, 84, "s-s-ok"))
     o.append(T(X + 22, 436, "有 1 組和中心接近（差不到「亮了多少」的一半 = %.1f）" % (0.5 * p["d"]), 22, "s-txt"))
     o.append(T(X + 22, 468, "→ 這是圖樣本來就有的亮點，不是缺陷 → 否決", 22, "s-txt", bold=True))
-    cards = [("TGT_PS 15 台", "內部全清", "下限 3；IP03 / IP14 各剩 1 顆"), ("TGT_G", "逐筆相同", "和不否決比；必抓只漏 1 顆"), ("植入檢出", "不變", "TGT_PS 70.6%（下限 8）｜80.6%（下限 3）"), ("時間", "+0.12 ms", "每張（Spark 實測）")]
+    cards = [("TGT_PS 15 台", "內部全清", "下限 3；IP03 / IP14 各剩 1 顆"), ("TGT_G", "逐筆相同", "和不否決比；必抓只漏 1 顆"), ("植入檢出", "不變", "TGT_PS 70.6%（下限 8）｜80.6%（下限 3）"), ("時間", "+0.12 ms", "每張（ip 實測）")]
     for i, (a, b, c_) in enumerate(cards):
         xx = X + i * 200
         o.append(rect(xx, 506, 190, 130, "s-box2", 10))
@@ -2000,7 +2000,7 @@ def fig_colfix():
     o.append(rect(X, 474, 440, 116, "s-s-ok"))
     o.append(T(X + 22, 512, "跑幾張量一張表，之後直接除掉", 22, "s-txt", bold=True))
     o.append(T(X + 22, 546, "IP05 下限 8：78 / 173 / 214", 21, "s-txt"))
-    o.append(T(X + 22, 576, "→ 27 / 38 / 45 顆（Spark）", 21, "s-txt"))
+    o.append(T(X + 22, 576, "→ 27 / 38 / 45 顆（ip）", 21, "s-txt"))
     o.append(rect(X, 604, 440, 112, "s-s-warn"))
     o.append(T(X + 22, 642, "決定：預設不用（功能保留）", 22, "s-txt", bold=True))
     o.append(T(X + 22, 674, "有了取樣相位否決後幾乎沒有額外好處", 19, "s-txt"))
@@ -2097,7 +2097,7 @@ def fig_anim_coldist():
         o.append(T(X + 20, yy + 34, a, 23, "s-txt", bold=True))
         o.append(T(X + 20, yy + 66, b, 18, "s-txt"))
     o.append(rect(X, 520, 400, 96, "s-s-ok", 10))
-    o.append(T(X + 20, 556, "Spark 實測（92ae52a 起）", 22, "s-t-ok", bold=True))
+    o.append(T(X + 20, 556, "ip 實測（92ae52a 起）", 22, "s-t-ok", bold=True))
     o.append(T(X + 20, 588, "與原型逐格一致；選距離的中位數在 GPU 算", 18, "s-txt"))
     o.append(T(420, 690, "同一張圖上其他層：暗帶在 7 / 10 px、dummy 欄與圖樣在 18 px 附近最小（各欄自己量）。", 20, "s-txt2"))
     return svg("".join(o), "轉換區每一欄自己找上下最像的距離：細紋帶在九像素時上下差最小")
@@ -2144,7 +2144,7 @@ def _old_fig_snake_sub():
 
 def fig_layer_result():
     E = EVAL2
-    o = [T(30, 46, "晶片邊每層各自的上下距離（TGT_PS）：圖是 CPU 原型的數字；Spark 實測與原型逐格一致", 24, "s-txt", bold=True)]
+    o = [T(30, 46, "晶片邊每層各自的上下距離（TGT_PS）：圖是 CPU 原型的數字；ip 實測與原型逐格一致", 24, "s-txt", bold=True)]
     # 左：三台 × 三張的顆數（下限 5）
     ch = Chart(100, 120, 600, 300, 0, 6, 0, 30)
     o.append(ch.frame([], [0, 10, 20, 30], ylabel="每張顆數（雜訊下限 5；上一版 → 新做法）"))
@@ -2159,7 +2159,7 @@ def fig_layer_result():
     o.append('<rect x="120" y="500" width="26" height="20" fill="var(--bad)" rx="3"/>' + T(154, 517, "上一版（每欄用圖樣的 Y 週期）", 19, "s-txt"))
     o.append('<rect x="460" y="500" width="26" height="20" fill="var(--ok)" rx="3"/>' + T(494, 517, "新做法", 19, "s-txt"))
     o.append(rect(100, 546, 600, 170, "s-box2"))
-    o.append(T(122, 582, "之後在 Spark 上（預設參數）：", 20, "s-txt2"))
+    o.append(T(122, 582, "之後在 ip 上（預設參數）：", 20, "s-txt2"))
     o.append(T(122, 614, "IP09 第 5 張頂端的 13–18 顆 → 接力追蹤後 0 顆", 20, "s-txt", bold=True))
     o.append(T(122, 644, "IP17 第 12 張 6 顆：空白區裡真的有兩個深色標記", 20, "s-txt"))
     o.append(T(122, 674, "TGT_PS 15 台 × 3 張：每張平均 0.6 顆", 20, "s-txt"))
@@ -2321,7 +2321,7 @@ def fig_evo13():
         p_, hh = pic(x + 70, y + 6, w - 90, False)
         return p_ + _lines(x + 10, y + hh + 84, ["每一欄自己找上下最像的距離（6–26 px）", "下限 = max（固定，3 × 該欄上下差）", "蛇行每 32 列、次像素；找邊往內 14 個週期"], 21, 34)
     E = EVAL2
-    return svg(_evo(17, "轉換區用圖樣的距離比", "每一層用自己的上下距離", ["Spark 實測", "92ae52a"], b, a,
+    return svg(_evo(17, "轉換區用圖樣的距離比", "每一層用自己的上下距離", ["ip 實測", "92ae52a"], b, a,
                     ["每欄自己找距離", "蛇行次像素追蹤", "找邊往內 14 個週期", "弱邊界併入"],
                     [("直條消失", "TGT_PS IP08 / IP17 邊緣｜與原型逐格一致"), ("76–97 %", "各層植入檢出（CPU 原型）｜對比 0.5、下限 5"), ("10 / 55 / 22", "回歸全過；nvcc 一次編過")],
                     "Addis：「請再找尋更好的方案避免邊緣殘留問題，讓該檢查的都檢查的到」。實測後剩三個問題（頂端殘留、多 1.3 ms、IP08 右側多 4 顆）→ 第 18 站。"), "第 17 站：晶片邊每一層用自己的上下距離")
@@ -2341,7 +2341,7 @@ FINAL = dict(
 
 
 def fig_unified():
-    o = [T(30, 46, "統一參數 = 程式預設：三個型號同一組，配方不用寫任何 RowStat 欄位（Spark 實測，e8dd824）", 24, "s-txt", bold=True)]
+    o = [T(30, 46, "統一參數 = 程式預設：三個型號同一組，配方不用寫任何 RowStat 欄位（上ip／下ip 實測，e8dd824）", 24, "s-txt", bold=True)]
     chips = [("相對對比", "0.10", "差要達亮度的 10%"), ("一致性 K", "2", "鄰點彼此差多少的 2 倍"), ("雜訊下限", "max(3, 5σ)", "每 64×64 一塊量雜訊"),
              ("取樣相位否決", "開", "對齊像素格的小亮點不算"), ("動態 ROI", "開", "每張自己追晶片邊"), ("逐欄校正", "不做", "有了相位否決就不需要")]
     w, gap = 244, 15
@@ -2431,7 +2431,7 @@ def fig_final():
 
 def fig_final_inject():
     I = FINAL["inj"]
-    o = [T(30, 46, "最終版植入檢出率：在真實影像上植入缺陷，抓到幾成（Spark 實測；預設參數 vs 固定下限 8）", 24, "s-txt", bold=True)]
+    o = [T(30, 46, "最終版植入檢出率：在真實影像上植入缺陷，抓到幾成（上ip／下ip 實測；預設參數 vs 固定下限 8）", 24, "s-txt", bold=True)]
     for mi, (key, name, sub) in enumerate((("g", "TGT_G", I["g"]["n"]), ("ps", "TGT_PS", "IP18 / IP12 / IP15，%s" % I["ps"]["n"]))):
         d = I[key]
         x = 60 + mi * 780
@@ -2540,7 +2540,7 @@ def fig_snake_sub():
     o.append('<rect x="130" y="622" width="40" height="8" fill="var(--acc)"/>' + T(180, 634, "接力追蹤（新）：每 32 列、取到小數", 21, "s-txt"))
     o.append('<line x1="600" y1="626" x2="640" y2="626" stroke="var(--bad)" stroke-width="3" stroke-dasharray="5 4"/>' + T(650, 634, "之前：每 64 列一個整數值", 21, "s-txt"))
     o.append(T(110, 678, "之前：先有一條粗軌跡，再在它附近 ±6 px 找；各段整數邊界會跳 ±10 px，頂端差到 15 px 就追不到 → IP09 第 5 張頂端殘留 13–18 顆。", 19, "s-txt2"))
-    o.append(T(110, 708, "頭尾各 300 列蛇行最快：頂端 300 列亮線移了 7.7 px（Spark 的量測）。", 19, "s-txt2"))
+    o.append(T(110, 708, "頭尾各 300 列蛇行最快：頂端 300 列亮線移了 7.7 px（ip 的量測）。", 19, "s-txt2"))
     X = 1150
     rules = [("① 從中間開始", "影像中間那一組當參考輪廓"), ("② 一格一格接力", "每一組以前一組的結果為中心，只找 ±3 px"), ("③ 都跟同一個參考比", "不是跟前一組比 → 誤差不會累積"),
              ("④ 細節", "視窗左右各多 48 欄、每 2 欄取 1 欄、｜3 點中位數、線性內插到每一列")]
@@ -2551,7 +2551,7 @@ def fig_snake_sub():
             o.append(T(X + 18, yy + 58 + q * 20, l, 16 if "｜" in b else 17, "s-txt"))
     o.append(rect(X, 490, 420, 112, "s-s-ok", 10))
     o.append(T(X + 18, 528, "IP09 第 5 張：13 / 18 顆 → 0 顆", 24, "s-txt", bold=True))
-    o.append(T(X + 18, 562, "Spark 實測（bcfb644 起）", 18, "s-txt2"))
+    o.append(T(X + 18, 562, "ip 實測（bcfb644 起）", 18, "s-txt2"))
     o.append(T(X + 18, 588, "黃條 = 正在對位的那一組（±3 px）", 17, "s-txt2"))
     return svg("".join(o), "蛇行接力追蹤：從影像中間那一組往上往下一格一格接力，每一組只在前一組結果的正負三像素內找")
 
@@ -2571,7 +2571,7 @@ def fig_evo14():
             o += rect(x + 6, y + 6 + i * 94, w - 12, 84, "s-s-ok", 8) + T(x + 22, y + 40 + i * 94, a_, 22, "s-txt", bold=True) + T(x + 180, y + 40 + i * 94, b_, 20, "s-txt") + T(x + 180, y + 70 + i * 94, c_, 18, "s-txt", bold=True)
         return o
     F = FINAL
-    return svg(_evo(18, "晶片邊分層實測後剩三個問題", "接力追蹤 ＋ 統一參數", ["Spark 實測", "bcfb644 caec810", "0452fa6 e8dd824"], b, a,
+    return svg(_evo(18, "晶片邊分層實測後剩三個問題", "接力追蹤 ＋ 統一參數", ["ip 實測", "bcfb644 caec810", "0452fa6 e8dd824"], b, a,
                     ["蛇行接力追蹤", "中位數搬到 GPU", "雜訊下限預設開", "zone 複製 4 段並行", "暫存區一次配足"],
                     [("13/18 → 0", "IP09 第 5 張頂端｜（顆）"), ("2.25→1.11", "ms：有晶片邊的張"), ("0.71 / 0.6", "每張顆數｜TGT_G / TGT_PS")],
                     "三個型號同一組程式預設參數。暫存區一次配到整張大小：換排第一張不再重配（省約 4.3 ms），整張最慢 10.1 → 6.8 ms。回歸 %s 全過。" % F["reg"]), "第 18 站：蛇行接力追蹤、中位數搬到 GPU、雜訊下限預設開，統一參數等於程式預設")

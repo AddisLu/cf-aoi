@@ -45,7 +45,7 @@
 <circle cx="862.6" cy="222.8" r="3.6" class="s-f-card"/>
 <circle cx="862.6" cy="237.2" r="3.6" class="s-f-card"/>
 <text x="800.0" y="380.0" class="s-txt s-z34 s-b s-mid">主機</text>
-<text x="800.0" y="426.0" class="s-txt2 s-z22 s-mid">Grab / Spark</text>
+<text x="800.0" y="426.0" class="s-txt2 s-z22 s-mid">Grab / ip</text>
 <rect x="688.0" y="462.0" width="224.0" height="60.0" rx="30" class="s-box"/>
 <text x="800.0" y="501.0" class="s-txt s-z24 s-b s-mid">ping 得到</text>
 <path d="M940.0,290.0 L972.0,290.0" class="s-line s-w5" marker-end="url(#nl-ah-ink)"/>
@@ -77,5 +77,5 @@
 <rect x="40.0" y="600.0" width="1520.0" height="80.0" rx="16" class="s-s-ok"/>
 <circle cx="90.0" cy="640.0" r="22" class="s-f-ok"/>
 <path d="M80.1,640.0 L87.8,648.8 L101.0,631.2" class="s-on-stroke"/>
-<text x="130.0" y="651.0" class="s-txt s-z32 s-b">離線也能跑：不需要小助手、不需要 Spark</text>
+<text x="130.0" y="651.0" class="s-txt s-z32 s-b">離線也能跑：不需要小助手、不需要 ip</text>
 </svg>
