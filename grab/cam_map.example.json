@@ -6,7 +6,13 @@
     "有本檔（且至少一筆）或任一相機有 CCDnn UserID → 嚴格模式：沒有 CCD 身分、或 cam_id 重複的相機一律拒開並報錯，不默默佔用槽位（docs/CLAUDE.md 約束②：宣告狀態與偵測狀態不可假 merge）。",
     "無本檔且相機皆無 UserID → 退回列舉順序暫派並印 WARN（舊行為；重插拔後 cam_id 會變）。",
     "mac 大小寫、有無冒號/連字號皆可，內部正規化後比對。",
-    "cam_id 不可重複；ccd_id 僅為顯示標籤（UI/log），實際索引以 cam_id 為準。"
+    "cam_id 不可重複；ccd_id 僅為顯示標籤（UI/log），實際索引以 cam_id 為準。",
+    "每筆用 mac 或 user_id 其中一個當比對鍵（不可兩個都給）。"
+  ],
+  "_names": "2026-12-08 起可用相機名稱對照：多模組一鍵取像把相機名稱（DeviceUserID）寫成「模組_序號」（M1_1…M6_6、中心 C1），不是 CCDnn。列 {user_id, cam_id, ccd_id} 就能把名稱對到 CCD 槽位。優先序：相機名稱是 CCDnn > 名稱對照 > MAC 綁定。user_id 區分大小寫，要和相機上的名稱完全一樣；已經是 CCDnn 的名稱不可再列。Control 的綁定畫面（SET_CAM_MAP）只送 MAC 條目時，原有的名稱對照會保留。",
+  "_example_names": [
+    { "user_id": "M4_6", "cam_id": 1, "ccd_id": "CCD01" },
+    { "user_id": "M4_5", "cam_id": 2, "ccd_id": "CCD02" }
   ],
   "_note_recipe_partition": "ccd_id 與配方分區（RecipeInfo.xml 的 IpName，如 IP0）是兩件事，見 docs/CLAUDE.md 約束①；本檔不涉及配方路徑。",
   "cameras": [

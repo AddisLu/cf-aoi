@@ -136,6 +136,69 @@ int main() {
         std::remove(p.c_str());
     }
 
+    printf("== 名稱對照（一鍵取像的 M4_6 這類名稱 → CCDnn；2026-12-08）\n");
+    {
+        CamManager m;
+        const std::string p = write_map(
+            R"({"cameras":[{"user_id":"M4_6","cam_id":1,"ccd_id":"CCD01"},)"
+            R"({"user_id":"M4_5","cam_id":2,"ccd_id":"CCD02"},)"
+            R"({"mac":"00:30:53:00:00:09","cam_id":9,"ccd_id":"CCD09"}]})");
+        std::string err, warn;
+        check(m.load_map(p, err, warn) && m.has_map() && m.map_size() == 3, "名稱 + MAC 混合載入", err);
+
+        std::vector<CamInfo> v{cam("S1", "m1", "M4_5"), cam("S2", "m2", "M4_6"), cam("S3", "00:30:53:00:00:09", ""),
+                               cam("S4", "m4", "CCD00")};
+        err.clear();
+        check(m.resolve(v, err), "回 true", err);
+        check(v[0].cam_id == 2 && v[0].ccd_id == "CCD02" && v[0].bind_source == "name", "M4_5 → cam2 / CCD02（name）");
+        check(v[1].cam_id == 1 && v[1].bind_source == "name", "M4_6 → cam1（與列舉順序無關）");
+        check(v[2].cam_id == 9 && v[2].bind_source == "mac", "MAC 綁定照舊");
+        check(v[3].cam_id == 0 && v[3].bind_source == "user_id", "CCDnn 照舊");
+
+        std::vector<CamInfo> w{cam("S9", "00:30:53:00:00:09", "M4_6")};
+        err.clear();
+        check(m.resolve(w, err) && w[0].cam_id == 1 && w[0].bind_source == "name", "名稱與 MAC 衝突 → 名稱優先", err);
+
+        std::vector<CamInfo> u{cam("S5", "m5", "M4_3")};
+        err.clear();
+        check(!m.resolve(u, err) && err.find("M4_3") != std::string::npos, "不在對照表的名稱 → 拒開並點名", err);
+        std::remove(p.c_str());
+    }
+
+    printf("== 名稱對照格式錯誤 → load_map 失敗\n");
+    {
+        std::string err, warn;
+        CamManager m1;
+        std::string p = write_map(R"({"cameras":[{"user_id":"M4_6","cam_id":1},{"user_id":"M4_6","cam_id":2}]})");
+        check(!m1.load_map(p, err, warn) && err.find("重複") != std::string::npos, "名稱重複", err);
+        CamManager m2; err.clear();
+        p = write_map(R"({"cameras":[{"user_id":"M4_6","mac":"00:30:53:00:00:01","cam_id":1}]})");
+        check(!m2.load_map(p, err, warn) && !m2.has_map(), "mac 與 user_id 同時給", err);
+        CamManager m3; err.clear();
+        p = write_map(R"({"cameras":[{"user_id":"CCD03","cam_id":3}]})");
+        check(!m3.load_map(p, err, warn), "user_id 已是 CCDnn → 拒絕", err);
+        CamManager m4; err.clear();
+        p = write_map(R"({"cameras":[{"user_id":"M4_6","cam_id":1},{"mac":"00:30:53:00:00:01","cam_id":1}]})");
+        check(!m4.load_map(p, err, warn), "名稱與 MAC 撞同一 cam_id", err);
+        std::remove(p.c_str());
+    }
+
+    printf("== write_map（Control SET_CAM_MAP 只送 MAC）保留原有名稱對照\n");
+    {
+        CamManager m;
+        const std::string p = write_map(R"({"cameras":[{"user_id":"M4_6","cam_id":1,"ccd_id":"CCD01"}]})");
+        std::string err, warn;
+        check(m.load_map(p, err, warn), "原檔載入", err);
+        err.clear();
+        check(m.write_map(p, R"([{"mac":"00:30:53:00:00:02","cam_id":7,"ccd_id":"CCD07"}])", err)
+              && m.map_size() == 2, "寫入後名稱 1 + MAC 1", err);
+        std::vector<CamInfo> v{cam("S1", "m1", "M4_6")};
+        err.clear();
+        check(m.resolve(v, err) && v[0].cam_id == 1, "M4_6 對照仍在", err);
+        std::remove(p.c_str());
+        std::remove((p + ".bak").c_str());
+    }
+
     printf("== annotate 不回報錯誤但照樣填欄位\n");
     {
         CamManager m;

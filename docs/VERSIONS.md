@@ -17,7 +17,7 @@
 | 元件 | 版號 | 版號寫在哪 | 在哪裡看得到 |
 |---|---|---|---|
 | Control（上位機 Windows） | V.Control.2026.12.04 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
-| Grab（上下Grab） | V.Grab.2026.12.01 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
+| Grab（上下Grab） | V.Grab.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
 | IP（上下ip） | V.IP.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8200 `GET_STATUS` / `CHECK_HEALTH` 的 `version` |
 | 節點代理（四台 Linux） | V.Agent.2026.12.01 | `tools/node_agent/cfaoi_agent.py` 的 `RELEASE` | 8300 `STATUS` 的 `release`；Control 系統狀態頁每台代理版本 |
 | 溫度感測（上位機） | V.Sensors.2026.12.01 | `control/sensors/Program.cs` | `host_sensors.json` 的 `version` |
@@ -32,6 +32,14 @@
 4. 部署後到 Control 系統狀態頁確認每台版號。
 
 ## 版本紀錄
+
+### V.Grab.2026.12.02（2026-12-08）
+
+- cam_map.json 加「相機名稱對照」：每筆可以用 `user_id`（相機 DeviceUserID 原字串）取代 `mac`，把多模組一鍵取像寫的名稱（模組_序號，例 M4_6）對到 CCD 槽位（cam_id / ccd_id）。
+- 身分優先序：相機名稱本身是 CCDnn > 名稱對照 > MAC 綁定 > 未綁定。名稱與 MAC 綁定衝突時以名稱為準並印 WARN。LIST_CAMERAS 的 `bind_source` 新增 `name`。
+- 格式檢查：mac / user_id 二選一、名稱不可重複、已是 CCDnn 的名稱不可再列、cam_id 不可重複。
+- Control 綁定畫面（SET_CAM_MAP）只送 MAC 條目時，原檔的名稱對照會保留，不會被整包覆蓋。
+- 範本見 `grab/cam_map.example.json` 的 `_names`、`_example_names`。
 
 ### V.Control.2026.12.04（2026-12-08）
 

@@ -9,7 +9,8 @@
 // cam_id 來源（2026-09-17 起；Gap #21 的延伸）：
 //   ① 相機 DeviceUserID = "CCDnn" → cam_id = nn（**權威**；存在相機 flash，pylon Viewer 直接顯示，
 //      換相機只要在 pylon Viewer 設名稱，不必改檔）。
-//   ② 否則查 cam_map.json 的 MAC 綁定（過渡/備援）。① ② 衝突時以 ① 為準並印 WARN。
+//   ② 否則查 cam_map.json 的名稱對照（user_id → cam_id；2026-12-08 起，給一鍵取像寫的 M4_6 這類名稱用）。
+//   ③ 再否則查 cam_map.json 的 MAC 綁定（過渡/備援）。衝突時依 ① > ② > ③ 並印 WARN。
 //   任一台有 ① 或存在 cam_map → **嚴格模式**：未綁定、cam_id 重複 → 拒開，
 //     不默默佔用槽位（docs/CLAUDE.md 約束②：宣告狀態與偵測狀態不可假 merge）。
 //   兩者皆無 → 退回列舉順序暫派 0..N-1 並印 WARN（舊行為；重插拔後 cam_id 會變）。
@@ -54,8 +55,15 @@ public:
     // 檔案存在但格式錯/cam_id 重複/MAC 重複 → 回 false（err 說明；**不可**默默當成沒映射，
     // 否則等於在生產機上悄悄退回不穩定的列舉順序）。
     bool load_map(const std::string& path, std::string& err, std::string& warn);
-    bool has_map() const { return !mac_map_.empty(); }
-    size_t map_size() const { return mac_map_.size(); }
+    bool has_map() const { return !mac_map_.empty() || !name_map_.empty(); }
+    size_t map_size() const { return mac_map_.size() + name_map_.size(); }
+    // 名稱對照 + MAC 綁定的全部槽位（列 missing / 停用台數用）
+    std::vector<MacBinding> all_bindings() const {
+        std::vector<MacBinding> v;
+        for (const auto& kv : name_map_) v.push_back(kv.second);
+        for (const auto& kv : mac_map_) v.push_back(kv.second);
+        return v;
+    }
 
     // 寫入映射檔並立即重載（SET_CAM_MAP）。entries 需為 {mac, cam_id, ccd_id} 的 JSON 陣列字串。
     // 驗證規則**與 load_map 完全共用**（先寫暫存檔→試 load→過了才 rename），
@@ -164,6 +172,7 @@ public:
 private:
     std::vector<Entry> cams_;
     std::map<std::string, MacBinding> mac_map_;   // key = normalize_mac(mac)
+    std::map<std::string, MacBinding> name_map_;  // key = 相機 DeviceUserID 原字串（非 CCDnn，例 M4_6）
     OpenFailure open_fail_;
     // true = 目前 cams_ 是 idle 調參路徑（get_or_open_primary）開的單台，非完整陣列。
     // open_all 看到此旗標一律重開，避免把單台當成整個陣列（靜默少台）。

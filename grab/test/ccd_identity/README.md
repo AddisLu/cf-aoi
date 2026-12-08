@@ -1,6 +1,6 @@
 # CCD 身分解析測試（DeviceUserID 優先）
 
-驗證 `CamManager::resolve()` 的規則：相機 DeviceUserID `CCDnn` > `cam_map.json` MAC 綁定 > 未綁定；
+驗證 `CamManager::resolve()` 的規則：相機 DeviceUserID `CCDnn` > `cam_map.json` 名稱對照（user_id，例 M4_6；2026-12-08）> MAC 綁定 > 未綁定；
 嚴格模式下未綁定、UserID 格式錯、cam_id 重複一律拒開。純邏輯，不需相機。
 
 借用 `b1_fault_containment/pylon_stub` 讓 `cam_manager.cpp`/`cam_pylon.cpp` 能連結（不接進 CMake，理由同 B1）：

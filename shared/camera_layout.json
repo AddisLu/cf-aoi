@@ -1,0 +1,397 @@
+{
+ "_comment": "上排 37 台相機：一鍵取像名稱（DeviceUserID）↔ 全線位置 #1–#37（正視圖由左到右）↔ CCDnn。由 tools/cam_names/gen_layout.py 產生，不要手改。",
+ "_direction": "模組內由左到右 _6 → _1（取自 modules.py 的畫面順序）；實體方向待現場核對。",
+ "_serial_note": "serial_xlsx = 模組標號.xlsx 的序號；site = UpGrab CCD_IP紀錄_最新.csv 的實機資料。M4 兩邊差一位數（xlsx 25564xxx、實機 25563xxx），以實機為準。",
+ "modules": [
+  "M1",
+  "M2",
+  "M3",
+  "C1",
+  "M4",
+  "M5",
+  "M6"
+ ],
+ "cameras": [
+  {
+   "name": "M1_6",
+   "module": "M1",
+   "pos": 1,
+   "cam_id": 1,
+   "ccd_id": "CCD01",
+   "half": "左",
+   "serial_xlsx": 25563148
+  },
+  {
+   "name": "M1_5",
+   "module": "M1",
+   "pos": 2,
+   "cam_id": 2,
+   "ccd_id": "CCD02",
+   "half": "左",
+   "serial_xlsx": 25563147
+  },
+  {
+   "name": "M1_4",
+   "module": "M1",
+   "pos": 3,
+   "cam_id": 3,
+   "ccd_id": "CCD03",
+   "half": "左",
+   "serial_xlsx": 25563146
+  },
+  {
+   "name": "M1_3",
+   "module": "M1",
+   "pos": 4,
+   "cam_id": 4,
+   "ccd_id": "CCD04",
+   "half": "左",
+   "serial_xlsx": 25563145
+  },
+  {
+   "name": "M1_2",
+   "module": "M1",
+   "pos": 5,
+   "cam_id": 5,
+   "ccd_id": "CCD05",
+   "half": "左",
+   "serial_xlsx": 25563144
+  },
+  {
+   "name": "M1_1",
+   "module": "M1",
+   "pos": 6,
+   "cam_id": 6,
+   "ccd_id": "CCD06",
+   "half": "左",
+   "serial_xlsx": 25563143
+  },
+  {
+   "name": "M2_6",
+   "module": "M2",
+   "pos": 7,
+   "cam_id": 7,
+   "ccd_id": "CCD07",
+   "half": "左",
+   "serial_xlsx": 25564154
+  },
+  {
+   "name": "M2_5",
+   "module": "M2",
+   "pos": 8,
+   "cam_id": 8,
+   "ccd_id": "CCD08",
+   "half": "左",
+   "serial_xlsx": 25564153
+  },
+  {
+   "name": "M2_4",
+   "module": "M2",
+   "pos": 9,
+   "cam_id": 9,
+   "ccd_id": "CCD09",
+   "half": "左",
+   "serial_xlsx": 25564152
+  },
+  {
+   "name": "M2_3",
+   "module": "M2",
+   "pos": 10,
+   "cam_id": 10,
+   "ccd_id": "CCD10",
+   "half": "左",
+   "serial_xlsx": 25564151
+  },
+  {
+   "name": "M2_2",
+   "module": "M2",
+   "pos": 11,
+   "cam_id": 11,
+   "ccd_id": "CCD11",
+   "half": "左",
+   "serial_xlsx": 25564150
+  },
+  {
+   "name": "M2_1",
+   "module": "M2",
+   "pos": 12,
+   "cam_id": 12,
+   "ccd_id": "CCD12",
+   "half": "左",
+   "serial_xlsx": 25564093
+  },
+  {
+   "name": "M3_6",
+   "module": "M3",
+   "pos": 13,
+   "cam_id": 13,
+   "ccd_id": "CCD13",
+   "half": "左",
+   "serial_xlsx": 25564161
+  },
+  {
+   "name": "M3_5",
+   "module": "M3",
+   "pos": 14,
+   "cam_id": 14,
+   "ccd_id": "CCD14",
+   "half": "左",
+   "serial_xlsx": 25564160
+  },
+  {
+   "name": "M3_4",
+   "module": "M3",
+   "pos": 15,
+   "cam_id": 15,
+   "ccd_id": "CCD15",
+   "half": "左",
+   "serial_xlsx": 25564159
+  },
+  {
+   "name": "M3_3",
+   "module": "M3",
+   "pos": 16,
+   "cam_id": 16,
+   "ccd_id": "CCD16",
+   "half": "左",
+   "serial_xlsx": 25564158
+  },
+  {
+   "name": "M3_2",
+   "module": "M3",
+   "pos": 17,
+   "cam_id": 17,
+   "ccd_id": "CCD17",
+   "half": "左",
+   "serial_xlsx": 25564157
+  },
+  {
+   "name": "M3_1",
+   "module": "M3",
+   "pos": 18,
+   "cam_id": 18,
+   "ccd_id": "CCD18",
+   "half": "左",
+   "serial_xlsx": 25564156
+  },
+  {
+   "name": "C1",
+   "module": "C1",
+   "pos": 19,
+   "cam_id": 19,
+   "ccd_id": "CCD19",
+   "half": "中",
+   "serial_xlsx": 25564094
+  },
+  {
+   "name": "M4_6",
+   "module": "M4",
+   "pos": 20,
+   "cam_id": 20,
+   "ccd_id": "CCD20",
+   "half": "右",
+   "serial_xlsx": 25564167,
+   "site": {
+    "serial": 25563167,
+    "mac": "00:30:53:54:e3:1f",
+    "ip": "192.168.5.2",
+    "nic": "enp9s0",
+    "host": "UpGrab"
+   },
+   "serial_mismatch": true
+  },
+  {
+   "name": "M4_5",
+   "module": "M4",
+   "pos": 21,
+   "cam_id": 21,
+   "ccd_id": "CCD21",
+   "half": "右",
+   "serial_xlsx": 25564166,
+   "site": {
+    "serial": 25563166,
+    "mac": "00:30:53:54:e3:1e",
+    "ip": "192.168.7.2",
+    "nic": "enp2s0f1",
+    "host": "UpGrab"
+   },
+   "serial_mismatch": true
+  },
+  {
+   "name": "M4_4",
+   "module": "M4",
+   "pos": 22,
+   "cam_id": 22,
+   "ccd_id": "CCD22",
+   "half": "右",
+   "serial_xlsx": 25564165,
+   "site": {
+    "serial": 25563165,
+    "mac": "00:30:53:54:e3:1d",
+    "ip": "192.168.9.2",
+    "nic": "enp2s0f3",
+    "host": "UpGrab"
+   },
+   "serial_mismatch": true
+  },
+  {
+   "name": "M4_3",
+   "module": "M4",
+   "pos": 23,
+   "cam_id": 23,
+   "ccd_id": "CCD23",
+   "half": "右",
+   "serial_xlsx": 25564164,
+   "site": {
+    "serial": 25563164,
+    "mac": "00:30:53:54:e3:1c",
+    "ip": "192.168.8.1",
+    "nic": "enp2s0f2",
+    "host": "UpGrab"
+   },
+   "serial_mismatch": true
+  },
+  {
+   "name": "M4_2",
+   "module": "M4",
+   "pos": 24,
+   "cam_id": 24,
+   "ccd_id": "CCD24",
+   "half": "右",
+   "serial_xlsx": 25564163,
+   "site": {
+    "serial": 25563163,
+    "mac": "00:30:53:54:e3:1b",
+    "ip": "192.168.6.1",
+    "nic": "enp2s0f0",
+    "host": "UpGrab"
+   },
+   "serial_mismatch": true
+  },
+  {
+   "name": "M4_1",
+   "module": "M4",
+   "pos": 25,
+   "cam_id": 25,
+   "ccd_id": "CCD25",
+   "half": "右",
+   "serial_xlsx": 25564162,
+   "site": {
+    "serial": 25563162,
+    "mac": "00:30:53:54:e3:1a",
+    "ip": "192.168.11.2",
+    "nic": "enp7s0",
+    "host": "UpGrab"
+   },
+   "serial_mismatch": true
+  },
+  {
+   "name": "M5_6",
+   "module": "M5",
+   "pos": 26,
+   "cam_id": 26,
+   "ccd_id": "CCD26",
+   "half": "右",
+   "serial_xlsx": 25564173
+  },
+  {
+   "name": "M5_5",
+   "module": "M5",
+   "pos": 27,
+   "cam_id": 27,
+   "ccd_id": "CCD27",
+   "half": "右",
+   "serial_xlsx": 25564172
+  },
+  {
+   "name": "M5_4",
+   "module": "M5",
+   "pos": 28,
+   "cam_id": 28,
+   "ccd_id": "CCD28",
+   "half": "右",
+   "serial_xlsx": 25564171
+  },
+  {
+   "name": "M5_3",
+   "module": "M5",
+   "pos": 29,
+   "cam_id": 29,
+   "ccd_id": "CCD29",
+   "half": "右",
+   "serial_xlsx": 25564170
+  },
+  {
+   "name": "M5_2",
+   "module": "M5",
+   "pos": 30,
+   "cam_id": 30,
+   "ccd_id": "CCD30",
+   "half": "右",
+   "serial_xlsx": 25564169
+  },
+  {
+   "name": "M5_1",
+   "module": "M5",
+   "pos": 31,
+   "cam_id": 31,
+   "ccd_id": "CCD31",
+   "half": "右",
+   "serial_xlsx": 25564168
+  },
+  {
+   "name": "M6_6",
+   "module": "M6",
+   "pos": 32,
+   "cam_id": 32,
+   "ccd_id": "CCD32",
+   "half": "右",
+   "serial_xlsx": 25564179
+  },
+  {
+   "name": "M6_5",
+   "module": "M6",
+   "pos": 33,
+   "cam_id": 33,
+   "ccd_id": "CCD33",
+   "half": "右",
+   "serial_xlsx": 25564178
+  },
+  {
+   "name": "M6_4",
+   "module": "M6",
+   "pos": 34,
+   "cam_id": 34,
+   "ccd_id": "CCD34",
+   "half": "右",
+   "serial_xlsx": 25564177
+  },
+  {
+   "name": "M6_3",
+   "module": "M6",
+   "pos": 35,
+   "cam_id": 35,
+   "ccd_id": "CCD35",
+   "half": "右",
+   "serial_xlsx": 25564176
+  },
+  {
+   "name": "M6_2",
+   "module": "M6",
+   "pos": 36,
+   "cam_id": 36,
+   "ccd_id": "CCD36",
+   "half": "右",
+   "serial_xlsx": 25564175
+  },
+  {
+   "name": "M6_1",
+   "module": "M6",
+   "pos": 37,
+   "cam_id": 37,
+   "ccd_id": "CCD37",
+   "half": "右",
+   "serial_xlsx": 25564174
+  }
+ ]
+}

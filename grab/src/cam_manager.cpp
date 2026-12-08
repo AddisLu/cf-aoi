@@ -32,6 +32,7 @@ std::string CamManager::normalize_mac(const std::string& s) {
 
 bool CamManager::load_map(const std::string& path, std::string& err, std::string& warn) {
     mac_map_.clear();
+    name_map_.clear();
 
     std::ifstream f(path);
     if (!f) {
@@ -52,40 +53,38 @@ bool CamManager::load_map(const std::string& path, std::string& err, std::string
         return false;
     }
 
+    // 每筆用 mac 或 user_id（相機名稱，例 M4_6；2026-12-08 起）其中一個當比對鍵，不可兩個都給或都沒給。
     std::set<uint16_t>    seen_id;
+    auto bad = [&](const std::string& m) { err = path + " " + m; mac_map_.clear(); name_map_.clear(); return false; };
     for (const auto& c : j["cameras"]) {
-        if (!c.contains("mac") || !c.contains("cam_id")) {
-            err = path + " 有條目缺少 mac 或 cam_id";
-            return false;
-        }
-        const std::string key = normalize_mac(c["mac"].get<std::string>());
-        if (key.size() != 12) {
-            err = path + " MAC 格式不正確：" + c["mac"].get<std::string>() + "（正規化後應為 12 碼 hex）";
-            return false;
-        }
+        const bool has_mac = c.contains("mac"), has_name = c.contains("user_id");
+        if (!c.contains("cam_id") || has_mac == has_name)
+            return bad("有條目格式不對：每筆要有 cam_id，並且 mac、user_id 二選一");
         const int id = c["cam_id"].get<int>();
-        if (id < 0 || id > 65535) {
-            err = path + " cam_id 超出範圍：" + std::to_string(id);
-            return false;
+        if (id < 0 || id > 65535) return bad("cam_id 超出範圍：" + std::to_string(id));
+        MacBinding b{(uint16_t)id, c.value("ccd_id", std::string())};
+        if (has_mac) {
+            const std::string key = normalize_mac(c["mac"].get<std::string>());
+            if (key.size() != 12)
+                return bad("MAC 格式不正確：" + c["mac"].get<std::string>() + "（正規化後應為 12 碼 hex）");
+            if (!mac_map_.emplace(key, b).second) return bad("MAC 重複：" + c["mac"].get<std::string>());
+        } else {
+            const std::string name = c["user_id"].get<std::string>();
+            uint16_t dummy = 0;
+            if (name.empty()) return bad("user_id 不可空白");
+            if (parse_ccd_name(name, dummy))
+                return bad("user_id " + name + " 已是 CCDnn 格式，相機自帶身分，不必（也不可）再列對照");
+            if (!name_map_.emplace(name, b).second) return bad("user_id 重複：" + name);
         }
-        if (!mac_map_.emplace(key, MacBinding{(uint16_t)id,
-                                              c.value("ccd_id", std::string())}).second) {
-            err = path + " MAC 重複：" + c["mac"].get<std::string>();
-            mac_map_.clear();
-            return false;
-        }
-        if (!seen_id.insert((uint16_t)id).second) {
-            err = path + " cam_id 重複：" + std::to_string(id) + "（一個槽位只能綁一台）";
-            mac_map_.clear();
-            return false;
-        }
+        if (!seen_id.insert((uint16_t)id).second)
+            return bad("cam_id 重複：" + std::to_string(id) + "（一個槽位只能綁一台）");
     }
-    if (mac_map_.empty()) {
+    if (!has_map()) {
         warn = path + " 的 cameras 為空 → 等同無映射，cam_id 退回列舉順序暫派。";
         return true;
     }
-    printf("[cam_manager] cam_map 已載入：%zu 筆 MAC↔cam_id 備援綁定（DeviceUserID 優先；無身分的相機將拒開）\n",
-           mac_map_.size());
+    printf("[cam_manager] cam_map 已載入：名稱對照 %zu 筆、MAC 綁定 %zu 筆（CCDnn 名稱優先；無身分的相機將拒開）\n",
+           name_map_.size(), mac_map_.size());
     return true;
 }
 
@@ -100,6 +99,19 @@ bool CamManager::write_map(const std::string& path, const std::string& entries_j
         return false;
     }
     if (!entries.is_array()) { err = "entries 必須是陣列"; return false; }
+    // Control 的綁定畫面只送 MAC 條目。這次沒帶任何 user_id 條目 → 保留原檔的名稱對照（不被整包覆蓋掉）
+    {
+        bool any_name = false;
+        for (const auto& e : entries) any_name = any_name || (e.is_object() && e.contains("user_id"));
+        std::ifstream cur(path);
+        json old;
+        if (!any_name && cur.good()) {
+            try { cur >> old; } catch (...) { old = json(); }
+            if (old.is_object() && old.contains("cameras") && old["cameras"].is_array())
+                for (const auto& e : old["cameras"])
+                    if (e.is_object() && e.contains("user_id")) entries.push_back(e);
+        }
+    }
 
     json doc;
     doc["_comment"] = "MAC ↔ cam_id（CCD 槽位）穩定映射 — Gap #21。由 Control 的 SET_CAM_MAP 寫入。";
@@ -153,7 +165,8 @@ bool CamManager::write_map(const std::string& path, const std::string& entries_j
         err = "已寫檔但重載失敗（下次啟動會中止，請檢查 " + path + "）：" + lerr;
         return false;
     }
-    printf("[cam_manager] cam_map 已更新：%zu 筆（備份 %s.bak）\n", mac_map_.size(), path.c_str());
+    printf("[cam_manager] cam_map 已更新：名稱對照 %zu 筆、MAC %zu 筆（備份 %s.bak）\n",
+           name_map_.size(), mac_map_.size(), path.c_str());
     return true;
 }
 
@@ -171,6 +184,7 @@ bool CamManager::resolve(std::vector<CamInfo>& infos, std::string& err) const {
         CamInfo& ci = infos[i];
         uint16_t uid = 0;
         auto it = mac_map_.find(normalize_mac(ci.mac));
+        auto nt = ci.user_id.empty() ? name_map_.end() : name_map_.find(ci.user_id);
         if (parse_ccd_name(ci.user_id, uid)) {
             // ① 相機自帶身分（權威）
             strict = true;
@@ -182,6 +196,16 @@ bool CamManager::resolve(std::vector<CamInfo>& infos, std::string& err) const {
                 fprintf(stderr, "[cam_manager] ⚠ SN=%s DeviceUserID=%s 與 cam_map（MAC→cam%u）不一致，"
                                 "以 DeviceUserID 為準；請更新或刪除 cam_map.json 該筆\n",
                         ci.serial.c_str(), ci.user_id.c_str(), it->second.cam_id);
+        } else if (nt != name_map_.end()) {
+            // ② 相機名稱（非 CCDnn，例：一鍵取像寫的 M4_6）→ cam_map.json 的名稱對照
+            ci.cam_id = nt->second.cam_id;
+            ci.ccd_id = nt->second.ccd_id.empty() ? ci.user_id : nt->second.ccd_id;
+            ci.bound = true;
+            ci.bind_source = "name";
+            if (it != mac_map_.end() && it->second.cam_id != nt->second.cam_id)
+                fprintf(stderr, "[cam_manager] ⚠ SN=%s 名稱 %s（→cam%u）與 MAC 綁定（→cam%u）不一致，"
+                                "以名稱為準；請更新或刪除 cam_map.json 的 MAC 那筆\n",
+                        ci.serial.c_str(), ci.user_id.c_str(), nt->second.cam_id, it->second.cam_id);
         } else if (it != mac_map_.end()) {
             // ② MAC 映射（過渡/備援）
             ci.cam_id = it->second.cam_id;
@@ -195,7 +219,7 @@ bool CamManager::resolve(std::vector<CamInfo>& infos, std::string& err) const {
             ci.bound = false;
             ci.bind_source.clear();
             unbound.push_back((ci.mac.empty() ? std::string("(無MAC)") : ci.mac) + " SN=" + ci.serial +
-                              (ci.user_id.empty() ? "" : " UserID=\"" + ci.user_id + "\"（非 CCDnn 格式）"));
+                              (ci.user_id.empty() ? "" : " UserID=\"" + ci.user_id + "\"（非 CCDnn 格式，也不在 cam_map 名稱對照）"));
         }
     }
     if (!strict) return true;
@@ -203,8 +227,8 @@ bool CamManager::resolve(std::vector<CamInfo>& infos, std::string& err) const {
     std::vector<std::string> problems;
     if (!unbound.empty()) {
         // 不默默以列舉順序暫派：未知相機一旦頂用某個 CCD 槽位，配方/曝光/座標全會錯配
-        std::string m = "下列相機沒有 CCD 身分（請在 pylon Viewer 設 Device User ID = CCDnn，"
-                        "或補進 cam_map.json）：";
+        std::string m = "下列相機沒有 CCD 身分（請設 Device User ID = CCDnn，"
+                        "或把相機名稱 / MAC 補進 cam_map.json）：";
         for (size_t k = 0; k < unbound.size(); ++k) m += (k ? "、" : "") + unbound[k];
         problems.push_back(m);
     }
@@ -275,9 +299,9 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
     auto infos = enumerate();
     open_fail_.available = (int)infos.size();
     if (infos.empty()) {
-        for (const auto& kv : mac_map_)    // 有映射 = 確知應在的槽位全數列為 missing
-            open_fail_.missing.push_back(kv.second.ccd_id.empty() ? "cam" + std::to_string(kv.second.cam_id)
-                                                                  : kv.second.ccd_id);
+        for (const auto& b : all_bindings())    // 有映射 = 確知應在的槽位全數列為 missing
+            open_fail_.missing.push_back(b.ccd_id.empty() ? "cam" + std::to_string(b.cam_id)
+                                                                  : b.ccd_id);
         return fail("cam_count", "enumerate 找不到任何相機");
     }
 
@@ -289,7 +313,7 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
         for (const auto& ci : infos) {
             if (!ci.bound)
                 add_failed(-1, "", ci.serial, "無 CCD 身分" + (ci.user_id.empty() ? std::string()
-                                                       : "（UserID=\"" + ci.user_id + "\" 非 CCDnn）"));
+                                                       : "（UserID=\"" + ci.user_id + "\" 非 CCDnn，也不在 cam_map 名稱對照）"));
             else if (cnt[ci.cam_id] > 1)
                 add_failed(ci.cam_id, ci.ccd_id, ci.serial, "cam_id " + std::to_string(ci.cam_id) + " 重複");
         }
@@ -301,10 +325,10 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
     {
         std::set<int> seen;
         for (const auto& ci : infos) if (ci.bound) seen.insert(ci.cam_id);
-        for (const auto& kv : mac_map_)
-            if (!seen.count(kv.second.cam_id) && !dis.count(kv.second.cam_id))
-                open_fail_.missing.push_back(kv.second.ccd_id.empty() ? "cam" + std::to_string(kv.second.cam_id)
-                                                                      : kv.second.ccd_id);
+        for (const auto& b : all_bindings())
+            if (!seen.count(b.cam_id) && !dis.count(b.cam_id))
+                open_fail_.missing.push_back(b.ccd_id.empty() ? "cam" + std::to_string(b.cam_id)
+                                                                      : b.ccd_id);
     }
     bool strict = false;
     for (const auto& ci : infos) strict = strict || ci.bound;
@@ -318,7 +342,7 @@ bool CamManager::open_all(int want, const std::string& cli_serial,
                                         "無法依 cam_id 停用相機；請先設定相機名稱或 cam_map");
         std::set<int> known;
         for (const auto& ci : infos) if (ci.bound) known.insert(ci.cam_id);
-        for (const auto& kv : mac_map_) known.insert(kv.second.cam_id);
+        for (const auto& b : all_bindings()) known.insert(b.cam_id);
         int sub = 0;
         for (int d : dis) { if (known.count(d)) ++sub; else dis_unknown.push_back(d); }
         std::string ids;
