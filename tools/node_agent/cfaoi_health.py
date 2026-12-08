@@ -534,7 +534,8 @@ def parse_transceiver_diag(txt):
     out = {}
     blocks = re.split(r"(?m)^\s*(?=(?:[A-Za-z-]+GigE|GigabitEthernet|Ten-GigabitEthernet|HundredGigE)\S*\s+transceiver)", txt)
     for b in blocks:
-        m = re.match(r"\s*(\S+)\s+transceiver", b)
+        # 埠名必須是介面名（實機：console 回顯的「display transceiver ...」指令行曾被當成埠「display」）
+        m = re.match(r"\s*([A-Za-z-]+(?:GigE|Ethernet)\d+/\d+/\d+)\s+transceiver", b)
         if not m:
             continue
         port = short_port(m.group(1))
@@ -615,6 +616,8 @@ def module_state(hw):
         return "empty"
     if "unknown" in h or "fail" in h or "unreadable" in h:
         return "unreadable"
+    if not re.search(r"sfp|qsfp|xfp|cfp", h):
+        return None         # 固定電口（管理口 M-GE、GE1/0/57-58 的 1000_BASE_T）不是模組籠，不算
     return "ok"
 
 
@@ -623,7 +626,7 @@ def parse_transceiver_alarm(txt):
     out = {}
     blocks = re.split(r"(?m)^\s*(?=[A-Za-z-]+(?:GigE|Ethernet)\d+/\d+/\d+\s+transceiver)", txt)
     for b in blocks:
-        m = re.match(r"\s*(\S+)\s+transceiver", b)
+        m = re.match(r"\s*([A-Za-z-]+(?:GigE|Ethernet)\d+/\d+/\d+)\s+transceiver", b)
         if not m:
             continue
         alarms = []
@@ -833,7 +836,7 @@ def switch_items(sw_data, th, st, now, uplinks=("HGE1/0/25", "HGE1/0/27"), expec
         items.append(item(f"sw_dom:{p}", "交換機", f"光模組 {p}", d["cur"].get("temp"), "°C", lv, why))
     if nodiag:
         items.append(item("sw_dom_nodiag", "交換機", f"不回報溫度的模組（{len(nodiag)} 顆）", ", ".join(nodiag), "",
-                          "na", "副廠電口模組不支援 DOM：交換機看不到它們多熱、燒毀也不會告警 → 需人工巡檢（摸、看、聞）"))
+                          "na", "這些模組不回報 DOM（溫度 / 光功率）：交換機看不到它們多熱、過熱也不會告警 → 需人工巡檢（摸、看、聞）"))
     items.sort(key=lambda x: (-RANK.get(x["level"], 0), x["label"]))
     return items
 
@@ -858,7 +861,7 @@ def read_switch(sw):
             "ports": sw.ports(),
             "crc": parse_inbound_errors(sw.cmd("display counters inbound interface", 6)),
             # 模組在位 / 讀得到（只傳埠名與 hardware type 兩種行，交換機端過濾，console 流量小）
-            "hwtype": sw.cmd("display interface | include GigE[0-9]|hardware type", 8),
+            "hwtype": sw.cmd("display interface | include GigE[0-9]|Ethernet[0-9]|hardware type", 8),
             "alarm": sw.cmd("display transceiver alarm interface", 8),
             "clock": sw.cmd("display clock", 2),
             "log": sw.cmd("display logbuffer reverse | include OPTMOD", 6),

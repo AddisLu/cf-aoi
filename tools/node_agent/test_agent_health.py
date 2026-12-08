@@ -369,6 +369,31 @@ check("原本有模組的 33 埠被拔 → warn", lv.get("sw_mod:WGE1/0/33") == 
 si = H.switch_items(data, TH, st, 120.0 + 3700)
 check("被拔 1 小時後不再列（非預期埠）", "sw_mod:WGE1/0/33" not in {i["id"] for i in si})
 si = H.switch_items(data, TH, st, 120.0 + 3700, expected=("WGE1/0/33",))
+# 實機格式（2026-12-08 UpGrab 抓的 CFAOI-SW1）：Description 行、固定電口、指令回顯
+HW_REAL = """display interface | include GigE[0-9]|Ethernet[0-9]|hardware type
+GigabitEthernet1/0/57
+Media type is not sure, port hardware type is No connector
+HundredGigE1/0/25
+HundredGigE1/0/32
+Description: HundredGigE1/0/32 Interface
+M-GigabitEthernet0/0/1
+Port hardware type is 1000_BASE_T
+Twenty-FiveGigE1/0/33
+Media type is optical fiber, port hardware type is 1000_BASE_SX_SFP
+Twenty-FiveGigE1/0/36
+Description: Twenty-FiveGigE1/0/36 Interface
+Media type is twisted pair, port hardware type is 1000_BASE_T_AN_SFP
+<CFAOI-SW1>
+"""
+hr = H.parse_port_hwtype(HW_REAL)
+check("實機：Description 行不影響、管理口 1000_BASE_T 不算模組",
+      H.module_state(hr.get("WGE1/0/36")) == "ok" and H.module_state(hr.get("WGE1/0/33")) == "ok"
+      and H.module_state(hr.get("M-GE0/0/1", hr.get("MGE0/0/1", ""))) is None and "HGE1/0/32" not in hr, hr)
+dg3 = H.parse_transceiver_diag("""display transceiver diagnosis interface
+HundredGigE1/0/25 transceiver diagnostic information:
+  The transceiver does not support this function.
+""")
+check("實機：指令回顯不當成埠「display」", set(dg3) == {"HGE1/0/25"}, dg3)
 check("列在 SWITCH_MODULE_PORTS 的空籠 → 一直 warn", {i["id"]: i["level"] for i in si}.get("sw_mod:WGE1/0/33") == "warn")
 
 shutil.rmtree(TMP, ignore_errors=True)
