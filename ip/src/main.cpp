@@ -3350,6 +3350,12 @@ int main(int argc, char** argv) {
                max_queue_depth, queue.max_size(), backpressure_hits,
                (unsigned long long)rdma_src.recv_ok(),
                (unsigned long long)rdma_src.recv_err());
+        // 常駐（reconnect）模式被 systemctl stop 是正常停止：沒收過圖也回 0。
+        // 11ede23 起 SIGTERM 改走正常收尾，閒置時停會落到這裡回 4，systemd 記成 failed（2026-12-08 上ip 發現）。
+        if (processed == 0 && RdmaImageSource::terminated_by_signal()) {
+            printf("[rdma-process] 收到停止訊號，本次未收到圖（閒置中停止，正常）\n");
+            return 0;
+        }
         if (processed == 0) { std::cerr << "[rdma-process] ✗ 未收到任何幀\n"; return 4; }
 #endif  // CFAOI_HAS_RDMA
 

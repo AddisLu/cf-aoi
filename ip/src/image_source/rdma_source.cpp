@@ -42,6 +42,10 @@ extern "C" void rdma_term_handler(int sig) {
 }
 }  // namespace
 
+bool RdmaImageSource::terminated_by_signal() {
+    return g_rdma_term.load(std::memory_order_relaxed);
+}
+
 bool RdmaImageSource::stopping() const {
     return !running_.load(std::memory_order_relaxed) || g_rdma_term.load(std::memory_order_relaxed);
 }

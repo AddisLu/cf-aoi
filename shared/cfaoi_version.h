@@ -4,4 +4,4 @@
 #pragma once
 
 #define CFAOI_GRAB_VERSION "V.Grab.2026.12.01"
-#define CFAOI_IP_VERSION   "V.IP.2026.12.01"
+#define CFAOI_IP_VERSION   "V.IP.2026.12.02"

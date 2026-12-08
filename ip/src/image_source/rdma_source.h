@@ -90,6 +90,9 @@ public:
     // 取出並清空累積的遺失記錄（消費端每處理一幀呼叫一次）。
     std::vector<LostFrame> take_lost();
 
+    // reconnect 模式收到 SIGTERM / SIGINT（systemctl stop）→ true。主程式據此把「正常停止」與「沒收到圖就結束」分開。
+    static bool terminated_by_signal();
+
 private:
     void recv_thread_fn();                 // 外層：接受 → serve_conn → 拆線 →（reconnect 時）再接受
     bool accept_one();                     // 等一條連線到 ESTABLISHED 並送完 MrInfoEx；stop/SIGTERM 時回 false
