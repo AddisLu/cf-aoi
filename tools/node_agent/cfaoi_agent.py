@@ -248,7 +248,11 @@ def _loop_http(method, path, body=None, timeout=3.0, base=None):
         req.add_header("Authorization", f"Bearer {tok}")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.status, json.loads(r.read() or b"{}")
+            raw = r.read() or b"{}"
+            ctype = (r.headers.get("Content-Type") or "").lower()
+            if "text/event-stream" in ctype or raw.lstrip().startswith(b"data:"):
+                return r.status, _parse_sse_chat(raw)
+            return r.status, json.loads(raw)
     except urllib.error.HTTPError as e:
         try:
             d = json.loads(e.read() or b"{}")
@@ -259,6 +263,45 @@ def _loop_http(method, path, body=None, timeout=3.0, base=None):
             return e.code, {}
     except (OSError, ValueError):
         return 0, {}
+
+
+def _parse_sse_chat(raw):
+    """Loop /api/chat 一律回 SSE（帶 stream:false 也一樣）：逐行 data: {chunk}，
+    串 choices[].delta.content（或 message.content）成 answer；依據取 loop_knowledge.sources / sources；
+    遇 [DONE] 結束。回 {answer, sources[, error]}，跟非串流 JSON 一樣交給 loop_chat。"""
+    parts, sources, err = [], [], None
+    for line in raw.decode("utf-8", "replace").splitlines():
+        line = line.strip()
+        if not line.startswith("data:"):
+            continue
+        payload = line[5:].strip()
+        if payload == "[DONE]":
+            break
+        try:
+            c = json.loads(payload)
+        except ValueError:
+            continue
+        if not isinstance(c, dict):
+            continue
+        if c.get("error"):
+            e = c["error"]
+            err = e.get("message") if isinstance(e, dict) else str(e)
+        for ch in c.get("choices") or []:
+            if not isinstance(ch, dict):
+                continue
+            for k in ("delta", "message"):
+                v = ch.get(k)
+                if isinstance(v, dict) and isinstance(v.get("content"), str):
+                    parts.append(v["content"])
+        lk = c.get("loop_knowledge")
+        src = (lk.get("sources") if isinstance(lk, dict) else None) or c.get("sources")
+        if isinstance(src, list) and src:
+            sources = src
+    ans = re.sub(r"<think>.*?</think>", "", "".join(parts), flags=re.S).strip()
+    out = {"answer": ans, "sources": sources}
+    if err and not ans:
+        out["error"] = err
+    return out
 
 
 def _user_systemctl(*args, timeout=60):
@@ -672,7 +715,7 @@ def _chat_sources(d):
     raw = d.get("sources") or d.get("citations") or []
     out = []
     for x in raw if isinstance(raw, list) else []:
-        s = x if isinstance(x, str) else next((x.get(k) for k in ("file", "path", "source", "title")
+        s = x if isinstance(x, str) else next((x.get(k) for k in ("file", "path", "source", "title", "doc_title", "uri", "name")
                                                if isinstance(x, dict) and isinstance(x.get(k), str)), None)
         if s and s not in out:
             out.append(s)
@@ -689,7 +732,7 @@ def loop_chat(p):
     code, d = _loop_http("POST", "/api/chat", body, timeout=CHAT_TIMEOUT_S, base=LOOP_CHAT_URL)
     if code == 0:
         raise RuntimeError("小助手沒有回應（Loop 沒在跑、模型還沒載入，或超過 240 秒）")
-    if code != 200:
+    if code != 200 or (d.get("error") and not d.get("answer")):
         raise RuntimeError(f"小助手回錯誤：{d.get('error') or f'HTTP {code}'}")
     ans = d.get("answer")
     if not isinstance(ans, str):
