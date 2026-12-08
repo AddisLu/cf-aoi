@@ -1062,11 +1062,12 @@ public static partial class SelfTest
                                  "6":{"panel":7,"total_slice":6,"received":6,"lost_frames":0,"cand_max":4200},
                                  "2":{"panel":7,"total_slice":6,"received":4,"lost_frames":0},
                                  "3":{"panel":7,"total_slice":6,"received":6,"lost_frames":0},
-                                 "4":{"panel":7,"total_slice":6,"received":6,"lost_frames":0}},
+                                 "4":{"panel":7,"total_slice":6,"received":6,"lost_frames":0},
+                                 "7":{"panel":6,"total_slice":6,"received":3,"lost_frames":0}},
                  "cam_align":{"1":{"panel":7,"attempted":true,"ok":true,"score":0.86},
                               "3":{"panel":7,"attempted":true,"ok":false,"score":0.41,"error":"score 0.41 < 0.60"},
                               "4":{"panel":6,"attempted":true,"ok":true,"score":0.9}}}
-                """) },
+                """.Replace("\"panel\":7", $"\"panel\":{Controllers.IpClient.PanelHash("P1")}")) },   // 7 = 這片（P1 的 hash）、6 = 上一片
             _ => new JsonObject { ["status"] = "OK" },
         });
         var (lg, pg) = Fake((cmd, p) => cmd switch
@@ -1113,6 +1114,7 @@ public static partial class SelfTest
         Check(svc.Issues.Has("P04:3") && svc.Issues.Active.First(i => i.Key == "P04:3").What.Contains("0.41"), "CCD03 對位失敗 → P04（相似度 0.41）");
         Check(svc.Issues.Has("P04:4"), "CCD04 這片沒做對位（上一片的結果）→ P04");
         Check(svc.Issues.Has("P03:5"), "CCD05 取像中斷線 → P03");
+        Check(!svc.Issues.Has("P05:7"), "CCD07 的 panel_report 是上一片留下的（3 / 6）→ 不算到這片（2026-12-08 實驗室）");
         Check(!svc.Issues.Has("P04:1") && !svc.Issues.Has("P05:1"), "CCD01 正常 → 沒有異常");
         Check(svc.Issues.Has("P11") && svc.Issues.Active.First(i => i.Key == "P11").Title.Contains("CCD01")
               && !svc.Issues.Active.First(i => i.Key == "P11").Title.Contains("CCD06")
@@ -1126,6 +1128,16 @@ public static partial class SelfTest
         }
         var wire = $"OK|{r.FilePaths}|{r.DefectCounts}|{r.NotInspected}";
         Check(wire.Split('|').Length == 4, "回應欄位數不變（| 分隔）");
+
+        {   // 應該有圖的台只剩上一片的紀錄（這片 0 張）→ 不可當完整（上一片若是滿張 = 假 PASS）
+            svc.GrabCams["SelfTestStale"] = new[] { 7 };
+            var rs = await up.OnGetResult!();
+            Check(rs.NotInspected.Split(',').Contains("CCD07") && svc.Issues.Has("P05:7")
+                  && svc.Issues.Active.First(i => i.Key == "P05:7").What.Contains("沒有任何收圖"),
+                  $"CCD07 應有圖、IP 只有上一片紀錄 → 待確認 P05「沒有任何收圖」（{rs.NotInspected}）");
+            svc.GrabCams.TryRemove("SelfTestStale", out _);
+            svc.Issues.Resolve("P05:7");
+        }
 
         Console.WriteLine("issues：結果檔讀不到（P12，盤點 F1）不可當 0 缺陷");
         Check(!svc.Issues.Has("P12:1"), "結果檔讀得到 → 沒有 P12");

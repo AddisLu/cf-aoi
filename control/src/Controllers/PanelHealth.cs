@@ -43,6 +43,12 @@ public static class PanelHealth
         }
 
         // ── IP（每台 Spark）──────────────────────────────
+        // 這一片的 panel hash（與 Grab / CF_GET_RESULT 取結果夾同算法）。panel_report 每台保留「最後一片」的紀錄：
+        // 這片沒送圖的台，留的是上一片的數字 → 不可當這片的資料（2026-12-08 實驗室：上一片 15/31 被算到這片；
+        // 反過來上一片若 31/31，這片 0 張的台會被當完整 = 假 PASS）。沒有 panel 欄位（舊版 IP）→ 照舊當這片。
+        uint? curHash = svc.LastLoad is { } ll0
+            ? IpClient.PanelHash(string.IsNullOrEmpty(ll0.PanelId) ? ll0.Recipe : ll0.PanelId) : null;
+        bool ThisPanel(JsonNode? v) => curHash is null || (long?)v?["panel"] is not long p || (uint)p == curHash.Value;
         var deadline = DateTime.UtcNow.AddMilliseconds(waitMs);
         foreach (var (name, ip) in svc.Connection.AllIps())
         {
@@ -56,8 +62,8 @@ public static class PanelHealth
                 catch (Exception ex) { throw new InvalidOperationException($"{name} 狀態查詢失敗：{ex.Message}", ex); }
                 var pr = data?["panel_report"] as JsonObject;
                 if (pr is null) break;
-                int sum = pr.Sum(kv => (int?)kv.Value?["received"] ?? 0);
-                bool short_ = pr.Any(kv => ((int?)kv.Value?["received"] ?? 0) < ((int?)kv.Value?["total_slice"] ?? 0));
+                int sum = pr.Where(kv => ThisPanel(kv.Value)).Sum(kv => (int?)kv.Value?["received"] ?? 0);
+                bool short_ = pr.Any(kv => ThisPanel(kv.Value) && ((int?)kv.Value?["received"] ?? 0) < ((int?)kv.Value?["total_slice"] ?? 0));
                 if (!short_ || DateTime.UtcNow > deadline || sum == lastSum) break;   // 張數不再增加 = 不會再來了
                 lastSum = sum;
                 await Task.Delay(400);
@@ -79,6 +85,7 @@ public static class PanelHealth
                 foreach (var (k, v) in rep)
                 {
                     if (!int.TryParse(k, out var cam) || v is null) continue;
+                    if (!ThisPanel(v)) continue;     // 上一片留下的紀錄：這片沒收到這台的圖（不算 seen → 下方「應出現卻沒出現」把關）
                     seen.Add(cam);
                     int total = (int?)v["total_slice"] ?? 0, got = (int?)v["received"] ?? 0, lost = (int?)v["lost_frames"] ?? 0;
                     if ((long?)v["cand_max"] is long cm && cm > 0) candMax[cam] = Math.Max(cm, candMax.GetValueOrDefault(cam));
@@ -93,7 +100,9 @@ public static class PanelHealth
                     if (!int.TryParse(k, out var cam) || v is null) continue;
                     bool attempted = (bool?)v["attempted"] ?? false, ok = (bool?)v["ok"] ?? false;
                     var curPanel = (long?)rep?[k]?["panel"];
-                    bool samePanel = curPanel is null || (long?)v["panel"] == curPanel;
+                    bool samePanel = curHash is not null && (long?)v["panel"] is long ap
+                        ? (uint)ap == curHash.Value                                 // 有這片的 hash → 直接比
+                        : curPanel is null || (long?)v["panel"] == curPanel;        // 沒有（未載配方）→ 舊規則
                     if (attempted && !ok && samePanel)
                     {
                         double score = (double?)v["score"] ?? 0;
