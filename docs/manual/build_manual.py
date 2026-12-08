@@ -19,6 +19,16 @@
   parts/svg/gen_svg_hw.py              「認識機器背面」：依原廠官方文件重畫的背板線稿（來源頁碼見檔頭）
   parts/three_pages.js + vendor/three-0.158.0.min.js   3D 互動頁（機台 3D、接線 3D）；three.js r158 內嵌，
                                        授權 vendor/LICENSE-three.js.txt（MIT）；WebGL 不能用時顯示 SVG 平面圖
+  parts/svg/gen_svg_health.py          機台狀況燈列、細項頁、監控資料流、防抖、光模組、更新流程（2026-12-08）
+  parts/book.css                       兩本共用的補充樣式：對象標籤、跨書連結、檢查表（2026-12-08）
+
+兩本手冊（2026-12-08 拆書）：本檔產生《操作手冊》（操作員日常）；build_maintenance.py 用同一套函式、樣式、SVG、
+devices.py 產生《維修保養手冊》（maintenance_template.html，系統面、維修工程師）。
+  跨書連結：模板寫 href="@mt#頁id" 或 {{XREF:mt:頁id}}（自動寫成「《維修保養手冊》第 N 章「章名」」），
+            build 時檢查另一本模板裡真的有這頁，沒有就失敗（不輸出）。
+  每章第一頁 data-aud="操作員 / 維修工程師"（章節首頁顯示對象）、data-lead="一句話"（章節首頁副標）。
+  封面版本：{{SWVER}}（適用軟體版號）、{{EDITDATE}}（編修日期）。
+  截圖資料夾找不到 <名稱>.png 時會用 <名稱>.jpg（docs/manual/shots/ 放從前一版手冊取回的截圖，已 gitignore）。
 """
 import base64
 import datetime
@@ -36,8 +46,8 @@ THREE_FILE = "three-0.158.0.min.js"   # cdnjs 官方 three.js 0.158.0（來源�
 
 CODES = [
     # 代碼, 你看到, 系統會自動, 你要做的, 類別(auto/op/eng)
-    ("S01", "小助手不能用（異常卡）", "不影響生產；問答暫停，網路健檢 / 幫我修照常", "先跑網路健檢 → 系統狀態看兩台 Spark 綠燈 → 仍不行收診斷包", "op"),
-    ("S02", "小助手知識庫版本不對（異常卡）", "不影響生產；回答可能是舊資料", "請工程師更新 Spark 上的知識庫", "eng"),
+    ("S01", "小助手不能用（異常卡）", "不影響生產；問答暫停，網路健檢 / 幫我修照常", "看頂端燈列上ip、下ip 是不是綠燈 → 通知維修工程師（網路健檢在維修手冊）", "op"),
+    ("S02", "小助手知識庫版本不對（異常卡）", "不影響生產；回答可能是舊資料", "請工程師更新下ip 上的知識庫", "eng"),
     ("S03", "小助手知識庫備份太舊（異常卡）", "不影響生產", "請工程師檢查知識庫自動備份", "eng"),
     ("S11", "掃描時一台 Grab 的相機全部沒有", "列出是哪台 Grab 沒回應", "系統狀態看該 Grab → 重新啟動 → 30 秒後再掃；仍不行查主機電源與網路線", "op"),
     ("S12", "掃描少了幾台相機", "格子標出沒掃到的編號", "電源燈 → 網路線兩端燈號 → 換線 / 換交換機右區另一個孔 → 再掃；燈都亮仍沒有 → 換一台相機試", "op"),
@@ -53,28 +63,65 @@ CODES = [
     ("T05", "某顆晶片點數收斂不了", "轉「要人看」", "檢查修正：手動門檻拉到 20 顆以下，或縮框避開邊緣", "op"),
     ("T06", "連續 3 次不 OK", "轉「要人看」", "先排除硬體 → 手動門檻，或略過這台並回報", "op"),
     ("T07", "找不到可用的對位 Mark", "列出候選與不能用的原因", "先調亮度 → 換一段找 / 手動框選 → 或這台不對位", "op"),
-    ("T08", "自動調整中 Spark 斷線", "它負責的台標「沒結果」，本輪照常結束", "Spark 恢復後按「重調未完成的台」", "auto"),
-    ("P01", "Grab / Spark 離線", "連續 2 次沒回應才判離線；自動三項檢查；恢復後重送配方才回就緒", "照卡片步驟（依離線種類不同）；等不及 → 降級運轉", "op"),
+    ("T08", "自動調整中 ip 斷線", "它負責的台標「沒結果」，本輪照常結束", "ip 恢復後按「重調未完成的台」", "auto"),
+    ("P01", "Grab / ip 離線","連續 2 次沒回應才判離線；自動三項檢查；恢復後重送配方才回就緒", "照卡片步驟（依離線種類不同）；等不及 → 降級運轉", "op"),
     ("P02", "相機開不起來 / 被其他程式佔用", "這片不取像，回報上位機原因（少哪台 / 被佔用）", "掃描找少的台查線；被佔用 → 關掉一鍵取像 / pylon Viewer；急 → 降級停用缺的相機", "op"),
     ("P03", "取像中某台相機斷線", "其他台照常，這台這片回報「待確認」", "查那台電源與網路線；反覆斷 → 收診斷包", "op"),
     ("P04", "某台對位找不到 Mark", "這台用原位置檢測，這片回報「待確認」", "看現場圖 → 重新定位 / 清潔；連續失敗 → 重選 Mark", "op"),
     ("P05", "這片有缺張", "這台這片回報「待確認」；下一片正常自動解除", "偶爾不用處理；每片都缺 → 查網路線 / 換交換機右區另一個孔", "auto"),
     ("P06", "某台缺陷爆量（單張達配方爆點門檻，預設 1000）", "這片判 NG（不會當 PASS）", "剛換型號 → 重新自動調整；否則查鏡頭髒污、光源", "op"),
     ("P07", "配方載入被拒", "保留上一個配方，這片不跑，回報原因", "確認配方名 → 重新套用自動調整結果；仍拒 → 收診斷包", "eng"),
-    ("P08", "取不到檢測結果", "回報上位機「結果取得失敗」（不會當 0 缺陷）", "看 Spark 是否斷線；恢復後請上位機重送這片", "eng"),
+    ("P08", "取不到檢測結果", "回報上位機「結果取得失敗」（不會當 0 缺陷）", "看頂端燈列 / 主控台 ip 是否斷線；恢復後請上位機重送這片", "eng"),
     ("P09", "上位機問「就緒」：未就緒", "主控台顯示原因", "照原因處理（某台未連線 / 診斷模式中 / 剛恢復正在重送配方）", "op"),
-    ("P10", "Spark 重新啟動過", "自動重送目前配方", "不用處理；一天多次 → 收診斷包", "auto"),
+    ("P10", "ip（檢測程式）重新啟動過", "自動重送目前配方", "不用處理；一天多次 → 收診斷包", "auto"),
     ("P11", "候選點異常多（提醒）", "只提醒，這片結果照常回報上位機（不改判）", "剛換型號 → 確認晶片間距（Pitch）/ 對位；沒換 → 查鏡頭、光源、玻璃放置；連續多片 → 收診斷包", "op"),
+    # 2026-12-08：結果檔讀不到不再當 0 缺陷（IssueService.P12）
+    ("P12", "某台結果檔讀不到（顯示「待確認」）", "這台這片回報上位機「待確認」，不會當成 0 缺陷 PASS；下一片讀得到自動解除", "偶爾一次：請上位機重送或人工判定；每片都發生 → 通知維修工程師查這台 ip 的硬碟", "eng"),
+    # 2026-12-08：機台狀況燈列（HealthService：轉紅開卡、離開紅自動解除）
+    ("H01", "頂端燈列某台主機紅燈（上Grab／下Grab／上ip／下ip）", "連 2 次超標或連 2 次連不上才轉紅；恢復（連 3 次正常）自動解除", "按燈看哪一項紅 → 通知維修工程師；這台硬體有立即風險，依工程師指示決定是否停線", "eng"),
+    ("H02", "頂端燈列「交換機」紅燈", "經上Grab 的 console 每 60 秒讀一次；10 分鐘仍讀不到才判紅；恢復自動解除", "通知維修工程師；有焦味、風扇不轉 → 立刻停線、不要再插拔模組", "eng"),
+    ("H03", "頂端燈列「Control」紅燈", "Control 本機（連線、磁碟、溫度、硬碟）轉紅開卡；恢復自動解除", "按燈看哪一項紅 → 通知維修工程師；斷線類照 P01 處理", "eng"),
+    # 2026-12-08：設定檔安全寫入（AtomicFile；IssueService.C01）
+    ("C01", "設定檔損毀（已用備份還原 / 無法還原）", "自動改用上一份好的設定（.bak）；都壞 → 以預設啟動，不能生產", "已還原：照常生產，通知工程師確認；無法還原：停線，通知維修工程師", "eng"),
 ]
 
-# 代碼 → 相關章節（故障排除表「詳見」欄）
-CODE_SEE = {"S01": "sec-assist", "P01": "sec-offline", "P02": "sec-safety", "S06": "sub-setup-2", "S08": "sub-setup-2",
-            "S11": "sub-setup-1", "S12": "sub-setup-1", "S13": "sub-setup-1", "S04": "sub-setup-1", "S05": "sub-setup-1",
-            "T07": "sec-autotune", "T08": "sec-autotune", "T05": "sub-autotune-state", "T06": "sub-autotune-state",
-            "P09": "sec-power"}
+# 代碼 → 相關章節（故障排除表「詳見」欄）。值開頭是 @mt# / @op# → 連到另一本手冊（見 BOOKS、resolve_xrefs）
+#    兩本都會用：一律寫明 @op# / @mt#，build 哪一本就把那一本的連結換成 #id。維修手冊另有 CODE_SEE（use_book 覆寫）。
+CODE_SEE = {"S01": "@op#sec-assist", "P01": "@op#sec-offline", "P02": "@op#sec-safety", "S06": "@mt#sub-setup-2", "S08": "@mt#sub-setup-2",
+            "S11": "@mt#sub-setup-1", "S12": "@mt#sub-setup-1", "S13": "@mt#sub-setup-1", "S04": "@mt#sub-setup-1", "S05": "@mt#sub-setup-1",
+            "T07": "@op#sec-autotune", "T08": "@op#sec-autotune", "T05": "@op#sub-autotune-state", "T06": "@op#sub-autotune-state",
+            "P09": "@op#sec-power", "P12": "@op#sub-panel-result", "H01": "@op#sub-health-act", "H02": "@op#sub-health-act",
+            "H03": "@op#sub-health-act", "C01": "@mt#sub-backup-cfg"}
 GROUPS = [("S", "S　裝機設定・小助手", "S01–S03 小助手異常卡；S04–S13 掃描、綁定、分配時"),
           ("T", "T　換型號（自動調整）", "存原圖、自動調整、檢查修正時"),
-          ("P", "P　生產", "上位機送料、取像、檢測時")]
+          ("P", "P　生產", "上位機送料、取像、檢測時"),
+          ("H", "H　機台狀況（燈列）", "頂端燈列轉紅時"),
+          ("C", "C　設定檔", "Control 設定檔損毀時")]
+
+# ── 兩本手冊（2026-12-08 拆書）：操作手冊（操作員日常）＋維修保養手冊（系統面、維修工程師）
+#    模板裡寫 href="@mt#頁id"（連到維修保養手冊）/ href="@op#頁id"（連到操作手冊）→ build 時換成檔名並檢查頁 id 存在；
+#    {{XREF:mt:頁id}} → 「《維修保養手冊》第 N 章「章名」」連結（章號、章名自動從另一本模板讀）。
+SW_VER = "V.2026.12.01"        # 適用軟體版號（docs/VERSIONS.md：Control / Grab / IP / Agent / Sensors 都是 2026.12.01）
+EDIT_DATE = "2026-12-08"       # 手冊編修日期
+BOOKS = {
+    "op": dict(file="CF-AOI_Manual.html", template="manual_template.html", title="操作手冊"),
+    "mt": dict(file="CF-AOI_Maintenance.html", template="maintenance_template.html", title="維修保養手冊"),
+}
+BOOK_NAME = "CF-AOI 操作手冊"   # 頁尾書名（use_book() 切換；build_algo.py 會把這段字換成自己的書名）
+BOOK_KEY = "op"
+
+CHANGES_1208 = """
+<div class="card"><b>2026-12-08（適用 V.2026.12.01 版軟體）</b>
+<ul>
+<li><b>拆成兩本</b>：本手冊只留操作員日常要用的（開關機、畫面、跑貨、換型號、看結果、燈號、異常卡）；網路、接線、機器背面、裝機設定、系統狀態、監控門檻、更新部署、版號、定期保養、備份、故障排除樹、零件移到《維修保養手冊》，每章開頭標對象。</li>
+<li><b>頂端「機台狀況燈列」</b>：上Grab、下Grab、上ip、下ip、交換機、Control 各一個燈（綠／黃／紅／灰），按燈看細項；轉紅開異常卡 H01／H02／H03，恢復自動解除。</li>
+<li><b>名稱統一</b>：上Grab、下Grab、上ip、下ip（原 UpGrab、DownGrab、spark-02、spark-03）。</li>
+<li><b>結果檔讀不到不會再當成 0 缺陷</b>：該台回報「待確認」並開 P12 卡。</li>
+<li><b>配方、設定、cam_config 改為安全寫入</b>：跑貨中不會再消失或被洗掉；設定檔壞了自動用備份（C01 卡）。</li>
+<li><b>ip 的粗線直連（RDMA）斷線後</b>會等下一條連線，不再整個程式結束。</li>
+<li>軟體版號：V.Control／V.Grab／V.IP／V.Agent／V.Sensors 都是 2026.12.01；怎麼查見《維修保養手冊》。</li>
+</ul></div>
+"""
 
 CHANGES = """
 <div class="card"><b>2026-12-06（原廠產品圖・新版型）</b>
@@ -88,10 +135,10 @@ CHANGES = """
 <div class="card"><b>2026-12-06（看得懂實體孔）</b>
 <ul>
 <li>新增「導覽」頁（封面後第一頁）：依要做的事 / 症狀一點就跳；每頁右上「⌂ 回導覽」，Home 鍵也回導覽。</li>
-<li>新增第 5 章「認識機器背面」：DGX Spark、上 / 下 Grab、HPE 5945 正面與背面、Control 電腦、上排 / 下排相機，背板依原廠官方文件重畫，圖下註明來源；加「讓網口燈閃」找孔 SOP、現場照片框。</li>
+<li>新增第 5 章「認識機器背面」：DGX Spark、上 / 下Grab、HPE 5945 正面與背面、Control 電腦、上排 / 下排相機，背板依原廠官方文件重畫，圖下註明來源；加「讓網口燈閃」找孔 SOP、現場照片框。</li>
 <li>網路圖、接線頁、3D 頁改用實體位置（例：Spark 背面左 QSFP、網卡印 1 的孔、交換機右區），系統名稱移到「給工程師」摺疊區。</li>
 <li>交換機：右區小孔相機哪個孔都可以；在右區裡換孔不算錯。</li>
-<li>小助手改為只在 spark-03 一台載入模型（約 5 分鐘，第一次約 18 分鐘）；spark-02 放同一份當備援。</li>
+<li>小助手改為只在 下ip 一台載入模型（約 5 分鐘，第一次約 18 分鐘）；上ip 放同一份當備援。</li>
 <li>新增「名詞小卡」；全手冊逐頁檢查英文縮寫、介面名、位址說明。</li>
 </ul></div>
 <div class="card"><b>2026-12-06（圖解改版）</b>
@@ -112,7 +159,7 @@ CHANGES = """
 <li><b>裝機設定</b>：⓪ 主機與網路（網口、連線測試、試套用 IP 120 秒自動還原）、① 相機 IP 與綁定（Basler + iPORT 一次掃）、② 運算分配與預估負載、③ 自動調整。</li>
 <li><b>降級運轉</b>：停用相機、改由一台 Spark 算、改用一台 Grab（先檢查再切、恢復要人按）。</li>
 <li><b>兩台 Grab 同時控制</b>（ExtraGrabNodes）；兩台 Spark 送配方修正。</li>
-<li><b>Grab</b>：預熱失敗不留殘狀態、錯誤附原因（台數不足 / 開啟失敗 / 被佔用 / 連不上 Spark）、每片取像報告；eBUS 模式停止時卡住的問題修正（實機連跑 5 輪正常）。</li>
+<li><b>Grab</b>：預熱失敗不留殘狀態、錯誤附原因（台數不足 / 開啟失敗 / 被佔用 / 連不上ip）、每片取像報告；eBUS 模式停止時卡住的問題修正（實機連跑 5 輪正常）。</li>
 <li><b>自動調整</b>：原因改白話、「連續 3 次轉人員確認」正常觸發、單台出錯不影響整輪、缺張不再算轉檔失敗、可選舊的一片。</li>
 <li>系統狀態頁加「停止 / 啟動」；相機工作台「去檢查接線」修正；左側選單加「操作手冊」。</li>
 <li>Control UI 對比度提升、負載改即時估算、各 Grab 只送自己相機白名單。</li>
@@ -122,36 +169,37 @@ CHANGES = """
 CIRCLED = "⓪①②③④⑤⑥⑦⑧⑨⑩"
 
 # ── 導覽頁（{{NAV}}）：依「我現在要做什麼」分組的大卡片。目標用頁 id（#頁名），build 時檢查一定存在。
-#    章節列（{{CHAPTERS}}）由 manual_template.html 的 data-ch 自動產生 → 新增章節導覽與目錄頁自動帶入。
+#    目標寫 "@mt#頁id" = 連到維修保養手冊（另一本），build 時一樣檢查。
+#    章節列（{{CHAPTERS}}）由模板的 data-ch 自動產生 → 新增章節導覽與目錄頁自動帶入。
 NAV_TASKS = [
     # (圖示, 一行字, 一句提示, 目標頁 id, 大卡?)  設計稿：最常用兩張大卡在前，其餘小卡
-    ("net", "網路不通", "先按「網路健檢」", "sec-netcheck", True),
-    ("plug", "接錯線・換新硬體", "接線 → 看燈 → 自動設定好", "sec-wiring", True),
+    ("lamp", "看燈號・機台狀況", "綠照跑、黃排時間、紅叫人", "sec-health", True),
+    ("alarm", "紅燈・異常卡", "照卡片 1-2-3 做", "sec-issue", True),
     ("power", "開機・關機", "先開交換機與相機", "sec-power", False),
     ("tune", "換型號", "先開存原圖", "sec-autotune", False),
-    ("alarm", "紅燈・異常卡", "照卡片 1-2-3 做", "sec-issue", False),
+    ("result", "看結果", "待確認不是 PASS", "sub-panel-result", False),
     ("chat", "開小助手", "先停線再按", "sec-assist", False),
-    ("back", "機器背面", "哪個孔接什麼", "sec-hw", False),
     ("degrade", "降級跑貨", "機台停了先看", "sub-degrade", False),
-    ("spare", "備援", "Spark 掛了", "sec-dr", False),
-    ("tool", "給工程師", "工具・狀態・規格", "sec-tools", False),
+    ("net", "網路不通・接錯線", "通知維修（維修手冊）", "@mt#sec-netcheck", False),
+    ("tool", "給維修工程師", "維修保養手冊", "@mt#sec-nav", False),
+    ("book", "兩本手冊怎麼分", "系統面在維修手冊", "sub-books", False),
 ]
 # 依症狀找：(症狀, 代碼 or "", 目標頁 id)。代碼會連到故障排除表那一列（#code-Xnn）。
 SYMPTOMS = [
-    ("主控台紅燈：Grab / Spark 離線", "P01", "sec-offline"),
+    ("頂端燈列有紅燈", "H01", "sub-health-act"),
+    ("頂端燈列有黃燈 / 灰燈", "", "sub-health-act"),
+    ("主控台紅燈：Grab / ip 離線", "P01", "sec-offline"),
     ("相機開不起來、說被佔用", "P02", "code-P02"),
-    ("掃描相機少了幾台", "S12", "code-S12"),
     ("這片有缺張、回報「待確認」", "P05", "code-P05"),
+    ("結果檔讀不到、顯示「待確認」", "P12", "code-P12"),
     ("某台缺陷爆量", "P06", "code-P06"),
     ("上位機問就緒：未就緒", "P09", "code-P09"),
-    ("Spark 負載超過 100%", "S06", "sub-setup-colors"),
     ("自動調整找不到對位 Mark", "T07", "sub-autotune-state"),
-    ("100G 粗線插反、上下對調", "", "sub-wiring-swap"),
-    ("相機插到別的孔", "", "sub-wiring-port"),
-    ("不知道線該插哪個孔", "", "sub-hw-blink"),
-    ("spark-03 掛了", "", "sub-dr-spark03"),
+    ("設定檔損毀", "C01", "code-C01"),
+    ("交換機附近有焦味", "H02", "sub-health-act"),
+    ("下ip 掛了、小助手不能用", "S01", "code-S01"),
 ]
-HOT_CH = {"9", "10", "11", "12"}   # 目錄卡上醒目標示的章（異常卡、小助手、網路健檢、接線）
+HOT_CH = {"7", "8"}   # 目錄卡上醒目標示的章（操作手冊：機台狀況燈號、異常卡）
 
 # 導覽卡圖示（64×64 線條圖，顏色跟著字色 currentColor）
 NAV_ICONS = {
@@ -165,6 +213,16 @@ NAV_ICONS = {
     "degrade": '<path d="M10 16h20l6 10h18"/><path d="M10 48h44"/><path d="M44 20l10 6-10 6"/><circle cx="18" cy="40" r="4"/>',
     "spare": '<rect x="8" y="12" width="22" height="18" rx="3"/><rect x="34" y="34" width="22" height="18" rx="3"/><path d="M30 21h10a6 6 0 0 1 6 6v7M42 30l4 4 4-4"/>',
     "tool": '<path d="M40 8a12 12 0 0 0-12 16L10 42l12 12 18-18A12 12 0 0 0 56 24l-8 4-8-8 4-8z"/>',
+    # 2026-12-08 新增（燈列、兩本手冊、維修手冊導覽）
+    "lamp": '<rect x="6" y="22" width="52" height="20" rx="10"/><circle cx="17" cy="32" r="4"/><circle cx="32" cy="32" r="4"/><circle cx="47" cy="32" r="4"/>',
+    "result": '<rect x="12" y="8" width="40" height="48" rx="4"/><path d="M20 22h24M20 32h24M20 42h12"/><path d="M38 44l5 5 9-11"/>',
+    "book": '<path d="M8 12h18a6 6 0 0 1 6 6v36a5 5 0 0 0-5-5H8z"/><path d="M56 12H38a6 6 0 0 0-6 6v36a5 5 0 0 1 5-5h19z"/>',
+    "sfp": '<rect x="6" y="22" width="34" height="20" rx="3"/><path d="M40 28h10M40 36h10"/><path d="M50 24v16"/><path d="M14 32h16"/>',
+    "update": '<path d="M52 20A22 22 0 0 0 12 26"/><path d="M12 44a22 22 0 0 0 40-6"/><path d="M52 8v12H40M12 56V44h12"/>',
+    "ver": '<path d="M8 32 30 10h24v24L32 56z"/><circle cx="44" cy="20" r="4"/><path d="M22 38l8 8"/>',
+    "cal": '<rect x="8" y="12" width="48" height="42" rx="4"/><path d="M8 24h48M20 6v12M44 6v12"/><path d="M20 38l6 6 12-12"/>',
+    "parts": '<circle cx="32" cy="32" r="10"/><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13 13l6 6M45 45l6 6M13 51l6-6M45 19l6-6"/>',
+    "tree": '<rect x="24" y="6" width="16" height="12" rx="2"/><rect x="6" y="46" width="16" height="12" rx="2"/><rect x="42" y="46" width="16" height="12" rx="2"/><path d="M32 18v14M14 46V32h36v14"/>',
 }
 
 
@@ -173,8 +231,13 @@ def nav_icon(name, label):
             f'stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">{NAV_ICONS[name]}</svg>')
 
 
+def href_of(sid):
+    """頁 id → href 值："@mt#x"（另一本手冊，build 時換成檔名）照原樣，其餘加 #。"""
+    return sid if sid.startswith("@") else f"#{sid}"
+
+
 def chapters(body):
-    """[(章號, 章名, 第一頁 id)]，依 manual_template.html 順序（封面、導覽不算）。"""
+    """[(章號, 章名, 第一頁 id)]，依模板順序（封面、導覽不算）。"""
     out, seen = [], set()
     for m in SEC_RE.finditer(body):
         a = m.group(1)
@@ -193,7 +256,7 @@ def ch_target(ch, sid):
 
 def chapters_html(body, cls="toc-grid"):
     cards = "".join(f'<a href="#{ch_target(ch, sid)}" class="toc-card{" hot" if ch in HOT_CH else ""}"><b>{html.escape(ch)}</b>'
-                    f'<span>{html.escape(t)}</span></a>' for ch, t, sid in chapters(body) if ch != "1")
+                    f'<span>{html.escape(t)}</span>{aud_tag(ch_aud(body, ch))}</a>' for ch, t, sid in chapters(body) if ch != "1")
     return f'<div class="{cls}">{cards}</div>'
 
 
@@ -208,6 +271,7 @@ ICON24 = {   # 24×24 線條小圖示（頁首、按鈕；顏色 currentColor）
     "clock": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     "info": '<circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v5h1"/>',
     "doc": '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h4M7 14h10"/>',
+    "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
 }
 
 
@@ -220,11 +284,11 @@ def nav_html(body):
     """導覽頁內容（設計稿 Nav）：左 8 欄任務卡（大卡 2、小卡 8）＋右 4 欄依症狀找；下方全部章節。"""
     kinds = dict((c[0], c[4]) for c in CODES)
     tasks = "".join(
-        f'<a class="nav-card{" big" if big else ""}{" hot" if ic == "alarm" else ""}" href="#{sid}">'
+        f'<a class="nav-card{" big" if big else ""}{" hot" if ic == "alarm" else ""}" href="{href_of(sid)}">'
         f'<span class="nav-icbox">{nav_icon(ic, t)}</span><span class="nav-txt"><b>{html.escape(t)}</b><span>{html.escape(h)}</span></span></a>'
         for ic, t, h, sid, big in NAV_TASKS)
     sym = "".join(
-        f'<li><a href="#{sid}"><span>{html.escape(t)}</span>'
+        f'<li><a href="{href_of(sid)}"><span>{html.escape(t)}</span>'
         + (f'<span class="nav-code tag {kinds.get(code, "op")}">{code}</span>' if code else ic24("next", "ic chev"))
         + '</a></li>' for t, code, sid in SYMPTOMS)
     chs = "".join(f'<a href="#{ch_target(ch, sid)}"><b>{html.escape(ch)}</b>{html.escape(t)}</a>' for ch, t, sid in chapters(body))
@@ -234,39 +298,37 @@ def nav_html(body):
 
 
 # ── 章節首頁（設計稿 Chapter）：每章第一頁前自動插入；左深右淺、大章號、右側列出本章各頁
-CH_LEAD = {
-    "2": "操作前必讀：哪些事不能做、改設定前要先停什麼。",
-    "3": "55 台相機、2 台 Grab、2 台 Spark 怎麼串在一起。",
-    "4": "三種線、三種顏色：控制網、相機網、取像直連。",
-    "5": "每台設備一頁原廠產品圖：哪個孔接什麼線、燈號代表什麼。",
-    "6": "主控台與左側選單各部名稱。",
-    "7": "開機先開交換機與相機；關機反過來。",
-    "8": "上位機送一片，約 30 秒做完。",
-    "9": "看到紅燈：照卡片 1-2-3 做。",
-    "10": "先停線再開；結束一定按「結束並回生產」。",
-    "11": "網路不通先按網路健檢，由近到遠一層一層查。",
-    "12": "你只要：插好線、看到燈亮。其餘按「自動設定好」。",
-    "13": "換型號：開存原圖 → 送一片 → 自動調整 → 套用。",
-    "14": "新機台、換相機、換主機：⓪ → ① → ② → ③。",
-    "15": "看到代碼 → 先做這個 → 看步驟。",
-    "16": "主機離線先看判斷樹；等不及就降級跑貨。",
-    "17": "小助手在哪幾台、Spark 掛了怎麼辦。",
-    "18": "系統狀態看各主機；找工程師前先收診斷包。",
-    "19": "工程師用的工具：相機工作台、檢測複判、缺陷分類。",
-    "20": "規格、設定檔、改版紀錄（給工程師）。",
-}
+#    一句話與對象：模板每章第一頁的 data-lead / data-aud（沒寫才用 CH_LEAD[章號]；build_algo.py 用 CH_LEAD）。
+CH_LEAD = {}
 
 
-def chapter_cover(ch, title, pages):
+def ch_aud(body, ch):
+    """章的對象（模板該章第一頁的 data-aud，例：操作員 / 維修工程師）。"""
+    for m in SEC_RE.finditer(body):
+        a = m.group(1)
+        if attr(a, "data-ch") == ch and not attr(a, "data-raw"):
+            return attr(a, "data-aud")
+    return ""
+
+
+def aud_tag(aud, cls="aud"):
+    """對象標籤：<span class="aud aud-op">對象：操作員</span>（book.css）。"""
+    if not aud:
+        return ""
+    k = "op" if aud == "操作員" else ("mt" if aud == "維修工程師" else "both")
+    return f'<span class="{cls} aud-{k}">{ic24("user", "ic", 2.2)}對象：{html.escape(aud)}</span>'
+
+
+def chapter_cover(ch, title, pages, lead=None, aud=""):
     """pages = [(id, 小標)]。"""
     items = "".join(
         f'<a class="chc-item" href="#{sid}"><span class="chc-n">{i}</span><b>{html.escape(html.unescape(sub or title))}</b>{ic24("next", "ic chev")}</a>'
         for i, (sid, sub) in enumerate(pages, 1))
     many = " many many3" if len(pages) > 14 else (" many" if len(pages) > 6 else "")
-    lead = CH_LEAD.get(ch, "")
+    lead = CH_LEAD.get(ch, "") if lead is None else lead
     return (f'<section class="page" id="ch-{ch}" data-type="chapter" data-raw="chapter" data-ch="{ch}" data-title="{title}" data-sub="章節首頁">'
             f'<div class="chc"><div class="chc-l"><a class="to-nav chc-home" href="#sec-nav">{ic24("home")}回導覽</a>'
-            f'<div class="chc-big"><div class="chc-no">{html.escape(ch)}</div><h1>{title}</h1><p>{html.escape(lead)}</p></div>'
+            f'<div class="chc-big"><div class="chc-no">{html.escape(ch)}</div><h1>{title}</h1><p>{html.escape(lead)}</p>{aud_tag(aud, "aud chc-aud")}</div>'
             f'<div class="chc-meta">本章 {len(pages)} 頁</div></div>'
             f'<div class="chc-r"><div class="chc-h">這一章有</div><div class="chc-list{many}">{items}</div></div></div></section>\n')
 
@@ -279,10 +341,11 @@ def add_chapter_covers(body):
         if not ch or ch in ("1", "⌂") or attr(a, "data-raw") or attr(a, "data-nav"):
             continue
         by_ch.setdefault(ch, []).append((attr(a, "id"), attr(a, "data-sub")))
-        first.setdefault(ch, (m.start(), attr(a, "data-title")))
+        lead = html.unescape(attr(a, "data-lead")) if re.search(r'\sdata-lead="', a) else None
+        first.setdefault(ch, (m.start(), attr(a, "data-title"), lead, attr(a, "data-aud")))
     for ch in sorted(first, key=lambda c: -first[c][0]):     # 從後往前插，位置不會跑掉
-        pos, title = first[ch]
-        body = body[:pos] + chapter_cover(ch, title, by_ch[ch]) + body[pos:]
+        pos, title, lead, aud = first[ch]
+        body = body[:pos] + chapter_cover(ch, title, by_ch[ch], lead, aud) + body[pos:]
     return body
 
 
@@ -299,7 +362,7 @@ SOP_IC = {
     "plug": '<rect x="18" y="8" width="28" height="22" rx="3"/><path d="M26 30v8h12v-8M32 38v18"/><path d="M24 14v8M40 14v8"/>',
 }
 SOPS = {
-    "swap": dict(time="約 3 分鐘", see="小助手「接線檢查」出現紅色交叉線：上 Grab 接到 spark-03、下 Grab 接到 spark-02",
+    "swap": dict(time="約 3 分鐘", see="小助手「接線檢查」出現紅色交叉線：上Grab 接到 下ip、下Grab 接到 上ip",
                  steps=[("stop", "先停線", "兩片之間，請上位機暫停送料（主控台沒有「取像中」）"),
                         ("panel", "打開接線檢查", "右側小助手 →「接線檢查」，看到「100G 線對調了」"),
                         ("wand", "按「自動設定好」", "不用動線，系統配合現在的接法 → 確認框按「確定」"),
@@ -317,9 +380,9 @@ SOPS = {
     "blink": dict(time="約 2 分鐘", see="不知道背後哪個孔是哪個（例如三個主機板網口哪個是控制網）",
                   steps=[("panel", "請工程師讓燈閃", "Control「閃燈」按鈕待實作；先請工程師下 sudo ethtool -p 介面 10"),
                          ("blink", "走到機器背後看", "哪一個孔的燈在閃；ConnectX 網卡是黃燈每秒閃一次"),
-                         ("tag", "貼標籤", "線兩頭貼一樣的標籤，例如「上 Grab ① ↔ spark-02 左」"),
-                         ("ok", "回填對照表", "第 5 章「實體孔 ↔ 系統名稱」把「待閃燈」改成結果")],
-                  hl=2, tips=[("info", "Spark 的 QSFP 孔官方沒寫燈號：看不到燈 → 拔一頭，看 Control 網口清單哪個變「沒接線」"),
+                         ("tag", "貼標籤", "線兩頭貼一樣的標籤，例如「上Grab ① ↔ 上ip 左」"),
+                         ("ok", "回填對照表", "「認識機器背面」章的「實體孔 ↔ 系統名稱」表，把「待閃燈」改成結果")],
+                  hl=2, tips=[("info", "ip（DGX Spark）的 QSFP 孔官方沒寫燈號：看不到燈 → 拔一頭，看 Control 網口清單哪個變「沒接線」"),
                               ("bulb", "閃 10 秒就停；沒看到再閃一次")],
                   svg="hw_blink"),
 }
@@ -519,7 +582,7 @@ def devcare_html(key, svgs):
     care = "".join(f'<li>{_ic(CARE_ICONS[k])}<span>{t}</span></li>' for k, t in list(d.get("care", [])) + CARE_COMMON)
     rows = []
     for see, chk, link in d.get("trouble", []):
-        go = f'<a class="go" href="#{link}">看步驟 ›</a>' if link else ""
+        go = f'<a class="go" href="{href_any(link)}">看步驟 ›</a>' if link else ""
         rows.append(f'<tr><td><b>{html.escape(see)}</b></td><td>{html.escape(chk)}</td><td>{go}</td></tr>')
     cab = "".join(cable_card(c) for c in d.get("cables", []))
     extra = ""
@@ -538,6 +601,74 @@ def check_links(t):
     return bad
 
 
+# ── 兩本手冊互相連結 ─────────────────────────────────────────────
+_book_idx = {}
+
+
+def book_index(key):
+    """某本手冊模板的「頁 / 元素 id → (章號, 章名)」：含自動產生的章節首頁 ch-N、代碼列 code-Xnn、頁內 id。"""
+    if key in _book_idx:
+        return _book_idx[key]
+    t = read(os.path.join(HERE, BOOKS[key]["template"]))
+    idx = {}
+    for m in SEC_RE.finditer(t):
+        a, inner = m.group(1), m.group(2)
+        ch, title = attr(a, "data-ch"), html.unescape(attr(a, "data-title"))
+        if attr(a, "id"):
+            idx[attr(a, "id")] = (ch, title)
+        if ch and ch not in ("1", "⌂") and not attr(a, "data-raw") and not attr(a, "data-nav"):
+            idx.setdefault(f"ch-{ch}", (ch, title))
+        for cm in re.finditer(r"\{\{CODES:([A-Z0-9,-]+)\}\}", inner):
+            for code in pick_codes(cm.group(1)):
+                idx.setdefault(f"code-{code}", (ch, title))
+        for im in re.finditer(r'\sid="([^"]+)"', inner):
+            idx.setdefault(im.group(1), (ch, title))
+    _book_idx[key] = idx
+    return idx
+
+
+def book_href(key, sid):
+    """另一本手冊的連結（檔名 URL 編碼，離線開檔也能跳到那一頁）；同一本就是 #id。"""
+    from urllib.parse import quote
+    return f"#{sid}" if key == BOOK_KEY else f"{quote(BOOKS[key]['file'])}#{sid}"
+
+
+def href_any(sid):
+    """設備頁資料（devices.py）只寫頁 id：本書有 → "#id"；只在另一本有 → "@另一本#id"（build 時換成檔名）。"""
+    if sid in book_index(BOOK_KEY):
+        return f"#{sid}"
+    for key in BOOKS:
+        if key != BOOK_KEY and sid in book_index(key):
+            return f"@{key}#{sid}"
+    return f"#{sid}"          # 都沒有 → check_links 會報錯
+
+
+def resolve_xrefs(t, bad):
+    """{{XREF:mt:頁id}} / {{XREF:mt:頁id|文字}} → 「《維修保養手冊》第 N 章「章名」」連結；{{CHREF:頁id}} → 本書「第 N 章「章名」」；
+    href="@mt#頁id" / href="@op#頁id" → 另一本的檔名。找不到的頁 id 放進 bad（build 失敗）。"""
+    def xref(m):
+        key, sid, txt = m.group(1), m.group(2), m.group(3)
+        ch, title = book_index(key).get(sid, (None, None))
+        if ch is None:
+            bad.append(f"{key}:{sid}")
+            return ""
+        label = txt or (f"《{BOOKS[key]['title']}》第 {ch} 章「{title}」" if key != BOOK_KEY else f"第 {ch} 章「{title}」")
+        cls = "xref" if key != BOOK_KEY else "chref"
+        return f'<a class="{cls}" href="{book_href(key, sid)}">{html.escape(label)}</a>'
+
+    t = re.sub(r"\{\{XREF:(op|mt):([A-Za-z0-9_-]+)(?:\|([^}]*))?\}\}", xref, t)
+    t = re.sub(r"\{\{CHREF:([A-Za-z0-9_-]+)(?:\|([^}]*))?\}\}", lambda m: xref(re.match(
+        r"(op|mt):([^|]*)\|?(.*)", f"{BOOK_KEY}:{m.group(1)}|{m.group(2) or ''}")), t)
+
+    def href(m):
+        key, sid = m.group(1), m.group(2)
+        if sid not in book_index(key):
+            bad.append(f"{key}:{sid}")
+        return f'href="{book_href(key, sid)}"'
+
+    return re.sub(r'href="@(op|mt)#([^"]+)"', href, t)
+
+
 def read(path, default=""):
     try:
         with open(path, encoding="utf-8") as f:
@@ -547,9 +678,14 @@ def read(path, default=""):
 
 
 def img_bytes(folder, name, quality=80, max_w=1600):
-    """回傳 (mime, bytes)；找不到回 None。PNG 轉 JPEG 縮小檔案（有 PIL 時）。"""
+    """回傳 (mime, bytes)；找不到回 None。PNG 轉 JPEG 縮小檔案（有 PIL 時）。
+    沒有 <name>.png 但有 <name>.jpg（已壓好的截圖，例如從舊版手冊取回的）→ 原檔照用，不再重壓。"""
     p = os.path.join(folder, name + ".png")
     if not os.path.isfile(p):
+        j = os.path.join(folder, name + ".jpg")
+        if os.path.isfile(j):
+            with open(j, "rb") as f:
+                return "image/jpeg", f.read()
         return None
     try:
         from PIL import Image
@@ -625,19 +761,28 @@ def shot_html(name, src, info):
             + '</div>')
 
 
+def pick_codes(spec):
+    """spec = "S" / "T" / "P01-P05" / 逗號清單 "H,P12,C01"（前綴、範圍、單一代碼可混用）→ 依 CODES 順序的代碼清單。"""
+    def one(part):
+        if "-" in part:
+            lo, hi = part.split("-")
+            return lambda c: lo <= c <= hi
+        return lambda c: c.startswith(part)
+    tests = [one(p) for p in spec.split(",") if p]
+    return [c[0] for c in CODES if any(f(c[0]) for f in tests)]
+
+
 def codes_html(spec):
-    """spec = "S" / "T" / "P01-P05"（前綴或代碼範圍）→ 一張故障排除表。"""
-    if "-" in spec:
-        lo, hi = spec.split("-")
-        pick = lambda c: lo <= c <= hi
-    else:
-        pick = lambda c: c.startswith(spec)
+    """spec = "S" / "T" / "P01-P05" / "H,P12,C01"（前綴、代碼範圍或逗號清單）→ 一張故障排除表。"""
+    want = set(pick_codes(spec))
     rows = []
     for code, see, auto, todo, kind in CODES:
-        if not pick(code):
+        if code not in want:
             continue
         link = CODE_SEE.get(code)
-        more = f' <a class="see" href="#{link}">看步驟 ›</a>' if link else ""
+        tail = (f"（{BOOKS[link[1:3]]['title']}）" if link and link.startswith("@") and not link.startswith(f"@{BOOK_KEY}#")
+                else "")
+        more = f' <a class="see" href="{href_of(link)}">看步驟{tail} ›</a>' if link else ""
         rows.append(
             f'<tr class="code-row" id="code-{code}"><td><span class="tag {kind}">{code}</span></td>'
             f'<td><b>{html.escape(see)}</b></td><td>{html.escape(auto)}</td>'
@@ -704,7 +849,7 @@ def wrap_slides(body):
                 head = (f'<header class="page-head"><span class="page-no">{ch}</span><div class="ttl">'
                         f'<span class="page-ch">{title}</span><h2>{sub or title}</h2></div>'
                         f'<a class="to-nav" href="#sec-nav" title="回導覽（Home 鍵）">{ic24("home")}回導覽</a></header>')
-            foot = (f'<footer class="slide-foot"><span>CF-AOI 操作手冊</span><span>・</span><span>{"導覽" if attr(attrs, "data-nav") else f"{ch}. {title}"}</span>'
+            foot = (f'<footer class="slide-foot"><span>{BOOK_NAME}</span><span>・</span><span>{"導覽" if attr(attrs, "data-nav") else f"{ch}. {title}"}</span>'
                     f'<span class="sp"></span><span class="pg">{n} / {total}</span>'
                     f'<button type="button" class="pg-btn pg-prev" aria-label="上一頁">{ic24("prev")}</button>'
                     f'<button type="button" class="pg-btn pg-next" aria-label="下一頁">{ic24("next")}</button></footer>')
@@ -730,8 +875,9 @@ def toc_html(body):
     return "\n".join(out)
 
 
-def render_body(template, svgs, callouts, shot_src, missing):
-    """把 {{SVG:x}} {{SHOT:x}} {{CODES:x}} {{CHANGES}} {{VERSION}} 換成內容，再把每頁包成 16:9 stage。"""
+def render_body(template, svgs, callouts, shot_src, missing, bad=None):
+    """把 {{SVG:x}} {{SHOT:x}} {{CODES:x}} {{CHANGES}} {{VERSION}} {{XREF:…}} 換成內容，再把每頁包成 16:9 stage。
+    bad：另一本手冊的連結找不到頁時放進來（None = 不收集）。"""
     def svg_sub(m):
         s = svgs.get(m.group(1))
         if s is None:
@@ -760,10 +906,13 @@ def render_body(template, svgs, callouts, shot_src, missing):
     if "{{CABLES:all}}" in t:
         from devices import CABLES
         t = t.replace("{{CABLES:all}}", '<div class="cab-grid all">' + "".join(cable_card(k) for k in CABLES) + '</div>')
-    t = re.sub(r"\{\{CODES:([A-Z0-9-]+)\}\}", lambda m: codes_html(m.group(1)), t)
+    t = re.sub(r"\{\{CODES:([A-Z0-9,-]+)\}\}", lambda m: codes_html(m.group(1)), t)
     cut = CHANGES.index('<div class="card"><b>2026-12-05')   # 一頁放不下：12-06 一頁、12-05 一頁
+    t = t.replace("{{CHANGES_1208}}", CHANGES_1208)
     t = t.replace("{{CHANGES}}", CHANGES[:cut]).replace("{{CHANGES_OLD}}", CHANGES[cut:])
     t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
+    t = t.replace("{{SWVER}}", SW_VER).replace("{{EDITDATE}}", EDIT_DATE)
+    t = resolve_xrefs(t, [] if bad is None else bad)
     return wrap_slides(t)
 
 
@@ -789,39 +938,67 @@ def dedupe_svg_ids(t):
     return re.sub(r"<svg\b.*?</svg>", fix, t, flags=re.S)
 
 
+# 兩本共用的樣式與程式（book.css = 2026-12-08 拆書新增：對象標籤、跨書連結、檢查表）
+CSS_FILES = ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css", "device.css", "design.css", "book.css")
+JS_FILES = ("manual.js", "deck.js", "three_pages.js")
+
+
+def use_book(key, **cfg):
+    """切換目前要產生的書（build_maintenance.py 用）：BOOK_KEY、頁尾書名、導覽卡、症狀、醒目章。"""
+    g = globals()
+    g["BOOK_KEY"] = key
+    g["BOOK_NAME"] = "CF-AOI " + BOOKS[key]["title"]
+    for k, v in cfg.items():
+        if k not in ("NAV_TASKS", "SYMPTOMS", "HOT_CH", "CH_LEAD", "CODE_SEE"):
+            raise KeyError(k)
+        g[k] = v
+
+
+def build(template_name, out, shots):
+    """產生一本手冊（單一 HTML）。shots = 截圖資料夾（<名稱>.png / .jpg）。回傳 0 成功、1 有斷掉的連結（不輸出）。"""
+    t = read(os.path.join(HERE, template_name))
+    svgs, callouts, missing, xbad = load_svgs(), load_callouts(), [], []
+    t = render_body(t, svgs, callouts, lambda n: img_data(shots, n), missing, xbad)
+    t = dedupe_svg_ids(t)
+    css = "\n".join(read(os.path.join(PARTS, f)) for f in CSS_FILES)
+    t = t.replace("{{CSS}}", css)
+    t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
+    js = "\n".join(read(os.path.join(PARTS, f)) for f in JS_FILES)
+    t = t.replace("{{JS}}", js.replace("</script", "<\\/script"))
+    t = t.replace("{{TOC}}", toc_html(t))
+    t = t.replace("{{PAGECOUNT}}", str(len(SEC_RE.findall(t))))
+    # three.js：內嵌 vendor 檔（離線可用、不連 CDN）；找不到檔就留空 → 3D 頁自動改顯示 SVG 平面圖
+    if "{{THREE_LIB}}" in t:
+        three = read(os.path.join(HERE, "vendor", THREE_FILE))
+        if not three:
+            missing.append(f"vendor/{THREE_FILE}（3D 頁改顯示平面圖）")
+        lic = read(os.path.join(HERE, "vendor", "LICENSE-three.js.txt"))
+        lic = lic.split("-" * 20)[-1].strip().lstrip("-").strip()   # 只留 MIT 全文
+        t = t.replace("{{THREE_LICENSE}}", lic.replace("</script", "<\\/script"))
+        t = t.replace("{{THREE_LIB}}", three.replace("</script", "<\\/script"))
+    bad = check_links(t)
+    if bad or xbad:
+        print("錯誤：這些連結找不到對應的頁 / 元素（導覽、目錄、症狀表、跨書連結要指到存在的頁）："
+              + "、".join(bad + sorted(set(xbad))))
+        return 1
+    left = sorted(set(re.findall(r"\{\{[A-Z_]+(?::[^}]*)?\}\}", t)))
+    if left:
+        print("錯誤：還有沒換掉的佔位：" + "、".join(left))
+        return 1
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write(t)
+    print(f"完成 → {out}（{os.path.getsize(out) / 1e6:.2f} MB，{len(SEC_RE.findall(t))} 頁）"
+          + (f"；缺：{', '.join(missing)}" if missing else ""))
+    return 0
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
         return 2
     shots = sys.argv[1]
-    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, "CF-AOI_Manual.html")
-    t = read(os.path.join(HERE, "manual_template.html"))
-    svgs, callouts, missing = load_svgs(), load_callouts(), []
-    t = render_body(t, svgs, callouts, lambda n: img_data(shots, n), missing)
-    t = dedupe_svg_ids(t)
-    css = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css", "device.css", "design.css"))
-    t = t.replace("{{CSS}}", css)
-    t = t.replace("{{TOOLBAR}}", read(os.path.join(PARTS, "toolbar.html")))
-    js = "\n".join(read(os.path.join(PARTS, f)) for f in ("manual.js", "deck.js", "three_pages.js"))
-    t = t.replace("{{JS}}", js.replace("</script", "<\\/script"))
-    t = t.replace("{{TOC}}", toc_html(t))
-    t = t.replace("{{PAGECOUNT}}", str(len(SEC_RE.findall(t))))
-    # three.js：內嵌 vendor 檔（離線可用、不連 CDN）；找不到檔就留空 → 3D 頁自動改顯示 SVG 平面圖
-    three = read(os.path.join(HERE, "vendor", THREE_FILE))
-    if not three:
-        missing.append(f"vendor/{THREE_FILE}（3D 頁改顯示平面圖）")
-    lic = read(os.path.join(HERE, "vendor", "LICENSE-three.js.txt"))
-    lic = lic.split("-" * 20)[-1].strip().lstrip("-").strip()   # 只留 MIT 全文
-    t = t.replace("{{THREE_LICENSE}}", lic.replace("</script", "<\\/script"))
-    t = t.replace("{{THREE_LIB}}", three.replace("</script", "<\\/script"))
-    bad = check_links(t)
-    if bad:
-        print("錯誤：這些 #連結找不到對應的頁 / 元素（導覽、目錄、症狀表要指到存在的頁）：" + "、".join(bad))
-        return 1
-    with open(out, "w", encoding="utf-8") as f:
-        f.write(t)
-    print(f"完成 → {out}（{os.path.getsize(out) / 1e6:.2f} MB）" + (f"；缺：{', '.join(missing)}" if missing else ""))
-    return 0
+    out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, BOOKS["op"]["file"])
+    return build(BOOKS["op"]["template"], out, shots)
 
 
 if __name__ == "__main__":

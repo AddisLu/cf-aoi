@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light" class="deck">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CF-AOI 維修保養手冊</title>
+<!-- 由 build_maintenance.py 產生（共用 build_manual.py 的版型、樣式、SVG 與設備資料）；請改本模板 / parts/*，不要直接改輸出檔。
+     2026-12-08 從《操作手冊》拆出：系統面、比較繁雜的內容（網路、接線、機器背面、裝機、系統狀態、監控門檻、交換機光模組、
+     更新部署、版號、定期保養、備份、故障排除樹、零件）。每章第一頁寫 data-aud（對象）與 data-lead（章節首頁一句話）。
+     連回操作手冊寫 href 為 @op#頁id，或 XREF:op:頁id 佔位（雙大括號）。docs/runbook、docs/troubleshooting、docs/verification 只摘要＋路徑，不整份抄。 -->
+<style>
+{{CSS}}
+</style>
+</head>
+<body>
+{{TOOLBAR}}
+<div id="layout">
+{{TOC}}
+<main id="content">
+
+<!-- ═════════ 封面 ═════════ -->
+<section class="page" id="sec-cover" data-title="封面" data-raw="cover" data-type="cover">
+  <div class="cover-left">
+    <div class="cover-brand"><span class="cover-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><span>CF-AOI ・ L8B</span></div>
+    <div class="cover-mid">
+      <div class="cover-kicker">彩色濾光片 AOI 檢測機</div>
+      <h1>維修保養手冊</h1>
+      <div class="cover-sub">給維修工程師：網路與接線、裝機、監控門檻、交換機、更新部署、保養、備份、故障排除</div>
+    </div>
+    <div class="cover-meta"><span>適用 <span class="mono">{{SWVER}}</span> 版軟體</span><i></i><span>編修日期 <span class="mono">{{EDITDATE}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span></div>
+  </div>
+  <div class="cover-right">
+    <div class="cover-h">從這裡開始</div>
+    <a class="cover-go" href="#sec-nav"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg><span><b>導覽</b><span>要修什麼？點一下就跳過去</span></span></a>
+    <div class="cover-keys">
+      <div><span>燈列紅燈</span><b>先看第 8 章</b></div>
+      <div><span>相機 / 網路</span><b>一鍵健檢</b></div>
+      <div><span>更新前</span><b>先看版號</b></div>
+      <div><span>操作員的事</span><b>《操作手冊》</b></div>
+    </div>
+    <div class="cover-note">本書與<a href="@op#sec-cover">《操作手冊》</a>放在同一個資料夾。操作員看到的燈號、異常卡、代碼在操作手冊；本書寫<b>為什麼亮、怎麼查、怎麼修、多久保養一次</b>。指令一律先用<b>唯讀</b>的查詢，改設定前先備份。</div>
+  </div>
+</section>
+
+<!-- ═════════ 導覽 ═════════ -->
+<section class="page" id="sec-nav" data-ch="⌂" data-title="導覽" data-sub="要修什麼？點一下就跳過去" data-nav="1">
+  <div class="body">{{NAV}}</div>
+</section>
+
+<!-- ═════════ 1 本手冊怎麼用 ═════════ -->
+<section class="page" id="sec-toc" data-ch="1" data-title="本手冊怎麼用" data-sub="目錄：點章節直接跳過去" data-aud="維修工程師">
+  <div class="body">
+    {{CHAPTERS}}
+    <div class="cols">
+      <div class="card"><b>對象</b>：每章首頁標「對象：維修工程師」。操作員日常（開關機、跑貨、換型號、燈號意義、異常卡）在 <a href="@op#sec-nav">《操作手冊》</a>。</div>
+      <div class="card"><b>原則</b>：先查（唯讀）再動；改設定前先備份；做完在 {{CHREF:sec-pm}} 的紀錄表簽名。指令裡 <span class="mono">&lt;…&gt;</span> 換成實際值。</div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-names" data-ch="1" data-title="本手冊怎麼用" data-sub="名稱對照表：畫面名稱、舊名、位址、服務埠">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>畫面名稱</th><th>舊名 / 設定檔名稱</th><th>角色</th><th>節點代理位址（appsettings Agents）</th><th>控制網 / 直連設計位址</th></tr>
+      <tr><td><b>上Grab</b></td><td class="mono">UpGrab</td><td>取像主機（上排 37 台）；交換機 console；時間主機</td><td class="mono">100.127.60.103:8300</td><td class="mono">192.168.10.21；直連 192.168.3.2</td></tr>
+      <tr><td><b>下Grab</b></td><td class="mono">DownGrab（Name=Grab）</td><td>取像主機（下排 18 台）</td><td class="mono">192.168.10.22:8300</td><td class="mono">192.168.10.22；直連 192.168.17.2</td></tr>
+      <tr><td><b>上ip</b></td><td class="mono">spark-02</td><td>檢測主機（上排）；小助手備援</td><td class="mono">100.104.224.17:8300</td><td class="mono">直連 192.168.3.1（經上Grab 轉送）</td></tr>
+      <tr><td><b>下ip</b></td><td class="mono">spark-03（Name=Spark）</td><td>檢測主機（下排）；小助手主機</td><td class="mono">192.168.17.1:8300</td><td class="mono">192.168.10.12；直連 192.168.17.1</td></tr>
+      <tr><td><b>Control</b></td><td>上位 PC</td><td>操作畫面、判燈、異常卡</td><td>—</td><td class="mono">192.168.10.1</td></tr>
+      <tr><td><b>交換機</b></td><td class="mono">SW1（HPE 5945 借用機）</td><td>相機網；正式機 SN2201 未到貨</td><td>經上Grab <span class="mono">/dev/ttyUSB0</span> 唯讀</td><td>—</td></tr>
+    </table></div>
+    <div class="cols top" style="margin-top:14px">
+      <div class="card small"><b>服務埠</b>：上位機 → Control <span class="mono">8787</span>；Grab <span class="mono">8100</span>；IP <span class="mono">8200</span>；節點代理 <span class="mono">8300</span>；RDMA <span class="mono">18515</span>（RDMA CM，<span class="mono">ss -ltn</span> 看不到）。</div>
+      <div class="note small">畫面、手冊、異常卡一律用<b>上Grab、下Grab、上ip、下ip</b>。代理位址是 12-08 實驗室設定（含 Tailscale 100.x）；正式產線以控制網設計位址為準，裝機時改 appsettings。</div>
+    </div>
+    <div class="gloss" style="margin-top:16px">
+      <div><b>IP（位址）</b><span>網路門牌，例 192.168.10.1；裝機設定自動設</span></div>
+      <div><b>MTU</b><span>網路封包大小：相機網、直連 9000；控制網 1500</span></div>
+      <div><b>RDMA</b><span>Grab 用粗線把影像直接送進 ip（直連）</span></div>
+      <div><b>console</b><span>交換機管理孔；上Grab 用 USB 線接，唯讀讀狀態</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-mt-refs" data-ch="1" data-title="本手冊怎麼用" data-sub="和操作手冊的分工・參考文件在哪">
+  <div class="body">
+    <div class="kv c2">
+      <div><b>操作員會跟你說什麼</b>「頂端燈列下ip 紅燈，NVMe 溫度 82 度」「交換機附近有焦味」「P12 一直出現」。操作員的處理（通知誰、能不能繼續生產）寫在 {{XREF:op:sub-health-act}}。</div>
+      <div><b>你先看哪裡</b>按燈 → 機台狀況細項（哪一項、目前值、門檻）→ 本書 {{CHREF:sec-mon}} 查門檻與原因 → {{CHREF:sec-tree}} 一鍵健檢。</div>
+    </div>
+    <div class="tbl-wrap" style="margin-top:16px"><table class="tbl dense">
+      <tr><th>文件（repo 路徑）</th><th>內容</th><th>本書摘要在</th></tr>
+      <tr><td class="mono">docs/troubleshooting_線上異常處理.md</td><td>一鍵健檢、相機 / 交換機 / RDMA / 主機 / GPU 症狀表</td><td>第 11 章</td></tr>
+      <tr><td class="mono">docs/troubleshooting/cases/</td><td>每個現場 / 實驗室案例一份（證據、根因、處置）</td><td>第 9、11 章</td></tr>
+      <tr><td class="mono">docs/runbook/接線錯誤與換硬體自動設定.md</td><td>接錯線、換硬體的自動判斷與還原</td><td>第 5 章</td></tr>
+      <tr><td class="mono">docs/runbook/assistant_dr.md</td><td>小助手備份、還原、演練</td><td>第 15 章</td></tr>
+      <tr><td class="mono">docs/VERSIONS.md</td><td>各元件版號、跳號流程</td><td>第 13 章</td></tr>
+      <tr><td class="mono">docs/verification/</td><td>驗證報告、機台狀態快照、容量檢查表</td><td>第 2、14 章</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- ═════════ 2 機台組成與規格 ═════════ -->
+<section class="page" id="sec-spec" data-ch="2" data-title="機台組成與規格" data-sub="規格" data-aud="維修工程師" data-lead="規格數字與設定檔：判斷「正不正常」的基準。">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>項目</th><th>值</th><th>說明</th></tr>
+      <tr><td>相機</td><td>55 台</td><td>上排 37（raL8192，192.168.5.nn）＋ 下排 18（L803K 經 iPORT，192.168.4.nn）</td></tr>
+      <tr><td>平台速度</td><td>102 mm/s</td><td>每張 5000 列 × 8 µm = 40 mm → 0.392 s 一張</td></tr>
+      <tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm；掃描約 24.7 s；節拍 30 s</td></tr>
+      <tr><td>每張處理</td><td>約 11.6 ms</td><td>8 µm 估算；實測 12 µm 平均 8.4 ms</td></tr>
+      <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms</td></tr>
+      <tr><td>離線判定</td><td>約 5–13 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
+      <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
+      <tr><td>缺陷爆量</td><td>配方爆點門檻（預設 1000）</td><td>同一台單張達門檻 → 這片判 NG（P06）；10000 = GPU 每張上限</td></tr>
+      <tr><td>機台狀況</td><td>每 15 s 問一次</td><td>交換機每 60 s；Control 本機感測每 30 s（第 8 章）</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-spec-cfg" data-ch="2" data-title="機台組成與規格" data-sub="設定檔">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>設定（appsettings.json / 檔案）</th><th>用途</th></tr>
+      <tr><td class="mono">Nodes.GrabA / ExtraGrabNodes</td><td>上排 / 下排 Grab 的 8100 位址</td></tr>
+      <tr><td class="mono">ActiveIpNode / ExtraIpNodes</td><td>上排 / 下排 IP 的 8200 位址</td></tr>
+      <tr><td class="mono">Agents（Name、Label、Host、Port）</td><td>各主機的節點代理（8300）：掃相機、網口、重啟服務、降級、<b>HEALTH</b>；Label = 燈列顯示名稱</td></tr>
+      <tr><td class="mono">Health.PollSeconds / SwitchAgent / SwitchLabel</td><td>機台狀況：問 HEALTH 的間隔（15 s）、由哪台代理讀交換機（上Grab）、燈列名稱</td></tr>
+      <tr><td class="mono">Grab.BypassCcds</td><td>停用 / 略過的相機</td></tr>
+      <tr><td class="mono">config/machine_setup.json</td><td>Camera 1–55 綁定、運算分配、送圖位址</td></tr>
+      <tr><td class="mono">D:\cf-aoi\control\health_last.json</td><td>上次燈號（Control 重開沿用 60 分鐘內）</td></tr>
+      <tr><td class="mono">D:\cf-aoi\control\host_sensors.json</td><td>Control 本機溫度、風扇、硬碟（感測排程每 30 s 寫）</td></tr>
+    </table></div>
+    <div class="note">設定檔、配方、<span class="mono">cam_config.json</span> 都用安全寫入（先寫暫存檔再換名、留 <span class="mono">.bak</span>）；壞掉怎麼辦見 {{CHREF:sub-backup-cfg}}。</div>
+  </div>
+</section>
+
+<!-- ═════════ 3 三段網路 ═════════ -->
+<section class="page" id="sec-net" data-ch="3" data-title="三段網路" data-sub="總覽：三種線、三種顏色" data-aud="維修工程師" data-lead="三種線、三種顏色：控制網、相機網、取像直連。">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_all}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-net-ctrl" data-ch="3" data-title="三段網路" data-sub="控制網：Control 指揮各主機（細網路線）">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_ctrl}}</figure>
+    <details class="eng"><summary>給工程師：控制網系統名稱</summary><div class="eng-body"><table>
+      <tr><th>設備</th><th>介面</th><th>位址</th></tr>
+      <tr><td>Control</td><td>任一網口</td><td class="mono">192.168.10.1/24；route 192.168.3.0/24 via 192.168.10.21</td></tr>
+      <tr><td>上Grab</td><td class="mono">enp3s0（I226）</td><td class="mono">192.168.10.21/24，ip_forward=1</td></tr>
+      <tr><td>下Grab</td><td class="mono">enp13s0（I226-LM）</td><td class="mono">192.168.10.22/24</td></tr>
+      <tr><td>下ip</td><td class="mono">enP7s7（RJ45 10GbE）</td><td class="mono">192.168.10.12/24</td></tr>
+      <tr><td>上ip</td><td>RJ45 沒接</td><td class="mono">經上Grab 轉送到 192.168.3.1</td></tr>
+      <tr><td colspan="3">MTU 1500、不設閘道。服務埠：上位機→Control 8787、Grab 8100、IP 8200、節點代理 8300</td></tr>
+    </table></div></details>
+  </div>
+</section>
+
+<section class="page" id="sub-net-cam" data-ch="3" data-title="三段網路" data-sub="相機網：相機 → 交換機右區 → Grab">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_cam}}</figure>
+    <details class="eng"><summary>給工程師：相機網系統名稱</summary><div class="eng-body"><table>
+      <tr><th>實體</th><th>系統名稱</th><th>位址</th></tr>
+      <tr><td>交換機右區小孔 33–56</td><td class="mono">Twenty-FiveGigE1/0/33–56（WGE），速率 1000</td><td>相機 192.168.5.nn（上排）、192.168.4.nn（下排 iPORT）</td></tr>
+      <tr><td>中間大孔 印 25</td><td class="mono">HundredGigE1/0/25</td><td>上Grab <span class="mono">enp1s0f1np1</span> 192.168.5.200 / 192.168.4.2 / 169.254.0.200</td></tr>
+      <tr><td>中間大孔 印 27</td><td class="mono">HundredGigE1/0/27</td><td>下Grab <span class="mono">enp1s0f1np1</span> 192.168.4.3</td></tr>
+      <tr><td colspan="3">MTU 9000；兩排目前同在 VLAN 1。相機身分 = DeviceUserID + persistent IP（存在相機 / iPORT）。</td></tr>
+    </table></div></details>
+  </div>
+</section>
+
+<section class="page" id="sub-net-rdma" data-ch="3" data-title="三段網路" data-sub="取像直連：Grab 網卡 ① → ip 左 QSFP（粗線）">
+  <div class="body">
+    <figure class="diagram">{{SVG:net_rdma}}</figure>
+    <details class="eng"><summary>給工程師：取像直連系統名稱</summary><div class="eng-body"><table>
+      <tr><th>實體孔</th><th>系統名稱</th><th>位址</th><th>對應依據</th></tr>
+      <tr><td>ip 背面左 QSFP</td><td class="mono">enp1s0f0np0 / enP2p1s0f0np0（Port 0）</td><td class="mono">上ip .3.1、下ip .17.1</td><td class="st-doc">文件確定</td></tr>
+      <tr><td>ip 背面右 QSFP</td><td class="mono">enp1s0f1np1 / enP2p1s0f1np1（Port 1）</td><td class="mono">177.12/13、178.12/13</td><td class="st-doc">文件確定</td></tr>
+      <tr><td>Grab 網卡印 1（上）</td><td class="mono">enp1s0f0np0（f0）</td><td class="mono">上 .3.2、下 .17.2</td><td class="st-blink">待閃燈</td></tr>
+      <tr><td>Grab 網卡印 2（下）</td><td class="mono">enp1s0f1np1（f1）</td><td>相機網</td><td class="st-blink">待閃燈</td></tr>
+      <tr><td colspan="4">DGX Spark：User Guide Table 4 p.28（左 = Port 0、右 = Port 1；一個 QSFP 孔在 Linux 出現兩個介面）。MTU 9000、RDMA 埠 18515。12-08 起 ip 的 RDMA 斷線後會等下一次連線，不會整個程式結束。</td></tr>
+    </table></div></details>
+  </div>
+</section>
+
+<!-- ═════════ 4 認識機器背面（背板依原廠官方文件重畫；來源頁碼見 parts/svg/gen_svg_hw.py 檔頭） ═════════ -->
+<section class="page" id="sec-hw" data-ch="4" data-title="認識機器背面" data-sub="每台設備一頁：哪個孔接什麼線、燈號代表什麼" data-aud="維修工程師" data-lead="每台設備一頁原廠產品圖：哪個孔接什麼線、燈號代表什麼。">
+  <div class="body">
+    <figure class="diagram">{{SVG:hw_map}}</figure>
+    <div class="tip">圖都是<b>依原廠官方文件重畫</b>的線稿；官方沒有圖的標「示意：待現場照片確認」。現場照片拍好放進手冊後會自動出現在每頁右邊。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-hw-cables" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="線一眼認：粗線、網路線、1G 小模組、電源線">
+  <div class="body">
+    {{CABLES:all}}
+    <div class="tip">圖上的顏色、粗細以原廠規格為準；網路線線皮顏色依現場（未盤點）。建議線兩頭貼同樣的標籤，例如「上Grab ① ↔ 上ip 左」。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-hw-spark" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="DGX Spark ×2（上ip、下ip）背面：左 QSFP 接 Grab、右 QSFP 兩台互接">
+  <div class="body">{{DEVICE:spark}}</div>
+</section>
+<section class="page" id="sub-hw-spark-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="DGX Spark：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:spark}}</div>
+</section>
+
+<section class="page" id="sub-hw-upgrab" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="上Grab 背面：ConnectX-5 網卡＋主機板網口">
+  <div class="body">{{DEVICE:upgrab}}</div>
+</section>
+<section class="page" id="sub-hw-upgrab-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="上Grab：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:upgrab}}</div>
+</section>
+
+<section class="page" id="sub-hw-downgrab" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="下Grab 背面：ConnectX-6 Dx 網卡＋主機板網口＋調機用 PoE 網卡">
+  <div class="body">{{DEVICE:downgrab}}</div>
+</section>
+<section class="page" id="sub-hw-downgrab-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="下Grab：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:downgrab}}</div>
+</section>
+
+<section class="page" id="sub-hw-switch" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機哪個孔都可以、中間大孔 25 / 27 接 Grab">
+  <div class="body">{{DEVICE:switch}}</div>
+</section>
+<section class="page" id="sub-hw-switch-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 正面：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:switch}}</div>
+</section>
+
+<section class="page" id="sub-hw-switch-rear" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 背面：電源 ×2、風扇 ×5、console">
+  <div class="body">{{DEVICE:switchrear}}</div>
+</section>
+<section class="page" id="sub-hw-switch-rear-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 背面：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:switchrear}}</div>
+</section>
+
+<section class="page" id="sub-hw-sn2201" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="NVIDIA SN2201（正式上線用，尚未到貨）：正面與背面">
+  <div class="body">{{DEVICE:sn2201}}</div>
+</section>
+<section class="page" id="sub-hw-sn2201-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="SN2201：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:sn2201}}</div>
+</section>
+
+<section class="page" id="sub-hw-control" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="Control 電腦（上位 PC）：任一網口接控制網（示意）">
+  <div class="body">
+    <div class="cols wide-l">
+      <figure class="diagram">{{SVG:hw_control}}</figure>
+      <div class="hw-side">
+        {{PHOTO:photo_control_rear|Control 電腦背面}}
+        <div class="tip">這台的網路位址是 <b>192.168.10.1</b>。哪個孔有接：Windows「網路連線」顯示「已連線」那個；或跑 <a href="#sec-netcheck">網路健檢</a> 第 1 層。</div>
+        <div class="warn">機型還沒盤點 → 沒有原廠圖，先用示意。拍好照片放 <span class="mono">shots/photo_control_rear.png</span> 會自動出現。本機溫度、風扇、硬碟見 {{CHREF:sub-mon-control}}。</div>
+        <p class="src">來源：無（機型未盤點）→ 示意。</p>
+        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>任一 RJ45</td><td>192.168.10.1/24；<span class='mono'>route -p add 192.168.3.0/24 via 192.168.10.21</span></td><td>設定檔</td></tr></table></div></details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-hw-racer" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="上排相機 Basler racer 背面：網路孔、燈、電源、I/O">
+  <div class="body">{{DEVICE:racer}}</div>
+</section>
+<section class="page" id="sub-hw-racer-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="上排相機 racer：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:racer}}</div>
+</section>
+
+<section class="page" id="sub-hw-iport" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：影像線、網路線、狀態燈">
+  <div class="body">{{DEVICE:iport}}</div>
+</section>
+<section class="page" id="sub-hw-iport-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：插拔注意・看到狀況先查哪・線材">
+  <div class="body">{{DEVCARE:iport}}</div>
+</section>
+
+<section class="page" id="sub-hw-blink" data-type="sop" data-ch="4" data-title="認識機器背面" data-sub="找出是哪個孔：讓網口燈閃">
+  <div class="body">{{SOP:blink}}</div>
+</section>
+
+<section class="page" id="sub-hw-map" data-type="table" data-ch="4" data-title="認識機器背面" data-sub="實體孔 ↔ 系統名稱：哪些文件已確定、哪些要現場閃燈">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>實體孔（人員看到的）</th><th>系統名稱（工程師）</th><th>現在狀態</th></tr>
+      <tr><td>ip（DGX Spark）背面左 QSFP</td><td class="mono">enp1s0f0np0 / enP2p1s0f0np0</td><td class="st-doc">文件確定（User Guide Table 4）</td></tr>
+      <tr><td>ip（DGX Spark）背面右 QSFP</td><td class="mono">enp1s0f1np1 / enP2p1s0f1np1</td><td class="st-doc">文件確定；盤點相符（177/178 在這孔）</td></tr>
+      <tr><td>ip（DGX Spark）背面 RJ45</td><td class="mono">enP7s7</td><td class="st-doc">文件確定（只有 1 個 RJ45）</td></tr>
+      <tr><td>Grab 網卡印 1 / 印 2 的孔</td><td class="mono">enp1s0f0np0 / enp1s0f1np1</td><td class="st-blink">擋板印字文件確定；對應 f0 / f1 待閃燈</td></tr>
+      <tr><td>Grab 主機板 LAN1 / 2 / 3</td><td class="mono">上 enp3s0–5s0、下 enp11s0–13s0</td><td class="st-blink">待閃燈</td></tr>
+      <tr><td>下Grab PoE 網卡各孔</td><td class="mono">enp2s0f0–f3、enp7s0、enp9s0</td><td class="st-blink">待閃燈＋照片</td></tr>
+      <tr><td>交換機中間大孔印 25 / 27</td><td class="mono">HundredGigE1/0/25 / 27</td><td class="st-doc">面板絲印（現場對印字）</td></tr>
+      <tr><td>交換機右區小孔 33–56</td><td class="mono">Twenty-FiveGigE1/0/33–56</td><td class="st-doc">面板絲印</td></tr>
+    </table></div>
+    <div class="tip">閃燈確認完：在這張表把「待閃燈」改成實際結果，並在線兩頭貼標籤。</div>
+  </div>
+</section>
+
+<!-- ═════════ 5 接線與換硬體 ═════════ -->
+<section class="page" id="sec-wiring" data-ch="5" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 按「自動設定好」" data-aud="維修工程師" data-lead="插好線、看到燈亮；其餘按「自動設定好」。">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_three}}</figure>
+    <div class="tip">哪個孔、Power 燈在哪：看 {{CHREF:sec-hw}}；不確定是哪個孔 → <a href="#sub-hw-blink">讓燈閃</a>。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-swap" data-type="sop" data-ch="5" data-title="接線與換硬體" data-sub="100G 粗線插反了，怎麼辦">
+  <div class="body">
+    {{SOP:swap}}
+    <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">網卡 ① = <span class="mono">enp1s0f0np0</span>（待閃燈確認）；ip 左 QSFP = <span class="mono">enp1s0f0np0 / enP2p1s0f0np0</span>（文件確定）。上 192.168.3.2 ↔ 3.1、下 192.168.17.2 ↔ 17.1。</div></details>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-port" data-ch="5" data-title="接線與換硬體" data-sub="相機插到別的孔">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_port}}</figure>
+    <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">右區 = <span class="mono">Twenty-FiveGigE1/0/33–56</span>（1G）；左區 = <span class="mono">1/0/1–24</span>；中間 = <span class="mono">HundredGigE1/0/25–32</span>。plantctl 對「同排換埠」只更新宣告檔（interim 沒有 port_groups，不判插到另一排）。</div></details>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-newcam" data-type="sop" data-ch="5" data-title="接線與換硬體" data-sub="換了一台新相機">
+  <div class="body">
+    {{SOP:newcam}}
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-paths" data-ch="5" data-title="接線與換硬體" data-sub="兩條路：自動設定好 / 教我把線改回">
+  <div class="body">
+    <figure class="diagram">{{SVG:wire_paths}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-3d" data-ch="5" data-title="接線與換硬體" data-sub="接線 3D：切換「正確 / 對調」，點線看對不對">
+  <div class="body">
+    <div class="three-box" data-scene="wiring" role="region" aria-label="接線 3D：上Grab 網卡印 1 的孔接 上ip 背面左邊 QSFP、下Grab 網卡印 1 的孔接 下ip 背面左邊 QSFP；兩台 ip 右邊 QSFP 互接；可切換成對調的錯誤接法">
+      <div class="three-stage"></div>
+      <figure class="diagram three-fallback">{{SVG:wire_swap}}</figure>
+      <div class="three-ui"><button type="button" data-mode="ok">正確接法</button><button type="button" data-mode="swap">100G 對調</button><button type="button" data-act="reset">重設視角</button></div>
+      <div class="three-hint">拖曳旋轉・滾輪縮放・點線或孔看說明（孔的左右照官方背板圖）</div>
+      <div class="three-status ok">✓ 正確接法</div>
+      <div class="three-info" hidden></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-wiring-runbook" data-ch="5" data-title="接線與換硬體" data-sub="系統會自動判斷的接錯情境（runbook 摘要）">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>情境（判斷代號）</th><th>系統怎麼處理</th></tr>
+      <tr><td>相機換到同排別的埠 <span class="mono">cam_port_moved</span></td><td>不算錯，只更新宣告檔；相機身分存在相機裡</td></tr>
+      <tr><td>相機插到另一排 <span class="mono">cam_wrong_row</span></td><td>提示改回；或「自動設定好」改綁定</td></tr>
+      <tr><td>調機站相機換網口 <span class="mono">cam_nic_moved</span></td><td>自動找到新網口</td></tr>
+      <tr><td>Grab ↔ ip 的 100G 對調 <span class="mono">rdma_swapped</span></td><td>見上一頁 SOP；可教你改回或自動改位址</td></tr>
+      <tr><td>Grab 相機口與 RDMA 口插反 <span class="mono">grab_ports_swapped</span></td><td>提示把線改回（兩口速率、MTU 不同）</td></tr>
+      <tr><td>控制網線插錯口 <span class="mono">control_wrong_port</span></td><td>指出應插哪個孔</td></tr>
+      <tr><td>ip ↔ ip 直連接錯 <span class="mono">spark_link_swapped</span></td><td>提示改回右 QSFP 互接</td></tr>
+      <tr><td>線沒插 / link down <span class="mono">link_down、cam_missing、host_unreachable</span></td><td>網路健檢紅框指出哪一層</td></tr>
+    </table></div>
+    <div class="note small">完整判斷依據、換硬體（網卡、主機、交換機）流程與模擬測試檢查表：<span class="mono">docs/runbook/接線錯誤與換硬體自動設定.md</span>。</div>
+  </div>
+</section>
+
+<!-- ═════════ 6 裝機設定 ═════════ -->
+<section class="page" id="sec-setup" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="新機台・換相機・換主機" data-aud="維修工程師" data-lead="新機台、換相機、換主機：⓪ → ① → ② → ③；單台相機用工作台。">
+  <div class="body">
+    <figure class="diagram">{{SVG:setup_flow}}</figure>
+    <div class="note">＊「4 台都線上」的前提：工程師已在 Control 的 appsettings.json 填齊上 / 下Grab、上ip / 下ip（Nodes、Agents、ExtraGrabNodes、ExtraIpNodes）。目前出貨的設定檔只有上排兩台 → 只會看到 2 台。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-setup-overview" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="總覽">
+  <div class="body">{{SHOT:setup_0_overview}}</div>
+</section>
+
+<section class="page" id="sub-setup-0" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="⓪ 主機與網路">
+  <div class="body">{{SHOT:setup_h_hosts}}</div>
+</section>
+
+<section class="page" id="sub-setup-0-nic" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="⓪ 網口設定（120 秒內確認，否則自動還原）">
+  <div class="body">{{SHOT:setup_h_nic_edit}}</div>
+</section>
+
+<section class="page" id="sub-setup-1" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="① 相機 IP 與綁定">
+  <div class="body">{{SHOT:setup_1_cameras}}</div>
+</section>
+
+<section class="page" id="sub-setup-2" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="② 運算分配">
+  <div class="body">{{SHOT:setup_2_compute}}</div>
+</section>
+
+<section class="page" id="sub-setup-colors" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="顏色怎麼看">
+  <div class="body">
+    <figure class="diagram">{{SVG:ex_setup_colors}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sec-tools" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="相機工作台：單台相機架設">
+  <div class="body">{{SHOT:workbench}}</div>
+</section>
+
+<section class="page" id="sub-setup-codes" data-ch="6" data-title="裝機設定 ⓪①②・相機工作台" data-sub="裝機時會看到的訊息（S04–S13）">
+  <div class="body">{{CODES:S04-S13}}</div>
+</section>
+
+<!-- ═════════ 7 系統狀態與節點代理 ═════════ -->
+<section class="page" id="sec-status" data-ch="7" data-title="系統狀態與節點代理" data-sub="系統設定 › 系統狀態" data-aud="維修工程師" data-lead="各主機服務、重啟、看 log、收診斷包；節點代理是這一切的入口。">
+  <div class="body">{{SHOT:settings_status}}</div>
+</section>
+
+<section class="page" id="sub-status-btns" data-ch="7" data-title="系統狀態與節點代理" data-sub="按鈕做什麼">
+  <div class="body">
+    <figure class="diagram">{{SVG:ex_status_btns}}</figure>
+    <div class="note">機台狀況頁右上「到系統狀態操作」會直接開這頁。截圖是 12-05 版畫面（主機名稱仍是舊名）；12-08 起每台另顯示代理版本（V.Agent…）。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-status-agent" data-ch="7" data-title="系統狀態與節點代理" data-sub="節點代理（cfaoi-agent，8300 埠）">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th style="width:260px">項目</th><th>內容</th></tr>
+      <tr><td>在哪幾台</td><td>四台 Linux：上Grab、下Grab、上ip、下ip；systemd 服務 <span class="mono">cfaoi-agent</span>（有的台裝成 <span class="mono">--user</span>，看這台怎麼裝的）</td></tr>
+      <tr><td>角色設定</td><td class="mono">/etc/default/cfaoi-agent（ROLE=grab / ip、REPO=…）</td></tr>
+      <tr><td>Control 用它做什麼</td><td>掃相機、看網口、重啟 / 停止 / 啟動服務、看 log、收診斷包、降級切換、<b>HEALTH（機台狀況，每 15 秒）</b></td></tr>
+      <tr><td>STATUS 回什麼</td><td><span class="mono">release</span>（V.Agent 版號）、<span class="mono">repo_releases</span>（原始碼裡的 Grab / IP 版號）、服務狀態</td></tr>
+      <tr><td>HEALTH 需要的權限</td><td>NVMe / SATA SMART 唯讀免密碼、<span class="mono">systemd-journal</span> 群組（讀 GPU Xid）→ 每台跑一次 <span class="mono">install_health_sudoers.sh</span>（{{CHREF:sub-deploy-sudoers}}）</td></tr>
+      <tr><td>交換機</td><td>只有上Grab 的代理讀（Health.SwitchAgent）：console <span class="mono">/dev/ttyUSB0</span>、9600 8N1、每 60 秒、只下 display 指令</td></tr>
+      <tr><td>重啟代理</td><td class="mono">sudo systemctl restart cfaoi-agent　（或 systemctl --user restart cfaoi-agent）</td></tr>
+      <tr><td>代理沒回應時</td><td>燈列該台連 2 次連不上 → 紅（H01）；系統狀態頁那台按不動 → 到主機本機看服務</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<!-- ═════════ 8 機台狀況監控細項 ═════════ -->
+<section class="page" id="sec-mon" data-ch="8" data-title="機台狀況監控細項" data-sub="監控資料怎麼來" data-aud="維修工程師" data-lead="燈列每一顆燈的資料從哪來、怎麼判、門檻多少。">
+  <div class="body">
+    <figure class="diagram">{{SVG:hl_flow}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-mon-rules" data-ch="8" data-title="機台狀況監控細項" data-sub="判燈規則（防抖）與異常卡 H01–H03">
+  <div class="body">
+    <div class="cols wide-l">
+      <figure class="diagram">{{SVG:hl_debounce}}</figure>
+      <div class="stack">
+        <div class="card small"><b>整台 = 最差一項</b>；讀不到的項目（na）不影響燈號；代理版本太舊 → 黃。</div>
+        <div class="card small"><b>紅燈開卡</b>：主機 H01、交換機 H02、Control H03；恢復（連 3 次正常）卡片自動解除。</div>
+        <div class="card small"><b>重開</b>：<span class="mono">health_last.json</span> 存上次燈號；Control 重開沿用 60 分鐘內的狀態，紅燈卡片會恢復。</div>
+        <div class="card small"><b>立即更新</b>：細項頁「立即更新」馬上問一次，不用等 15 秒。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-mon-host" data-ch="8" data-title="機台狀況監控細項" data-sub="四台 Linux 主機：監控項目與門檻（注意 / 異常）">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl xdense">
+      <tr><th>類別</th><th>項目</th><th>注意（黃）</th><th>異常（紅）</th><th>說明 / 怎麼查</th></tr>
+      <tr><td>溫度</td><td>CPU</td><td>85 °C</td><td>95 °C</td><td><span class="mono">sensors</span>；查風扇、進風、灰塵</td></tr>
+      <tr><td>溫度</td><td>GPU</td><td>83 °C</td><td>90 °C</td><td>另：過熱 / 電源降頻 → 黃（<span class="mono">nvidia-smi</span>）</td></tr>
+      <tr><td>溫度</td><td>NVMe / SATA SSD</td><td>70 °C</td><td>80 °C</td><td>硬碟散熱片、機箱風流</td></tr>
+      <tr><td>溫度</td><td>SATA 傳統硬碟（HDD）</td><td>55 °C</td><td>60 °C</td><td></td></tr>
+      <tr><td>溫度</td><td>其他感測（沒自帶門檻）</td><td>90 °C</td><td>105 °C</td><td>有自帶 max / crit 時用自帶的</td></tr>
+      <tr><td>風扇</td><td>主機板風扇</td><td>低於下限</td><td>0 rpm 停轉</td><td>需 nct6775 / it87 驅動；讀不到 → 灰</td></tr>
+      <tr><td>主機</td><td>可用記憶體</td><td>&lt; 15 %</td><td>&lt; 5 %</td><td></td></tr>
+      <tr><td>儲存</td><td>磁碟使用率</td><td>85 %</td><td>95 %</td><td>清理：結果 30 天、原圖 7 天、log 30 天</td></tr>
+      <tr><td>儲存</td><td>NVMe 壽命已用</td><td>80 %</td><td>95 %</td><td>媒體錯誤增加 → 黃；critical_warning → 紅</td></tr>
+      <tr><td>儲存</td><td>SATA SMART</td><td>197 / 198 &gt; 0；5 增加</td><td>自我評估失敗</td><td>5 = 重映射、197 = 待映射、198 = 無法修正</td></tr>
+      <tr><td>網路</td><td>網卡（USB 網卡不看）</td><td>速率變低；錯誤 ≥ 1 / 分</td><td>斷線；錯誤 ≥ 100 / 分</td><td>CRC + rx_errors 增量；先換線 / 模組</td></tr>
+      <tr><td>網路</td><td>RDMA 埠</td><td>重傳 / 序號錯誤增加</td><td>不是 ACTIVE</td><td><span class="mono">rdma link</span>、<span class="mono">ibv_devinfo</span></td></tr>
+      <tr><td>GPU</td><td>Xid 錯誤（24 小時）</td><td>程式類</td><td>硬體類（48、63、79、94、95…）</td><td>讀不到 kernel log → 灰（缺 systemd-journal 群組）</td></tr>
+      <tr><td>主機</td><td>時間同步 / 開機時間</td><td>差 &gt; 1 秒 / 開機 &lt; 10 分</td><td>—</td><td>上Grab 是 chrony 時間主機</td></tr>
+      <tr><td>服務</td><td>cfaoi-grab / IP 檢測 / 代理</td><td>異常重生</td><td>開機自啟卻沒在跑</td><td>IP 生產 / 調參 / 手動有一個在跑就算正常</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-mon-control" data-ch="8" data-title="機台狀況監控細項" data-sub="Control 本機（Windows）：項目、門檻與感測排程">
+  <div class="body">
+    <div class="cols top">
+      <div class="tbl-wrap"><table class="tbl xdense">
+        <tr><th>項目</th><th>注意</th><th>異常</th></tr>
+        <tr><td>CPU 使用率</td><td>95 %</td><td>—</td></tr>
+        <tr><td>可用記憶體</td><td>&lt; 15 %</td><td>&lt; 5 %</td></tr>
+        <tr><td>GPU 溫度</td><td>83 °C</td><td>90 °C</td></tr>
+        <tr><td>CPU 封裝溫度</td><td>85 °C</td><td>95 °C</td></tr>
+        <tr><td>硬碟溫度 HDD / SSD</td><td>55 / 70 °C</td><td>60 / 80 °C</td></tr>
+        <tr><td>硬碟剩餘壽命</td><td>&lt; 20 %</td><td>&lt; 5 %</td></tr>
+        <tr><td>硬碟健康（Get-PhysicalDisk）</td><td>Warning</td><td>Unhealthy</td></tr>
+        <tr><td>主機板溫度</td><td>70 °C</td><td>85 °C</td></tr>
+        <tr><td>風扇</td><td colspan="2">停轉 / 讀不到依感測結果</td></tr>
+        <tr><td>Control 資料碟使用率</td><td colspan="2">ControlDiskWarnPct / BadPct</td></tr>
+        <tr><td>ip / Grab 心跳</td><td colspan="2">斷線 → 紅（同 P01）</td></tr>
+        <tr><td>上位機 8787</td><td colspan="2">生產中斷線 → 紅</td></tr>
+        <tr><td>未處理異常卡</td><td>&gt; 0 張</td><td>—</td></tr>
+      </table></div>
+      <div class="stack">
+        <div class="card small"><b>感測排程</b>：工作排程器 <span class="mono">CfAoi-HostSensors</span>（SYSTEM 身分、開機啟動、每 30 秒）執行 <span class="mono">D:\cf-aoi\sensors\CfAoiSensors.exe</span>，寫 <span class="mono">D:\cf-aoi\control\host_sensors.json</span>。需要 <b>PawnIO</b> 驅動才讀得到 CPU / 主機板溫度與風扇。</div>
+        <div class="card small"><b>讀不到</b>：檔案超過 <b>180 秒</b>沒更新 → 這幾項顯示「讀不到」（灰，不影響燈號）。查：排程是否在跑、<span class="mono">host_sensors.json</span> 時間、PawnIO 是否安裝。</div>
+        <div class="card small"><b>版號</b>：<span class="mono">host_sensors.json</span> 的 <span class="mono">version</span> = V.Sensors。</div>
+        <div class="note small">門檻多數可在 appsettings 的 Health 區段調整；改了要重開 Control。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-mon-switch" data-ch="8" data-title="機台狀況監控細項" data-sub="交換機：監控項目（經上Grab console 唯讀）">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>項目</th><th>黃</th><th>紅</th><th>資料來源（display 指令）</th></tr>
+      <tr><td>機內溫度（hotspot 各點）</td><td>≥ 交換機自己的 Warning</td><td>≥ Alarm</td><td class="mono">display environment</td></tr>
+      <tr><td>風扇 ×5 / 電源 ×2</td><td>有一顆異常（備援還在）</td><td>全部異常</td><td class="mono">display fan / display power</td></tr>
+      <tr><td>埠連線</td><td>原本 UP 的相機埠 DOWN</td><td>上行 HGE1/0/25、27 DOWN</td><td class="mono">display interface brief</td></tr>
+      <tr><td>埠輸入錯誤（CRC）</td><td>≥ 1 / 分</td><td>≥ 100 / 分</td><td class="mono">display interface</td></tr>
+      <tr><td>光模組溫度、收發光（DOM）</td><td>模組自帶 warning</td><td>模組自帶 alarm</td><td class="mono">display transceiver diagnosis</td></tr>
+      <tr><td>模組在位 / 讀不到 / 紀錄</td><td colspan="2">見 {{CHREF:sec-switch}}</td><td class="mono">display transceiver、logbuffer</td></tr>
+      <tr><td>讀取本身</td><td>3 分鐘讀不到</td><td>10 分鐘讀不到</td><td>剛開機顯示「等待第一次讀取」</td></tr>
+    </table></div>
+    <div class="note small">console 線偶有雜訊（約 5% 行有 1 個字元錯），已用多次讀取共識避免誤報。交換機時鐘若停在 2001 年只影響 log 時間。SN2201 到貨後指令不同，另補。</div>
+  </div>
+</section>
+
+<!-- ═════════ 9 交換機與光模組 ═════════ -->
+<section class="page" id="sec-switch" data-ch="9" data-title="交換機與光模組" data-sub="光模組與埠：什麼情況亮什麼燈" data-aud="維修工程師" data-lead="模組讀不到、告警、錯誤紀錄、空孔：怎麼判、怎麼處理。">
+  <div class="body">
+    <figure class="diagram">{{SVG:sw_optics}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-sw-case" data-ch="9" data-title="交換機與光模組" data-sub="案例 2026-12-07：36 埠副廠 SFP-GE-T 燒毀">
+  <div class="body">
+    <div class="cols">
+      <div class="stack">
+        <div class="card small"><b>經過</b>：右排插 14 顆副廠 SFP→1G 電口轉接器，13 顆認得；WGE1/0/36 那顆顯示 <span class="mono">UNKNOWN_SFP_PLUS</span>、log <span class="mono">OPTMOD/3/CFG_ERR</span>。同日聞到焦味；12-08 現場看到該模組燒痕。</div>
+        <div class="card small"><b>為什麼遠端看不出來</b>：副廠電口模組<b>不回報溫度</b>，單顆約 1 W，在交換機耗電讀數解析度內；交換機溫度、風扇、電源都正常。唯一徵兆是<b>讀不到模組資料</b>。</div>
+        <div class="card small"><b>模組壞還是埠壞</b>：拿已知好的（原廠）模組插到可疑埠：讀得到 = 原模組壞；讀不到 = 埠壞。SFP 可通電熱插拔。</div>
+      </div>
+      <div class="stack">
+        <div class="danger small"><b>有焦味</b>：停線 → 逐顆拔出看外觀（燒痕、變色、熔痕），讀不到資料的那顆先拔；壞的貼標籤隔離，不再使用。</div>
+        <div class="warn small"><b>現在的燈號</b>：讀不到 → 紅；24 小時內 OPTMOD 錯誤且同一顆還插著 → 紅；副廠模組列「需人工巡檢」。</div>
+        <div class="tip small"><b>預防</b>：分批插、接上流量後用手背摸中間幾顆；<span class="mono">PHONY_MODULE</span>（非原廠）只是提醒；副廠電口模組被顯示成 SX 光纖屬正常。</div>
+        <p class="src">案例全文：<span class="mono">docs/troubleshooting/cases/20261207_switch_sfp_ge_t_modules_install.md</span>；另見 <span class="mono">20261104_switch_sfp_rj45_unreadable.md</span>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-sw-reset" data-ch="9" data-title="交換機與光模組" data-sub="交換機更換 / 重置後設定（HPE 5945）">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th style="width:60px">步驟</th><th>做什麼</th><th>注意</th></tr>
+      <tr><td>1</td><td>相機埠（25G 埠插 1G 模組）一律 <span class="mono">speed 1000</span></td><td><b>四埠一組（port-group）連動</b>：會跳 [Y/N]，一定回 <b>Y</b>；腳本化時沒回 Y，後面指令會被當答案吃掉 → 整組 4 台相機失聯</td></tr>
+      <tr><td>2</td><td>相機埠 <span class="mono">stp edged-port</span></td><td>相機插上立即轉發</td></tr>
+      <tr><td>3</td><td>最大框長 ≥ 9000（5945 原廠 <span class="mono">jumboframe enable 9416</span>）</td><td>不夠 → 相機掉封包；5945 不支援入方向限速</td></tr>
+      <tr><td>4</td><td>上行 HGE1/0/25、27 自動協商</td><td><span class="mono">display interface brief</span> 要 UP 100G</td></tr>
+      <tr><td>5</td><td><span class="mono">save force</span></td><td>沒存 → 重開就沒了</td></tr>
+      <tr><td>6</td><td>驗證：相機埠 UP 1G、一鍵健檢全綠 → <span class="mono">cfaoi_triage.py --save-baseline</span></td><td>換相機或交換機設定確定後重存基準</td></tr>
+    </table></div>
+    <div class="note small">console：上Grab <span class="mono">/dev/ttyUSB0</span>，9600 8N1。改設定前先 <span class="mono">display current-configuration</span> 存一份。來源：<span class="mono">docs/troubleshooting_線上異常處理.md</span> §2。</div>
+  </div>
+</section>
+
+<!-- ═════════ 10 網路健檢 ═════════ -->
+<section class="page" id="sec-netcheck" data-ch="10" data-title="網路健檢" data-sub="分層檢查：由近到遠" data-aud="維修工程師" data-lead="網路不通先按網路健檢，由近到遠一層一層查。">
+  <div class="body">
+    <figure class="diagram">{{SVG:nc_layers}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-netcheck-colors" data-ch="10" data-title="網路健檢" data-sub="紅框、虛線怎麼看">
+  <div class="body">
+    <figure class="diagram">{{SVG:nc_colors}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-netcheck-result" data-ch="10" data-title="網路健檢" data-sub="結果卡：看紅字、按幫我修">
+  <div class="body">
+    <figure class="diagram">{{SVG:nc_result}}</figure>
+  </div>
+</section>
+
+<!-- ═════════ 11 故障排除樹 ═════════ -->
+<section class="page" id="sec-tree" data-ch="11" data-title="故障排除樹" data-sub="先跑一鍵健檢，再照分支查" data-aud="維修工程師" data-lead="先一鍵健檢收證據，再照相機 / 交換機 / RDMA / 主機分支查。">
+  <div class="body">
+    <div class="cols wide-l top">
+      <div class="tbl-wrap"><table class="tbl dense">
+        <tr><th>先看到什麼</th><th>往哪一支</th></tr>
+        <tr><td>燈列某台紅 / 黃</td><td>按燈看項目 → {{CHREF:sub-mon-host}}（門檻）</td></tr>
+        <tr><td>某一台相機沒影像 / 缺一截</td><td>{{CHREF:sub-tree-cam}}</td></tr>
+        <tr><td>全部相機都沒影像</td><td>交換機上行、交換機電源 → {{CHREF:sub-tree-cam}}</td></tr>
+        <tr><td>連線燈 IP 紅、Grab 綠</td><td>{{CHREF:sub-tree-rdma}}</td></tr>
+        <tr><td>Grab 紅、按什麼都沒反應</td><td>{{CHREF:sub-tree-host}}</td></tr>
+        <tr><td>缺陷數爆量、GPU 是不是壞了</td><td>{{CHREF:sub-tree-host}}（GPU）</td></tr>
+        <tr><td>交換機焦味、模組讀不到</td><td>{{CHREF:sec-switch}}</td></tr>
+        <tr><td>P12 一直出現（結果檔讀不到）</td><td>那台 ip 的磁碟、檔案系統 → {{CHREF:sub-tree-host}}</td></tr>
+      </table></div>
+      <div class="stack">
+        <div class="card small"><b>一鍵健檢</b>（在 Grab，約 1 分鐘；取像中自動略過取像測試）<pre class="cmd">python3 ~/Addis/cf-aoi/tools/triage/cfaoi_triage.py
+  --gpu            GPU 深度檢查（1–2 分鐘）
+  --save-baseline  系統正常時存基準</pre></div>
+        <div class="card small"><b>報告</b>：<span class="mono">/srv/cfaoi/10_logs/&lt;日期&gt;/grab_triage_&lt;時間&gt;.md</span>；第一段「結論」❌ 異常 ⚠️ 注意。結束碼 0 全正常、1 注意、2 異常。</div>
+        <div class="danger small">不要刪 log、不要在生產機重置 GPU / 重灌驅動、不要猜交換機埠號（講 CCD 編號）。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-tree-cam" data-ch="11" data-title="故障排除樹" data-sub="相機與交換機分支">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl xdense">
+      <tr><th>症狀</th><th>健檢會說</th><th>處理</th></tr>
+      <tr><td>某一台沒影像</td><td>線路沒有訊號</td><td>相機燈 → 重插標示該 CCD 的線兩端 → 換線或交換機換空埠</td></tr>
+      <tr><td>同上</td><td>線路有訊號但相機沒回應</td><td>相機工具掃描看是否在別的 IP → 斷電 10 秒</td></tr>
+      <tr><td>同上，燈都亮、線重插過</td><td>IP 被改到 192.168.5.x 以外</td><td>斷電 10 秒；仍不對 → 相機工具「裝置設定」寫入</td></tr>
+      <tr><td>全部相機都沒影像</td><td>全部不見 → 共用的那一段</td><td>交換機電源 → Grab ↔ 交換機 100G 線 → 相機總電源 → 交換機設定</td></tr>
+      <tr><td>影像缺一截、黑橫條</td><td>掉封包（完整度 &lt; 99.5%）</td><td>CRC 增加 → 線 / 模組；最大框長 1536 → 設回 9416；MTU ≠ 9000 → 設回</td></tr>
+      <tr><td>所有相機都有缺</td><td>N 台同時掉封包</td><td>Grab 相機網卡 MTU 設回 9000（不要逐台換線）</td></tr>
+      <tr><td>某台偏暗 / 偏亮</td><td>曝光 / 增益和設定不同</td><td>Control 重新載入配方；參數正常 → 光源、鏡頭、光圈</td></tr>
+      <tr><td>影像壓扁 / 拉長</td><td>行速率 11001 Hz（應 12000）</td><td>重新載入配方；仍不對 → 查 UserSet</td></tr>
+      <tr><td>換相機後兩台怪怪的</td><td>兩台都叫 CCDxx（撞名）</td><td>相機工具「裝置設定」改回正確編號</td></tr>
+      <tr><td>開始取像某台一直失敗</td><td>相機被其他程式占用</td><td>關 pylon Viewer / 相機工具 / eBUS Player</td></tr>
+      <tr><td>換交換機後幾台連不上</td><td>設定和基準不同</td><td>{{CHREF:sub-sw-reset}}（speed 1000、port-group 回 Y）</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-tree-rdma" data-ch="11" data-title="故障排除樹" data-sub="RDMA 分支（Grab ↔ ip 直連線）：是線還是機器？">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>健檢結論</th><th>處理</th></tr>
+      <tr><td>直連線沒有 link</td><td>ip 電源燈 / 風扇 → 重插兩端 → 換備用線：換線就好 = 線壞；仍無 link 且 ip 有開 = 網卡 / 機器</td></tr>
+      <tr><td>有 link 但網路不通</td><td>重開 ip（系統狀態）；仍不通 → 查 nmcli 連線 <span class="mono">cf-rdma</span></td></tr>
+      <tr><td>大封包不通</td><td>兩端 MTU 設回 9000</td></tr>
+      <tr><td>線和網路都正常，IP 程式沒在跑</td><td>系統狀態 → ip →「IP 生產」重新啟動；反覆失敗收診斷包</td></tr>
+      <tr><td>IP 在跑但 RDMA 埠還沒在聽</td><td>等 30 秒重跑；仍沒在聽 → 重啟 IP 生產（<span class="mono">rdma resource show cm_id</span> 看 18515）</td></tr>
+      <tr><td>IP 停在調參模式（IP 燈可能是綠的）</td><td>系統狀態 → ip →「IP 生產」切到此模式</td></tr>
+      <tr><td>RoCE 狀態不是 ACTIVE</td><td>重開 Grab 與 ip；燈列 RDMA 項目同時會紅</td></tr>
+      <tr><td>IP 燈紅、Grab 綠、ip 有開</td><td>上Grab 轉送被關（<span class="mono">ip_forward=0</span>）或 ip 少回 Control 的路由（192.168.10.0/24 via 192.168.3.2）</td></tr>
+    </table></div>
+    <div class="note small">12-08 起 ip 的 RDMA 斷線後會等下一次連線，不會整個程式結束；恢復後 Control 自動重送配方（P10）。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-tree-host" data-ch="11" data-title="故障排除樹" data-sub="主機與 GPU 分支">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl xdense">
+      <tr><th>症狀</th><th>原因</th><th>處理</th></tr>
+      <tr><td>Grab 燈紅、按什麼都沒反應</td><td>Grab 程式（8100）停止或當掉</td><td>系統狀態 → Grab →「重新啟動」</td></tr>
+      <tr><td>影像常缺、log 寫不進去</td><td>磁碟 ≥ 85%</td><td>確認 cfaoi-cleanup / cfaoi-archive 有跑；調保留天數</td></tr>
+      <tr><td>P12 一直出現</td><td>ip 寫不出 / 讀不到結果檔</td><td>那台 ip 磁碟使用率、SMART、<span class="mono">dmesg</span> I/O 錯誤</td></tr>
+      <tr><td>結果日期、log 時間對不上</td><td>時間差 &gt; 1 秒</td><td>ip 的校時（NTP = 上Grab 192.168.3.2）</td></tr>
+      <tr><td>燈列溫度黃 / 紅</td><td>風扇、進風、灰塵、環境溫度</td><td>{{CHREF:sec-pm}} 清潔；風扇 0 rpm → 換風扇</td></tr>
+      <tr><td>「GPU 是不是壞了？」</td><td colspan="2"><span class="mono">cfaoi_triage.py --gpu</span>：nvidia-smi、離線單元測試 5 組、參考圖測圖（IP04 第 27 張，1 顆暗缺陷，±2 px、兩次一致）全過 = GPU 沒壞</td></tr>
+      <tr><td>Xid 很多</td><td colspan="2">硬體類（48、63、64、79、92、94、95、119、120…）→ 重開觀察、重複送修；程式類且不是 cfaoi_ip → 不影響生產</td></tr>
+      <tr><td>缺陷爆量、整片 NG</td><td colspan="2">先看某台參數被改 / 偏暗 / 對焦；確認配方沒換錯（爆點門檻 1000）</td></tr>
+      <tr><td>重開機後暗缺陷抓不到</td><td colspan="2">IP 參數檔 <span class="mono">default_zone.ini</span> 被改 → 還原後重啟 IP</td></tr>
+      <tr><td>CF_READY 回「診斷模式中」</td><td colspan="2">小助手大模型還開著 → 系統狀態「結束並回生產」</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-tree-cases" data-ch="11" data-title="故障排除樹" data-sub="已驗證案例（docs/troubleshooting/cases/）">
+  <div class="body">
+    <div>
+      <div class="tbl-wrap"><table class="tbl dense">
+        <tr><th>案例（docs/troubleshooting/cases/）</th><th>根因</th></tr>
+        <tr><td class="mono">20261005_camera_cam_missing</td><td>交換機埠被關閉</td></tr>
+        <tr><td class="mono">20261005_switch_packet_loss</td><td>最大框長 1536</td></tr>
+        <tr><td class="mono">20261005_switch_uplink_down</td><td>交換機 → Grab 上行斷</td></tr>
+        <tr><td class="mono">20261005_switch_switch_reset</td><td>少 speed 1000</td></tr>
+        <tr><td class="mono">20261005_rdma_ip_down</td><td>IP 程式沒在跑</td></tr>
+        <tr><td class="mono">20261005_rdma_rdma_cable</td><td>直連線沒 link</td></tr>
+        <tr><td class="mono">20261005_host_grab_mtu</td><td>Grab 相機網卡 MTU 1500</td></tr>
+        <tr><td class="mono">20261005_host_ip_forward_off</td><td>上Grab 轉送被關</td></tr>
+        <tr><td class="mono">20261203_host_arp_flux_blocks_camera_ip</td><td>ARP flux 擋相機 IP</td></tr>
+        <tr><td class="mono">20261204_ip_autotune_server_oom</td><td>自動調整伺服器記憶體不足</td></tr>
+        <tr><td class="mono">20261207_switch_sfp_ge_t_modules_install</td><td>副廠模組燒毀</td></tr>
+      </table></div>
+      <div class="note small" style="margin-top:12px">新案例照同一格式補進 <span class="mono">docs/troubleshooting/cases/</span>（README 有格式）；故障注入原始資料在 <span class="mono">docs/troubleshooting/experiments/</span>，評估報告 <span class="mono">docs/verification/machine_assistant_eval_20261005.md</span>。</div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-tree-codes" data-ch="11" data-title="故障排除樹" data-sub="維修工程師要處理的代碼（P07・P08・P12・H・C）">
+  <div class="body">{{CODES:P07,P08,P12,H,C}}</div>
+</section>
+
+<!-- ═════════ 12 更新部署 ═════════ -->
+<section class="page" id="sec-deploy" data-ch="12" data-title="更新部署" data-sub="Linux 主機：apply_update.sh" data-aud="維修工程師" data-lead="USB 帶更新包；只往前更新，任何一步失敗就停。">
+  <div class="body">
+    <figure class="diagram">{{SVG:mt_update}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-deploy-steps" data-ch="12" data-title="更新部署" data-sub="指令與檢查">
+  <div class="body">
+    <div class="cols">
+      <div class="stack">
+        <div class="card small"><b>在 Grab 上執行</b>（更新包從 USB 複製或直接指 USB）<pre class="cmd">cd ~/Addis/cf-aoi
+scripts/deploy/apply_update.sh /media/usb/update --spark
+#  --spark       順便更新 ip（經直連網段 SSH）
+#  --no-restart  只更新＋編譯，換班再重啟</pre></div>
+        <div class="card small"><b>它會做</b>：<span class="mono">git bundle verify</span> → 工作樹有未提交修改就停 → 只允許 fast-forward（不倒退、不分岔）→ <span class="mono">cmake --build grab/build</span> 或 <span class="mono">ip/build</span> → 重啟在跑的 cfaoi 服務與代理 → 印新版本。</div>
+      </div>
+      <div class="stack">
+        <div class="warn small"><b>不要在取像中重啟</b>：先停線或用 <span class="mono">--no-restart</span>，換班再 <span class="mono">systemctl restart</span>。</div>
+        <div class="card small"><b>失敗時</b>：編譯失敗服務不會重啟（仍跑舊程式），畫面印回退指令 <span class="mono">git reset --hard &lt;舊版&gt; &amp;&amp; cmake --build …</span>。「工作樹有修改」→ 先問清楚是誰改的，<b>不要直接丟掉</b>。</div>
+        <div class="card small"><b>做完檢查</b>：{{CHREF:sec-ver}} 四台版號一致；燈列全綠；跑一片。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-deploy-sudoers" data-ch="12" data-title="更新部署" data-sub="第一次裝健康監控：install_health_sudoers.sh">
+  <div class="body">
+    <div class="cols">
+      <div class="stack">
+        <div class="card small"><b>四台 Linux 各跑一次</b>（會問 sudo 密碼；可重跑）<pre class="cmd">bash scripts/deploy/install_health_sudoers.sh
+sudo systemctl restart cfaoi-agent
+#（或 systemctl --user restart cfaoi-agent）</pre></div>
+        <div class="card small"><b>做的事（都是唯讀）</b><br>1. <span class="mono">/etc/sudoers.d/cfaoi-health</span>：代理帳號免密碼執行 <span class="mono">nvme smart-log /dev/nvmeN -o json</span> 與 <span class="mono">smartctl -j -a /dev/sdX</span>（visudo -c 驗過才放）<br>2. 代理帳號加入 <span class="mono">systemd-journal</span> 群組（讀 GPU Xid）<br>3. 試載 <span class="mono">nct6775 / it87</span> 風扇感測驅動（載得起來才設開機載入）</div>
+      </div>
+      <div class="stack">
+        <div class="note small">沒有 <span class="mono">nvme-cli</span> / <span class="mono">smartmontools</span> 會用 apt 裝；產線沒網路時先離線裝好套件。</div>
+        <div class="tip small"><b>沒跑會怎樣</b>：NVMe / SATA 健康、GPU Xid、風扇顯示「讀不到」（灰，不影響燈號）→ 等於沒在監控。群組要<b>代理重啟後</b>才生效。</div>
+        <div class="card small"><b>Control 端</b>：<span class="mono">CfAoi-HostSensors</span> 排程與 PawnIO 驅動（{{CHREF:sub-mon-control}}）；Control 更新 = 解壓 <span class="mono">cfaoi-control-win-x64-&lt;版本&gt;.zip</span> 覆蓋 <span class="mono">D:\cf-aoi\control</span>（見更新包「更新說明.txt」），重開 Control。</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 13 版號查核 ═════════ -->
+<section class="page" id="sec-ver" data-ch="13" data-title="版號查核" data-sub="怎麼查各台版號" data-aud="維修工程師" data-lead="格式 V.&lt;元件&gt;.&lt;年&gt;.&lt;月&gt;.&lt;當月第幾版&gt;；更新後四台都要對。">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>元件</th><th>目前版號</th><th>在哪裡看</th></tr>
+      <tr><td>Control（Windows）</td><td class="mono">V.Control.2026.12.01</td><td>視窗標題；系統狀態頁「Control 版本」</td></tr>
+      <tr><td>Grab（上Grab、下Grab）</td><td class="mono">V.Grab.2026.12.01</td><td>啟動第一行；8100 <span class="mono">CHECK_HEALTH</span> 回的 <span class="mono">version</span></td></tr>
+      <tr><td>IP（上ip、下ip）</td><td class="mono">V.IP.2026.12.01</td><td>啟動第一行；8200 <span class="mono">GET_STATUS</span> / <span class="mono">CHECK_HEALTH</span> 的 <span class="mono">version</span></td></tr>
+      <tr><td>節點代理（四台 Linux）</td><td class="mono">V.Agent.2026.12.01</td><td>8300 <span class="mono">STATUS</span> 的 <span class="mono">release</span>；系統狀態頁每台代理版本</td></tr>
+      <tr><td>溫度感測（Control）</td><td class="mono">V.Sensors.2026.12.01</td><td><span class="mono">host_sensors.json</span> 的 <span class="mono">version</span></td></tr>
+    </table></div>
+    <div class="kv c3" style="margin-top:16px">
+      <div><b>格式</b><span class="mono">V.Control.2026.12.01</span> = 2026 年 12 月第一版；同月再交付 .02；跨月從 .01；每個元件各自跳號。畫面上和 git 短碼一起顯示。</div>
+      <div class="k-warn"><b>原始碼 ≠ 執行檔</b>代理 STATUS 的 <span class="mono">repo_releases</span> 是原始碼裡的版號；實際在跑的看 8100 / 8200 回的 <span class="mono">version</span>。不一樣 = 更新了但還沒重編 / 重啟。</div>
+      <div><b>跳號流程</b>改版號常數 → 改 <span class="mono">docs/VERSIONS.md</span> → commit 訊息開頭寫版號 → 部署後到系統狀態頁確認每台。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 14 定期保養 ═════════ -->
+<section class="page" id="sec-pm" data-ch="14" data-title="定期保養" data-sub="每日・每週檢查表" data-aud="維修工程師" data-lead="每日看燈、每週看趨勢、每月清潔、每季演練。">
+  <div class="body">
+    <div class="cols">
+      <div><h3 style="margin:0 0 8px">每日（開線前，5 分鐘）</h3><div class="tbl-wrap"><table class="tbl dense chk">
+        <tr><td></td><td>頂端燈列 6 顆全綠（黃燈記下項目）</td></tr>
+        <tr><td></td><td>連線燈 IP、Grab、上位機綠；沒有未處理異常卡</td></tr>
+        <tr><td></td><td>交換機：風扇聲正常、<b>沒有焦味</b>、模組不燙手</td></tr>
+        <tr><td></td><td>昨天的 P05 / P12 / 待確認次數（同一台反覆 → 查）</td></tr>
+        <tr><td></td><td>小助手備份：05:00 verify 沒報「過期 / 連不到」</td></tr>
+      </table></div></div>
+      <div><h3 style="margin:0 0 8px">每週</h3><div class="tbl-wrap"><table class="tbl dense chk">
+        <tr><td></td><td>機台狀況細項：各台溫度、磁碟、NVMe 已用壽命記一筆（看趨勢）</td></tr>
+        <tr><td></td><td>換燈紀錄：有沒有反覆黃 → 綠的項目</td></tr>
+        <tr><td></td><td>一鍵健檢跑一次（停線時），報告存檔</td></tr>
+        <tr><td></td><td>四台時間差 &lt; 1 秒（燈列「時間同步」）</td></tr>
+        <tr><td></td><td>磁碟清理有跑（結果 30 天、原圖 7 天、log 30 天、journald 4 GB）</td></tr>
+        <tr><td></td><td>交換機埠 CRC 沒持續增加</td></tr>
+      </table></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-pm-month" data-ch="14" data-title="定期保養" data-sub="每月・每季檢查表與紀錄">
+  <div class="body">
+    <div class="cols">
+      <div><h3 style="margin:0 0 8px">每月</h3><div class="tbl-wrap"><table class="tbl dense chk">
+        <tr><td></td><td>主機、交換機進風口與濾網除塵（停線、斷電後）</td></tr>
+        <tr><td></td><td>線材：拉環、彎曲半徑 ≥ 7.4 cm、標籤清楚</td></tr>
+        <tr><td></td><td>副廠電口模組人工巡檢（不回報溫度）：摸、看、聞</td></tr>
+        <tr><td></td><td>四台版號一致（{{CHREF:sec-ver}}）</td></tr>
+        <tr><td></td><td>Control 感測排程在跑、<span class="mono">host_sensors.json</span> 有更新</td></tr>
+        <tr><td></td><td>NVMe / SATA SMART 沒有新增錯誤</td></tr>
+      </table></div></div>
+      <div><h3 style="margin:0 0 8px">每季</h3><div class="tbl-wrap"><table class="tbl dense chk">
+        <tr><td></td><td>還原演練 2–3 項（<span class="mono">docs/runbook/assistant_dr.md</span> §7）</td></tr>
+        <tr><td></td><td>交換機設定備份（<span class="mono">display current-configuration</span> 存檔）</td></tr>
+        <tr><td></td><td>系統正常時重存健檢基準 <span class="mono">--save-baseline</span></td></tr>
+        <tr><td></td><td>備品盤點（{{CHREF:sec-parts}}）</td></tr>
+        <tr><td></td><td>UPS / 電源、風扇運轉聲</td></tr>
+      </table></div>
+      <div class="note small" style="margin-top:12px">紀錄：日期、人員、異常項目、處置；存到 <span class="mono">/srv/cfaoi/10_logs/</span> 或廠內表單。</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 15 備份與還原 ═════════ -->
+<section class="page" id="sec-backup" data-ch="15" data-title="備份與還原" data-sub="備什麼、在哪、多久一次" data-aud="維修工程師" data-lead="設定、配方、小助手、交換機：備份在哪、怎麼還原。">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>項目</th><th>怎麼備</th><th>頻率 / 保留</th></tr>
+      <tr><td>Control 設定、配方、<span class="mono">cam_config.json</span></td><td>每次存檔自動留 <span class="mono">.bak</span>（安全寫入）；壞檔保留成 <span class="mono">.corrupt-&lt;時間&gt;</span></td><td>每次存檔</td></tr>
+      <tr><td>小助手（知識庫、模型設定、金鑰）</td><td><span class="mono">assist_dr</span>：snapshot → push 到各台 → prune；05:00 verify（sha256 對帳）</td><td>每天 03:30；14 天每天、8 週每週、至少 3 份</td></tr>
+      <tr><td>搬機 / 換主機前（A 類）</td><td><span class="mono">cam_config.json</span>、<span class="mono">memlock.conf</span>、nmcli 連線 <span class="mono">cf-rdma</span></td><td>動到主機前</td></tr>
+      <tr><td>交換機設定</td><td><span class="mono">save force</span>；<span class="mono">display current-configuration</span> 存檔</td><td>改設定後、每季</td></tr>
+      <tr><td>健檢基準</td><td><span class="mono">cfaoi_triage.py --save-baseline</span>（相機 MAC、交換機設定）</td><td>換相機 / 交換機確定後</td></tr>
+      <tr><td>程式</td><td>git（更新包 = git bundle）；版號見 {{CHREF:sec-ver}}</td><td>每次更新</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-backup-cfg" data-ch="15" data-title="備份與還原" data-sub="設定檔壞了（C01）：安全寫入與還原">
+  <div class="body">
+    <div class="kv c3">
+      <div class="k-ok"><b>安全寫入</b>先寫暫存檔、再換名；舊檔留 <span class="mono">.bak</span>。跑貨中存配方、設定不會再出現「寫一半 / 被洗掉」。</div>
+      <div class="k-warn"><b>壞了：自動用備份</b>Control 開啟時讀不懂設定檔 → 改用 <span class="mono">.bak</span>，壞檔另存 <span class="mono">.corrupt-&lt;時間&gt;</span>，開 <a href="#code-C01">C01</a> 卡（已還原）→ 可照常生產。</div>
+      <div class="k-bad"><b>都壞：不能生產</b>.bak 也讀不懂 → 以預設值啟動、不能生產（C01 無法還原）→ 停線，手動從備份還原。</div>
+    </div>
+    <div class="tbl-wrap" style="margin-top:16px"><table class="tbl dense">
+      <tr><th style="width:60px">步驟</th><th>手動還原（C01 無法還原時）</th></tr>
+      <tr><td>1</td><td>關 Control；到 <span class="mono">D:\cf-aoi\control</span>（或配方 / config 資料夾）找 <span class="mono">*.bak</span>、<span class="mono">*.corrupt-*</span></td></tr>
+      <tr><td>2</td><td>把 <span class="mono">.corrupt-*</span> 複製一份交給軟體工程（查原因），<b>不要刪</b></td></tr>
+      <tr><td>3</td><td>用最近一份正常的備份覆蓋（.bak、搬機前 A 類備份、或從另一台同版本複製後改位址）</td></tr>
+      <tr><td>4</td><td>開 Control → C01 卡消失 → 燈列全綠 → 跑一片確認</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section class="page" id="sec-dr" data-ch="15" data-title="備份與還原" data-sub="小助手備援：在哪幾台">
+  <div class="body">
+    <figure class="diagram">{{SVG:dr_where}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-dr-spark03" data-type="sop" data-ch="15" data-title="備份與還原" data-sub="下ip 掛了：上ip 接手">
+  <div class="body">
+    <figure class="diagram">{{SVG:dr_spark03}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-dr-both" data-ch="15" data-title="備份與還原" data-sub="兩台 ip 都掛了：還能用什麼">
+  <div class="body">
+    <figure class="diagram">{{SVG:dr_both}}</figure>
+    <div class="note small">完整情境（下Grab 掛了、Control 掛了、知識庫被汙染、升級壞掉、磁碟故障、token 遺失）與還原指令：<span class="mono">docs/runbook/assistant_dr.md</span> §6；新 ip 復原：<span class="mono">tools/assist_dr/restore_spark.md</span>。</div>
+  </div>
+</section>
+
+<!-- ═════════ 16 零件與耗材 ═════════ -->
+<section class="page" id="sec-parts" data-ch="16" data-title="零件與耗材" data-sub="備品清單與更換注意" data-aud="維修工程師" data-lead="常換的線材、模組、風扇、硬碟：建議備量與更換注意。">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>零件</th><th>用在哪</th><th>建議備品</th><th>更換注意</th></tr>
+      <tr><td>100G QSFP 粗線（DAC / AOC）</td><td>Grab ↔ ip 直連、Grab ↔ 交換機上行、ip 互接</td><td>各 1 條</td><td>拉環朝上；彎曲半徑 ≥ 7.4 cm；換完看兩端燈與健檢</td></tr>
+      <tr><td>1G SFP 模組（相機埠）</td><td>交換機右區 33–56</td><td>原廠 2–4 顆</td><td>優先原廠；副廠電口模組不回報溫度、要人工巡檢；可通電熱插拔</td></tr>
+      <tr><td>相機網路線（Cat6）</td><td>相機 ↔ 交換機</td><td>依最長長度 2–3 條</td><td>兩端貼 CCD 標籤；換線後看完整度 100%</td></tr>
+      <tr><td>交換機風扇 / 電源模組</td><td>HPE 5945 背面</td><td>各 1（或依原廠合約）</td><td>單顆異常 → 黃（備援還在），排時間換；方向（進風）要相同</td></tr>
+      <tr><td>NVMe / SATA 硬碟</td><td>四台 Linux、Control</td><td>同型號 1 顆</td><td>壽命 80% 排換、95% 盡快換；SMART 失敗立刻備份換碟</td></tr>
+      <tr><td>主機風扇</td><td>Grab、Control</td><td>依機型</td><td>燈列 0 rpm → 紅；換完看轉速</td></tr>
+      <tr><td>USB console 線</td><td>上Grab ↔ 交換機 console</td><td>1 條</td><td>壞了 → 交換機燈 10 分鐘後紅（讀不到）；9600 8N1</td></tr>
+      <tr><td>相機 / iPORT</td><td>上排 raL8192、下排 L803K + iPORT</td><td>依產線規定</td><td>換完用 {{XREF:mt:sub-wiring-newcam|「換了一台新相機」SOP}} 命名、綁定</td></tr>
+    </table></div>
+    <div class="note small">料號、數量以廠內備品表為準；本表是 2026-12-08 依目前機台配置整理的建議。</div>
+  </div>
+</section>
+
+<!-- ═════════ 17 改版紀錄 ═════════ -->
+<section class="page" id="sec-changes" data-ch="17" data-title="改版紀錄" data-sub="改版紀錄（2026-12-08）" data-aud="維修工程師" data-lead="本書從 2026-12-08 起與《操作手冊》分開。">
+  <div class="body changes">{{CHANGES_1208}}
+    <div class="card"><b>更早的改版</b>：見 {{XREF:op:sub-changes}}。</div>
+  </div>
+</section>
+
+</main>
+</div>
+<!-- 3D 頁用 three.js r158（MIT，vendor/three-0.158.0.min.js 內嵌，離線可用；授權全文見 #three-license） -->
+<script type="text/plain" id="three-license">
+{{THREE_LICENSE}}
+</script>
+<script>
+{{THREE_LIB}}
+</script>
+<script>
+{{JS}}
+</script>
+</body>
+</html>

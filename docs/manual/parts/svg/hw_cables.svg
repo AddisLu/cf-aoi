@@ -34,7 +34,7 @@
 <path d="M860,245 C940,245 940,330 980,360" class="s-cable s-c-info"/>
 <circle cx="610.0" cy="432.0" r="13" class="s-f-ok"/>
 <path d="M604.1,432.0 L608.7,437.2 L616.5,426.8" class="s-on-stroke"/>
-<text x="636.0" y="440.0" class="s-txt s-z26">控制網（Control、Grab、spark-03）</text>
+<text x="636.0" y="440.0" class="s-txt s-z26">控制網（Control、Grab、下ip）</text>
 <circle cx="610.0" cy="496.0" r="13" class="s-f-ok"/>
 <path d="M604.1,496.0 L608.7,501.2 L616.5,490.8" class="s-on-stroke"/>
 <text x="636.0" y="504.0" class="s-txt s-z26">相機 → 交換機右區</text>

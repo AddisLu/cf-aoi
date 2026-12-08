@@ -21,19 +21,19 @@
 <text x="470.0" y="340.0" class="s-ghosttxt s-z26 s-b">交換機</text>
 <path d="M606,330 L640,330 L640,92 L676,92" class="s-line s-w3 s-dash" marker-end="url(#nk-ah-ink)"/>
 <rect x="682.0" y="40.0" width="300.0" height="105.0" rx="14" class="s-ghostbox"/>
-<text x="712.0" y="86.0" class="s-ghosttxt s-z28 s-b">上 Grab</text>
+<text x="712.0" y="86.0" class="s-ghosttxt s-z28 s-b">上Grab</text>
 <text x="712.0" y="124.0" class="s-ghosttxt s-z22">待測</text>
 <path d="M606,330 L640,330 L640,227 L676,227" class="s-line s-w3 s-dash" marker-end="url(#nk-ah-ink)"/>
 <rect x="682.0" y="175.0" width="300.0" height="105.0" rx="14" class="s-ghostbox"/>
-<text x="712.0" y="221.0" class="s-ghosttxt s-z28 s-b">下 Grab</text>
+<text x="712.0" y="221.0" class="s-ghosttxt s-z28 s-b">下Grab</text>
 <text x="712.0" y="259.0" class="s-ghosttxt s-z22">待測</text>
 <path d="M606,330 L640,330 L640,362 L676,362" class="s-line s-w3 s-dash" marker-end="url(#nk-ah-ink)"/>
 <rect x="682.0" y="310.0" width="300.0" height="105.0" rx="14" class="s-ghostbox"/>
-<text x="712.0" y="356.0" class="s-ghosttxt s-z28 s-b">上 Spark</text>
+<text x="712.0" y="356.0" class="s-ghosttxt s-z28 s-b">上ip</text>
 <text x="712.0" y="394.0" class="s-ghosttxt s-z22">待測</text>
 <path d="M606,330 L640,330 L640,497 L676,497" class="s-line s-w3 s-dash" marker-end="url(#nk-ah-ink)"/>
 <rect x="682.0" y="445.0" width="300.0" height="105.0" rx="14" class="s-ghostbox"/>
-<text x="712.0" y="491.0" class="s-ghosttxt s-z28 s-b">下 Spark</text>
+<text x="712.0" y="491.0" class="s-ghosttxt s-z28 s-b">下ip</text>
 <text x="712.0" y="529.0" class="s-ghosttxt s-z22">待測</text>
 <text x="1060.0" y="80.0" class="s-txt s-z30 s-b">顏色怎麼看</text>
 <rect x="1060.0" y="120.0" width="180.0" height="100.0" rx="14" class="s-s-ok"/>

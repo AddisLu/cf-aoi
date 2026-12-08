@@ -1,0 +1,64 @@
+/* ===== 兩本手冊共用補充（2026-12-08 拆書：操作手冊 / 維修保養手冊）=====
+   只新增 class，不改既有規則。build_manual.py / build_maintenance.py 都在 design.css 之後載入。 */
+
+/* 對象標籤（章節首頁、目錄卡、頁內）：操作員 = 青、維修工程師 = 橘、兩者 = 灰 */
+.aud { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; font-weight: 800; white-space: nowrap; }
+.aud .ic { width: 1em; height: 1em; flex: none; }
+.aud-op { background: var(--acc-soft); color: var(--acc); }
+.aud-mt { background: var(--warn-soft); color: var(--ink); }
+.aud-both { background: var(--card2); color: var(--ink2); }
+.stage .aud { font-size: 22px; padding: 6px 16px; }
+.stage .chc-aud { margin-top: 26px; font-size: 26px; padding: 8px 20px; }
+.chc-l .aud-op { background: rgba(255, 255, 255, .14); color: #e9f6f8; }
+.chc-l .aud-mt { background: var(--warn); color: #1b1f24; }
+.stage .toc-card .aud { margin-left: auto; font-size: 17px; padding: 3px 10px; }
+
+/* 跨書連結（《維修保養手冊》第 N 章…）與本書章連結 */
+a.xref, a.chref { font-weight: 700; text-decoration: none; border-bottom: 2px solid currentColor; }
+a.xref { color: var(--acc); }
+a.xref::after { content: " ↗"; font-weight: 400; }
+.stage a.xref, .stage a.chref { color: var(--acc); }
+
+/* 移到維修保養手冊的章：對照清單卡 */
+.moved { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.moved a { display: flex; gap: 14px; align-items: center; padding: 12px 18px; border: 2px solid var(--line); border-radius: 14px;
+  background: var(--card); color: var(--ink); text-decoration: none; font-size: 22px; font-weight: 700; }
+.moved a:hover { border-color: var(--acc); }
+.moved a b { flex: none; min-width: 48px; height: 48px; border-radius: 10px; background: var(--warn-soft); display: flex; align-items: center; justify-content: center; }
+
+/* 燈號小圓點（表格、內文）：綠 / 黃 / 紅 / 灰 */
+.ld { display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; margin-right: .35em; background: var(--line); }
+.ld.l-ok { background: var(--ok); } .ld.l-warn { background: var(--warn); } .ld.l-bad { background: var(--bad); } .ld.l-na { background: #9aa3ad; }
+
+/* 文字多的表：小一號字、緊一點（每頁可放約 15–18 列） */
+.stage table.tbl.dense { font-size: 18px; line-height: 1.35; }
+.stage table.tbl.dense th, .stage table.tbl.dense td { padding: 7px 12px; }
+.stage table.tbl.dense td.mono, .stage table.tbl.dense .mono { font-size: 17px; }
+.stage table.tbl.xdense { font-size: 16.5px; line-height: 1.3; }
+.stage table.tbl.xdense th, .stage table.tbl.xdense td { padding: 5px 10px; }
+
+/* 兩個提示框並排時不要被拉高 */
+.stage .cols.top { align-items: start; }
+
+/* 定期保養檢查表：第一欄打勾框 */
+.stage table.tbl.chk td:first-child { width: 34px; text-align: center; }
+.stage table.tbl.chk td:first-child::before { content: ""; display: inline-block; width: 22px; height: 22px; border: 2.5px solid var(--ink2); border-radius: 5px; vertical-align: middle; }
+
+/* 小卡格（燈號意義、對象說明） */
+.stage .kv { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stage .kv.c3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stage .kv.c2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stage .kv > div { border: 2px solid var(--line); border-radius: 16px; padding: 16px 20px; background: var(--card); font-size: 21px; line-height: 1.4; }
+.stage .kv > div > b:first-child { display: block; font-size: 25px; margin-bottom: 6px; }
+.stage .kv > div.k-ok { border-color: var(--ok); background: var(--ok-soft); }
+.stage .kv > div.k-warn { border-color: var(--warn); background: var(--warn-soft); }
+.stage .kv > div.k-bad { border-color: var(--bad); background: var(--bad-soft); }
+.stage .kv > div.k-na { border-style: dashed; }
+.stage .small { font-size: 19px; line-height: 1.4; }
+.stage pre.cmd { margin: 0; padding: 12px 18px; border-radius: 12px; background: var(--dark, #1f2933); color: #e8edf2;
+  font: 17px/1.45 Consolas, "JetBrains Mono", monospace; white-space: pre-wrap; }
+
+@media print {
+  .aud { border: 1px solid currentColor; }
+  a.xref::after { content: " ↗"; }
+}

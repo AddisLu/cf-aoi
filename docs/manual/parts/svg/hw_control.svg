@@ -35,6 +35,6 @@
 <text x="514.0" y="409.0" class="s-txt2 s-z22">細網路線 → 控制網</text>
 <rect x="440.0" y="480.0" width="760.0" height="200.0" rx="14" class="s-s-info"/>
 <text x="470.0" y="530.0" class="s-txt s-z28 s-b">這台的位址：192.168.10.1</text>
-<text x="470.0" y="580.0" class="s-txt2 s-z23">接到上 Grab、下 Grab、spark-03 的控制網</text>
+<text x="470.0" y="580.0" class="s-txt2 s-z23">接到上Grab、下Grab、下ip 的控制網</text>
 <text x="470.0" y="620.0" class="s-txt2 s-z23">哪個孔有接：Windows「網路連線」顯示「已連線」那個</text>
 </svg>

@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 800" class="s-fig" role="img" aria-label="為什麼燈不會馬上變：每 15 秒讀一次。變差要連續 2 次超標才轉黃或紅；變好要連續 3 次正常才回綠；連續 2 次連不上該台就轉紅（開 H01）。灰燈 = 剛開還沒資料。重新讀取中保持上次顏色。交換機 3 分鐘讀不到轉黃、10 分鐘轉紅；Control 重開沿用 60 分鐘內的上次燈號。" font-family="inherit">
+<title id="hb-title">為什麼燈不會馬上變：每 15 秒讀一次。變差要連續 2 次超標才轉黃或紅；變好要連續 3 次正常才回綠；連續 2 次連不上該台就轉紅（開 H01）。灰燈 = 剛開還沒資料。重新讀取中保持上次顏色。交換機 3 分鐘讀不到轉黃、10 分鐘轉紅；Control 重開沿用 60 分鐘內的上次燈號。</title>
+<defs><marker id="hb-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hb-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hb-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hb-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hb-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hb-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hb-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hb-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="52.0" class="s-txt2 s-z24 s-b">每 15 秒讀一次 →</text>
+<text x="500.0" y="52.0" class="s-txt2 s-z20 s-mid">第 1 次</text>
+<text x="630.0" y="52.0" class="s-txt2 s-z20 s-mid">第 2 次</text>
+<text x="760.0" y="52.0" class="s-txt2 s-z20 s-mid">第 3 次</text>
+<text x="890.0" y="52.0" class="s-txt2 s-z20 s-mid">第 4 次</text>
+<text x="1020.0" y="52.0" class="s-txt2 s-z20 s-mid">第 5 次</text>
+<text x="1150.0" y="52.0" class="s-txt2 s-z20 s-mid">第 6 次</text>
+<text x="1280.0" y="52.0" class="s-txt2 s-z20 s-mid">第 7 次</text>
+<rect x="40.0" y="80.0" width="1520.0" height="150.0" rx="14" class="s-box"/>
+<text x="64.0" y="132.0" class="s-txt s-z28 s-b">變差：連 2 次才轉</text>
+<text x="400.0" y="134.0" class="s-txt2 s-z20 s-end">讀值</text>
+<text x="400.0" y="200.0" class="s-txt2 s-z20 s-end">燈號</text>
+<circle cx="500.0" cy="126.0" r="15" class="s-f-ok"/>
+<path d="M493.2,126.0 L498.5,132.0 L507.5,120.0" class="s-on-stroke"/>
+<circle cx="500.0" cy="192.0" r="30.4" class="s-glow-ok"/>
+<circle cx="500.0" cy="192.0" r="16" class="s-f-ok"/>
+<circle cx="630.0" cy="126.0" r="15" class="s-f-bad"/>
+<path d="M623.7,119.7 L636.3,132.3 M636.3,119.7 L623.7,132.3" class="s-x"/>
+<circle cx="630.0" cy="192.0" r="30.4" class="s-glow-ok"/>
+<circle cx="630.0" cy="192.0" r="16" class="s-f-ok"/>
+<circle cx="760.0" cy="126.0" r="15" class="s-f-ok"/>
+<path d="M753.2,126.0 L758.5,132.0 L767.5,120.0" class="s-on-stroke"/>
+<circle cx="760.0" cy="192.0" r="30.4" class="s-glow-ok"/>
+<circle cx="760.0" cy="192.0" r="16" class="s-f-ok"/>
+<circle cx="890.0" cy="126.0" r="15" class="s-f-bad"/>
+<path d="M883.7,119.7 L896.3,132.3 M896.3,119.7 L883.7,132.3" class="s-x"/>
+<circle cx="890.0" cy="192.0" r="30.4" class="s-glow-ok"/>
+<circle cx="890.0" cy="192.0" r="16" class="s-f-ok"/>
+<circle cx="1020.0" cy="126.0" r="15" class="s-f-bad"/>
+<path d="M1013.7,119.7 L1026.3,132.3 M1026.3,119.7 L1013.7,132.3" class="s-x"/>
+<circle cx="1020.0" cy="192.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1020.0" cy="192.0" r="16" class="s-f-bad"/>
+<circle cx="1150.0" cy="126.0" r="15" class="s-f-bad"/>
+<path d="M1143.7,119.7 L1156.3,132.3 M1156.3,119.7 L1143.7,132.3" class="s-x"/>
+<circle cx="1150.0" cy="192.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1150.0" cy="192.0" r="16" class="s-f-bad"/>
+<circle cx="1280.0" cy="126.0" r="15" class="s-f-bad"/>
+<path d="M1273.7,119.7 L1286.3,132.3 M1286.3,119.7 L1273.7,132.3" class="s-x"/>
+<circle cx="1280.0" cy="192.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1280.0" cy="192.0" r="16" class="s-f-bad"/>
+<rect x="980.0" y="164.0" width="80.0" height="56.0" rx="12" class="s-redframe"/>
+<text x="1544.0" y="168.0" class="s-t-bad s-z24 s-b s-end">第 2 次連續 → 轉紅</text>
+<rect x="40.0" y="250.0" width="1520.0" height="150.0" rx="14" class="s-box2"/>
+<text x="64.0" y="302.0" class="s-txt s-z28 s-b">變好：連 3 次才回</text>
+<text x="400.0" y="304.0" class="s-txt2 s-z20 s-end">讀值</text>
+<text x="400.0" y="370.0" class="s-txt2 s-z20 s-end">燈號</text>
+<circle cx="500.0" cy="296.0" r="15" class="s-f-bad"/>
+<path d="M493.7,289.7 L506.3,302.3 M506.3,289.7 L493.7,302.3" class="s-x"/>
+<circle cx="500.0" cy="362.0" r="30.4" class="s-glow-bad"/>
+<circle cx="500.0" cy="362.0" r="16" class="s-f-bad"/>
+<circle cx="630.0" cy="296.0" r="15" class="s-f-ok"/>
+<path d="M623.2,296.0 L628.5,302.0 L637.5,290.0" class="s-on-stroke"/>
+<circle cx="630.0" cy="362.0" r="30.4" class="s-glow-bad"/>
+<circle cx="630.0" cy="362.0" r="16" class="s-f-bad"/>
+<circle cx="760.0" cy="296.0" r="15" class="s-f-ok"/>
+<path d="M753.2,296.0 L758.5,302.0 L767.5,290.0" class="s-on-stroke"/>
+<circle cx="760.0" cy="362.0" r="30.4" class="s-glow-bad"/>
+<circle cx="760.0" cy="362.0" r="16" class="s-f-bad"/>
+<circle cx="890.0" cy="296.0" r="15" class="s-f-bad"/>
+<path d="M883.7,289.7 L896.3,302.3 M896.3,289.7 L883.7,302.3" class="s-x"/>
+<circle cx="890.0" cy="362.0" r="30.4" class="s-glow-bad"/>
+<circle cx="890.0" cy="362.0" r="16" class="s-f-bad"/>
+<circle cx="1020.0" cy="296.0" r="15" class="s-f-ok"/>
+<path d="M1013.2,296.0 L1018.5,302.0 L1027.5,290.0" class="s-on-stroke"/>
+<circle cx="1020.0" cy="362.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1020.0" cy="362.0" r="16" class="s-f-bad"/>
+<circle cx="1150.0" cy="296.0" r="15" class="s-f-ok"/>
+<path d="M1143.2,296.0 L1148.5,302.0 L1157.5,290.0" class="s-on-stroke"/>
+<circle cx="1150.0" cy="362.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1150.0" cy="362.0" r="16" class="s-f-bad"/>
+<circle cx="1280.0" cy="296.0" r="15" class="s-f-ok"/>
+<path d="M1273.2,296.0 L1278.5,302.0 L1287.5,290.0" class="s-on-stroke"/>
+<circle cx="1280.0" cy="362.0" r="30.4" class="s-glow-ok"/>
+<circle cx="1280.0" cy="362.0" r="16" class="s-f-ok"/>
+<rect x="1240.0" y="334.0" width="80.0" height="56.0" rx="12" class="s-k-ok"/>
+<text x="1544.0" y="338.0" class="s-t-ok s-z24 s-b s-end">連 3 次 → 回綠</text>
+<rect x="40.0" y="420.0" width="1520.0" height="150.0" rx="14" class="s-box"/>
+<text x="64.0" y="472.0" class="s-txt s-z28 s-b">連不上：連 2 次</text>
+<text x="400.0" y="474.0" class="s-txt2 s-z20 s-end">讀值</text>
+<text x="400.0" y="540.0" class="s-txt2 s-z20 s-end">燈號</text>
+<circle cx="500.0" cy="466.0" r="15" class="s-f-ok"/>
+<path d="M493.2,466.0 L498.5,472.0 L507.5,460.0" class="s-on-stroke"/>
+<circle cx="500.0" cy="532.0" r="30.4" class="s-glow-ok"/>
+<circle cx="500.0" cy="532.0" r="16" class="s-f-ok"/>
+<circle cx="630.0" cy="466.0" r="15" class="s-k-ink2"/>
+<text x="630.0" y="474.0" class="s-txt2 s-z22 s-b s-mid">?</text>
+<circle cx="630.0" cy="532.0" r="30.4" class="s-glow-ok"/>
+<circle cx="630.0" cy="532.0" r="16" class="s-f-ok"/>
+<circle cx="760.0" cy="466.0" r="15" class="s-k-ink2"/>
+<text x="760.0" y="474.0" class="s-txt2 s-z22 s-b s-mid">?</text>
+<circle cx="760.0" cy="532.0" r="30.4" class="s-glow-bad"/>
+<circle cx="760.0" cy="532.0" r="16" class="s-f-bad"/>
+<circle cx="890.0" cy="466.0" r="15" class="s-k-ink2"/>
+<text x="890.0" y="474.0" class="s-txt2 s-z22 s-b s-mid">?</text>
+<circle cx="890.0" cy="532.0" r="30.4" class="s-glow-bad"/>
+<circle cx="890.0" cy="532.0" r="16" class="s-f-bad"/>
+<circle cx="1020.0" cy="466.0" r="15" class="s-f-ok"/>
+<path d="M1013.2,466.0 L1018.5,472.0 L1027.5,460.0" class="s-on-stroke"/>
+<circle cx="1020.0" cy="532.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1020.0" cy="532.0" r="16" class="s-f-bad"/>
+<circle cx="1150.0" cy="466.0" r="15" class="s-f-ok"/>
+<path d="M1143.2,466.0 L1148.5,472.0 L1157.5,460.0" class="s-on-stroke"/>
+<circle cx="1150.0" cy="532.0" r="30.4" class="s-glow-bad"/>
+<circle cx="1150.0" cy="532.0" r="16" class="s-f-bad"/>
+<circle cx="1280.0" cy="466.0" r="15" class="s-f-ok"/>
+<path d="M1273.2,466.0 L1278.5,472.0 L1287.5,460.0" class="s-on-stroke"/>
+<circle cx="1280.0" cy="532.0" r="30.4" class="s-glow-ok"/>
+<circle cx="1280.0" cy="532.0" r="16" class="s-f-ok"/>
+<rect x="720.0" y="504.0" width="80.0" height="56.0" rx="12" class="s-redframe"/>
+<text x="1544.0" y="508.0" class="s-t-bad s-z24 s-b s-end">開 H01</text>
+<rect x="40.0" y="600.0" width="365.0" height="180.0" rx="16" class="s-ghostbox"/>
+<text x="68.0" y="646.0" class="s-txt s-z28 s-b">灰燈</text>
+<text x="68.0" y="696.0" class="s-txt s-z23">剛開機、還沒資料</text>
+<text x="68.0" y="732.0" class="s-txt s-z23">不影響整台燈號</text>
+<rect x="425.0" y="600.0" width="365.0" height="180.0" rx="16" class="s-s-info"/>
+<text x="453.0" y="646.0" class="s-txt s-z28 s-b">重新讀取中</text>
+<text x="453.0" y="696.0" class="s-txt s-z23">保持上次顏色，標</text>
+<text x="453.0" y="732.0" class="s-txt s-z23">「上次狀態 HH:mm」</text>
+<rect x="810.0" y="600.0" width="365.0" height="180.0" rx="16" class="s-s-warn"/>
+<text x="838.0" y="646.0" class="s-txt s-z28 s-b">交換機</text>
+<text x="838.0" y="696.0" class="s-txt s-z23">讀不到 3 分鐘 → 黃</text>
+<text x="838.0" y="732.0" class="s-txt s-z23">讀不到 10 分鐘 → 紅</text>
+<rect x="1195.0" y="600.0" width="365.0" height="180.0" rx="16" class="s-s-acc"/>
+<text x="1223.0" y="646.0" class="s-txt s-z28 s-b">Control 重開</text>
+<text x="1223.0" y="696.0" class="s-txt s-z23">沿用 60 分鐘內的</text>
+<text x="1223.0" y="732.0" class="s-txt s-z23">上次燈號再接著讀</text>
+</svg>

@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="spark-03 掛了：下排檢測改用降級運轉 C，由 spark-02 算（變慢不漏檢）；小助手改由 spark-02 載入同一個模型（約 5 分鐘；第一次約 18 分鐘）。人員：看異常卡 → 降級運轉 C → 通知工程師 → 等待時網路健檢、手冊、異常卡照常可用。" font-family="inherit">
-<title id="d3-title">spark-03 掛了：下排檢測改用降級運轉 C，由 spark-02 算（變慢不漏檢）；小助手改由 spark-02 載入同一個模型（約 5 分鐘；第一次約 18 分鐘）。人員：看異常卡 → 降級運轉 C → 通知工程師 → 等待時網路健檢、手冊、異常卡照常可用。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="下ip 掛了：下排檢測改用降級運轉 C，由 上ip 算（變慢不漏檢）；小助手改由 上ip 載入同一個模型（約 5 分鐘；第一次約 18 分鐘）。人員：看異常卡 → 降級運轉 C → 通知工程師 → 等待時網路健檢、手冊、異常卡照常可用。" font-family="inherit">
+<title id="d3-title">下ip 掛了：下排檢測改用降級運轉 C，由 上ip 算（變慢不漏檢）；小助手改由 上ip 載入同一個模型（約 5 分鐘；第一次約 18 分鐘）。人員：看異常卡 → 降級運轉 C → 通知工程師 → 等待時網路健檢、手冊、異常卡照常可用。</title>
 <defs><marker id="d3-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="d3-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="d3-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="d3-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="d3-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="d3-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="d3-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="d3-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="60.0" width="380.0" height="170.0" rx="14" class="s-s-bad"/>
 <rect x="61.0" y="84.6" width="54.0" height="46.8" rx="10" class="s-f-bad"/>
@@ -9,7 +9,7 @@
 <circle cx="88.0" cy="115.2" r="3.6" class="s-f-card"/>
 <circle cx="100.6" cy="100.8" r="3.6" class="s-f-card"/>
 <circle cx="100.6" cy="115.2" r="3.6" class="s-f-card"/>
-<text x="136.0" y="118.0" class="s-txt s-z34 s-b">spark-03</text>
+<text x="136.0" y="118.0" class="s-txt s-z34 s-b">下ip</text>
 <text x="62.0" y="172.0" class="s-txt s-z24 s-mono">掛了</text>
 <rect x="30.0" y="50.0" width="400.0" height="190.0" rx="20" class="s-redframe"/>
 <rect x="40.0" y="380.0" width="380.0" height="170.0" rx="14" class="s-s-ok"/>
@@ -20,16 +20,16 @@
 <circle cx="88.0" cy="435.2" r="3.6" class="s-f-card"/>
 <circle cx="100.6" cy="420.8" r="3.6" class="s-f-card"/>
 <circle cx="100.6" cy="435.2" r="3.6" class="s-f-card"/>
-<text x="136.0" y="438.0" class="s-txt s-z34 s-b">spark-02</text>
+<text x="136.0" y="438.0" class="s-txt s-z34 s-b">上ip</text>
 <text x="62.0" y="492.0" class="s-txt s-z24 s-mono">接手</text>
 <path d="M230,244 L230,370" class="s-line s-c-ok s-w7" marker-end="url(#d3-ah-ok)"/>
 <rect x="520.0" y="60.0" width="1040.0" height="150.0" rx="16" class="s-box"/>
 <text x="550.0" y="110.0" class="s-txt s-z32 s-b">下排檢測</text>
-<text x="550.0" y="160.0" class="s-txt s-z28">降級運轉 C：改由 spark-02 算</text>
+<text x="550.0" y="160.0" class="s-txt s-z28">降級運轉 C：改由 上ip 算</text>
 <text x="1530.0" y="160.0" class="s-t-ok s-z26 s-b s-end">變慢・不漏檢</text>
 <rect x="520.0" y="240.0" width="1040.0" height="150.0" rx="16" class="s-box"/>
 <text x="550.0" y="290.0" class="s-txt s-z32 s-b">小助手</text>
-<text x="550.0" y="340.0" class="s-txt s-z28">改由 spark-02 載入同一個模型</text>
+<text x="550.0" y="340.0" class="s-txt s-z28">改由 上ip 載入同一個模型</text>
 <text x="1530.0" y="340.0" class="s-t-warn s-z26 s-b s-end">約 5 分鐘（第一次 18）</text>
 <text x="520.0" y="460.0" class="s-txt s-z30 s-b">你要做的</text>
 <rect x="520.0" y="490.0" width="245.0" height="120.0" rx="14" class="s-s-acc"/>
@@ -51,5 +51,5 @@
 <circle cx="1349.0" cy="524.0" r="22" class="s-f-acc"/>
 <text x="1349.0" y="533.4" class="s-on s-z26 s-b s-mid">4</text>
 <text x="1437.0" y="580.0" class="s-txt s-z26 s-b s-mid">照常用健檢・手冊</text>
-<text x="520.0" y="680.0" class="s-t-acc s-z26 s-b">降級怎麼切 → 第 16 章</text>
+<text x="520.0" y="680.0" class="s-t-acc s-z26 s-b">降級怎麼切 → 操作手冊第 13 章</text>
 </svg>

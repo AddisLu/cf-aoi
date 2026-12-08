@@ -16,6 +16,9 @@
     <!-- 操作手冊（單一 HTML，離線可看；docs/manual/build_manual.py 產生）→ 程式目錄 docs/CF-AOI_Manual.html（ASCII 檔名：zip 解壓在 Windows 不亂碼），左側選單「操作手冊」開啟 -->
     <None Include="..\..\docs\manual\CF-AOI_Manual.html" Link="docs\CF-AOI_Manual.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
           Condition="Exists('..\..\docs\manual\CF-AOI_Manual.html')" />
+    <!-- 維修保養手冊（2026-12-08 從操作手冊拆出；build_maintenance.py 產生）：與操作手冊同資料夾，兩本互相連結 -->
+    <None Include="..\..\docs\manual\CF-AOI_Maintenance.html" Link="docs\CF-AOI_Maintenance.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
+          Condition="Exists('..\..\docs\manual\CF-AOI_Maintenance.html')" />
     <None Update="config\array_topology.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config\array_topology.json')" />
   </ItemGroup>
 

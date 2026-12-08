@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 900" class="s-fig" role="img" aria-label="HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上 Grab、第 2 欄上面（27）接下 Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。" font-family="inherit">
-<title id="hw-title">HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上 Grab、第 2 欄上面（27）接下 Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 900" class="s-fig" role="img" aria-label="HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上Grab、第 2 欄上面（27）接下Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。" font-family="inherit">
+<title id="hw-title">HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上Grab、第 2 欄上面（27）接下Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。</title>
 <defs><marker id="hw-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hw-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hw-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hw-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hw-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hw-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hw-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hw-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <text x="40.0" y="44.0" class="s-txt s-z28 s-b">正面（有很多孔那面）</text>
 <rect x="330.0" y="18.0" width="146.0" height="36.0" rx="18.0" class="s-s-ok"/>
@@ -132,7 +132,7 @@
 <text x="1200.0" y="114.0" class="s-ondark s-z18 s-mono s-end">△55  56▽</text>
 <text x="249.6" y="290.0" class="s-txt2 s-z26 s-b s-mid">左區：目前空著（預留）</text>
 <text x="601.6" y="290.0" class="s-t-acc s-z26 s-b s-mid">中間：100G 粗線</text>
-<text x="601.6" y="322.0" class="s-t-acc s-z22 s-mid">接上 Grab、下 Grab</text>
+<text x="601.6" y="322.0" class="s-t-acc s-z22 s-mid">接上Grab、下Grab</text>
 <text x="972.0" y="290.0" class="s-t-info s-z26 s-b s-mid">右區：相機 1G</text>
 <text x="972.0" y="322.0" class="s-t-info s-z22 s-b s-mid">哪個孔都可以</text>
 <rect x="750.0" y="350.0" width="470.0" height="230.0" rx="16" class="s-s-info"/>
@@ -147,13 +147,13 @@
 <circle cx="390.0" cy="400.0" r="24" class="s-f-upper"/>
 <text x="390.0" y="409.4" class="s-on s-z26 s-b s-mid">1</text>
 <text x="424.0" y="409.0" class="s-txt s-z26 s-b">左起第 1 個・上面（印 25）</text>
-<text x="424.0" y="441.0" class="s-txt2 s-z22">粗線 → 上 Grab 網卡 ②</text>
+<text x="424.0" y="441.0" class="s-txt2 s-z22">粗線 → 上Grab 網卡 ②</text>
 <path d="M567.2,138.4 L390.0,500.0" class="s-line s-c-lower s-w3"/>
 <circle cx="567.2" cy="138.4" r="7" class="s-f-lower"/>
 <circle cx="390.0" cy="500.0" r="24" class="s-f-lower"/>
 <text x="390.0" y="509.4" class="s-on s-z26 s-b s-mid">2</text>
 <text x="424.0" y="509.0" class="s-txt s-z26 s-b">左起第 2 個・上面（印 27）</text>
-<text x="424.0" y="541.0" class="s-txt2 s-z22">粗線 → 下 Grab 網卡 ②</text>
+<text x="424.0" y="541.0" class="s-txt2 s-z22">粗線 → 下Grab 網卡 ②</text>
 <text x="356.0" y="600.0" class="s-txt2 s-z23">中間其他大孔：空著</text>
 <rect x="20.0" y="640.0" width="1200.0" height="200.0" rx="14" class="s-box2"/>
 <text x="44.0" y="682.0" class="s-txt s-z26 s-b">孔旁的燈（面板上印的）</text>

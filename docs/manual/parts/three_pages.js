@@ -186,17 +186,17 @@
     // 機櫃（右側）
     var rx = 24, items = [
       ['5945 交換機', 'info', 5.0, 0.6, { name: 'HPE 5945 相機交換機', role: '相機插正面右區任一小孔；中間大孔 25、27 接兩台 Grab', lamp: '中間大孔 25、27 燈亮（綠 = 100G）；右區相機孔有亮' }],
-      ['上 Grab', 'up', 3.2, 1.4, { name: '上 Grab', ip: '192.168.10.21', role: '上排取像；網卡 ① 粗線接 spark-02 左 QSFP、② 接交換機中間大孔', lamp: '網卡 ①② 兩孔綠燈亮' }],
-      ['下 Grab', 'lo', 1.2, 1.4, { name: '下 Grab', ip: '192.168.10.22', role: '下排取像；網卡 ① 粗線接 spark-03 左 QSFP、② 接交換機中間大孔', lamp: '網卡 ①② 兩孔綠燈亮' }],
-      ['spark-02', 'up', -0.8, 1.0, { name: 'spark-02（上排檢測）', ip: '192.168.3.1', role: '上排檢測；小助手備援（放同一份模型）', lamp: '背面左 QSFP 接上 Grab、右 QSFP 接 spark-03（官方文件沒寫燈號）' }],
-      ['spark-03', 'lo', -2.8, 1.0, { name: 'spark-03（下排檢測）', ip: '192.168.10.12', role: '下排檢測；小助手主力（只在這台跑）', lamp: '背面左 QSFP 接下 Grab、右 QSFP 接 spark-02、RJ45 接控制網' }]];
+      ['上Grab', 'up', 3.2, 1.4, { name: '上Grab', ip: '192.168.10.21', role: '上排取像；網卡 ① 粗線接 上ip 左 QSFP、② 接交換機中間大孔', lamp: '網卡 ①② 兩孔綠燈亮' }],
+      ['下Grab', 'lo', 1.2, 1.4, { name: '下Grab', ip: '192.168.10.22', role: '下排取像；網卡 ① 粗線接 下ip 左 QSFP、② 接交換機中間大孔', lamp: '網卡 ①② 兩孔綠燈亮' }],
+      ['上ip', 'up', -0.8, 1.0, { name: '上ip（上排檢測）', ip: '192.168.3.1', role: '上排檢測；小助手備援（放同一份模型）', lamp: '背面左 QSFP 接上Grab、右 QSFP 接 下ip（官方文件沒寫燈號）' }],
+      ['下ip', 'lo', -2.8, 1.0, { name: '下ip（下排檢測）', ip: '192.168.10.12', role: '下排檢測；小助手主力（只在這台跑）', lamp: '背面左 QSFP 接下Grab、右 QSFP 接 上ip、RJ45 接控制網' }]];
     var rack = add(boxMesh(T, 4.4, 10.6, 3.2, C.line), 'line'); rack.position.set(rx, 0.4, -4);
     rack.material.transparent = true; rack.material.opacity = 0.35;
     // 尺寸比例：5945 = 1U 黑色機架式（寬 44 cm、高 4.4 cm）；Grab = 工業主機（深灰）；Spark = 15×15×5 cm 金色小盒，兩台疊放
-    var dims = { '5945 交換機': [3.8, 0.38, 2.6, 'black'], '上 Grab': [3.8, 1.4, 2.6, 'grab'], '下 Grab': [3.8, 1.4, 2.6, 'grab'],
-      'spark-02': [1.3, 0.44, 1.3, 'gold'], 'spark-03': [1.3, 0.44, 1.3, 'gold'] };
+    var dims = { '5945 交換機': [3.8, 0.38, 2.6, 'black'], '上Grab': [3.8, 1.4, 2.6, 'grab'], '下Grab': [3.8, 1.4, 2.6, 'grab'],
+      '上ip': [1.3, 0.44, 1.3, 'gold'], '下ip': [1.3, 0.44, 1.3, 'gold'] };
     items.forEach(function (it) {
-      var d = dims[it[0]], y = it[0] === 'spark-02' ? -1.6 : it[0] === 'spark-03' ? -2.06 : it[2];
+      var d = dims[it[0]], y = it[0] === '上ip' ? -1.6 : it[0] === '下ip' ? -2.06 : it[2];
       var m = realMesh(T, d[0], d[1], d[2], d[3]); m.position.set(rx, y, -4);
       m.userData.info = it[4]; add(m); V.pick.push(m);
       if (it[0] === '5945 交換機') {          // 正面三區：左 1–24、中間大孔 25–32、右 33–56（hpe_5945_front.png）
@@ -283,14 +283,14 @@
         V.label(p[0], [px + lo[0], py + lo[1], pz + 0.3], 'port');
       });
     }
-    dev('上 Grab', 'up', -9, 3, { name: '上 Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 spark-02 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
-      [['網卡①', 2.2, '粗線：接 spark-02 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.4, [-1.3, -0.25]]]);
-    dev('下 Grab', 'lo', -9, -3, { name: '下 Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 spark-03 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
-      [['網卡①', 2.2, '粗線：接 spark-03 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.4, [-1.3, -0.25]]]);
-    dev('spark-02', 'up', 9, 3, { name: 'spark-02 背面（上排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（沒接）、左 QSFP（接上 Grab ①）、右 QSFP（接 spark-03）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', 0.25, '沒接（控制網經上 Grab 轉送）', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接上 Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 spark-03 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
-    dev('spark-03', 'lo', 9, -3, { name: 'spark-03 背面（下排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（控制網）、左 QSFP（接下 Grab ①）、右 QSFP（接 spark-02）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
-      [['RJ45', 0.25, '細網路線：接控制網', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接下 Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 spark-02 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
+    dev('上Grab', 'up', -9, 3, { name: '上Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 上ip 背面左 QSFP；② 粗線接交換機中間大孔（印 25）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
+      [['網卡①', 2.2, '粗線：接 上ip 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 25）', -0.4, 0.4, [-1.3, -0.25]]]);
+    dev('下Grab', 'lo', -9, -3, { name: '下Grab 網卡（擋板直立：印 1、印 2）', role: '① 粗線接 下ip 背面左 QSFP；② 粗線接交換機中間大孔（印 27）', lamp: '綠燈亮 = 有接通、黃燈快閃 = 錯誤' },
+      [['網卡①', 2.2, '粗線：接 下ip 背面左 QSFP', 0.4, 0.4, [-1.3, 0.15]], ['網卡②', 2.2, '粗線：接交換機中間大孔（印 27）', -0.4, 0.4, [-1.3, -0.25]]]);
+    dev('上ip', 'up', 9, 3, { name: '上ip 背面（上排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（沒接）、左 QSFP（接上Grab ①）、右 QSFP（接 下ip）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', 0.25, '沒接（控制網經上Grab 轉送）', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接上Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 下ip 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
+    dev('下ip', 'lo', 9, -3, { name: '下ip 背面（下排檢測，金色機身）', role: '由左到右：電源與 USB-C、HDMI、RJ45（控制網）、左 QSFP（接下Grab ①）、右 QSFP（接 上ip）', lamp: '官方文件沒寫 QSFP 燈號：用閃燈 SOP 確認' },
+      [['RJ45', 0.25, '細網路線：接控制網', 0, 0.5, [-0.6, -0.62]], ['左 QSFP', 0.95, '粗線：接下Grab 網卡 ①', 0, 0.5, [0, 0.62]], ['右 QSFP', 1.51, '粗線：接 上ip 右 QSFP（小助手用）', 0, 0.5, [0.7, -0.62]]], 'spark');
 
     function cable(a, b, key, info, lift) {
       var p0 = ports[a], p1 = ports[b], mid = p0.clone().lerp(p1, 0.5); mid.z += lift || 3;
@@ -299,21 +299,21 @@
       m.userData.info = info; add(m, key); V.pick.push(m);
       return m;
     }
-    var fixed = [cable('spark-02.右 QSFP', 'spark-03.右 QSFP', 'ink2', { name: 'spark-02 右 QSFP ↔ spark-03 右 QSFP', role: '只給小助手用，不跑貨', state: '正確', ok: true }, 2)];
+    var fixed = [cable('上ip.右 QSFP', '下ip.右 QSFP', 'ink2', { name: '上ip 右 QSFP ↔ 下ip 右 QSFP', role: '只給小助手用，不跑貨', state: '正確', ok: true }, 2)];
     var live = [];
     function setMode(mode) {
       live.forEach(function (m) { S.remove(m); var i = V.pick.indexOf(m); if (i >= 0) V.pick.splice(i, 1); tinted = tinted.filter(function (p) { return p[0] !== m; }); });
       live = [];
       if (mode === 'swap') {
-        live.push(cable('上 Grab.網卡①', 'spark-03.左 QSFP', 'bad', { name: '上 Grab 網卡 ① → spark-03 左 QSFP', role: '應接 spark-02 左 QSFP', state: '錯誤：100G 粗線對調了', ok: false }, 4));
-        live.push(cable('下 Grab.網卡①', 'spark-02.左 QSFP', 'bad', { name: '下 Grab 網卡 ① → spark-02 左 QSFP', role: '應接 spark-03 左 QSFP', state: '錯誤：100G 粗線對調了', ok: false }, 5.5));
+        live.push(cable('上Grab.網卡①', '下ip.左 QSFP', 'bad', { name: '上Grab 網卡 ① → 下ip 左 QSFP', role: '應接 上ip 左 QSFP', state: '錯誤：100G 粗線對調了', ok: false }, 4));
+        live.push(cable('下Grab.網卡①', '上ip.左 QSFP', 'bad', { name: '下Grab 網卡 ① → 上ip 左 QSFP', role: '應接 下ip 左 QSFP', state: '錯誤：100G 粗線對調了', ok: false }, 5.5));
       } else {
-        live.push(cable('上 Grab.網卡①', 'spark-02.左 QSFP', 'ok', { name: '上 Grab 網卡 ① → spark-02 左 QSFP', role: '取像直連（位址 192.168.3.2 ↔ 3.1）', state: '正確', ok: true }, 3));
-        live.push(cable('下 Grab.網卡①', 'spark-03.左 QSFP', 'ok', { name: '下 Grab 網卡 ① → spark-03 左 QSFP', role: '取像直連（位址 192.168.17.2 ↔ 17.1）', state: '正確', ok: true }, 3));
+        live.push(cable('上Grab.網卡①', '上ip.左 QSFP', 'ok', { name: '上Grab 網卡 ① → 上ip 左 QSFP', role: '取像直連（位址 192.168.3.2 ↔ 3.1）', state: '正確', ok: true }, 3));
+        live.push(cable('下Grab.網卡①', '下ip.左 QSFP', 'ok', { name: '下Grab 網卡 ① → 下ip 左 QSFP', role: '取像直連（位址 192.168.17.2 ↔ 17.1）', state: '正確', ok: true }, 3));
       }
       box.querySelectorAll('[data-mode]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-mode') === mode); });
       var st = box.querySelector('.three-status');
-      if (st) { st.className = 'three-status ' + (mode === 'swap' ? 'bad' : 'ok'); st.textContent = mode === 'swap' ? '✕ 對調了：上 Grab 接到 spark-03' : '✓ 正確接法'; }
+      if (st) { st.className = 'three-status ' + (mode === 'swap' ? 'bad' : 'ok'); st.textContent = mode === 'swap' ? '✕ 對調了：上Grab 接到 下ip' : '✓ 正確接法'; }
       V.show(null);
     }
     box.querySelectorAll('[data-mode]').forEach(function (b) { b.addEventListener('click', function () { setMode(b.getAttribute('data-mode')); }); });

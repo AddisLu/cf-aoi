@@ -10,10 +10,9 @@ build_algo — 產生「演算法說明.html」（單檔、離線可用；版型
 
 數字來源（不是這支程式量的，寫死在下面 EVAL）：2026-12-06 的評測紀錄
   - 現行 CUDA（blob-legacy 1e79fee）每張顆數、速度：上ip（spark-02）truth_eval / nsys 回報
-  - 動態 ROI：DownGrab CPU 原型（tools/eval/edge_dyn_proto.py）在 TGT_G 的結果；CUDA 版（aeefef8）已在兩台 Spark 實測，誤報與速度用實測值
+  - 動態 ROI：下Grab（DownGrab）上的 CPU 原型（tools/eval/edge_dyn_proto.py）在 TGT_G 的結果；CUDA 版（aeefef8）已在上ip、下ip 實測，誤報與速度用實測值
 """
 import base64
-import datetime
 import html
 import json
 import os
@@ -39,7 +38,28 @@ EVAL = dict(
     speed_roi=(2.62, 2.62), k_prep=0.737, k_rowstat=0.628, tt=10.0,   # 952c594：動態 ROI ＋ 取樣相位否決（aeefef8 是 2.40–2.42；不找邊 2.28 ms）；kernel 兩個數字是 aeefef8 量的
 )
 
-RED, YEL, CYA, GRN, MAG = "#ff4d4d", "#ffd21f", "#27d3e6", "#4ade80", "#ff7ad9"
+# ── 適用版號與編修日期（格式見 docs/VERSIONS.md：V.<元件>.<年>.<月>.<當月第幾版>）
+#    內容對到這兩個版號：演算法 = RowStat 最終版 e8dd824；之後與檢測結果、結果判定有關的改動見「版本紀錄」頁（sub-release）。
+#    程式碼的版號跳了、這份還沒跟著改 → build 時會印警告（不擋）。
+REL_IP = "V.IP.2026.12.01"
+REL_CONTROL = "V.Control.2026.12.01"
+EDIT_DATE = "2026-12-08"
+
+
+def _check_release():
+    repo = os.path.normpath(os.path.join(HERE, "..", ".."))
+    for path, want in ((os.path.join(repo, "shared", "cfaoi_version.h"), REL_IP),
+                       (os.path.join(repo, "control", "src", "AppVersion.cs"), REL_CONTROL)):
+        try:
+            src = open(path, encoding="utf-8").read()
+        except OSError:
+            continue
+        found = re.findall(r'"(V\.(?:IP|Control)\.\d{4}\.\d{2}\.\d{2})"', src)
+        if found and want not in found:
+            print("警告：%s 的版號是 %s，這份文件標的是 %s → 確認內容後改 build_algo.py 的 REL_*" % (os.path.relpath(path, repo), "、".join(found), want))
+
+
+RED, YEL, CYA, GRN, MAG ="#ff4d4d", "#ffd21f", "#27d3e6", "#4ade80", "#ff7ad9"
 
 
 def esc(s):
@@ -1588,7 +1608,7 @@ def fig_evo9():
     return svg(_evo(13, "動態 ROI 第一版（f4c4b79）", "加速版（aeefef8）", ["加速", "aeefef8"], b, a,
                     ["每 64 列追邊", "分三區各自比", "dummy 欄上下比", "配方分段不找邊"],
                     [("0.6–1.1 顆", "每張（下限 8–4）｜原本 17.8–83.3"), ("2.40 ms", "每張（不找邊是 2.28）"), ("230 → 2", "IP01 第 26 張｜（第 28 張 247 → 1）")],
-                    "兩台 Spark 編譯與回歸全過；稀疏與整張路徑逐筆一致、重跑相同。左半 = 第 12 站，右半 = 第 13 站。"), "第 12 到第 13 站：動態 ROI 解決誤報，加速版把時間拉回 2.40 毫秒")
+                    "上ip、下ip 編譯與回歸全過；稀疏與整張路徑逐筆一致、重跑相同。左半 = 第 12 站，右半 = 第 13 站。"), "第 12 到第 13 站：動態 ROI 解決誤報，加速版把時間拉回 2.40 毫秒")
 
 
 def fig_evo_chart():
@@ -1949,7 +1969,7 @@ def fig_phase_veto():
     o.append(T(114, 658, "為什麼用「左右成對平均」：靠影像邊亮度沿 X 變很快，", 20, "s-txt"))
     o.append(T(114, 688, "只看單側遠處的鄰點會誤把真的暗缺陷否決掉（83659d2 吃掉 1 顆）", 20, "s-txt"))
     o.append(T(X, 676, "三步：17ccf4f 只看同相位那一組 → 83659d2 第 4–8 格共 10 點 → 952c594 成對平均 5 組。", 20, "s-txt2"))
-    o.append(T(X, 706, "右邊四格是兩台 Spark 的實測；左邊的直方圖與上面的數字是用同一張影像在本機重算的。", 20, "s-txt2"))
+    o.append(T(X, 706, "右邊四格是上ip、下ip 的實測；左邊的直方圖與上面的數字是用同一張影像在本機重算的。", 20, "s-txt2"))
     return svg("".join(o), "取樣相位否決：多報的小亮點全部鎖在每四個週期的同一個位置；再看第四到第八格的成對平均就能分辨")
 
 
@@ -2360,7 +2380,7 @@ def fig_unified():
 
 def fig_final():
     F = FINAL
-    o = [T(30, 46, "最終版（e8dd824）：三個型號用同一組預設參數，兩台 Spark 實測", 24, "s-txt", bold=True)]
+    o = [T(30, 46, "最終版（e8dd824）：三個型號用同一組預設參數，上ip、下ip 實測", 24, "s-txt", bold=True)]
     cw = 500
     # TGT_G
     x = 30
@@ -2435,7 +2455,7 @@ def fig_final_inject():
 
 
 def fig_speed():
-    o = [T(30, 44, "每張影像的時間（兩台 Spark GB10 實測，e8dd824，預設參數）；Addis 的要求：每張 ≤ 10 ms", 24, "s-txt", bold=True)]
+    o = [T(30, 44, "每張影像的時間（上ip、下ip 實測，GB10，e8dd824，預設參數）；Addis 的要求：每張 ≤ 10 ms", 24, "s-txt", bold=True)]
     X0, WD = 470, 820
 
     def px(v):
@@ -2477,7 +2497,7 @@ def fig_speed():
     yb = y2 + h2 + 40
     cards = [("s-s-ok", "原本為什麼貼近 10 ms", ["不是那張慢：同一份配方上下兩排晶片的 zone 寬度不同", "（4780 對 4844 欄）→ 換排的第一張，5 塊 GPU 暫存區", "釋放再重配（約 4.3 ms）。改成一次配到整張影像大小。"]),
              ("s-box2", "確認", ["nsys：除了行程第一張，其餘張配置 / 釋放 0 次", "TGT_PS IP07 第 22 張 9.63 → 4.85 ms", "結果與前兩版逐筆相同"]),
-             ("s-box2", "另外", ["每個行程的第一張 43–49 ms（CUDA 初始化）；", "常駐服務只在啟動後第一片付一次", "產線：55 台分 28 / 27 兩台 Spark"])]
+             ("s-box2", "另外", ["每個行程的第一張 43–49 ms（CUDA 初始化）；", "常駐服務只在啟動後第一片付一次", "產線：55 台分 28 / 27 給上ip、下ip"])]
     for i, (cls, t, ls) in enumerate(cards):
         x = 30 + i * 520
         o.append(rect(x, yb, 500, 740 - yb - 8, cls))
@@ -2557,18 +2577,160 @@ def fig_evo14():
                     "三個型號同一組程式預設參數。暫存區一次配到整張大小：換排第一張不再重配（省約 4.3 ms），整張最慢 10.1 → 6.8 ms。回歸 %s 全過。" % F["reg"]), "第 18 站：蛇行接力追蹤、中位數搬到 GPU、雜訊下限預設開，統一參數等於程式預設")
 
 
+# ══════════════════════════════════════════════════ 2026.12.01：結果判定與收圖資料流（8b013b6、11ede23、db42995）
+
+
+def _stack(x, y, w, h, cls, title, subs, tsize=23, ssize=18):
+    """一個方塊：粗體標題 ＋ 幾行小字。"""
+    o = rect(x, y, w, h, cls, 10) + T(x + 20, y + 34, title, tsize, "s-txt", bold=True)
+    for j, s_ in enumerate(subs):
+        o += T(x + 20, y + 62 + j * 25, s_, ssize, "s-txt2")
+    return o
+
+
+def fig_result_unreadable():
+    """結果檔讀不到（defect_count = −1）：之前當 0 顆 = 假 PASS；現在整台列待確認 ＋ P12（8b013b6）。"""
+    o = [T(30, 46, "上位機拿到的缺陷數怎麼來：ip 每張存一個結果檔，Control 每台加總；讀不到的不可當 0 顆", 25, "s-txt", bold=True)]
+    o.append(_flow([("ip 存結果", ["每張一個結果夾", "<夾>_ResultInfo.json", "DefectCnt = 顆數"]),
+                    ("ip 列結果夾", ["LIST_DEFECT_FOLDERS", "每夾回 defect_count", "讀不到 → −1"]),
+                    ("Control 每台加總", ["同一台的張加起來", "= CF_GET_RESULT", "第 2 參數"]),
+                    ("回上位機", ["OK|路徑|缺陷數|待確認台", "第 3 參數 = 這片", "結果不可信的台"])], 72, h=196,
+                   cls=["s-box", "s-s-warn", "s-box", "s-box"]))
+    y = 300
+    o.append(T(30, y, "−1 的三種情況（ip/src/control_server.cpp read_defect_cnt）", 21, "s-txt2"))
+    for i, t in enumerate(("檔案不存在：還沒寫完就來取", "JSON 壞了：寫到一半斷電、硬碟有問題", "檔案裡沒有 DefectCnt")):
+        o.append(rect(30 + i * 520, y + 14, 500, 50, "s-s-warn", 25) + T(30 + i * 520 + 250, y + 48, t, 21, "s-txt", "m", True))
+
+    def tiles(x, y, vals):
+        s_ = ""
+        for k, (v, bad) in enumerate(vals):
+            xx = x + k * 112
+            s_ += rect(xx, y, 96, 70, "s-s-bad" if bad else "s-box2", 8)
+            s_ += T(xx + 48, y + 28, "第 %d 張" % (k + 1), 16, "s-txt2", "m") + T(xx + 48, y + 58, v, 24, "s-t-bad" if bad else "s-txt", "m", True)
+        return s_
+    yp, hp = 390, 300
+    # 之前
+    o.append(rect(30, yp, 750, hp, "s-s-bad", 14))
+    o.append(T(54, yp + 40, "之前：Math.Max(0, −1) = 0", 25, "s-txt", bold=True))
+    o.append(T(54, yp + 74, "例：CCD07 這片 3 張，後 2 張結果檔讀不到", 20, "s-txt2"))
+    o.append(tiles(54, yp + 96, [("0", False), ("−1", True), ("−1", True)]))
+    o.append(arrow(400, yp + 131, 460, yp + 131, "var(--ink2)", 4))
+    o.append(T(476, yp + 122, "CCD07 = 0 顆", 26, "s-txt", bold=True) + T(476, yp + 152, "第 3 參數沒有它", 20, "s-txt2"))
+    o.append(rect(54, yp + 192, 702, 88, "s-box", 10))
+    o.append(T(76, yp + 228, "上位機看到 CCD07 乾淨 → PASS（假 PASS）", 23, "s-t-bad", bold=True))
+    o.append(T(76, yp + 260, "讀不到的 2 張根本沒人知道有沒有缺陷", 20, "s-txt"))
+    # 現在
+    o.append(rect(820, yp, 750, hp, "s-s-ok", 14))
+    o.append(T(844, yp + 40, "現在（8b013b6）：整台列「待確認」＋ P12", 25, "s-txt", bold=True))
+    o.append(T(844, yp + 74, "同一個例子", 20, "s-txt2"))
+    o.append(tiles(844, yp + 96, [("0", False), ("−1", True), ("−1", True)]))
+    o.append(arrow(1190, yp + 131, 1250, yp + 131, "var(--ink2)", 4))
+    o.append(T(1266, yp + 122, "第 2 參數：0", 24, "s-txt", bold=True) + T(1266, yp + 152, "（只算讀得到的張）", 18, "s-txt2"))
+    o.append(T(1266, yp + 182, "第 3 參數：CCD07", 24, "s-t-ok", bold=True))
+    o.append(rect(844, yp + 192, 702, 88, "s-box", 10))
+    o.append(T(866, yp + 228, "上位機收到「CCD07 待確認」：不會判成 PASS", 23, "s-t-ok", bold=True))
+    o.append(T(866, yp + 260, "主控台開 P12 卡（工程師）；下一片讀得到 → 自動解除", 20, "s-txt"))
+    o.append(T(30, 724, "程式：control/src/Controllers/UpstreamWiring.cs（UnreadableCams、PerCamSummary）、Services/IssueService.cs（P12）；驗證：--selftest issues / upstream。", 18, "s-txt2"))
+    return svg("".join(o), "結果檔讀不到：之前當成 0 顆、上位機判 PASS；現在那一台列入待確認並開 P12 卡")
+
+
+def fig_rdma_reconnect():
+    """RDMA 斷線：之前行程結束重開（記憶體裡的每片紀錄清空）；現在回去等下一條連線（11ede23）。"""
+    o = [T(30, 46, "RDMA 連線斷了之後（rdma-process）：以前整個行程結束重開，現在回去等下一條連線（11ede23）", 25, "s-txt", bold=True)]
+    # 左：之前
+    o.append(rect(30, 70, 750, 500, "s-box2", 16))
+    o.append(rect(48, 86, 86, 40, "s-s-warn", 20) + T(91, 114, "之前", 22, "s-txt", "m", True) + T(150, 116, "到 2026-12-06", 24, "s-txt", bold=True))
+    steps = [("s-box", "連線斷了", ["CF_STOP、Grab 重啟、重播送完、網路瞬斷"]),
+             ("s-box", "佇列關閉 → 行程結束 → systemd 重開", ["8200 跟著斷一下"]),
+             ("s-s-warn", "記憶體裡的東西全部清空", ["片號 → 結果夾、panel_report、cam_align", "配方回到啟動預設"]),
+             ("s-s-bad", "這片 CF_GET_RESULT 回 ERR（P08）", ["Control 開 P10、重送配方", "下一張又付一次 CUDA 初始化（43–49 ms）"])]
+    y = 142
+    for i, (cls, t, subs) in enumerate(steps):
+        hh = 52 + 24 * len(subs)
+        o.append(_stack(50, y, 710, hh, cls, t, subs))
+        if i < len(steps) - 1:
+            o.append(arrow(405, y + hh + 2, 405, y + hh + 18, "var(--ink2)", 4))
+        y += hh + 20
+    # 右：現在（循環）
+    o.append(rect(820, 70, 750, 500, "s-box", 16))
+    o.append(rect(838, 86, 86, 40, "s-s-ok", 20) + T(881, 114, "現在", 22, "s-txt", "m", True) + T(940, 116, "斷線 = 回去等，行程不結束", 24, "s-txt", bold=True))
+    nodes = [(850, 150, "① 等連線", ["只 listen，8200 照常回"]), (1210, 150, "② 接受", ["重建 CQ + QP", "預掛 N 個 WQE"]),
+             (1210, 316, "③ 收圖", ["memcpy → CRC → 放進佇列", "（佇列滿就等：背壓）"]), (850, 316, "④ 斷線", ["拆這條線", "印「連線結束」一行"])]
+    for x, yy, t, subs in nodes:
+        o.append(_stack(x, yy, 330, 120, "s-s-info" if t.startswith("③") else "s-box2", t, subs, 24, 18))
+    o.append(arrow(1182, 210, 1208, 210, "var(--acc)", 5))
+    o.append(arrow(1375, 272, 1375, 314, "var(--acc)", 5))
+    o.append(arrow(1208, 376, 1182, 376, "var(--acc)", 5))
+    o.append(arrow(1015, 314, 1015, 272, "var(--acc)", 5))
+    for j, (t, cls) in enumerate((("服務中又來一條 → 直接拒絕（rdma_rejected +1），送端立刻失敗、不卡住", "s-txt"),
+                                  ("WC 錯誤（不是正常斷線）→ 記遺失 ＋ incident，拆這條線再等", "s-txt"),
+                                  ("只有 SIGTERM / SIGINT 才結束（先等背景存圖寫完）", "s-txt"),
+                                  ("--rdma-exit-on-disconnect = 舊行為（測試用）", "s-txt2"))):
+        o.append(T(850, 476 + j * 26, ("・" if j < 3 else "") + t, 18, cls))
+    o.append(arrow(784, 320, 816, 320, "var(--acc)", 7))
+    # 下：保留什麼、對檢測結果的影響
+    o.append(rect(30, 588, 750, 140, "s-s-ok", 12))
+    o.append(T(54, 624, "斷線後保留（不再清空）", 23, "s-txt", bold=True))
+    for j, t in enumerate(("配方、片號 → 結果夾（最近 16 片）、panel_report、cam_align", "收圖用的 pinned ring / PD / MR：整個行程只配一次", "→ 那一片照樣取得到結果；Control 不再因斷線開 P10、重送配方")):
+        o.append(T(54, 656 + j * 26, t, 19, "s-txt"))
+    o.append(rect(820, 588, 750, 140, "s-box2", 12))
+    o.append(T(844, 624, "對檢測結果：不變", 23, "s-txt", bold=True))
+    for j, t in enumerate(("同一張影像算出來一樣；斷線前已進佇列的幀照常做完", "一片中途斷線缺的張，照常由 panel_report 反映（P05 待確認）", "驗證：下Grab 本機自連 85 次送→斷→再送，785 幀 0 錯")):
+        o.append(T(844, 656 + j * 26, t, 19, "s-txt"))
+    return svg("".join(o), "RDMA 斷線之後：以前行程結束重開、每片紀錄清空、那一片取不到結果；現在回去等下一條連線，紀錄與配方都保留")
+
+
+def fig_rdma_stat():
+    """收圖資料流各段在哪裡量：GET_STATUS 的 queue_* / backpressure_hits / rdma_*，與「連線結束」那一行（db42995、11ede23）。"""
+    o = [T(30, 46, "收圖資料流的每一段在哪裡量：8200 GET_STATUS 與「連線結束」那一行（db42995）", 25, "s-txt", bold=True)]
+    boxes = [(30, 230, "Grab 送端", ["相機影像", "+ FrameHeader"], "s-box2"),
+             (300, 250, "RDMA slot × 4", ["每個 slot 一個 credit", "（--rdma-slots）"], "s-box"),
+             (590, 370, "收圖執行緒（單執行緒）", ["① memcpy：slot → 主機記憶體", "② CRC：驗這張資料", "③ push：放進佇列"], "s-s-info"),
+             (1000, 250, "FrameQueue", ["上限 = queue_max", "（預設 slot × 2 = 8）"], "s-box"),
+             (1290, 280, "主迴圈", ["GPU 檢測 → 存結果", "每取一幀量一次佇列"], "s-box2")]
+    for i, (x, w, t, subs, cls) in enumerate(boxes):
+        o.append(_stack(x, 76, w, 150, cls, t, subs, 23, 18))
+        if i < len(boxes) - 1:
+            o.append(arrow(x + w + 4, 140, boxes[i + 1][0] - 4, 140, "var(--ink2)", 4))
+    # 背壓回路
+    o.append('<path d="M1125,230 L1125,262 L155,262 L155,232" fill="none" stroke="var(--warn)" stroke-width="3.5" stroke-dasharray="10 6"/>')
+    o.append('<path d="M155,228 L147,244 L163,244 z" fill="var(--warn)"/>')
+    o.append(T(640, 288, "佇列滿 → ③ 等位置 → 不補 credit → Grab 收 RNR、降速等（背壓：變慢，不掉張）", 19, "s-t-warn", "m", True))
+    # 量測點
+    tags = [(30, [("rdma_connected", "現在有沒有送端連著"), ("rdma_conns", "累計接受幾條連線"), ("rdma_rejected", "服務中被拒幾次"), ("recv_ok / recv_err", "收到的好幀 / 錯幀")]),
+            (590, [("「連線結束」那一行", ""), ("每幀均 CRC= memcpy= push=", "（ms）")]),
+            (1000, [("queue", "現在佇列裡幾幀"), ("queue_peak", "最高到過幾幀"), ("backpressure_hits", "取幀時佇列仍滿的次數")])]
+    for x, ls in tags:
+        for j, (k, d_) in enumerate(ls):
+            o.append('<text x="%.1f" y="%.1f" font-size="18"><tspan class="s-txt" font-weight="700">%s</tspan><tspan class="s-txt2">　%s</tspan></text>'
+                     % (x, 322 + j * 26, esc(k), esc(d_)))
+    # 怎麼看
+    o.append(T(30, 448, "怎麼看", 22, "s-txt2"))
+    cards = [("s-s-warn", "push 平均變大", ["佇列常滿、在等主迴圈", "→ 慢在檢測 / 存檔，不是網路"]),
+             ("s-box2", "CRC 平均", ["收端複驗這張資料的時間", "CFAOI_RDMA_NOCRC=1 時是 0（兩端要一起設）"]),
+             ("s-box2", "memcpy 平均", ["純複製約 1.7 ms（程式註解的實測）", "遠大於這個 → 查記憶體配置"]),
+             ("s-box2", "queue_peak = queue_max", ["曾經塞滿過；偶爾一次正常", "（換片、存檔尖峰）"]),
+             ("s-s-warn", "backpressure_hits 一直增加", ["取像比檢測快，Grab 被背壓降速", "片會變慢，但不會掉張"]),
+             ("s-box2", "rdma_rejected > 0", ["服務中又有第二個送端連進來", "（例：重播程式重複開）"])]
+    for i, (cls, t, ls) in enumerate(cards):
+        x, yy = 30 + (i % 3) * 520, 462 + (i // 3) * 120
+        o.append(_stack(x, yy, 500, 108, cls, t, ls, 21, 18))
+    o.append(T(30, 724, "數字都是行程啟動以來的累計（不會每條連線歸零）：要看某一段，拿前後兩次相減。「連線結束」那一行在 ip 服務的 log（journalctl）。", 18, "s-txt2"))
+    return svg("".join(o), "收圖資料流：Grab、RDMA slot、收圖執行緒、佇列、主迴圈，各段對應的 GET_STATUS 數字與怎麼判讀")
+
+
 FIGS = {k[4:]: v for k, v in list(globals().items()) if k.startswith("fig_")}
 
 CH_LEAD = {
-    "1": "現在做到哪：一頁看完。",
+    "1": "現在做到哪：一頁看完；適用版號與這一版改了什麼。",
     "2": "線掃影像的四個現實：週期不是整數、暗角、蛇行、面板歪斜。",
     "3": "DIV、SUB 投票、DIV 投票、RowStat：鄰點在哪、怎麼判；取樣相位。",
     "4": "偵測前只做 3×3 平滑；週期、逐欄增益跑一片自動量。",
-    "5": "像素連成一顆一顆之後：過濾、合併、爆量保護。",
+    "5": "像素連成一顆一顆之後：過濾、合併、爆量保護；結果怎麼回上位機。",
     "6": "晶片邊長什麼樣、為什麼誤報、怎麼追邊、每一層怎麼比。",
     "7": "同一件事舊版怎麼做、新版怎麼做；哪些改回、哪些保留。",
     "8": "18 站：每一站之前 → 之後、加了什麼、量到什麼。",
-    "9": "統一參數、最終版結果、TT 10 ms 內、還沒解決的。",
+    "9": "統一參數、最終版結果、TT 10 ms 內、收圖資料流、還沒解決的。",
 }
 
 
@@ -2595,9 +2757,14 @@ def main():
         return f()
     t = re.sub(r"\{\{FIG:([a-z0-9_]+)\}\}", fig_sub, t)
     t = re.sub(r"\{\{THREE:([a-z]+)\|([a-z0-9_]+)\|([^|}]*)\|([^}]*)\}\}", lambda m: three_box(m.group(1), m.group(2), m.group(3), m.group(4)), t)
-    t = t.replace("{{VERSION}}", datetime.date.today().strftime("%Y-%m-%d"))
+    _check_release()
+    t = t.replace("{{VERSION}}", EDIT_DATE).replace("{{REL_IP}}", REL_IP).replace("{{REL_CONTROL}}", REL_CONTROL)
     t = bm.wrap_slides(t)
-    t = t.replace("<span>CF-AOI 操作手冊</span>", "<span>CF-AOI 演算法說明</span>")
+    # 頁尾：左邊書名（build_manual 的頁尾第一格是操作手冊的書名 → 換掉）；右邊頁碼前加適用版號
+    #   （頁尾中間會被浮動工具列蓋住，版號放右邊）
+    t = re.sub(r'(<footer class="slide-foot">)<span>[^<]*</span>', r'\1<span>CF-AOI 演算法說明</span>', t)
+    t = t.replace('<span class="sp"></span><span class="pg">',
+                  '<span class="sp"></span><span class="foot-rel">適用 %s／%s</span><span class="pg">' % (REL_IP, REL_CONTROL))
     css = "\n".join(bm.read(os.path.join(bm.PARTS, f)) for f in ("manual.css", os.path.join("svg", "svg.css"), "content.css", "deck.css", "device.css", "design.css"))
     css += "\n/* 演算法說明：沒有異常代碼 → 收起代碼查詢 */\n#code-fld,#btn-codes{display:none!important}\n" \
            ".stage .st-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px;flex:1 1 auto;min-height:0;align-content:start}\n" \
@@ -2606,7 +2773,8 @@ def main():
            ".stage .st-item{border:1.5px solid var(--line);border-radius:14px;padding:18px 26px;background:var(--card);font-size:25px;line-height:1.45;display:flex;flex-direction:column;justify-content:center}\n" \
            ".stage .st-item b{display:block;font-size:30px;margin-bottom:4px}\n.stage .st-item span.d{color:var(--ink2);font-size:25px}\n" \
            ".stage .st-item .pill{align-self:flex-start;margin-bottom:6px;font-size:22px}\n" \
-           ".pill.wip{color:var(--warn);background:var(--warn-soft)}\n"
+           ".pill.wip{color:var(--warn);background:var(--warn-soft)}\n" \
+           ".slide-foot .foot-rel{font-size:16px;color:var(--ink2);white-space:nowrap;margin-right:14px;font-variant-numeric:tabular-nums}\n"
     # 動畫：只動 .an；使用者要求減少動態效果或列印時靜止（靜止的那一格本身就是完整的圖）
     css += "\n/* 動畫 keyframes（build_algo.py 產生） */\n" + "\n".join(KF[k] for k in sorted(KF)) + \
            "\n@media (prefers-reduced-motion: reduce){.an{animation:none!important}}\n@media print{.an{animation:none!important}}\n" \

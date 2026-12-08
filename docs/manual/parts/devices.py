@@ -1,4 +1,4 @@
-"""第 5 章「認識機器背面」設備頁資料：原廠產品圖（vendor_img/）＋ 疊在圖上的編號註解＋ 每個編號的說明。
+"""「認識機器背面」章（維修保養手冊）設備頁資料：原廠產品圖（vendor_img/）＋ 疊在圖上的編號註解＋ 每個編號的說明。
 
 build_manual.py 讀這個檔：{{DEVICE:key}} = 產品圖＋註解頁；{{DEVCARE:key}} = 插拔注意 / 看到狀況先查哪 / 線材辨識頁。
 
@@ -7,7 +7,7 @@ build_manual.py 讀這個檔：{{DEVICE:key}} = 產品圖＋註解頁；{{DEVCAR
   marks = (編號, x%, y%, 圈 x%, 圈 y%, 色, 框(w%, h%) 或 None)；% 以 crop 框為 0–100
   色：acc = 要接的孔（強調色）、main = 要知道的孔、warn = 不用接 / 不要動
   dw = 這張圖在 1920 寬頁面上的顯示寬度（px），編號圈大小依它換算，放大縮小都一樣大
-燈號 / 規格以 cfaoi-assist/dl_manuals/ 的官方手冊為準（各設備 src 欄）；實體孔 ↔ 系統名稱沿用第 5 章對照頁。
+燈號 / 規格以 cfaoi-assist/dl_manuals/ 的官方手冊為準（各設備 src 欄）；實體孔 ↔ 系統名稱沿用同章對照頁。
 """
 
 # ── 線材（線材辨識卡）：圖 = vendor_img 原廠圖；沒有官方圖的用 icon（build_manual.CABLE_ICONS）
@@ -29,7 +29,7 @@ CABLES = {
     "hirose": dict(name="相機電源線（圓形 6 針）", icon="hirose",
                    lines=["金屬圓頭，對準缺口再推", "racer 12–24 V；L803k 12 V", "插拔前先關電源"], src="racer 手冊 §7.2；L800k 手冊 Table 2-2"),
     "console": dict(name="console 線（設定用）", icon="console",
-                    lines=["一頭 RJ45、一頭 USB", "交換機 CONSOLE ↔ 上 Grab 的 USB", "平常不用動"], src="盤點（/dev/ttyUSB0，9600 8N1）"),
+                    lines=["一頭 RJ45、一頭 USB", "交換機 CONSOLE ↔ 上Grab 的 USB", "平常不用動"], src="盤點（/dev/ttyUSB0，9600 8N1）"),
 }
 
 # 共用插拔注意（每台設備頁都會帶）
@@ -55,12 +55,12 @@ DEVICES = {
                  cap="官方情境圖：疊放、背面 QSFP 用粗線互接", marks=[]),
         ],
         items=[
-            dict(n=1, name="左 QSFP（靠網路孔那個）", cable="100G 粗線", to="spark-02 → 上 Grab 網卡「1」；spark-03 → 下 Grab 網卡「1」",
+            dict(n=1, name="左 QSFP（靠網路孔那個）", cable="100G 粗線", to="上ip → 上Grab 網卡「1」；下ip → 下Grab 網卡「1」",
                  led="官方沒寫燈號 → 看 Control 網口清單", tone="acc"),
             dict(n=2, name="右 QSFP", cable="100G 粗線", to="另一台 Spark 的右 QSFP（兩台互接）", led="生產時沒在用，也不要拔", tone="acc"),
-            dict(n=3, name="網路孔（RJ45）", cable="細網路線", to="spark-03 → 控制網交換器；spark-02 空著", tone="main"),
+            dict(n=3, name="網路孔（RJ45）", cable="細網路線", to="下ip → 控制網交換器；上ip 空著", tone="main"),
             dict(n=4, name="電源孔（有 ⎓ 記號的 USB-C）", cable="原廠 240 W 變壓器", to="插座", led="一插上就開機", tone="main"),
-            dict(n=5, name="電源鍵", to="關機照第 7 章順序", tone="main"),
+            dict(n=5, name="電源鍵", to="關機照操作手冊「開機 / 關機」順序", tone="main"),
             dict(n=6, name="其他 USB-C ×3、HDMI", to="平常不接（工程師接螢幕鍵盤用）", tone="warn"),
         ],
         tips=[("warn", "拔粗線前：先等這片做完、上位機停送料"),
@@ -70,15 +70,15 @@ DEVICES = {
             "說明：DGX Spark User Guide §2.3.3.1 p.13–14、§2.5.3.1.2 p.25（左 = 靠近網路孔、拉環朝上、不可硬推）、Table 4 p.28。",
         photo="photo_spark_rear",
         eng="""<table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>依據</th></tr>
-<tr><td>① 左 QSFP</td><td><span class='mono'>enp1s0f0np0 + enP2p1s0f0np0</span>（Port 0）｜spark-02 192.168.3.1、spark-03 192.168.17.1</td><td><span class="st-doc">文件確定</span></td></tr>
-<tr><td>② 右 QSFP</td><td><span class='mono'>enp1s0f1np1 + enP2p1s0f1np1</span>（Port 1）｜192.168.177.12 / 178.12（spark-02）、.13（spark-03）</td><td><span class="st-doc">文件確定</span></td></tr>
-<tr><td>③ RJ45</td><td><span class='mono'>enP7s7</span>｜spark-03 192.168.10.12；spark-02 沒接</td><td><span class="st-doc">文件確定</span></td></tr></table>
-<p class="src">盤點 2026-12-06：spark-02 右 QSFP 兩個介面在線（177/178）、左 QSFP DOWN → 上 Grab ↔ spark-02 粗線目前沒接。MTU 9000、RDMA 埠 18515。</p>""",
+<tr><td>① 左 QSFP</td><td><span class='mono'>enp1s0f0np0 + enP2p1s0f0np0</span>（Port 0）｜上ip 192.168.3.1、下ip 192.168.17.1</td><td><span class="st-doc">文件確定</span></td></tr>
+<tr><td>② 右 QSFP</td><td><span class='mono'>enp1s0f1np1 + enP2p1s0f1np1</span>（Port 1）｜192.168.177.12 / 178.12（上ip）、.13（下ip）</td><td><span class="st-doc">文件確定</span></td></tr>
+<tr><td>③ RJ45</td><td><span class='mono'>enP7s7</span>｜下ip 192.168.10.12；上ip 沒接</td><td><span class="st-doc">文件確定</span></td></tr></table>
+<p class="src">盤點 2026-12-06：上ip 右 QSFP 兩個介面在線（177/178）、左 QSFP DOWN → 上Grab ↔ 上ip 粗線目前沒接。MTU 9000、RDMA 埠 18515。</p>""",
         care=[("qsfp", "QSFP 粗線<b>拉環朝上</b>插（官方 p.25）；滑不進去 = 方向反了，翻面再試，<b>不可硬推</b>（會弄壞孔）。"),
               ("qsfp", "拔粗線：拉藍色拉環，應該很輕鬆就出來。"),
               ("bend", "粗線彎曲半徑 ≥ <b>7.4 cm</b>（約一個拳頭），不要對折、不要壓在機器下面。"),
               ("power", "Spark <b>一插電就開機</b>：先接好網路線、粗線，最後才插電源。")],
-        trouble=[("主控台「Spark 斷線」紅字 / P01", "③ 網路孔有沒有插好（spark-03）、④ 電源線", "sec-offline"),
+        trouble=[("主控台「Spark 斷線」紅字 / P01", "③ 網路孔有沒有插好（下ip）、④ 電源線", "sec-offline"),
                  ("取不到檢測結果 / P08", "① 左 QSFP 粗線兩頭插到底", "code-P08"),
                  ("小助手開不起來", "② 右 QSFP 兩台互接線", "sec-assist"),
                  ("開不了機", "④ 是原廠 240 W 變壓器、插座有電", ""),
@@ -86,7 +86,7 @@ DEVICES = {
         cables=["dac", "rj45", "usbc"],
     ),
 
-    # ─────────────────────────────── 上 Grab ───────────────────────────────
+    # ─────────────────────────────── 上Grab ───────────────────────────────
     "upgrab": dict(
         figs=[
             dict(img="nvidia_cx5_dual_bracket.png", size=(166, 500), crop=(4, 195, 110, 410), dw=180,
@@ -99,7 +99,7 @@ DEVICES = {
                         (4, 51, 50, 46, 12, "warn", None), (4, 93, 61, 95, 12, "warn", (6, 66))]),
         ],
         items=[
-            dict(n=1, name="網卡「1」孔", cable="100G 粗線", to="spark-02 左 QSFP",
+            dict(n=1, name="網卡「1」孔", cable="100G 粗線", to="上ip 左 QSFP",
                  led="綠亮＝接通・綠閃＝有資料・黃慢閃＝被閃燈點到・黃快閃＝錯誤", tone="acc"),
             dict(n=2, name="網卡「2」孔", cable="100G 粗線", to="交換機中間大孔「25」", led="同 ①", tone="acc"),
             dict(n=3, name="主機板網口 LAN3 / LAN2 / LAN1", cable="細網路線（其中一個）", to="控制網交換器 → Control",
@@ -113,7 +113,7 @@ DEVICES = {
             "燈號：ConnectX-5 EN LED Interface p.15；IMB-M47 Manual §4.1.5 p.17（LAN 由左到右 LAN3、LAN2、LAN1，Figure 2 / Table 1 p.9）。",
         photo="photo_upgrab_rear",
         eng="""<table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>依據</th></tr>
-<tr><td>① 網卡印 1</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.3.2 → spark-02</td><td><span class="st-blink">待閃燈確認</span></td></tr>
+<tr><td>① 網卡印 1</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.3.2 → 上ip</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>② 網卡印 2</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.5.200、192.168.4.2 → HGE1/0/25</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>③ LAN3 / LAN2 / LAN1</td><td><span class='mono'>enp3s0 / enp4s0 / enp5s0</span>；控制網 = enp3s0（192.168.10.21）</td><td><span class="st-blink">待閃燈確認</span></td></tr></table>
 <p class="src">網卡 MCX516A-CCAT（lspci）。盤點 2026-12-06：enp1s0f0np0 No cable、enp1s0f1np1 100G 連線中。MTU 9000。</p>""",
@@ -122,14 +122,14 @@ DEVICES = {
               ("bend", "粗線彎曲半徑 ≥ <b>7.4 cm</b>；主機背後留空間，不要讓線卡在機櫃門。"),
               ("stop", "拔網卡「1」= 這台 Grab 的影像送不到 Spark；拔「2」= 這排相機全斷。")],
         trouble=[("掃描時這台 Grab 的相機全部沒有 / S11", "② 網卡「2」→ 交換機中間大孔 25 的粗線；燈要綠", "code-S11"),
-                 ("取不到檢測結果 / P08", "① 網卡「1」→ spark-02 左 QSFP 的粗線", "code-P08"),
+                 ("取不到檢測結果 / P08", "① 網卡「1」→ 上ip 左 QSFP 的粗線", "code-P08"),
                  ("主控台 Grab 離線 / P01", "③ 控制網那個網口：兩顆燈都不亮 = 線沒接通", "sec-offline"),
                  ("網卡黃燈快閃", "那個孔有錯誤 → 重插粗線；仍閃 → 換一條", ""),
                  ("不知道哪個網口", "讓燈閃找孔", "sub-hw-blink")],
         cables=["dac", "rj45", "ac"],
     ),
 
-    # ─────────────────────────────── 下 Grab ───────────────────────────────
+    # ─────────────────────────────── 下Grab ───────────────────────────────
     "downgrab": dict(
         figs=[
             dict(img="nvidia_cx6dx_dual_bracket.png", size=(874, 256), crop=(120, 60, 870, 250), dw=560,
@@ -142,7 +142,7 @@ DEVICES = {
                         (5, 51, 50, 46, 12, "warn", None), (5, 93, 61, 95, 12, "warn", (6, 66))]),
         ],
         items=[
-            dict(n=1, name="網卡「1」孔", cable="100G 粗線", to="spark-03 左 QSFP",
+            dict(n=1, name="網卡「1」孔", cable="100G 粗線", to="下ip 左 QSFP",
                  led="綠亮＝接通・黃亮＝接通但較慢・黃慢閃＝被閃燈點到・黃快閃＝錯誤", tone="acc"),
             dict(n=2, name="網卡「2」孔", cable="100G 粗線", to="交換機中間大孔「27」", led="同 ①", tone="acc"),
             dict(n=3, name="主機板網口 LAN3 / LAN2 / LAN1", cable="細網路線（其中一個）", to="控制網交換器 → Control",
@@ -158,7 +158,7 @@ DEVICES = {
             "燈號：ConnectX-6 Dx User Manual §2.3.2 LED Scheme 2 p.17–18；型號 MCX623106AN-CDAT。PoE 卡沒有官方外觀圖。",
         photo="photo_downgrab_rear",
         eng="""<table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>依據</th></tr>
-<tr><td>① 網卡印 1</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.17.2 → spark-03</td><td><span class="st-blink">待閃燈確認</span></td></tr>
+<tr><td>① 網卡印 1</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.17.2 → 下ip</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>② 網卡印 2</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.4.3 → HGE1/0/27</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>③ LAN3 / LAN2 / LAN1</td><td><span class='mono'>enp11s0 / enp12s0 / enp13s0</span>；控制網 = enp13s0（192.168.10.22）</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>④ 4 孔 PoE 卡（I350）</td><td><span class='mono'>enp2s0f0–f3</span>｜192.168.6–9.200｜模組槽 1–4</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr>
@@ -169,7 +169,7 @@ DEVICES = {
               ("bend", "粗線彎曲半徑 ≥ <b>7.4 cm</b>。"),
               ("stop", "PoE 網卡有供電給模組相機：插拔模組相機前先在 Control 停該槽（調機時）。")],
         trouble=[("掃描時這台 Grab 的相機全部沒有 / S11", "② 網卡「2」→ 交換機中間大孔 27 的粗線", "code-S11"),
-                 ("取不到檢測結果 / P08", "① 網卡「1」→ spark-03 左 QSFP 的粗線", "code-P08"),
+                 ("取不到檢測結果 / P08", "① 網卡「1」→ 下ip 左 QSFP 的粗線", "code-P08"),
                  ("主控台 Grab 離線 / P01", "③ 控制網那個網口的燈", "sec-offline"),
                  ("調機模組相機沒畫面", "④ PoE 網卡那一孔的燈（沒亮 = 沒供電或沒接通）", ""),
                  ("網卡黃燈快閃", "那個孔有錯誤 → 重插；仍閃 → 換線", "")],
@@ -190,9 +190,9 @@ DEVICES = {
         items=[
             dict(n=1, name="右區小孔（印 33–56，單號上、雙號下）", cable="先插 1G 小模組，再插相機網路線",
                  to="任一台相機：哪個孔都可以", led="有亮＝接上（1G 燈色面板沒印）", tone="acc"),
-            dict(n=2, name="中間大孔「25」（左起第 1 個、上面）", cable="100G 粗線", to="上 Grab 網卡「2」",
+            dict(n=2, name="中間大孔「25」（左起第 1 個、上面）", cable="100G 粗線", to="上Grab 網卡「2」",
                  led="綠＝100G、黃＝40 / 10G（面板印字）", tone="acc"),
-            dict(n=3, name="中間大孔「27」（左起第 2 個、上面）", cable="100G 粗線", to="下 Grab 網卡「2」", led="同 ②", tone="acc"),
+            dict(n=3, name="中間大孔「27」（左起第 2 個、上面）", cable="100G 粗線", to="下Grab 網卡「2」", led="同 ②", tone="acc"),
             dict(n=4, name="左區小孔 1–24", to="空著（相機請插右區）", tone="warn"),
         ],
         tips=[("acc", "相機在右區裡換孔不算錯，系統自動跟上"),
@@ -233,7 +233,7 @@ DEVICES = {
         items=[
             dict(n=1, name="電源模組 ×2（右邊，有把手）", cable="一般電源線（C13）各一條", to="兩個不同插座最好（互為備援）",
                  led="燈號以模組上的標示為準（HPE 安裝手冊下載被擋）", tone="acc"),
-            dict(n=2, name="CONSOLE 孔", cable="console 線", to="上 Grab 的 USB（工程師設定用）", tone="main"),
+            dict(n=2, name="CONSOLE 孔", cable="console 線", to="上Grab 的 USB（工程師設定用）", tone="main"),
             dict(n=3, name="風扇 ×5", to="不用動；風向看風扇上的箭頭", led="盤點：機箱風扇與電源風向相反 → 現場確認", tone="main"),
             dict(n=4, name="管理口 MGMT 1 / 2、SFP 57 / 58", to="空著", tone="warn"),
         ],
@@ -243,7 +243,7 @@ DEVICES = {
         src="圖片：HPE 官網 S3K87A 產品圖（背面，原廠著作權，內部使用）・ 編號為本手冊加註。數量依 QuickSpecs：電源 2、風扇 5、console 1、管理口 2、1G SFP 2。",
         photo="photo_switch_rear",
         eng="""<table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>依據</th></tr>
-<tr><td>② console</td><td>接上 Grab <span class='mono'>/dev/ttyUSB0</span>，9600 8N1</td><td>盤點</td></tr>
+<tr><td>② console</td><td>接上Grab <span class='mono'>/dev/ttyUSB0</span>，9600 8N1</td><td>盤點</td></tr>
 <tr><td>④ SFP 57 / 58</td><td><span class='mono'>GigabitEthernet1/0/57–58</span>：未用</td><td>產品圖印字 ＋ 盤點</td></tr>
 <tr><td>① 電源 ×2</td><td>JC680A 650W AC ×2</td><td>盤點</td></tr></table>
 <p class="src">盤點：機箱風扇 Port-to-power、電源風扇 PowerToPort，方向相反 → 請現場看風扇與電源模組的風向標示。</p>""",
@@ -284,7 +284,7 @@ DEVICES = {
         src="圖片：NVIDIA SN2201 User Manual（networking-docs）Front / Rear View（原廠著作權，內部使用）・ 編號為本手冊加註。燈號：SN2201 User Manual §4.8 LED Notifications（Port LEDs、System Status LED）。",
         photo="photo_sn2201",
         eng="""<table><tr><th>項目</th><th>規劃</th><th>依據</th></tr>
-<tr><td>SN2201-UP / SN2201-DOWN</td><td>target 階段：上排 相機 → SN2201-UP → UpGrab → spark-02；下排同理</td><td>tools/plant/plant.example.json</td></tr>
+<tr><td>SN2201-UP / SN2201-DOWN</td><td>target 階段：上排 相機 → SN2201-UP → 上Grab → 上ip；下排同理</td><td>tools/plant/plant.example.json</td></tr>
 <tr><td>驅動</td><td><span class='mono'>Sn2201Driver</span>（Cumulus / NVUE）尚未實作</td><td>tools/plant/drivers.py</td></tr>
 <tr><td>到貨要做</td><td>設好 1G 埠 / MTU 9000、更新 runbook、重跑故障注入</td><td>docs/fab_move_checklist.md</td></tr></table>""",
         care=[("power", "開機後 System 燈綠閃最多 5 分鐘；5 分鐘後還是紅 → 拔電、找工程師（官方）。"),
@@ -366,5 +366,5 @@ DEVICES = {
     ),
 }
 
-# 設備頁順序（第 5 章入口卡片也照這個）
+# 設備頁順序（「認識機器背面」章入口卡片也照這個）
 ORDER = ["spark", "upgrab", "downgrab", "switch", "switchrear", "sn2201", "racer", "iport"]

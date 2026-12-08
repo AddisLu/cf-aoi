@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 820" class="s-fig" role="img" aria-label="交換機光模組與埠什麼情況亮什麼燈：模組讀不到（UNKNOWN_SFP_PLUS）→ 紅；模組有告警 → 紅或黃；24 小時內有 OPTMOD 錯誤：同一顆還插著且之後沒拔插過 → 紅，拔插或換過 → 黃；應該有模組的孔空著 → 黃（上行 25、27 → 紅）；模組剛被拔掉 → 黃 1 小時；第三方銅模組讀不到溫度 → 列「需人工巡檢」不影響燈號。" font-family="inherit">
+<title id="so-title">交換機光模組與埠什麼情況亮什麼燈：模組讀不到（UNKNOWN_SFP_PLUS）→ 紅；模組有告警 → 紅或黃；24 小時內有 OPTMOD 錯誤：同一顆還插著且之後沒拔插過 → 紅，拔插或換過 → 黃；應該有模組的孔空著 → 黃（上行 25、27 → 紅）；模組剛被拔掉 → 黃 1 小時；第三方銅模組讀不到溫度 → 列「需人工巡檢」不影響燈號。</title>
+<defs><marker id="so-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="so-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="so-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="so-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="so-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="so-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="so-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="so-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<text x="40.0" y="52.0" class="s-txt s-z26 s-b">上Grab 每 60 秒經 console 讀一次交換機：模組清單、告警、紀錄（logbuffer）</text>
+<rect x="40.0" y="84.0" width="1520.0" height="88.0" rx="12" class="s-box"/>
+<rect x="64.0" y="113.0" width="70.0" height="30.0" rx="4" class="s-f-ink2"/>
+<rect x="134.0" y="119.0" width="18.0" height="18.0" rx="3" class="s-f-ink2"/>
+<rect x="74.0" y="123.0" width="40.0" height="10.0" rx="2" class="s-f-card"/>
+<text x="180.0" y="124.0" class="s-txt s-z26 s-b">模組讀不到</text>
+<text x="180.0" y="158.0" class="s-txt2 s-z20">顯示 UNKNOWN_SFP_PLUS、讀不到型號</text>
+<path d="M760.0,128.0 L830.0,128.0" class="s-line s-w3" marker-end="url(#so-ah-ink)"/>
+<circle cx="868.0" cy="128.0" r="26.599999999999998" class="s-glow-bad"/>
+<circle cx="868.0" cy="128.0" r="14" class="s-f-bad"/>
+<text x="894.0" y="136.0" class="s-txt s-z22 s-b">紅</text>
+<rect x="40.0" y="184.0" width="1520.0" height="88.0" rx="12" class="s-box2"/>
+<rect x="64.0" y="213.0" width="70.0" height="30.0" rx="4" class="s-f-ink2"/>
+<rect x="134.0" y="219.0" width="18.0" height="18.0" rx="3" class="s-f-ink2"/>
+<rect x="74.0" y="223.0" width="40.0" height="10.0" rx="2" class="s-f-card"/>
+<text x="180.0" y="224.0" class="s-txt s-z26 s-b">模組自己報告警</text>
+<text x="180.0" y="258.0" class="s-txt2 s-z20">溫度、收光 / 發光過高或過低</text>
+<path d="M760.0,228.0 L830.0,228.0" class="s-line s-w3" marker-end="url(#so-ah-ink)"/>
+<circle cx="868.0" cy="228.0" r="26.599999999999998" class="s-glow-bad"/>
+<circle cx="868.0" cy="228.0" r="14" class="s-f-bad"/>
+<text x="894.0" y="236.0" class="s-txt s-z22 s-b">紅：alarm</text>
+<circle cx="1228.0" cy="228.0" r="26.599999999999998" class="s-glow-warn"/>
+<circle cx="1228.0" cy="228.0" r="14" class="s-f-warn"/>
+<text x="1254.0" y="236.0" class="s-txt s-z22 s-b">黃：warning</text>
+<rect x="40.0" y="284.0" width="1520.0" height="88.0" rx="12" class="s-box"/>
+<rect x="64.0" y="313.0" width="70.0" height="30.0" rx="4" class="s-f-bad"/>
+<rect x="134.0" y="319.0" width="18.0" height="18.0" rx="3" class="s-f-ink2"/>
+<rect x="74.0" y="323.0" width="40.0" height="10.0" rx="2" class="s-f-card"/>
+<text x="180.0" y="324.0" class="s-txt s-z26 s-b">24 小時內有 OPTMOD 錯誤</text>
+<text x="180.0" y="358.0" class="s-txt2 s-z20">交換機紀錄裡這個孔的模組出錯</text>
+<path d="M760.0,328.0 L830.0,328.0" class="s-line s-w3" marker-end="url(#so-ah-ink)"/>
+<circle cx="868.0" cy="328.0" r="26.599999999999998" class="s-glow-bad"/>
+<circle cx="868.0" cy="328.0" r="14" class="s-f-bad"/>
+<text x="894.0" y="336.0" class="s-txt s-z22 s-b">紅：同一顆還插著、沒重插</text>
+<circle cx="1228.0" cy="328.0" r="26.599999999999998" class="s-glow-warn"/>
+<circle cx="1228.0" cy="328.0" r="14" class="s-f-warn"/>
+<text x="1254.0" y="336.0" class="s-txt s-z22 s-b">黃：之後拔插 / 換過</text>
+<rect x="40.0" y="384.0" width="1520.0" height="88.0" rx="12" class="s-box2"/>
+<rect x="64.0" y="413.0" width="70.0" height="30.0" rx="4" class="s-f-ink2"/>
+<rect x="134.0" y="419.0" width="18.0" height="18.0" rx="3" class="s-f-ink2"/>
+<rect x="74.0" y="423.0" width="40.0" height="10.0" rx="2" class="s-f-card"/>
+<text x="180.0" y="424.0" class="s-txt s-z26 s-b">應該有模組的孔空著</text>
+<text x="180.0" y="458.0" class="s-txt2 s-z20">設定上有用、現在沒插</text>
+<path d="M760.0,428.0 L830.0,428.0" class="s-line s-w3" marker-end="url(#so-ah-ink)"/>
+<circle cx="868.0" cy="428.0" r="26.599999999999998" class="s-glow-warn"/>
+<circle cx="868.0" cy="428.0" r="14" class="s-f-warn"/>
+<text x="894.0" y="436.0" class="s-txt s-z22 s-b">黃</text>
+<circle cx="1228.0" cy="428.0" r="26.599999999999998" class="s-glow-bad"/>
+<circle cx="1228.0" cy="428.0" r="14" class="s-f-bad"/>
+<text x="1254.0" y="436.0" class="s-txt s-z22 s-b">紅：上行 25 / 27</text>
+<rect x="40.0" y="484.0" width="1520.0" height="88.0" rx="12" class="s-box"/>
+<rect x="64.0" y="513.0" width="70.0" height="30.0" rx="4" class="s-f-ink2"/>
+<rect x="134.0" y="519.0" width="18.0" height="18.0" rx="3" class="s-f-ink2"/>
+<rect x="74.0" y="523.0" width="40.0" height="10.0" rx="2" class="s-f-card"/>
+<text x="180.0" y="524.0" class="s-txt s-z26 s-b">模組剛被拔掉</text>
+<text x="180.0" y="558.0" class="s-txt2 s-z20">MODULE_OUT</text>
+<path d="M760.0,528.0 L830.0,528.0" class="s-line s-w3" marker-end="url(#so-ah-ink)"/>
+<circle cx="868.0" cy="528.0" r="26.599999999999998" class="s-glow-warn"/>
+<circle cx="868.0" cy="528.0" r="14" class="s-f-warn"/>
+<text x="894.0" y="536.0" class="s-txt s-z22 s-b">黃 1 小時</text>
+<rect x="40.0" y="584.0" width="1520.0" height="88.0" rx="12" class="s-box2"/>
+<rect x="64.0" y="613.0" width="70.0" height="30.0" rx="4" class="s-f-ink2"/>
+<rect x="134.0" y="619.0" width="18.0" height="18.0" rx="3" class="s-f-ink2"/>
+<rect x="74.0" y="623.0" width="40.0" height="10.0" rx="2" class="s-f-card"/>
+<text x="180.0" y="624.0" class="s-txt s-z26 s-b">第三方銅模組 SFP-GE-T</text>
+<text x="180.0" y="658.0" class="s-txt2 s-z20">不回報溫度（nodiag）</text>
+<path d="M760.0,628.0 L830.0,628.0" class="s-line s-w3" marker-end="url(#so-ah-ink)"/>
+<circle cx="868.0" cy="628.0" r="14" class="s-f-card2"/>
+<circle cx="868.0" cy="628.0" r="14" class="s-k-ink2"/>
+<text x="894.0" y="636.0" class="s-txt s-z22 s-b">需人工巡檢，不影響燈號</text>
+<rect x="40.0" y="700.0" width="1520.0" height="100.0" rx="16" class="s-s-bad"/>
+<polygon points="92.0,732.0 112.0,766.0 72.0,766.0" class="s-f-warn"/>
+<rect x="90.0" y="744.0" width="4.0" height="12.0" rx="1" class="s-on"/>
+<circle cx="92.0" cy="760.0" r="2.4" class="s-on"/>
+<text x="140.0" y="740.0" class="s-txt s-z22">案例 2026-12-07：36 埠第三方 SFP-GE-T 燒毀。第三方銅模組不回報溫度 → 定期用手摸、聞焦味；</text>
+<text x="140.0" y="774.0" class="s-txt s-z22">有焦味、模組燙手 → 停線，不要再插拔，通知維修（docs/troubleshooting/cases/20261207_…）</text>
+</svg>

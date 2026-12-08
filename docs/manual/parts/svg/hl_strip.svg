@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 640" class="s-fig" role="img" aria-label="主控台頂端的機台狀況燈列：上Grab、下Grab、上ip、下ip、交換機、Control 各一顆燈。綠 = 可以生產；黃 = 降級、可以繼續跑，排時間修；紅 = 不能生產或硬體有立即風險，通知維修工程師；灰 = 剛啟動還沒資料。整台的燈是這台最差的一項；按燈進入機台狀況細項頁。" font-family="inherit">
+<title id="hs-title">主控台頂端的機台狀況燈列：上Grab、下Grab、上ip、下ip、交換機、Control 各一顆燈。綠 = 可以生產；黃 = 降級、可以繼續跑，排時間修；紅 = 不能生產或硬體有立即風險，通知維修工程師；灰 = 剛啟動還沒資料。整台的燈是這台最差的一項；按燈進入機台狀況細項頁。</title>
+<defs><marker id="hs-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hs-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hs-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hs-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hs-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hs-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hs-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hs-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="24.0" width="1520.0" height="62.0" rx="12" class="s-f-ink2"/>
+<text x="66.0" y="66.0" class="s-on s-z26 s-b">CF-AOI Control</text>
+<text x="1534.0" y="66.0" class="s-on s-z22 s-end">主控台</text>
+<rect x="40.0" y="96.0" width="1520.0" height="96.0" rx="12" class="s-box2"/>
+<text x="62.0" y="152.0" class="s-txt2 s-z22 s-b">機台狀況</text>
+<rect x="180.0" y="114.0" width="166.0" height="60.0" rx="30" class="s-box"/>
+<circle cx="214.0" cy="144.0" r="13" class="s-f-ok"/>
+<text x="238.0" y="153.0" class="s-txt s-z26 s-b">上Grab</text>
+<rect x="360.0" y="114.0" width="166.0" height="60.0" rx="30" class="s-box"/>
+<circle cx="394.0" cy="144.0" r="13" class="s-f-ok"/>
+<text x="418.0" y="153.0" class="s-txt s-z26 s-b">下Grab</text>
+<rect x="540.0" y="114.0" width="166.0" height="60.0" rx="30" class="s-box"/>
+<circle cx="574.0" cy="144.0" r="13" class="s-f-warn"/>
+<text x="598.0" y="153.0" class="s-txt s-z26 s-b">上ip</text>
+<rect x="720.0" y="114.0" width="166.0" height="60.0" rx="30" class="s-s-bad"/>
+<circle cx="754.0" cy="144.0" r="13" class="s-f-bad"/>
+<text x="778.0" y="153.0" class="s-txt s-z26 s-b">下ip</text>
+<rect x="900.0" y="114.0" width="166.0" height="60.0" rx="30" class="s-box"/>
+<circle cx="934.0" cy="144.0" r="13" class="s-f-card2"/>
+<circle cx="934.0" cy="144.0" r="13" class="s-k-ink2"/>
+<text x="958.0" y="153.0" class="s-txt s-z26 s-b">交換機</text>
+<rect x="1080.0" y="114.0" width="166.0" height="60.0" rx="30" class="s-box"/>
+<circle cx="1114.0" cy="144.0" r="13" class="s-f-ok"/>
+<text x="1138.0" y="153.0" class="s-txt s-z26 s-b">Control</text>
+<text x="1290.0" y="138.0" class="s-t-bad s-z22 s-b">1 台紅燈、1 台黃燈</text>
+<text x="1290.0" y="172.0" class="s-txt2 s-z20 s-mono">更新 10:42:15</text>
+<polygon points="852.0,150.0 852.0,190.0 862.0,181.0 869.0,196.0 876.0,193.0 869.0,178.0 882.0,178.0" class="s-f-ink"/>
+<path d="M866,204 L866,232 L1180,232" class="s-line s-c-acc s-w3" marker-end="url(#hs-ah-acc)"/>
+<rect x="1186.0" y="206.0" width="374.0" height="54.0" rx="27" class="s-s-acc"/>
+<text x="1373.0" y="242.0" class="s-txt s-z24 s-b s-mid">按燈 → 機台狀況細項頁</text>
+<rect x="40.0" y="290.0" width="365.0" height="220.0" rx="18" class="s-s-ok"/>
+<circle cx="100.0" cy="350.0" r="49.4" class="s-glow-ok"/>
+<circle cx="100.0" cy="350.0" r="26" class="s-f-ok"/>
+<text x="164.0" y="362.0" class="s-txt s-z32 s-b">綠：正常</text>
+<text x="74.0" y="432.0" class="s-txt s-z26">可以生產，照常跑</text>
+<rect x="425.0" y="290.0" width="365.0" height="220.0" rx="18" class="s-s-warn"/>
+<circle cx="485.0" cy="350.0" r="49.4" class="s-glow-warn"/>
+<circle cx="485.0" cy="350.0" r="26" class="s-f-warn"/>
+<text x="549.0" y="362.0" class="s-txt s-z32 s-b">黃：注意</text>
+<text x="459.0" y="432.0" class="s-txt s-z26">降級，可以繼續跑</text>
+<text x="459.0" y="472.0" class="s-txt s-z26">排時間請維修處理</text>
+<rect x="810.0" y="290.0" width="365.0" height="220.0" rx="18" class="s-s-bad"/>
+<circle cx="870.0" cy="350.0" r="49.4" class="s-glow-bad"/>
+<circle cx="870.0" cy="350.0" r="26" class="s-f-bad"/>
+<text x="934.0" y="362.0" class="s-txt s-z32 s-b">紅：異常</text>
+<text x="844.0" y="432.0" class="s-txt s-z26">不能生產或硬體有</text>
+<text x="844.0" y="472.0" class="s-txt s-z26">立即風險 → 通知維修</text>
+<rect x="1195.0" y="290.0" width="365.0" height="220.0" rx="18" class="s-ghostbox"/>
+<circle cx="1255.0" cy="350.0" r="28" class="s-f-card2"/>
+<circle cx="1255.0" cy="350.0" r="28" class="s-k-ink2"/>
+<text x="1319.0" y="362.0" class="s-txt s-z32 s-b">灰：無資料</text>
+<text x="1229.0" y="432.0" class="s-txt s-z26">剛啟動還沒讀到</text>
+<text x="1229.0" y="472.0" class="s-txt s-z26">不影響整台燈號</text>
+<rect x="40.0" y="536.0" width="1520.0" height="84.0" rx="16" class="s-s-info"/>
+<circle cx="86.0" cy="578.0" r="20" class="s-f-info"/>
+<text x="86.0" y="587.0" class="s-on s-z26 s-b s-mid">i</text>
+<text x="124.0" y="588.0" class="s-txt s-z26 s-b">一台的燈 = 這台裡最差的一項（溫度、風扇、硬碟、網路、服務…）；最右邊寫幾台紅、幾台黃</text>
+</svg>

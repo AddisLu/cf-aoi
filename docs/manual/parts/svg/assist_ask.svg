@@ -62,7 +62,7 @@
 <text x="995.0" y="560.0" class="s-txt2 s-z24 s-mid">你不用做任何事</text>
 <text x="1290.0" y="170.0" class="s-txt s-z30 s-b">結論</text>
 <rect x="1240.0" y="210.0" width="290.0" height="300.0" rx="12" class="s-s-bad"/>
-<text x="1385.0" y="256.0" class="s-txt s-z24 s-b s-mid">上 Grab 相機網口 MTU</text>
+<text x="1385.0" y="256.0" class="s-txt s-z24 s-b s-mid">上Grab 相機網口 MTU</text>
 <text x="1385.0" y="306.0" class="s-t-bad s-z24 s-b s-mono s-mid">1500</text>
 <text x="1385.0" y="338.0" class="s-txt2 s-z24 s-mid">↓</text>
 <text x="1385.0" y="372.0" class="s-t-ok s-z24 s-b s-mono s-mid">9000</text>

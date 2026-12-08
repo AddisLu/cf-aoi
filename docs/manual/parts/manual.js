@@ -410,7 +410,7 @@
 
     /* ================= 異常代碼 ================= */
     var codeIn = $('code'), codeMsg = $('code-msg'), codePanel = $('code-panel');
-    var GROUPS = { S: 'S 裝機', T: 'T 自動調整', P: 'P 生產' };
+    var GROUPS = { S: 'S 裝機', T: 'T 自動調整', P: 'P 生產', H: 'H 機台狀況', C: 'C 設定檔' };   // H / C：2026-12-08 新增
     function codeRows() {
       return Array.prototype.slice.call(content.querySelectorAll('tr.code-row')).map(function (tr) {
         var c = tr.cells;

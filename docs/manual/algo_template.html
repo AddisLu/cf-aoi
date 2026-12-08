@@ -26,7 +26,7 @@
       <h1>演算法說明</h1>
       <div class="cover-sub">看圖就懂：影像長什麼樣、怎麼比、邊緣怎麼處理、和舊版差在哪、一路改了什麼（含動畫與 3D）</div>
     </div>
-    <div class="cover-meta"><span>版本 <span class="mono">{{VERSION}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span><i></i><span>圖片取自 L8A 測試影像</span></div>
+    <div class="cover-meta"><span>適用 <span class="mono">{{REL_IP}}</span>／<span class="mono">{{REL_CONTROL}}</span></span><i></i><span>編修 <span class="mono">{{VERSION}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span></div>
   </div>
   <div class="cover-right">
     <div class="cover-h">從這裡開始</div>
@@ -37,7 +37,7 @@
             <div><span>想看一路怎麼改</span><b>第 8 章</b></div>
       <div><span>想看邊緣</span><b>第 6 章</b></div>
     </div>
-    <div class="cover-note">這份文件的數字都是 2026-12-06 / 07 在 L8A 測試影像上<b>實際量到</b>的；到 <b>e8dd824</b> 為止都在兩台 Spark 實測過。圖上標「CPU 原型」「本機」的是在沒有 GPU 的機器上量的。</div>
+    <div class="cover-note">這份文件的數字都是 2026-12-06 / 07 在 L8A 測試影像上<b>實際量到</b>的；到 <b>e8dd824</b> 為止都在上ip、下ip 實測過。圖上標「CPU 原型」「本機」的是在沒有 GPU 的機器上量的。適用版號與這一版改了什麼 → <a href="#sub-release">版本紀錄</a>。</div>
   </div>
 </section>
 
@@ -47,14 +47,14 @@
     {{CHAPTERS}}
     <div class="cols c3" style="flex:none">
       <div class="tip"><b>一句話</b>：每個像素都跟「隔一個週期、應該長得一樣」的地方比，不一樣就是缺陷。四種方式只差在跟誰比、怎麼算。</div>
-      <div class="note"><b>最終版</b>（到 e8dd824 為止都在兩台 Spark 實測過）：RowStat，三個型號同一組程式預設參數。TGT_G 每張 0.71 顆、TGT_PS 0.6 顆；整張最慢 6.8 ms，上限 10 ms。</div>
+      <div class="note"><b>最終版</b>（到 e8dd824 為止都在上ip、下ip 實測過）：RowStat，三個型號同一組程式預設參數。TGT_G 每張 0.71 顆、TGT_PS 0.6 顆；整張最慢 6.8 ms，上限 10 ms。</div>
       <div class="warn"><b>還沒解決</b>：IP04 第 25 張那一顆；邊的檢出率比中心低；T320 沒有配方 ROI；空白區的設計標記會被報。</div>
     </div>
   </div>
 </section>
 
 <!-- ═════════ 1 現況 ═════════ -->
-<section class="page" id="sec-now" data-ch="1" data-title="先看結論" data-sub="最終版（2026-12-07，e8dd824，兩台 Spark 實測）">
+<section class="page" id="sec-now" data-ch="1" data-title="先看結論" data-sub="最終版（2026-12-07，e8dd824，上ip、下ip 實測）">
   <div class="body">
     <div class="st-list">
       <div class="st-item"><span class="pill ok">已實測</span><b>統一參數 = 程式預設</b><span class="d">相對對比 0.10、K 2、下限 max(3, 5σ)、取樣相位否決開、動態 ROI 開、不做逐欄校正。三個型號同一組，配方不用寫任何 RowStat 欄位。→ 第 9 章</span></div>
@@ -65,6 +65,24 @@
       <div class="st-item"><span class="pill wip">已知漏</span><b>IP04 第 25 張那一顆</b><span class="d">X 6996、Y 4996：2×3 px 的小暗點，在這張的最底邊，被 K = 2 擋掉。必抓裡唯一漏的。</span></div>
       <div class="st-item"><span class="pill wip">還沒解決</span><b>邊比中心低、T320</b><span class="d">邊的植入檢出比中心低 7–12 個百分點；T320 沒有可用的配方 ROI（只能整張跑）；空白區的設計標記會被報。→ 第 9 章</span></div>
       <div class="st-item"><span class="pill ok">已完成</span><b>其他</b><span class="d">照舊版改回的項目（第 7 章）；Control 已認得 RowStat 配方；to_rowstat.py 可把自動調整產出的配方轉成 RowStat。</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-release" data-ch="1" data-title="先看結論" data-sub="版本紀錄：{{REL_IP}}／{{REL_CONTROL}}" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>範圍</th><th>2026.12.01 包含的內容</th><th>對檢測輸出的影響</th><th>來源</th></tr>
+      <tr><td><b>演算法</b>（ip）</td><td>RowStat 最終版：統一參數 = 程式預設、動態 ROI、取樣相位否決、晶片邊分層、蛇行接力追蹤、暫存區一次配足</td><td>本手冊第 3–9 章的數字都是這一版量的</td><td class="mono">e8dd824</td></tr>
+      <tr><td><b>結果判定</b>（Control）</td><td>結果檔讀不到（defect_count = −1）不再當 0 顆：那一台列 CF_GET_RESULT 第 3 參數「待確認」＋ P12 卡</td><td><b>會變</b>：原本的假 PASS 改回報待確認 → <a href="#sub-result">第 5 章</a></td><td class="mono">8b013b6<br>（盤點 F1）</td></tr>
+      <tr><td><b>收圖</b>（ip rdma-process）</td><td>RDMA 斷線後回去等下一條連線、不再結束行程；服務中又來的連線直接拒絕</td><td>缺陷判定不變；那一片不再因斷線取不到結果（ERR／P08）→ <a href="#sub-rdma-flow">第 9 章</a></td><td class="mono">11ede23</td></tr>
+      <tr><td><b>收圖監看</b>（ip）</td><td>GET_STATUS 加 queue_max／queue_peak／backpressure_hits（與 rdma_connected／rdma_conns／rdma_rejected）；每條連線結束印每幀 CRC／memcpy／push 平均</td><td>只觀測，不影響結果 → <a href="#sub-rdma-stat">怎麼看</a></td><td class="mono">db42995</td></tr>
+      <tr><td><b>配方與曝光設定</b>（Control、Grab）</td><td>配方、設定檔、cam_config 改安全寫入；壞檔用 .bak 還原；配方都壞 → CF_LOAD_RECIPE 回 ERR；cam_config 壞且沒備份 → 不套用曝光／增益</td><td>不會再靜默換成預設配方或出廠曝光（70 µs／256）在檢</td><td class="mono">4538db9<br>（盤點 F2／F5／F6）</td></tr>
+      <tr><td><b>版號</b></td><td>ip 啟動第一行、8200 GET_STATUS／CHECK_HEALTH 回 version；Control 視窗標題與系統狀態頁顯示版號</td><td>不影響結果</td><td class="mono">d7815d4</td></tr>
+    </table></div>
+    <div class="cols" style="flex:none">
+      <div class="note"><b>怎麼確認現場是這一版</b>：ip 服務 log 第一行 <span class="mono">==== CF-AOI IP {{REL_IP}} (mode=…) ====</span>，或 8200 GET_STATUS 的 <span class="mono">version</span>；Control 看視窗標題。版號格式 V.&lt;元件&gt;.&lt;年&gt;.&lt;月&gt;.&lt;當月第幾版&gt;，每個元件各自跳號（docs/VERSIONS.md）。</div>
+      <div class="tip"><b>沒有列的</b>：12-07 之後其他改動（機台健康燈號、溫度 / 風扇 / 硬碟監控等）不影響檢測與判定，見操作手冊。演算法 kernel 在 e8dd824 之後沒有再改。</div>
     </div>
   </div>
 </section>
@@ -187,6 +205,29 @@
 
 <section class="page" id="sub-flood" data-ch="5" data-title="後處理" data-sub="爆量保護：判 NG，但不拖垮時間">
   <div class="body"><figure class="diagram">{{FIG:flood}}</figure></div>
+</section>
+
+<section class="page" id="sub-result" data-ch="5" data-title="後處理" data-sub="結果回上位機：結果檔讀不到 ≠ 0 顆（8b013b6）">
+  <div class="body"><figure class="diagram">{{FIG:result_unreadable}}</figure></div>
+</section>
+
+<section class="page" id="sub-result-3rd" data-ch="5" data-title="後處理" data-sub="CF_GET_RESULT 第 3 參數「待確認」：哪些情況會列進去" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>這片某台有什麼問題</th><th>代碼（誰處理）</th><th>回上位機</th></tr>
+      <tr><td>取像中斷線</td><td>P03（操作員）</td><td>列第 3 參數「待確認」</td></tr>
+      <tr><td>對位找不到 Mark、Mark 那張沒收到</td><td>P04（操作員）</td><td>列第 3 參數</td></tr>
+      <tr><td>缺張、傳輸中遺失、拼接作廢</td><td>P05（自動）</td><td>列第 3 參數</td></tr>
+      <tr><td><b>結果檔讀不到</b>（2026.12.01 新增）</td><td>P12（工程師）</td><td>列第 3 參數；讀得到的張照常加進第 2 參數；下一片讀得到自動解除</td></tr>
+      <tr><td>配方設定略過的台</td><td>—</td><td>列第 3 參數（不檢）</td></tr>
+      <tr><td>缺陷爆量（某張 ≥ 10000 顆）</td><td>P06（操作員）</td><td>照回缺陷數（判 NG），不列第 3 參數</td></tr>
+      <tr><td>某台 ip 沒回應、可信度檢查失敗、這片在 ip 找不到任何結果</td><td>P08（工程師）</td><td>整個回 ERR，不回缺陷數</td></tr>
+    </table></div>
+    <div class="cols" style="flex:none">
+      <div class="warn"><b>之前的風險</b>：ip 讀不到 <span class="mono">&lt;夾&gt;_ResultInfo.json</span>（斷電寫一半、硬碟壞、還沒寫完）時回 −1，Control 用 <span class="mono">Math.Max(0, −1)</span> 當 0 顆 → 那台被回報成乾淨 PASS，缺陷可能整台漏掉。</div>
+      <div class="tip"><b>原則</b>：不知道結果時，寧可回「待確認」或 ERR，也不回 0 顆。偶爾一次：請上位機重送或人工判；每片都發生：查那台 ip 的硬碟與 IP 服務 log。</div>
+    </div>
+  </div>
 </section>
 
 <!-- ═════════ 6 邊緣 ═════════ -->
@@ -329,7 +370,7 @@
       <div class="st-item"><span class="pill wip">影響品質</span><b>5×5 平滑、自訂 kernel 檔、Adjustment</b><span class="d">新版只做 3×3（SmoothTimes2）；SmoothTimes 讀了沒用。</span></div>
       <div class="st-item"><span class="pill wip">影響品質</span><b>IndentLeft / Right、BypassEdge 基準</b><span class="d">相機左右不可用區沒有；邊界略過的基準與預設值不同。</span></div>
       <div class="st-item"><span class="pill wip">影響品質</span><b>Rule 改判</b><span class="d">語意不同；改判 OK 的直接刪除、不留紀錄。</span></div>
-      <div class="st-item"><span class="pill mute">影響操作</span><b>設定與編輯器</b><span class="d">appsettings 解析失敗會整份清空；配方新增 / 另存 / 刪除沒有按鈕等。</span></div>
+      <div class="st-item"><span class="pill mute">影響操作</span><b>設定與編輯器</b><span class="d">配方新增 / 另存 / 刪除沒有按鈕等（appsettings 損毀清空已修：4538db9）。</span></div>
     </div>
     <div class="note">完整清單與舊版檔案行號：<span class="mono">docs/review/legacy_parity_2026-12-06/</span>（README ＋ A–D 四份）。</div>
   </div>
@@ -418,6 +459,14 @@
   <div class="body"><figure class="diagram">{{FIG:speed}}</figure></div>
 </section>
 
+<section class="page" id="sub-rdma-flow" data-ch="9" data-title="速度與驗證" data-sub="收圖資料流 ①：RDMA 斷線後回去等下一條連線（11ede23）">
+  <div class="body"><figure class="diagram">{{FIG:rdma_reconnect}}</figure></div>
+</section>
+
+<section class="page" id="sub-rdma-stat" data-ch="9" data-title="速度與驗證" data-sub="收圖資料流 ②：GET_STATUS 與「連線結束」那一行怎麼看（db42995）">
+  <div class="body"><figure class="diagram">{{FIG:rdma_stat}}</figure></div>
+</section>
+
 <section class="page" id="sub-truthcount" data-ch="9" data-title="速度與驗證" data-sub="怎麼驗：標準答案 ＋ 植入缺陷">
   <div class="body"><figure class="diagram">{{FIG:truthcount}}</figure></div>
 </section>
@@ -427,16 +476,16 @@
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>項目</th><th>狀態</th><th>在哪驗的</th><th>結果</th></tr>
       <tr><td>上位機 5 項 ＋ ChooseAmount</td><td><span class="pill ok">已驗證</span></td><td>Spark 編譯 ＋ 自測</td><td>已合進 main</td></tr>
-      <tr><td>Blob 規則、邊界比對（EdgeMode）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>回歸全過</td></tr>
-      <tr><td>RowStat ＋ 動態 ROI ＋ 取樣相位否決</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>TGT_PS 圖樣內部全清；TGT_G 與不否決逐筆相同</td></tr>
-      <tr><td>晶片邊每層各自的上下距離（92ae52a）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>nvcc 一次編過；TGT_PS IP08 / IP17 邊緣直條消失、與原型逐格一致</td></tr>
-      <tr><td>蛇行接力追蹤、中位數搬到 GPU（bcfb644）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>IP09 第 5 張 13 / 18 顆 → 0 顆；2.25 → 1.11 ms</td></tr>
-      <tr><td>統一參數 = 程式預設（caec810）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>TGT_G 必抓 12 / 13、已知誤判 0、每張 0.71 顆；TGT_PS 必抓 3 / 3、每張 0.6 顆</td></tr>
-      <tr><td>植入檢出率（預設）</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>TGT_G 50.9%、TGT_PS 80.6%；新增誤報 0</td></tr>
-      <tr><td>決定性</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>跑兩次逐筆相同；稀疏 = 整張；回歸 10 / 55 / 22；e8dd824 與 caec810 / 0452fa6 逐筆相同</td></tr>
-      <tr><td>時間</td><td><span class="pill ok">已驗證</span></td><td>兩台 Spark</td><td>整張實際經過：TGT_G 最慢 6.5 ms、TGT_PS 平均 5.26 / 最慢 6.83 ms；GPU 純運算 1–4 ms。原本 10.1 ms 那張 → 6.0 ms（暫存區一次配足）</td></tr>
-      <tr><td>邊的檢出率</td><td><span class="pill wip">比中心低</span></td><td>兩台 Spark</td><td>邊 47.6% / 74.4% 對中心 54.8% / 86.7%</td></tr>
-      <tr><td>T320</td><td><span class="pill bad">還沒解決</span></td><td>兩台 Spark</td><td>沒有可用的配方 ROI；整張跑標準答案張每張 11.9 顆</td></tr>
+      <tr><td>Blob 規則、邊界比對（EdgeMode）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>回歸全過</td></tr>
+      <tr><td>RowStat ＋ 動態 ROI ＋ 取樣相位否決</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>TGT_PS 圖樣內部全清；TGT_G 與不否決逐筆相同</td></tr>
+      <tr><td>晶片邊每層各自的上下距離（92ae52a）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>nvcc 一次編過；TGT_PS IP08 / IP17 邊緣直條消失、與原型逐格一致</td></tr>
+      <tr><td>蛇行接力追蹤、中位數搬到 GPU（bcfb644）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>IP09 第 5 張 13 / 18 顆 → 0 顆；2.25 → 1.11 ms</td></tr>
+      <tr><td>統一參數 = 程式預設（caec810）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>TGT_G 必抓 12 / 13、已知誤判 0、每張 0.71 顆；TGT_PS 必抓 3 / 3、每張 0.6 顆</td></tr>
+      <tr><td>植入檢出率（預設）</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>TGT_G 50.9%、TGT_PS 80.6%；新增誤報 0</td></tr>
+      <tr><td>決定性</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>跑兩次逐筆相同；稀疏 = 整張；回歸 10 / 55 / 22；e8dd824 與 caec810 / 0452fa6 逐筆相同</td></tr>
+      <tr><td>時間</td><td><span class="pill ok">已驗證</span></td><td>上ip、下ip</td><td>整張實際經過：TGT_G 最慢 6.5 ms、TGT_PS 平均 5.26 / 最慢 6.83 ms；GPU 純運算 1–4 ms。原本 10.1 ms 那張 → 6.0 ms（暫存區一次配足）</td></tr>
+      <tr><td>邊的檢出率</td><td><span class="pill wip">比中心低</span></td><td>上ip、下ip</td><td>邊 47.6% / 74.4% 對中心 54.8% / 86.7%</td></tr>
+      <tr><td>T320</td><td><span class="pill bad">還沒解決</span></td><td>上ip、下ip</td><td>沒有可用的配方 ROI；整張跑標準答案張每張 11.9 顆</td></tr>
     </table></div>
   </div>
 </section>

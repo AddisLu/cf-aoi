@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CF-AOI Control 操作手冊</title>
 <!-- 由 build_manual.py 產生；請改 manual_template.html / parts/*，不要直接改輸出檔。
-     每個 section.page = 一張 16:9 頁面（1920×1080 設計尺寸）；build 會包上 .stage、頁首（data-ch / data-title / data-sub）與頁尾頁碼。 -->
+     每個 section.page = 一張 16:9 頁面（1920×1080 設計尺寸）；build 會包上 .stage、頁首（data-ch / data-title / data-sub）與頁尾頁碼。
+     2026-12-08 拆書：本書 = 操作員日常；系統面（網路、接線、裝機、監控門檻、部署、保養、備份…）在 maintenance_template.html（《維修保養手冊》）。
+     每章第一頁寫 data-aud（對象）與 data-lead（章節首頁一句話）；跨書連結寫 href 為 @mt#頁id，或 XREF:mt:頁id 佔位（雙大括號）。 -->
 <style>
 {{CSS}}
 </style>
@@ -23,9 +25,9 @@
     <div class="cover-mid">
       <div class="cover-kicker">彩色濾光片 AOI 檢測機</div>
       <h1>操作手冊</h1>
-      <div class="cover-sub">看圖就會做：開機、換型號、網路、接線、異常處理</div>
+      <div class="cover-sub">給現場操作員：開關機、跑貨、換型號、看結果、看燈號、異常處理</div>
     </div>
-    <div class="cover-meta"><span>版本 <span class="mono">{{VERSION}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span><i></i><span>Control 左側選單「操作手冊」</span></div>
+    <div class="cover-meta"><span>適用 <span class="mono">{{SWVER}}</span> 版軟體</span><i></i><span>編修日期 <span class="mono">{{EDITDATE}}</span></span><i></i><span>{{PAGECOUNT}} 頁</span><i></i><span>離線可用</span></div>
   </div>
   <div class="cover-right">
     <div class="cover-h">從這裡開始</div>
@@ -34,9 +36,9 @@
       <div><span>鍵盤</span><b>← → 翻頁</b></div>
       <div><span>任何一頁</span><b>Home 回導覽</b></div>
       <div><span>看到代碼</span><b>P05 → 代碼查詢</b></div>
-      <div><span>網路不通</span><b>先按網路健檢</b></div>
+      <div><span>頂端燈列</span><b>紅燈 → 叫維修</b></div>
     </div>
-    <div class="cover-note">異常都會出現在主控台的「異常卡」：照卡片上的 <b>1-2-3</b> 做；做不完按「收診斷包」交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。</div>
+    <div class="cover-note">異常都會出現在主控台的「異常卡」：照卡片上的 <b>1-2-3</b> 做；做不完按「收診斷包」交給工程師。系統<b>不會</b>把不確定的片回報成 PASS。網路、接線、保養等系統面內容在<a href="@mt#sec-cover">《維修保養手冊》</a>。</div>
   </div>
 </section>
 
@@ -47,11 +49,11 @@
 </section>
 
 <!-- ═════════ 1 目錄 ═════════ -->
-<section class="page" id="sec-toc" data-ch="1" data-title="目錄與符號說明" data-sub="點章節直接跳過去">
+<section class="page" id="sec-toc" data-ch="1" data-title="目錄與符號說明" data-sub="點章節直接跳過去" data-aud="操作員">
   <div class="body">
     {{CHAPTERS}}
     <div class="cols">
-      <div class="card"><b>導覽</b>：每頁右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span>。<b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span>，或頁尾右下的 ‹ › 鈕。每章第一頁是章節首頁，列出本章各頁。</div>
+      <div class="card"><b>導覽</b>：每頁右上 <span class="kbd">⌂ 回導覽</span> 或 <span class="kbd">Home</span>。<b>翻頁</b>：<span class="kbd">←</span> <span class="kbd">→</span>，或頁尾右下的 ‹ › 鈕。每章第一頁是章節首頁，列出本章各頁與<b>對象</b>。</div>
       <div class="card"><b>查找</b>：導覽頁上方搜尋框，或畫面下方工具列「搜尋」「代碼」（打 <b>P02</b> 直接跳到處理方法）；<span class="kbd">↶ 返回</span> 回剛才那頁；<span class="kbd">☰</span> 開目錄。</div>
     </div>
   </div>
@@ -77,26 +79,47 @@
     <div class="gloss">
       <div><b>上位機</b><span>產線主控電腦，送命令（CF_ 開頭）給 Control</span></div>
       <div><b>Control</b><span>本系統的操作電腦，就是你看的這個畫面</span></div>
-      <div><b>Grab</b><span>取像主機：上 Grab、下 Grab，收相機影像</span></div>
-      <div><b>Spark</b><span>檢測主機：spark-02、spark-03（NVIDIA DGX Spark）</span></div>
+      <div><b>Grab</b><span>取像主機：上Grab、下Grab，收相機影像</span></div>
+      <div><b>ip</b><span>檢測主機：上ip、下ip（NVIDIA DGX Spark）</span></div>
+      <div><b>機台狀況燈列</b><span>主控台頂端一排燈：每台主機、交換機、Control 各一顆</span></div>
       <div><b>CCD</b><span>相機。CCD01–37 上排、CCD38–55 下排</span></div>
-      <div><b>IP（位址）</b><span>網路門牌，例 192.168.10.1；系統自動設，人員不用記</span></div>
+      <div><b>待確認</b><span>這台這片沒有可靠結果；<b>不是 PASS</b></span></div>
       <div><b>粗線（QSFP）</b><span>100G 粗線的大接頭，有拉環；拉環朝上插</span></div>
       <div><b>網路線（RJ45）</b><span>一般網路線的水晶頭，有卡榫</span></div>
       <div><b>1G 小模組（SFP）</b><span>插在交換機孔裡，再接相機的網路線</span></div>
-      <div><b>粗線直連（RDMA）</b><span>Grab 用粗線把影像直接送進 Spark</span></div>
-      <div><b>MTU</b><span>網路封包大小（工程師設定：9000 / 1500）</span></div>
+      <div><b>粗線直連（RDMA）</b><span>Grab 用粗線把影像直接送進 ip</span></div>
       <div><b>配方</b><span>每台相機的檢測設定；換型號要換配方</span></div>
       <div><b>ROI・Mark</b><span>ROI = 檢測框；Mark = 對位記號</span></div>
-      <div><b>P01・S12・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
-      <div><b>節點代理</b><span>每台主機上的管理小程式（重啟、收診斷用）</span></div>
+      <div><b>P01・H01・T07</b><span>異常代碼；右上「代碼」打代碼直接查</span></div>
+      <div><b>節點代理</b><span>每台主機上的管理小程式（重啟、收診斷、回報健康）</span></div>
       <div><b>給工程師 ▸</b><span>頁面上的摺疊區，放系統名稱；人員不用看</span></div>
     </div>
   </div>
 </section>
 
+<section class="page" id="sub-books" data-ch="1" data-title="目錄與符號說明" data-sub="兩本手冊怎麼分：操作手冊（本書）與維修保養手冊">
+  <div class="body">
+    <div class="kv c2">
+      <div class="k-ok"><b>本書《操作手冊》・對象：操作員</b>開關機、畫面、跑貨、換型號、看結果、<b>燈號代表什麼、紅黃燈要通知誰、能不能繼續生產</b>、異常卡與代碼。</div>
+      <div class="k-warn"><b>《維修保養手冊》・對象：維修工程師</b>網路與接線、機器背面、裝機設定、系統狀態與節點代理、監控細項與門檻、交換機光模組、更新部署、版號、定期保養、備份、故障排除樹、零件。</div>
+    </div>
+    <p class="small" style="margin:18px 0 10px">2026-12-08 起從本書移到《維修保養手冊》的章（點一下開另一本，兩本放在同一個資料夾）：</p>
+    <div class="moved">
+      {{XREF:mt:sec-net}}
+      {{XREF:mt:sec-hw}}
+      {{XREF:mt:sec-wiring}}
+      {{XREF:mt:sec-setup}}
+      {{XREF:mt:sec-status}}
+      {{XREF:mt:sec-netcheck}}
+      {{XREF:mt:sec-backup}}
+      {{XREF:mt:sec-spec}}
+    </div>
+    <div class="tip" style="margin-top:16px">原「工程師工具・相機工作台」在維修手冊「裝機設定」章；原「備援」在「備份與還原」章；「檢測複判、缺陷分類」留在本書第 11 章。</div>
+  </div>
+</section>
+
 <!-- ═════════ 2 安全 ═════════ -->
-<section class="page" id="sec-safety" data-ch="2" data-title="安全注意事項" data-sub="操作前必讀">
+<section class="page" id="sec-safety" data-ch="2" data-title="安全注意事項" data-sub="操作前必讀" data-aud="操作員" data-lead="操作前必讀：哪些事不能做、改設定前要先停什麼。">
   <div class="body">
     <figure class="diagram">{{SVG:safety}}</figure>
     <div class="cols">
@@ -106,29 +129,30 @@
   </div>
 </section>
 
-<section class="page" id="sub-safety-2" data-ch="2" data-title="安全注意事項" data-sub="改設定前">
+<section class="page" id="sub-safety-2" data-ch="2" data-title="安全注意事項" data-sub="改設定前・聞到焦味">
   <div class="body">
     <figure class="diagram">{{SVG:ex_safety2}}</figure>
+    <div class="danger"><b>交換機附近有焦味、冒煙、模組燙手</b>：立刻停線，<b>不要再插拔模組</b>，通知維修工程師（<a href="#code-H02">H02</a>）。2026-12-07 曾有一顆副廠模組燒毀，交換機自己<b>不會</b>告警。</div>
   </div>
 </section>
 
 <!-- ═════════ 3 系統總覽 ═════════ -->
-<section class="page" id="sec-overview" data-ch="3" data-title="系統總覽" data-sub="55 台相機・2 Grab・2 Spark">
+<section class="page" id="sec-overview" data-ch="3" data-title="系統總覽" data-sub="55 台相機・2 Grab・2 ip" data-aud="操作員" data-lead="55 台相機、2 台 Grab、2 台 ip 怎麼串在一起。">
   <div class="body">
-    <figure class="diagram">{{SVG:overview_iso}}<figcaption>上排（紫）與下排（桃紅）各自一條取像線：相機 → 交換機 → Grab（取像主機）→ 粗線直連 → Spark（檢測主機）。Control 是唯一的操作畫面。顏色只是分類，不是線皮顏色。</figcaption></figure>
+    <figure class="diagram">{{SVG:overview_iso}}<figcaption>上排（紫）與下排（桃紅）各自一條取像線：相機 → 交換機 → Grab（取像主機）→ 粗線直連 → ip（檢測主機）。Control 是唯一的操作畫面。顏色只是分類，不是線皮顏色。</figcaption></figure>
   </div>
 </section>
 
 <section class="page" id="sub-overview-2" data-ch="3" data-title="系統總覽" data-sub="設備與位址">
   <div class="body">
     <figure class="diagram">{{SVG:ex_devices}}</figure>
-    <div class="tip"><b>相機插交換機右區任一孔都可以</b>（編號與位址存在相機裡）；主機的粗線<b>不能插錯孔</b> → 看 <a href="#sec-hw">第 5 章認識機器背面</a>。</div>
+    <div class="tip"><b>相機插交換機右區任一孔都可以</b>（編號與位址存在相機裡）；主機的粗線<b>不能插錯孔</b> → 看 {{XREF:mt:sec-hw}}。</div>
   </div>
 </section>
 
 <section class="page" id="sub-overview-3d" data-ch="3" data-title="系統總覽" data-sub="3D 機台：拖曳旋轉、點元件看接哪裡與燈號">
   <div class="body">
-    <div class="three-box" data-scene="machine" role="region" aria-label="機台 3D 模型：上排 37 台、下排 18 台相機、交換機、Grab、Spark 與 Control">
+    <div class="three-box" data-scene="machine" role="region" aria-label="機台 3D 模型：上排 37 台、下排 18 台相機、交換機、Grab、ip 與 Control">
       <div class="three-stage"></div>
       <figure class="diagram three-fallback">{{SVG:machine_top}}</figure>
       <div class="three-ui"><button type="button" data-act="reset">重設視角</button></div>
@@ -138,512 +162,275 @@
   </div>
 </section>
 
-<!-- ═════════ 4 三段網路 ═════════ -->
-<section class="page" id="sec-net" data-ch="4" data-title="三段網路" data-sub="總覽：三種線、三種顏色">
-  <div class="body">
-    <figure class="diagram">{{SVG:net_all}}</figure>
-  </div>
-</section>
-
-<section class="page" id="sub-net-ctrl" data-ch="4" data-title="三段網路" data-sub="控制網：Control 指揮各主機（細網路線）">
-  <div class="body">
-    <figure class="diagram">{{SVG:net_ctrl}}</figure>
-    <details class="eng"><summary>給工程師：控制網系統名稱</summary><div class="eng-body"><table>
-      <tr><th>設備</th><th>介面</th><th>位址</th></tr>
-      <tr><td>Control</td><td>任一網口</td><td class="mono">192.168.10.1/24；route 192.168.3.0/24 via 192.168.10.21</td></tr>
-      <tr><td>上 Grab</td><td class="mono">enp3s0（I226）</td><td class="mono">192.168.10.21/24，ip_forward=1</td></tr>
-      <tr><td>下 Grab</td><td class="mono">enp13s0（I226-LM）</td><td class="mono">192.168.10.22/24</td></tr>
-      <tr><td>spark-03</td><td class="mono">enP7s7（RJ45 10GbE）</td><td class="mono">192.168.10.12/24</td></tr>
-      <tr><td>spark-02</td><td>RJ45 沒接</td><td class="mono">經上 Grab 轉送到 192.168.3.1</td></tr>
-      <tr><td colspan="3">MTU 1500、不設閘道。服務埠：上位機→Control 8787、Grab 8100、IP 8200、節點代理 8300</td></tr>
-    </table></div></details>
-  </div>
-</section>
-
-<section class="page" id="sub-net-cam" data-ch="4" data-title="三段網路" data-sub="相機網：相機 → 交換機右區 → Grab">
-  <div class="body">
-    <figure class="diagram">{{SVG:net_cam}}</figure>
-    <details class="eng"><summary>給工程師：相機網系統名稱</summary><div class="eng-body"><table>
-      <tr><th>實體</th><th>系統名稱</th><th>位址</th></tr>
-      <tr><td>交換機右區小孔 33–56</td><td class="mono">Twenty-FiveGigE1/0/33–56（WGE），速率 1000</td><td>相機 192.168.5.nn（上排）、192.168.4.nn（下排 iPORT）</td></tr>
-      <tr><td>中間大孔 印 25</td><td class="mono">HundredGigE1/0/25</td><td>上 Grab <span class="mono">enp1s0f1np1</span> 192.168.5.200 / 192.168.4.2 / 169.254.0.200</td></tr>
-      <tr><td>中間大孔 印 27</td><td class="mono">HundredGigE1/0/27</td><td>下 Grab <span class="mono">enp1s0f1np1</span> 192.168.4.3</td></tr>
-      <tr><td colspan="3">MTU 9000；兩排目前同在 VLAN 1。相機身分 = DeviceUserID + persistent IP（存在相機 / iPORT）。</td></tr>
-    </table></div></details>
-  </div>
-</section>
-
-<section class="page" id="sub-net-rdma" data-ch="4" data-title="三段網路" data-sub="取像直連：Grab 網卡 ① → Spark 左 QSFP（粗線）">
-  <div class="body">
-    <figure class="diagram">{{SVG:net_rdma}}</figure>
-    <details class="eng"><summary>給工程師：取像直連系統名稱</summary><div class="eng-body"><table>
-      <tr><th>實體孔</th><th>系統名稱</th><th>位址</th><th>對應依據</th></tr>
-      <tr><td>Spark 背面左 QSFP</td><td class="mono">enp1s0f0np0 / enP2p1s0f0np0（Port 0）</td><td class="mono">spark-02 .3.1、spark-03 .17.1</td><td class="st-doc">文件確定</td></tr>
-      <tr><td>Spark 背面右 QSFP</td><td class="mono">enp1s0f1np1 / enP2p1s0f1np1（Port 1）</td><td class="mono">177.12/13、178.12/13</td><td class="st-doc">文件確定</td></tr>
-      <tr><td>Grab 網卡印 1（上）</td><td class="mono">enp1s0f0np0（f0）</td><td class="mono">上 .3.2、下 .17.2</td><td class="st-blink">待閃燈</td></tr>
-      <tr><td>Grab 網卡印 2（下）</td><td class="mono">enp1s0f1np1（f1）</td><td>相機網</td><td class="st-blink">待閃燈</td></tr>
-      <tr><td colspan="4">Spark：DGX Spark User Guide Table 4 p.28（左 = Port 0、右 = Port 1；一個 QSFP 孔在 Linux 出現兩個介面）。MTU 9000、RDMA 埠 18515。</td></tr>
-    </table></div></details>
-  </div>
-</section>
-
-
-<!-- ═════════ 5 認識機器背面（背板依原廠官方文件重畫；來源頁碼見 parts/svg/gen_svg_hw.py 檔頭） ═════════ -->
-<section class="page" id="sec-hw" data-ch="5" data-title="認識機器背面" data-sub="每台設備一頁：哪個孔接什麼線、燈號代表什麼">
-  <div class="body">
-    <figure class="diagram">{{SVG:hw_map}}</figure>
-    <div class="tip">圖都是<b>依原廠官方文件重畫</b>的線稿；官方沒有圖的標「示意：待現場照片確認」。現場照片拍好放進手冊後會自動出現在每頁右邊。</div>
-  </div>
-</section>
-
-<section class="page" id="sub-hw-cables" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="線一眼認：粗線、網路線、1G 小模組、電源線">
-  <div class="body">
-    {{CABLES:all}}
-    <div class="tip">圖上的顏色、粗細以原廠規格為準；網路線線皮顏色依現場（未盤點）。建議線兩頭貼同樣的標籤，例如「上 Grab ① ↔ spark-02 左」。</div>
-  </div>
-</section>
-
-<section class="page" id="sub-hw-spark" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark ×2 背面：左 QSFP 接 Grab、右 QSFP 兩台互接">
-  <div class="body">{{DEVICE:spark}}</div>
-</section>
-<section class="page" id="sub-hw-spark-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="DGX Spark：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:spark}}</div>
-</section>
-
-<section class="page" id="sub-hw-upgrab" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="上 Grab 背面：ConnectX-5 網卡＋主機板網口">
-  <div class="body">{{DEVICE:upgrab}}</div>
-</section>
-<section class="page" id="sub-hw-upgrab-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="上 Grab：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:upgrab}}</div>
-</section>
-
-<section class="page" id="sub-hw-downgrab" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="下 Grab 背面：ConnectX-6 Dx 網卡＋主機板網口＋調機用 PoE 網卡">
-  <div class="body">{{DEVICE:downgrab}}</div>
-</section>
-<section class="page" id="sub-hw-downgrab-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="下 Grab：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:downgrab}}</div>
-</section>
-
-<section class="page" id="sub-hw-switch" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機哪個孔都可以、中間大孔 25 / 27 接 Grab">
-  <div class="body">{{DEVICE:switch}}</div>
-</section>
-<section class="page" id="sub-hw-switch-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 正面：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:switch}}</div>
-</section>
-
-<section class="page" id="sub-hw-switch-rear" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：電源 ×2、風扇 ×5、console">
-  <div class="body">{{DEVICE:switchrear}}</div>
-</section>
-<section class="page" id="sub-hw-switch-rear-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="HPE 5945 背面：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:switchrear}}</div>
-</section>
-
-<section class="page" id="sub-hw-sn2201" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="NVIDIA SN2201（正式上線用，尚未到貨）：正面與背面">
-  <div class="body">{{DEVICE:sn2201}}</div>
-</section>
-<section class="page" id="sub-hw-sn2201-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="SN2201：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:sn2201}}</div>
-</section>
-
-<section class="page" id="sub-hw-control" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="Control 電腦（上位 PC）：任一網口接控制網（示意）">
-  <div class="body">
-    <div class="cols wide-l">
-      <figure class="diagram">{{SVG:hw_control}}</figure>
-      <div class="hw-side">
-        {{PHOTO:photo_control_rear|Control 電腦背面}}
-        <div class="tip">這台的網路位址是 <b>192.168.10.1</b>。哪個孔有接：Windows「網路連線」顯示「已連線」那個；或跑 <a href="#sec-netcheck">網路健檢</a> 第 1 層。</div>
-        <div class="warn">機型還沒盤點 → 沒有原廠圖，先用示意。拍好照片放 <span class="mono">shots/photo_control_rear.png</span> 會自動出現。</div>
-        <p class="src">來源：無（機型未盤點）→ 示意。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>任一 RJ45</td><td>192.168.10.1/24；<span class='mono'>route -p add 192.168.3.0/24 via 192.168.10.21</span></td><td>設定檔</td></tr></table></div></details>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="page" id="sub-hw-racer" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="上排相機 Basler racer 背面：網路孔、燈、電源、I/O">
-  <div class="body">{{DEVICE:racer}}</div>
-</section>
-<section class="page" id="sub-hw-racer-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="上排相機 racer：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:racer}}</div>
-</section>
-
-<section class="page" id="sub-hw-iport" data-type="device" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：影像線、網路線、狀態燈">
-  <div class="body">{{DEVICE:iport}}</div>
-</section>
-<section class="page" id="sub-hw-iport-care" data-type="device-care" data-ch="5" data-title="認識機器背面" data-sub="下排相機 L803k＋iPORT：插拔注意・看到狀況先查哪・線材">
-  <div class="body">{{DEVCARE:iport}}</div>
-</section>
-
-<section class="page" id="sub-hw-blink" data-type="sop" data-ch="5" data-title="認識機器背面" data-sub="找出是哪個孔：讓網口燈閃">
-  <div class="body">{{SOP:blink}}</div>
-</section>
-
-<section class="page" id="sub-hw-map" data-type="table" data-ch="5" data-title="認識機器背面" data-sub="實體孔 ↔ 系統名稱：哪些文件已確定、哪些要現場閃燈">
-  <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>實體孔（人員看到的）</th><th>系統名稱（工程師）</th><th>現在狀態</th></tr>
-      <tr><td>Spark 背面左 QSFP</td><td class="mono">enp1s0f0np0 / enP2p1s0f0np0</td><td class="st-doc">文件確定（User Guide Table 4）</td></tr>
-      <tr><td>Spark 背面右 QSFP</td><td class="mono">enp1s0f1np1 / enP2p1s0f1np1</td><td class="st-doc">文件確定；盤點相符（177/178 在這孔）</td></tr>
-      <tr><td>Spark 背面 RJ45</td><td class="mono">enP7s7</td><td class="st-doc">文件確定（只有 1 個 RJ45）</td></tr>
-      <tr><td>Grab 網卡印 1 / 印 2 的孔</td><td class="mono">enp1s0f0np0 / enp1s0f1np1</td><td class="st-blink">擋板印字文件確定；對應 f0 / f1 待閃燈</td></tr>
-      <tr><td>Grab 主機板 LAN1 / 2 / 3</td><td class="mono">上 enp3s0–5s0、下 enp11s0–13s0</td><td class="st-blink">待閃燈</td></tr>
-      <tr><td>下 Grab PoE 網卡各孔</td><td class="mono">enp2s0f0–f3、enp7s0、enp9s0</td><td class="st-blink">待閃燈＋照片</td></tr>
-      <tr><td>交換機中間大孔印 25 / 27</td><td class="mono">HundredGigE1/0/25 / 27</td><td class="st-doc">面板絲印（現場對印字）</td></tr>
-      <tr><td>交換機右區小孔 33–56</td><td class="mono">Twenty-FiveGigE1/0/33–56</td><td class="st-doc">面板絲印</td></tr>
-    </table></div>
-    <div class="tip">閃燈確認完：在這張表把「待閃燈」改成實際結果，並在線兩頭貼標籤。</div>
-  </div>
-</section>
-
-<!-- ═════════ 6 畫面 ═════════ -->
-<section class="page" id="sec-screen" data-ch="6" data-title="畫面各部名稱" data-sub="主控台">
+<!-- ═════════ 4 畫面 ═════════ -->
+<section class="page" id="sec-screen" data-ch="4" data-title="畫面各部名稱" data-sub="主控台" data-aud="操作員" data-lead="主控台、頂端燈列與左側選單各部名稱。">
   <div class="body">{{SHOT:dash_issues}}</div>
 </section>
 
-<section class="page" id="sub-nav" data-ch="6" data-title="畫面各部名稱" data-sub="左側選單">
+<section class="page" id="sub-screen-top" data-ch="4" data-title="畫面各部名稱" data-sub="畫面最上面兩列：連線燈與機台狀況燈列">
+  <div class="body">
+    <div class="kv c2">
+      <div><b>第一列：連線燈（右上）</b>IP、Grab、上位機三個燈＋異常數。三個都綠、沒有異常卡 → 可以送料。紅 → {{CHREF:sec-offline}}。</div>
+      <div><b>第二列：機台狀況燈列（2026-12-08 新增）</b>上Grab、下Grab、上ip、下ip、交換機、Control 各一顆燈；看<b>硬體健康</b>（溫度、風扇、硬碟、網路）。按燈看細項 → {{CHREF:sec-health}}。</div>
+    </div>
+    <div class="kv" style="margin-top:18px">
+      <div class="k-ok"><b><span class="ld l-ok"></span>綠</b>可以生產</div>
+      <div class="k-warn"><b><span class="ld l-warn"></span>黃</b>降級，可以繼續跑，排時間修</div>
+      <div class="k-bad"><b><span class="ld l-bad"></span>紅</b>不能生產或硬體有立即風險 → 叫維修</div>
+      <div class="k-na"><b><span class="ld l-na"></span>灰</b>剛啟動、還沒資料</div>
+    </div>
+    <div class="tip" style="margin-top:18px">燈列最右邊寫「幾台紅燈、幾台黃燈」與最後更新時間。<b>連線燈</b>看「連不連得上」，<b>機台狀況燈</b>看「機器本身健不健康」：兩排要一起看。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-nav" data-ch="4" data-title="畫面各部名稱" data-sub="左側選單">
   <div class="body">
     <figure class="diagram">{{SVG:ex_nav}}</figure>
   </div>
 </section>
 
-<!-- ═════════ 7 開關機 ═════════ -->
-<section class="page" id="sec-power" data-type="sop" data-ch="7" data-title="開機 / 關機順序" data-sub="開機">
+<!-- ═════════ 5 開關機 ═════════ -->
+<section class="page" id="sec-power" data-type="sop" data-ch="5" data-title="開機 / 關機順序" data-sub="開機" data-aud="操作員" data-lead="開機先開交換機與相機；關機反過來。">
   <div class="body">
     <figure class="diagram">{{SVG:power_on}}</figure>
-    <div class="tip">Grab（取像主機）與 Spark（檢測主機）的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b>電源鍵在哪：看 <a href="#sec-hw">第 5 章</a>。</div>
+    <div class="tip">Grab（取像主機）與 ip（檢測主機）的程式開機自動啟動、當掉自動重啟；Control 每 2.5 秒自動重連。<b>順序錯了也會自己連上，只是要多等。</b>電源鍵在哪：看 {{XREF:mt:sec-hw}}。</div>
   </div>
 </section>
 
-<section class="page" id="sub-power-ok" data-ch="7" data-title="開機 / 關機順序" data-sub="開好了沒？看主控台右上 3 個燈">
+<section class="page" id="sub-power-ok" data-ch="5" data-title="開機 / 關機順序" data-sub="開好了沒？看主控台右上 3 個燈＋機台狀況燈列">
   <div class="body">
     <figure class="diagram">{{SVG:ex_lamps}}</figure>
+    <div class="note">剛開機時<b>機台狀況燈列</b>會先灰（還沒資料），約 1 分鐘內變綠；Control 重開時會先顯示上次的燈號並標「重新讀取中」。一直灰或有紅燈 → {{CHREF:sub-health-act}}。</div>
   </div>
 </section>
 
-<section class="page" id="sub-power-off" data-type="sop" data-ch="7" data-title="開機 / 關機順序" data-sub="關機">
+<section class="page" id="sub-power-off" data-type="sop" data-ch="5" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
-    <div class="warn">關 Grab / Spark：按<b>主機電源鍵</b>（<a href="#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>不要在取像中斷電</b>。</div>
+    <div class="warn">關 Grab / ip：按<b>主機電源鍵</b>（<a href="@mt#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>不要在取像中斷電</b>。</div>
   </div>
 </section>
 
-<!-- ═════════ 8 一片流程 ═════════ -->
-<section class="page" id="sec-panel" data-ch="8" data-title="生產：一片的流程" data-sub="約 30 秒一片">
+<!-- ═════════ 6 一片流程 ═════════ -->
+<section class="page" id="sec-panel" data-ch="6" data-title="生產：一片的流程" data-sub="約 30 秒一片" data-aud="操作員" data-lead="上位機送一片，約 30 秒做完；看結果時「待確認」不是 PASS。">
   <div class="body">
     <figure class="diagram">{{SVG:panel_flow}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-panel-cmd" data-ch="8" data-title="生產：一片的流程" data-sub="上位機命令">
+<section class="page" id="sub-panel-cmd" data-ch="6" data-title="生產：一片的流程" data-sub="上位機命令">
   <div class="body">
     <figure class="diagram">{{SVG:ex_cmds}}</figure>
   </div>
 </section>
 
-<!-- ═════════ 9 異常卡 ═════════ -->
-<section class="page" id="sec-issue" data-ch="9" data-title="異常卡怎麼處理" data-sub="四段式異常卡">
+<section class="page" id="sub-panel-result" data-ch="6" data-title="生產：一片的流程" data-sub="看結果：「待確認」不是 PASS">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th>結果</th><th>意思</th><th>你要做的</th></tr>
+      <tr><td><b>PASS / NG</b></td><td>55 台都有可靠結果，依缺陷判定</td><td>照常</td></tr>
+      <tr><td><b>待確認</b>（某幾台）</td><td>那幾台這片<b>沒有可靠結果</b>：缺張（<a href="#code-P05">P05</a>）、對位失敗（<a href="#code-P04">P04</a>）、取像中斷線（<a href="#code-P03">P03</a>）、<b>結果檔讀不到（<a href="#code-P12">P12</a>）</b></td><td>依上位機規定：重送這片或人工判定；同一台每片都待確認 → 通知維修工程師</td></tr>
+      <tr><td><b>結果取得失敗</b></td><td>整片拿不到 ip 的結果（<a href="#code-P08">P08</a>）；<b>不會</b>當成 0 缺陷</td><td>看頂端燈列與連線燈；恢復後請上位機重送這片</td></tr>
+      <tr><td><b>NG（爆量）</b></td><td>某台單張缺陷達門檻（<a href="#code-P06">P06</a>），整片判 NG</td><td>剛換型號 → 重新自動調整；否則查鏡頭、光源</td></tr>
+    </table></div>
+    <div class="kv c3" style="margin-top:18px">
+      <div class="k-ok"><b>結果檔讀不到 ≠ 0 缺陷</b>2026-12-08 起：某台結果檔讀不到時，這台回報「待確認」並開 P12 卡，<b>不會</b>再當成沒缺陷的 PASS。</div>
+      <div class="k-ok"><b>配方、設定不會再消失</b>配方、設定檔、相機設定改用安全寫入：跑貨中存檔不會被洗掉；設定檔壞了自動用備份（<a href="#code-C01">C01</a>）。</div>
+      <div class="k-ok"><b>粗線直連斷了會自己接回</b>ip 的粗線直連（RDMA）斷線後會等下一次連線，不會整個程式結束；恢復後自動重送配方（<a href="#code-P10">P10</a>）。</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 7 機台狀況燈號（2026-12-08 新增） ═════════ -->
+<section class="page" id="sec-health" data-ch="7" data-title="機台狀況燈號" data-sub="頂端燈列：每台一顆燈" data-aud="操作員" data-lead="綠照跑、黃排時間修、紅叫維修；按燈看是哪一項。">
+  <div class="body">
+    <figure class="diagram">{{SVG:hl_strip}}</figure>
+  </div>
+</section>
+
+<section class="page" id="sub-health-act" data-ch="7" data-title="機台狀況燈號" data-sub="看到黃燈、紅燈：要通知誰？能不能繼續生產？">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl dense">
+      <tr><th style="width:150px">燈</th><th style="width:190px">能不能生產</th><th>你要做的</th><th style="width:230px">通知誰・多快</th></tr>
+      <tr><td><span class="ld l-ok"></span><b>綠</b></td><td>可以</td><td>不用做</td><td>—</td></tr>
+      <tr><td><span class="ld l-warn"></span><b>黃</b></td><td><b>可以，繼續跑</b></td><td>按燈看是哪一項（例：磁碟 88%、風扇偏低）→ 記下主機名稱、項目、時間</td><td>維修工程師・當班內（排時間修）</td></tr>
+      <tr><td><span class="ld l-bad"></span><b>紅：主機</b><br><a href="#code-H01">H01</a></td><td>這台<b>不能生產</b>或硬體有<b>立即風險</b></td><td>照異常卡做 → 按燈看哪一項紅；<b>不要自己重開主機、不要拔線</b></td><td>維修工程師・<b>立即</b>；停不停線照工程師指示</td></tr>
+      <tr><td><span class="ld l-bad"></span><b>紅：交換機</b><br><a href="#code-H02">H02</a></td><td>相機可能斷；有焦味 → <b>立刻停線</b></td><td>到交換機旁看風扇、聞有沒有焦味；<b>不要插拔模組</b></td><td>維修工程師・<b>立即</b></td></tr>
+      <tr><td><span class="ld l-bad"></span><b>紅：Control</b><br><a href="#code-H03">H03</a></td><td>看哪一項：上位機 / ip / Grab 斷線 → 不能生產</td><td>斷線類照 <a href="#code-P01">P01</a>；磁碟、溫度類照異常卡</td><td>維修工程師・<b>立即</b></td></tr>
+      <tr><td><span class="ld l-na"></span><b>灰</b></td><td>可以（灰不影響燈號）</td><td>剛開機等 1 分鐘；一直灰 → 記下來</td><td>維修工程師・當班內</td></tr>
+    </table></div>
+    <div class="cols top" style="margin-top:14px">
+      <div class="tip">恢復後（連 3 次正常）<b>燈會自己變回綠、異常卡自己消失</b>，不用按任何鈕。</div>
+      <div class="danger">焦味、冒煙、異音 → 先停線，照工廠安全規定處理，再通知維修。</div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-health-detail" data-ch="7" data-title="機台狀況燈號" data-sub="按燈看細項：哪一項、目前值、門檻">
+  <div class="body">
+    <figure class="diagram">{{SVG:hl_detail}}</figure>
+    <div class="tip">告訴維修工程師時，照念這頁的<b>主機名稱＋項目＋目前值</b>（例：「下ip，NVMe 溫度 82 度，紅」）。各項門檻見 {{XREF:mt:sub-mon-host}}。</div>
+  </div>
+</section>
+
+<section class="page" id="sub-health-why" data-ch="7" data-title="機台狀況燈號" data-sub="為什麼燈不會馬上變？">
+  <div class="body">
+    <figure class="diagram">{{SVG:hl_debounce}}</figure>
+  </div>
+</section>
+
+<!-- ═════════ 8 異常卡 ═════════ -->
+<section class="page" id="sec-issue" data-ch="8" data-title="異常卡怎麼處理" data-sub="四段式異常卡" data-aud="操作員" data-lead="看到紅燈：照卡片 1-2-3 做。">
   <div class="body">
     <figure class="diagram">{{SVG:issue_card}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-issue-steps" data-type="sop" data-ch="9" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
+<section class="page" id="sub-issue-steps" data-type="sop" data-ch="8" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
   <div class="body">
     <figure class="diagram">{{SVG:ex_issue_steps}}</figure>
+    <div class="note">機台狀況卡 <a href="#code-H01">H01</a>／<a href="#code-H02">H02</a>／<a href="#code-H03">H03</a> 的按鈕：「看機台狀況」（開細項頁）、「開系統狀態」（給工程師）、「收診斷包」。</div>
   </div>
 </section>
 
-<!-- ═════════ 10 維運小助手 ═════════ -->
-<section class="page" id="sec-assist" data-ch="10" data-title="維運小助手" data-sub="開啟方式：生產中 / 停線（狀態 A–D）">
+<!-- ═════════ 9 維運小助手 ═════════ -->
+<section class="page" id="sec-assist" data-ch="9" data-title="維運小助手" data-sub="開啟方式：生產中 / 停線（狀態 A–D）" data-aud="操作員" data-lead="先停線再開；結束一定按「結束並回生產」。">
   <div class="body">
     <figure class="diagram">{{SVG:assist_open}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-assist-panel" data-ch="10" data-title="維運小助手" data-sub="面板與四個快捷按鈕">
+<section class="page" id="sub-assist-panel" data-ch="9" data-title="維運小助手" data-sub="面板與四個快捷按鈕">
   <div class="body">
     <figure class="diagram">{{SVG:assist_panel}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-assist-ask" data-ch="10" data-title="維運小助手" data-sub="看不懂？貼截圖問">
+<section class="page" id="sub-assist-ask" data-ch="9" data-title="維運小助手" data-sub="看不懂？貼截圖問">
   <div class="body">
     <figure class="diagram">{{SVG:assist_ask}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-assist-fix" data-ch="10" data-title="維運小助手" data-sub="「幫我修」與自動復原">
+<section class="page" id="sub-assist-fix" data-ch="9" data-title="維運小助手" data-sub="「幫我修」與自動復原">
   <div class="body">
     <figure class="diagram">{{SVG:assist_fix}}</figure>
+    <div class="tip">「網路健檢」結果怎麼看（紅框、虛線、結果卡）在 {{XREF:mt:sec-netcheck}}；人員看紅字結論、按「幫我修」即可。</div>
   </div>
 </section>
 
-<section class="page" id="sub-assist-stop" data-ch="10" data-title="維運小助手" data-sub="結束並回生產（關小助手、開回檢測程式）">
+<section class="page" id="sub-assist-stop" data-ch="9" data-title="維運小助手" data-sub="結束並回生產（關小助手、開回檢測程式）">
   <div class="body">
     <figure class="diagram">{{SVG:assist_stop}}</figure>
     <div class="tip">面板右上的「停用」鈕是另一個功能：只停小助手的自動操作（幫我修），不關大模型、不會開回檢測程式。要回生產一定按「結束並回生產」。</div>
   </div>
 </section>
 
-<!-- ═════════ 11 網路健檢 ═════════ -->
-<section class="page" id="sec-netcheck" data-ch="11" data-title="網路健檢" data-sub="分層檢查：由近到遠">
-  <div class="body">
-    <figure class="diagram">{{SVG:nc_layers}}</figure>
-  </div>
-</section>
-
-<section class="page" id="sub-netcheck-colors" data-ch="11" data-title="網路健檢" data-sub="紅框、虛線怎麼看">
-  <div class="body">
-    <figure class="diagram">{{SVG:nc_colors}}</figure>
-  </div>
-</section>
-
-<section class="page" id="sub-netcheck-result" data-ch="11" data-title="網路健檢" data-sub="結果卡：看紅字、按幫我修">
-  <div class="body">
-    <figure class="diagram">{{SVG:nc_result}}</figure>
-  </div>
-</section>
-
-<!-- ═════════ 12 接線與換硬體 ═════════ -->
-<section class="page" id="sec-wiring" data-ch="12" data-title="接線與換硬體" data-sub="人員只做三件事：接線 → 看燈 → 按「自動設定好」">
-  <div class="body">
-    <figure class="diagram">{{SVG:wire_three}}</figure>
-    <div class="tip">哪個孔、Power 燈在哪：看 <a href="#sec-hw">第 5 章認識機器背面</a>；不確定是哪個孔 → <a href="#sub-hw-blink">讓燈閃</a>。</div>
-  </div>
-</section>
-
-<section class="page" id="sub-wiring-swap" data-type="sop" data-ch="12" data-title="接線與換硬體" data-sub="100G 粗線插反了，怎麼辦">
-  <div class="body">
-    {{SOP:swap}}
-    <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">網卡 ① = <span class="mono">enp1s0f0np0</span>（待閃燈確認）；Spark 左 QSFP = <span class="mono">enp1s0f0np0 / enP2p1s0f0np0</span>（文件確定）。上 192.168.3.2 ↔ 3.1、下 192.168.17.2 ↔ 17.1。</div></details>
-  </div>
-</section>
-
-<section class="page" id="sub-wiring-port" data-ch="12" data-title="接線與換硬體" data-sub="相機插到別的孔">
-  <div class="body">
-    <figure class="diagram">{{SVG:wire_port}}</figure>
-    <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">右區 = <span class="mono">Twenty-FiveGigE1/0/33–56</span>（1G）；左區 = <span class="mono">1/0/1–24</span>；中間 = <span class="mono">HundredGigE1/0/25–32</span>。plantctl 對「同排換埠」只更新宣告檔（interim 沒有 port_groups，不判插到另一排）。</div></details>
-  </div>
-</section>
-
-<section class="page" id="sub-wiring-newcam" data-type="sop" data-ch="12" data-title="接線與換硬體" data-sub="換了一台新相機">
-  <div class="body">
-    {{SOP:newcam}}
-  </div>
-</section>
-
-<section class="page" id="sub-wiring-paths" data-ch="12" data-title="接線與換硬體" data-sub="兩條路：自動設定好 / 教我把線改回">
-  <div class="body">
-    <figure class="diagram">{{SVG:wire_paths}}</figure>
-  </div>
-</section>
-
-<section class="page" id="sub-wiring-3d" data-ch="12" data-title="接線與換硬體" data-sub="接線 3D：切換「正確 / 對調」，點線看對不對">
-  <div class="body">
-    <div class="three-box" data-scene="wiring" role="region" aria-label="接線 3D：上 Grab 網卡印 1 的孔接 spark-02 背面左邊 QSFP、下 Grab 網卡印 1 的孔接 spark-03 背面左邊 QSFP；兩台 Spark 右邊 QSFP 互接；可切換成對調的錯誤接法">
-      <div class="three-stage"></div>
-      <figure class="diagram three-fallback">{{SVG:wire_swap}}</figure>
-      <div class="three-ui"><button type="button" data-mode="ok">正確接法</button><button type="button" data-mode="swap">100G 對調</button><button type="button" data-act="reset">重設視角</button></div>
-      <div class="three-hint">拖曳旋轉・滾輪縮放・點線或孔看說明（孔的左右照官方背板圖）</div>
-      <div class="three-status ok">✓ 正確接法</div>
-      <div class="three-info" hidden></div>
-    </div>
-  </div>
-</section>
-
-<!-- ═════════ 13 自動調整 ═════════ -->
-<section class="page" id="sec-autotune" data-ch="13" data-title="換型號：自動調整" data-sub="流程（每輪約 3–5 分鐘，上限 4 分鐘）">
+<!-- ═════════ 10 自動調整 ═════════ -->
+<section class="page" id="sec-autotune" data-ch="10" data-title="換型號：自動調整" data-sub="流程（每輪約 3–5 分鐘，上限 4 分鐘）" data-aud="操作員" data-lead="換型號：開存原圖 → 送一片 → 自動調整 → 套用。">
   <div class="body">
     <figure class="diagram">{{SVG:autotune_flow}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-autotune-overview" data-ch="13" data-title="換型號：自動調整" data-sub="總覽畫面">
+<section class="page" id="sub-autotune-overview" data-ch="10" data-title="換型號：自動調整" data-sub="總覽畫面">
   <div class="body">{{SHOT:autotune_overview}}</div>
 </section>
 
-<section class="page" id="sub-autotune-state" data-ch="13" data-title="換型號：自動調整" data-sub="結果狀態">
+<section class="page" id="sub-autotune-state" data-ch="10" data-title="換型號：自動調整" data-sub="結果狀態">
   <div class="body">
     <figure class="diagram">{{SVG:ex_tune_state}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-autotune-fix" data-ch="13" data-title="換型號：自動調整" data-sub="檢查修正">
+<section class="page" id="sub-autotune-fix" data-ch="10" data-title="換型號：自動調整" data-sub="檢查修正">
   <div class="body">
     <figure class="diagram">{{SVG:ex_tune_fix}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-autotune-apply" data-ch="13" data-title="換型號：自動調整" data-sub="套用">
+<section class="page" id="sub-autotune-apply" data-ch="10" data-title="換型號：自動調整" data-sub="套用">
   <div class="body">{{SHOT:autotune_apply}}</div>
 </section>
 
-<!-- ═════════ 14 裝機設定 ═════════ -->
-<section class="page" id="sec-setup" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="新機台・換相機・換主機">
+<!-- ═════════ 11 看結果：檢測複判與缺陷分類（原「工程師工具」；相機工作台移到維修保養手冊） ═════════ -->
+<section class="page" id="sub-review" data-ch="11" data-title="看結果：檢測複判與缺陷分類" data-sub="檢測複判：Run 貨有疑問時重測" data-aud="操作員" data-lead="有疑問的片重測、缺陷小圖標 T / P。">
+  <div class="body">{{SHOT:step1_review}}</div>
+</section>
+
+<section class="page" id="sub-defectsort" data-ch="11" data-title="看結果：檢測複判與缺陷分類" data-sub="缺陷分類：小圖人工標註">
+  <div class="body">{{SHOT:defect_sort}}</div>
+</section>
+
+<section class="page" id="sub-tools-notes" data-ch="11" data-title="看結果：檢測複判與缺陷分類" data-sub="注意事項">
   <div class="body">
-    <figure class="diagram">{{SVG:setup_flow}}</figure>
-    <div class="note">＊「4 台都線上」的前提：工程師已在 Control 的 appsettings.json 填齊上 / 下 Grab、spark-02 / spark-03（Nodes、Agents、ExtraGrabNodes、ExtraIpNodes）。目前出貨的設定檔只有上排兩台 → 只會看到 2 台。</div>
+    <figure class="diagram">{{SVG:ex_tools_notes}}</figure>
+    <div class="tip">相機工作台（單台相機架設）是維修工程師的工具 → {{XREF:mt:sec-tools}}。</div>
   </div>
 </section>
 
-<section class="page" id="sub-setup-overview" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="總覽">
-  <div class="body">{{SHOT:setup_0_overview}}</div>
-</section>
-
-<section class="page" id="sub-setup-0" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="⓪ 主機與網路">
-  <div class="body">{{SHOT:setup_h_hosts}}</div>
-</section>
-
-<section class="page" id="sub-setup-0-nic" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="⓪ 網口設定（120 秒內確認，否則自動還原）">
-  <div class="body">{{SHOT:setup_h_nic_edit}}</div>
-</section>
-
-<section class="page" id="sub-setup-1" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="① 相機 IP 與綁定">
-  <div class="body">{{SHOT:setup_1_cameras}}</div>
-</section>
-
-<section class="page" id="sub-setup-2" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="② 運算分配">
-  <div class="body">{{SHOT:setup_2_compute}}</div>
-</section>
-
-<section class="page" id="sub-setup-colors" data-ch="14" data-title="裝機設定 ⓪①②" data-sub="顏色怎麼看">
-  <div class="body">
-    <figure class="diagram">{{SVG:ex_setup_colors}}</figure>
-  </div>
-</section>
-
-<!-- ═════════ 15 故障排除表 ═════════ -->
-<section class="page" id="sec-codes" data-ch="15" data-title="故障排除表" data-sub="S　小助手（S01–S03）與裝機設定（S04–S05）">
+<!-- ═════════ 12 故障排除表 ═════════ -->
+<section class="page" id="sec-codes" data-ch="12" data-title="故障排除表" data-sub="S　小助手（S01–S03）與裝機設定（S04–S05）" data-aud="操作員" data-lead="看到代碼 → 先做這個 → 看步驟。">
   <div class="body">{{CODES:S01-S05}}</div>
 </section>
 
-<section class="page" id="sub-codes-s2" data-ch="15" data-title="故障排除表" data-sub="S　裝機設定（S06–S13：掃描、綁定、分配）">
-  <div class="body">{{CODES:S06-S13}}<div class="note">S04–S13、T01–T07 是手冊索引：畫面上顯示訊息文字，不會顯示代碼；異常卡上的代碼是 S01–S03、T08、P01–P11。</div></div>
+<section class="page" id="sub-codes-s2" data-ch="12" data-title="故障排除表" data-sub="S　裝機設定（S06–S13：掃描、綁定、分配）">
+  <div class="body">{{CODES:S06-S13}}<div class="note">S04–S13、T01–T07 是手冊索引：畫面上顯示訊息文字，不會顯示代碼；異常卡上的代碼是 S01–S03、T08、P01–P12、H01–H03、C01。</div></div>
 </section>
-<section class="page" id="sub-codes-t" data-ch="15" data-title="故障排除表" data-sub="T　換型號（自動調整）">
+<section class="page" id="sub-codes-t" data-ch="12" data-title="故障排除表" data-sub="T　換型號（自動調整）">
   <div class="body">{{CODES:T}}</div>
 </section>
-<section class="page" id="sub-codes-p" data-ch="15" data-title="故障排除表" data-sub="P　生產（P01–P05）">
+<section class="page" id="sub-codes-p" data-ch="12" data-title="故障排除表" data-sub="P　生產（P01–P05）">
   <div class="body">{{CODES:P01-P05}}</div>
 </section>
-<section class="page" id="sub-codes-p2" data-ch="15" data-title="故障排除表" data-sub="P　生產（P06–P11）">
+<section class="page" id="sub-codes-p2" data-ch="12" data-title="故障排除表" data-sub="P　生產（P06–P11）">
   <div class="body">{{CODES:P06-P11}}</div>
 </section>
+<section class="page" id="sub-codes-h" data-ch="12" data-title="故障排除表" data-sub="P12・H　機台狀況燈列・C　設定檔（2026-12-08 新增）">
+  <div class="body">{{CODES:P12,H,C}}</div>
+</section>
 
-<!-- ═════════ 16 離線 + 降級 ═════════ -->
-<section class="page" id="sec-offline" data-ch="16" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）">
+<!-- ═════════ 13 離線 + 降級 ═════════ -->
+<section class="page" id="sec-offline" data-ch="13" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）" data-aud="操作員" data-lead="主機離線先看判斷樹；等不及就降級跑貨。">
   <div class="body">
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:offline_tree}}</figure>
       <div class="stack">
         <div class="card"><b>判定</b><br><b>連續 2 次沒回應</b>才算離線（約 5–13 秒）。</div>
         <div class="card"><b>恢復</b><br>自動<b>重送配方</b>；好了卡片自己消失。</div>
-        <div class="tip">網路問題先跑 <a href="#sec-netcheck">網路健檢</a>。</div>
+        <div class="tip">網路問題：小助手面板按「網路健檢」，看紅字、按「幫我修」；細節見 {{XREF:mt:sec-netcheck}}。</div>
       </div>
     </div>
   </div>
 </section>
 
-<section class="page" id="sub-degrade" data-ch="16" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
+<section class="page" id="sub-degrade" data-ch="13" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
   <div class="body">
     <figure class="diagram">{{SVG:degrade}}</figure>
   </div>
 </section>
 
-<section class="page" id="sub-degrade-shot" data-ch="16" data-title="主機離線與降級運轉" data-sub="降級運轉畫面">
+<section class="page" id="sub-degrade-shot" data-ch="13" data-title="主機離線與降級運轉" data-sub="降級運轉畫面">
   <div class="body">{{SHOT:setup_d_degrade}}</div>
 </section>
 
-<section class="page" id="sub-degrade-kinds" data-ch="16" data-title="主機離線與降級運轉" data-sub="三種降級與規則">
+<section class="page" id="sub-degrade-kinds" data-ch="13" data-title="主機離線與降級運轉" data-sub="三種降級與規則">
   <div class="body">
     <figure class="diagram">{{SVG:ex_degrade_kinds}}</figure>
+    <div class="tip">下ip 掛了、兩台 ip 都掛了怎麼辦（小助手備援）：{{XREF:mt:sub-dr-spark03}}。</div>
   </div>
 </section>
 
-<!-- ═════════ 17 備援 ═════════ -->
-<section class="page" id="sec-dr" data-ch="17" data-title="備援" data-sub="小助手在哪幾台">
-  <div class="body">
-    <figure class="diagram">{{SVG:dr_where}}</figure>
-  </div>
+<!-- ═════════ 14 改版紀錄 ═════════ -->
+<section class="page" id="sec-changes" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-08）" data-aud="操作員、維修工程師" data-lead="每次改版改了什麼。">
+  <div class="body changes">{{CHANGES_1208}}</div>
 </section>
 
-<section class="page" id="sub-dr-spark03" data-type="sop" data-ch="17" data-title="備援" data-sub="spark-03 掛了：spark-02 接手">
-  <div class="body">
-    <figure class="diagram">{{SVG:dr_spark03}}</figure>
-  </div>
-</section>
-
-<section class="page" id="sub-dr-both" data-ch="17" data-title="備援" data-sub="兩台 Spark 都掛了：還能用什麼">
-  <div class="body">
-    <figure class="diagram">{{SVG:dr_both}}</figure>
-  </div>
-</section>
-
-<!-- ═════════ 18 系統狀態 ═════════ -->
-<section class="page" id="sec-status" data-ch="18" data-title="系統狀態與診斷包" data-sub="系統設定 › 系統狀態">
-  <div class="body">{{SHOT:settings_status}}</div>
-</section>
-
-<section class="page" id="sub-status-btns" data-ch="18" data-title="系統狀態與診斷包" data-sub="按鈕做什麼">
-  <div class="body">
-    <figure class="diagram">{{SVG:ex_status_btns}}</figure>
-  </div>
-</section>
-
-<!-- ═════════ 19 工程師工具 ═════════ -->
-<section class="page" id="sec-tools" data-ch="19" data-title="工程師工具" data-sub="相機工作台：單台相機架設">
-  <div class="body">{{SHOT:workbench}}</div>
-</section>
-
-<section class="page" id="sub-review" data-ch="19" data-title="工程師工具" data-sub="檢測複判：Run 貨有疑問時重測">
-  <div class="body">{{SHOT:step1_review}}</div>
-</section>
-
-<section class="page" id="sub-defectsort" data-ch="19" data-title="工程師工具" data-sub="缺陷分類：小圖人工標註">
-  <div class="body">{{SHOT:defect_sort}}</div>
-</section>
-
-<section class="page" id="sub-tools-notes" data-ch="19" data-title="工程師工具" data-sub="注意事項">
-  <div class="body">
-    <figure class="diagram">{{SVG:ex_tools_notes}}</figure>
-  </div>
-</section>
-
-<!-- ═════════ 20 規格 + 改版 ═════════ -->
-<section class="page" id="sec-spec" data-ch="20" data-title="規格與改版紀錄" data-sub="規格（給工程師）">
-  <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>項目</th><th>值</th><th>說明</th></tr>
-      <tr><td>相機</td><td>55 台</td><td>上排 37（raL8192，192.168.5.nn）＋ 下排 18（L803K 經 iPORT，192.168.4.nn）</td></tr>
-      <tr><td>平台速度</td><td>102 mm/s</td><td>每張 5000 列 × 8 µm = 40 mm → 0.392 s 一張</td></tr>
-      <tr><td>每片張數</td><td>63 張 / 台</td><td>玻璃 2500 mm；掃描約 24.7 s；節拍 30 s</td></tr>
-      <tr><td>每張處理</td><td>約 11.6 ms</td><td>8 µm 估算；實測 12 µm 平均 8.4 ms</td></tr>
-      <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms</td></tr>
-      <tr><td>離線判定</td><td>約 5–13 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
-      <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
-      <tr><td>缺陷爆量</td><td>配方爆點門檻（預設 1000）</td><td>同一台單張達門檻 → 這片判 NG（P06）；10000 = GPU 每張上限</td></tr>
-    </table></div>
-  </div>
-</section>
-
-<section class="page" id="sub-spec-cfg" data-ch="20" data-title="規格與改版紀錄" data-sub="設定檔（給工程師）">
-  <div class="body">
-    <div class="tbl-wrap"><table class="tbl">
-      <tr><th>設定（appsettings.json）</th><th>用途</th></tr>
-      <tr><td class="mono">Nodes.GrabA / ExtraGrabNodes</td><td>上排 / 下排 Grab 的 8100 位址</td></tr>
-      <tr><td class="mono">ActiveIpNode / ExtraIpNodes</td><td>上排 / 下排 IP 的 8200 位址</td></tr>
-      <tr><td class="mono">Agents</td><td>各主機的節點代理（8300）：掃相機、網口、重啟服務、降級</td></tr>
-      <tr><td class="mono">Grab.BypassCcds</td><td>停用 / 略過的相機</td></tr>
-      <tr><td class="mono">config/machine_setup.json</td><td>Camera 1–55 綁定、運算分配、送圖位址</td></tr>
-    </table></div>
-  </div>
-</section>
-
-<section class="page" id="sub-changes" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄（2026-12-06）">
+<section class="page" id="sub-changes" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-06）">
   <div class="body changes">{{CHANGES}}</div>
 </section>
 
-<section class="page" id="sub-changes-old" data-ch="20" data-title="規格與改版紀錄" data-sub="改版紀錄（2026-12-05）">
+<section class="page" id="sub-changes-old" data-ch="14" data-title="改版紀錄" data-sub="改版紀錄（2026-12-05）">
   <div class="body changes">{{CHANGES_OLD}}</div>
 </section>
 

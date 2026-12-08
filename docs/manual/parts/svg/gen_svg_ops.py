@@ -22,15 +22,39 @@ class S(_S):
         return super().render().replace('markerWidth="11" markerHeight="11"', 'markerWidth="22" markerHeight="22"')
 
 
-def ch_of(sec_id):
-    """章號跟著 manual_template.html 走（新增章節後重跑本程式，圖上的「第 N 章」自動更新）。"""
+BOOK_TPL = {"op": "manual_template.html", "mt": "maintenance_template.html"}   # 2026-12-08 拆成兩本
+BOOK_SHORT = {"op": "操作手冊", "mt": "維修手冊"}
+
+
+def book_of(sec_id):
+    """(書, 章號)：先找操作手冊模板，再找維修保養手冊模板。"""
     import re
-    tpl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "manual_template.html")
-    with open(tpl, encoding="utf-8") as f:
-        m = re.search(rf'<section class="page" id="{re.escape(sec_id)}"[^>]*\sdata-ch="([^"]*)"', f.read())
-    if not m:
-        raise SystemExit(f"manual_template.html 找不到頁 #{sec_id}")
-    return m.group(1)
+    for key, fn in BOOK_TPL.items():
+        tpl = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", fn)
+        if not os.path.exists(tpl):
+            continue
+        with open(tpl, encoding="utf-8") as f:
+            m = re.search(rf'<section class="page" id="{re.escape(sec_id)}"[^>]*\sdata-ch="([^"]*)"', f.read())
+        if m:
+            return key, m.group(1)
+    raise SystemExit(f"manual_template.html / maintenance_template.html 都找不到頁 #{sec_id}")
+
+
+def ch_of(sec_id):
+    """章號跟著模板走（新增章節後重跑本程式，圖上的「第 N 章」自動更新）。"""
+    return book_of(sec_id)[1]
+
+
+def ch_ref(sec_id, here="op"):
+    """「第 N 章」；頁在另一本手冊 →「維修手冊第 N 章」/「操作手冊第 N 章」。"""
+    key, ch = book_of(sec_id)
+    return f"第 {ch} 章" if key == here else f"{BOOK_SHORT[key]}第 {ch} 章"
+
+
+def href_ref(sec_id, here="op"):
+    """SVG 內連結：同一本 "#id"；另一本 "@mt#id"（build 時換成檔名）。"""
+    key = book_of(sec_id)[0]
+    return f"#{sec_id}" if key == here else f"@{key}#{sec_id}"
 
 
 # ════════════════════════════════════════════════════════════════════
@@ -160,7 +184,7 @@ def legend_line(s, x, y, tone, label, dash=False, z=24):
 # 三段網路
 # ════════════════════════════════════════════════════════════════════
 def net_all():
-    s = S("na", 1600, 760, "三段網路總覽（圖上的顏色是分類用，不是線皮顏色）：控制網（藍，細網路線）連 Control、上 Grab、下 Grab、spark-03；"
+    s = S("na", 1600, 760, "三段網路總覽（圖上的顏色是分類用，不是線皮顏色）：控制網（藍，細網路線）連 Control、上Grab、下Grab、下ip；"
                           "相機網（青）：相機插交換機右區小孔，Grab 網卡 ② 孔用粗線接交換機中間大孔；取像直連（紫 / 桃紅，粗線）："
                           "Grab 網卡 ① 孔接 Spark 背面左邊的 QSFP 孔；兩台 Spark 背面右邊的 QSFP 孔互接，只給小助手用。")
     # 控制網（先畫在底下）
@@ -189,10 +213,10 @@ def net_all():
     T(s, 1486, 410, "小助手用", 22, "s-txt2", "e")
 
     host(s, 40, 300, 220, 130, "acc", "pc", "Control", ["任一網口"])
-    host(s, 880, 110, 240, 130, "upper", "server", "上 Grab", ["主機板網口"])
-    host(s, 880, 490, 240, 130, "lower", "server", "下 Grab", ["主機板網口"])
-    host(s, 1310, 110, 240, 130, "upper", "spark", "spark-02", ["上排檢測"])
-    host(s, 1310, 490, 240, 130, "lower", "spark", "spark-03", ["RJ45 接控制網"])
+    host(s, 880, 110, 240, 130, "upper", "server", "上Grab", ["主機板網口"])
+    host(s, 880, 490, 240, 130, "lower", "server", "下Grab", ["主機板網口"])
+    host(s, 1310, 110, 240, 130, "upper", "spark", "上ip", ["上排檢測"])
+    host(s, 1310, 490, 240, 130, "lower", "spark", "下ip", ["RJ45 接控制網"])
     T(s, 1316, 270, "RJ45 沒接", 22, "s-txt2")
     host(s, 560, 335, 240, 110, "info", "switch", "5945", [])
     T(s, 680, 432, "相機交換機", 22, "s-txt2", "m")
@@ -209,25 +233,25 @@ def net_all():
 
 
 def net_ctrl():
-    s = S("nc", 1600, 720, "控制網（細網路線，Control 用來指揮各主機）：Control 任一網口、上 Grab 與下 Grab 主機板三個網口其中一個"
-                          "（用閃燈找）、spark-03 背面 RJ45；spark-02 的 RJ45 沒接，Control 經上 Grab 轉送。"
-                          "網路位址：Control 192.168.10.1、上 Grab .21、下 Grab .22、spark-03 .12。")
+    s = S("nc", 1600, 720, "控制網（細網路線，Control 用來指揮各主機）：Control 任一網口、上Grab 與下Grab 主機板三個網口其中一個"
+                          "（用閃燈找）、下ip 背面 RJ45；上ip 的 RJ45 沒接，Control 經上Grab 轉送。"
+                          "網路位址：Control 192.168.10.1、上Grab .21、下Grab .22、下ip .12。")
     bus_y = 360
     cable(s, f"M60,{bus_y} L1540,{bus_y}", "acc", 7)
     T(s, 70, bus_y + 44, "控制網（細網路線）", 26, "s-t-acc", b=True)
     cards = [(60, "acc", "pc", "Control", ["192.168.10.1", "任一網口"]),
-             (450, "upper", "server", "上 Grab", ["192.168.10.21", "主機板網口（閃燈找）"]),
-             (840, "lower", "server", "下 Grab", ["192.168.10.22", "主機板網口（閃燈找）"]),
-             (1230, "lower", "spark", "spark-03", ["192.168.10.12", "背面 RJ45"])]
+             (450, "upper", "server", "上Grab", ["192.168.10.21", "主機板網口（閃燈找）"]),
+             (840, "lower", "server", "下Grab", ["192.168.10.22", "主機板網口（閃燈找）"]),
+             (1230, "lower", "spark", "下ip", ["192.168.10.12", "背面 RJ45"])]
     for x, tone, ic, name, ls in cards:
         cable(s, f"M{x + 150},{90 + 180} L{x + 150},{bus_y}", "acc", 5)
         s.circ(x + 150, bus_y, 9, "s-f-acc")
         host(s, x, 90, 300, 180, tone, ic, name, ls)
-    # spark-02 經上 Grab
+    # 上ip 經上Grab
     cable(s, f"M640,270 L640,{bus_y - 12}", "upper", 3, dash=True)
     cable(s, f"M640,{bus_y + 12} L640,470", "upper", 3, dash=True, arrow="upper")
-    host(s, 450, 470, 300, 175, "upper", "spark", "spark-02", ["192.168.3.1", "RJ45 沒接"], dashed=False)
-    T(s, 660, 430, "經上 Grab 轉送", 22, "s-t-upper", b=True)
+    host(s, 450, 470, 300, 175, "upper", "spark", "上ip", ["192.168.3.1", "RJ45 沒接"], dashed=False)
+    T(s, 660, 430, "經上Grab 轉送", 22, "s-t-upper", b=True)
     # 右下：規則
     chips = [("只連機台內", "acc"), ("不連外網", "acc"), ("192.168.10.x", "acc")]
     for i, (t, tone) in enumerate(chips):
@@ -245,8 +269,8 @@ def net_ctrl():
 
 def net_cam():
     from gen_svg_hw import switch_front
-    s = S("nm", 1600, 760, "相機網：相機的網路線插在 5945 交換機正面右區（小孔）任一孔都可以；上 Grab 網卡 ② 孔用粗線接中間大孔"
-                          "左起第 1 個上面（印 25），下 Grab 網卡 ② 孔接左起第 2 個上面（印 27）。左區目前空著。"
+    s = S("nm", 1600, 760, "相機網：相機的網路線插在 5945 交換機正面右區（小孔）任一孔都可以；上Grab 網卡 ② 孔用粗線接中間大孔"
+                          "左起第 1 個上面（印 25），下Grab 網卡 ② 孔接左起第 2 個上面（印 27）。左區目前空著。"
                           "相機位址：上排 192.168.5.編號、下排 192.168.4.編號（存在相機裡）。")
     pos = switch_front(s, 40, 250, 1100, True, {25: "upper", 27: "lower"})
     T(s, 40 + 287 * 1100 / 1500, 432, "左區：空著", 24, "s-txt2", "m", True)
@@ -265,8 +289,8 @@ def net_cam():
     (ux, uy), (lx, ly) = pos[25], pos[27]
     cable(s, f"M{ux},{uy} C{ux},{560} {ux - 100},{560} {ux - 200},{600}", "upper")
     cable(s, f"M{lx},{ly} C{lx},{640} {lx - 60},{680} {lx - 120},{690}", "lower")
-    host(s, 40, 540, 360, 120, "upper", "server", "上 Grab", ["網卡 ② 孔（粗線）"], z=26)
-    host(s, 430, 620, 380, 120, "lower", "server", "下 Grab", ["網卡 ② 孔（粗線）"], z=26)
+    host(s, 40, 540, 360, 120, "upper", "server", "上Grab", ["網卡 ② 孔（粗線）"], z=26)
+    host(s, 430, 620, 380, 120, "lower", "server", "下Grab", ["網卡 ② 孔（粗線）"], z=26)
     s.rect(1180, 250, 380, 220, "s-s-ok", 18)
     ok_mark(s, 1220, 296, 18)
     T(s, 1250, 306, "換孔不用重設", 28, "s-txt", b=True)
@@ -281,8 +305,8 @@ def net_cam():
 
 def net_rdma():
     from gen_svg_hw import spark_rear, nic_bracket
-    s = S("nr", 1600, 760, "取像直連（RDMA，粗線 100G）：上 Grab 網卡印「1」的孔（上面）接 spark-02 背面左邊的 QSFP 孔；"
-                          "下 Grab 網卡印「1」的孔接 spark-03 背面左邊的 QSFP 孔；網卡印「2」的孔接交換機中間大孔；"
+    s = S("nr", 1600, 760, "取像直連（RDMA，粗線 100G）：上Grab 網卡印「1」的孔（上面）接 上ip 背面左邊的 QSFP 孔；"
+                          "下Grab 網卡印「1」的孔接 下ip 背面左邊的 QSFP 孔；網卡印「2」的孔接交換機中間大孔；"
                           "兩台 Spark 背面右邊的 QSFP 孔互接，只給小助手用。①↔左 QSFP 這條線不能插錯。"
                           "位址：上 192.168.3.2 ↔ 192.168.3.1，下 192.168.17.2 ↔ 192.168.17.1。")
 
@@ -304,8 +328,8 @@ def net_rdma():
         T(s, x2 + 104, y + 300, f"→ 交換機中間大孔（{sw}）", 22, "s-t-info", b=True)
         return sc
 
-    a = row(20, "upper", "上 Grab", "spark-02", "192.168.3.2", "192.168.3.1", "印 25")
-    b = row(380, "lower", "下 Grab", "spark-03", "192.168.17.2", "192.168.17.1", "印 27")
+    a = row(20, "upper", "上Grab", "上ip", "192.168.3.2", "192.168.3.1", "印 25")
+    b = row(380, "lower", "下Grab", "下ip", "192.168.17.2", "192.168.17.1", "印 27")
     (ax, ay), (bx, by) = a["qR"], b["qR"]
     cable(s, f"M{ax},{ay} C{ax + 90},{ay + 80} {bx + 90},{by - 80} {bx},{by}", "ink2", 3, dash=True)
     T(s, 1560, (ay + by) / 2, "右 QSFP 互接", 22, "s-txt2", "e", True)
@@ -385,7 +409,7 @@ def check_row(s, x, y, label, state="ok", z=24):
 # ════════════════════════════════════════════════════════════════════
 def assist_open():
     s = S("ao", 1600, 760, "開啟小助手：按 Control 右上角「小助手」。跑貨中顯示 A（先停線才能開，網路健檢可以跑）；"
-                          "已停線顯示 B（在 spark-03 一台載入模型，約 5 分鐘；第一次約 18 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。")
+                          "已停線顯示 B（在 下ip 一台載入模型，約 5 分鐘；第一次約 18 分鐘）；C 連不到 Spark → 先跑網路健檢；D 問題解決、全部綠燈 → 結束並回生產。")
     bx, by = ctl_bar(s, 40, 30, 760)
     cursor(s, bx + 20, by + 8, 1.1)
     tip(s, 860, 30, 700, ["按右上角「小助手」", "畫面依現在狀態顯示 A–D"], "info", 26)
@@ -402,12 +426,12 @@ def assist_open():
     s.warn_icon(x + W / 2, Y + 140, 1.6)
     TL(s, x + W / 2, Y + 230, ["先停線，", "才能開小助手"], 26, a="m", b=True)
     btn_ghost(s, x + 40, Y + 320, W - 80, 56, "網路健檢（可跑）", "ok", 24)
-    TL(s, x + W / 2, Y + 420, ["小助手會用掉", "spark-03 大部分記憶體"], 20, "s-txt2", "m")
+    TL(s, x + W / 2, Y + 420, ["小助手會用掉", "下ip 大部分記憶體"], 20, "s-txt2", "m")
     # B
     x = xs[1]
     card(s, x, Y, W, H, "info", "B　啟動中")
     T(s, x + W / 2, Y + 140, "約 5 分鐘", 44, "s-t-info", "m", True)
-    T(s, x + W / 2, Y + 184, "第一次約 18 分鐘・spark-03", 22, "s-txt2", "m")
+    T(s, x + W / 2, Y + 184, "第一次約 18 分鐘・下ip", 22, "s-txt2", "m")
     check_row(s, x + 90, Y + 230, "停檢測程式", "ok", 26)
     check_row(s, x + 90, Y + 280, "知識庫", "ok", 26)
     check_row(s, x + 90, Y + 330, "載入模型", "run", 26)
@@ -454,7 +478,7 @@ def assist_panel():
     s.poly([(px + 236, 440), (px + 280, 392), (px + 312, 426), (px + 340, 404), (px + 420, 440)], "s-f-line")
     T(s, px + 328, 486, "下排不能跑", 24, "s-txt", "m", True)
     s.rect(px + 24, 520, 330, 110, "s-s-ok", 14)
-    T(s, px + 44, 560, "上 Grab 相機網口 MTU 不對", 24, "s-txt", b=True)
+    T(s, px + 44, 560, "上Grab 相機網口 MTU 不對", 24, "s-txt", b=True)
     btn(s, px + 44, 578, 160, 40, "幫我修", "ok", 22)
     # 輸入框
     s.rect(px + 24, 656, pw - 48, 64, "s-box2", 32)
@@ -524,7 +548,7 @@ def assist_ask():
     x = xs[3]
     T(s, x + 80, Y + 50, "結論", 30, "s-txt", b=True)
     s.rect(x + 30, Y + 90, 290, 300, "s-s-bad", 12)
-    T(s, x + 175, Y + 136, "上 Grab 相機網口 MTU", 24, "s-txt", "m", True)
+    T(s, x + 175, Y + 136, "上Grab 相機網口 MTU", 24, "s-txt", "m", True)
     T(s, x + 175, Y + 186, "1500", 24, "s-t-bad", "m", True, mono=True)
     T(s, x + 175, Y + 218, "↓", 24, "s-txt2", "m")
     T(s, x + 175, Y + 252, "9000", 24, "s-t-ok", "m", True, mono=True)
@@ -621,7 +645,7 @@ def assist_stop():
 # 網路健檢
 # ════════════════════════════════════════════════════════════════════
 def nc_layers():
-    s = S("nl", 1600, 700, "網路健檢由近到遠檢查（程式分 6 層，這裡合併成 5 格）：1 本機 Control 網卡、2 控制網交換機（不直接測：主機全部不通時推論是交換機）、3 上下 Grab 與上下 Spark、"
+    s = S("nl", 1600, 700, "網路健檢由近到遠檢查（程式分 6 層，這裡合併成 5 格）：1 本機 Control 網卡、2 控制網交換機（不直接測：主機全部不通時推論是交換機）、3 上下Grab 與上下ip、"
                           "4 各主機的程式有沒有開（工程師看門號 8100 8200 8300 8787）、5 相機網與取像直連的網路位址。離線也能跑，不需要小助手。")
     T(s, 800, 50, "由近到遠，一層一層查", 34, "s-txt", "m", True)
     cols = [("本機", "Control 網卡", "位址對不對", "pc", "acc"),
@@ -671,7 +695,7 @@ def nc_colors():
     s.rect(372, 270, 230, 120, "s-ghostbox", 14)
     ic_switch(s, 420, 330, "info", 0.8)
     T(s, 470, 340, "交換機", 26, "s-ghosttxt", b=True)
-    names = ["上 Grab", "下 Grab", "上 Spark", "下 Spark"]
+    names = ["上Grab", "下Grab", "上ip", "下ip"]
     for i, n in enumerate(names):
         y = 40 + i * 135
         arrow_p(s, f"M606,330 L640,330 L640,{y + 52} L676,{y + 52}", "ink", 3, dash=True)
@@ -695,7 +719,7 @@ def nc_colors():
 
 
 def nc_result():
-    s = S("nt", 1600, 740, "網路健檢結果卡：① 看紅字結論（例：上 Grab 相機網口 MTU 1500，應為 9000）；② 按「幫我修」；"
+    s = S("nt", 1600, 740, "網路健檢結果卡：① 看紅字結論（例：上Grab 相機網口 MTU 1500，應為 9000）；② 按「幫我修」；"
                           "③ 看不懂按「問小助手」；④ 12 項明細是給工程師看的，人員不用看。")
     px, pw = 330, 820
     s.rect(px, 20, pw, 700, "s-box", 18)
@@ -707,7 +731,7 @@ def nc_result():
     # 結論
     s.rect(px + 30, 130, pw - 60, 170, "s-s-bad", 14)
     bad_mark(s, px + 80, 190, 26)
-    T(s, px + 124, 200, "上 Grab 相機網口 MTU 不對", 34, "s-txt", b=True)
+    T(s, px + 124, 200, "上Grab 相機網口 MTU 不對", 34, "s-txt", b=True)
     T(s, px + 124, 254, "現在 1500，應為 9000", 28, "s-txt2", mono=False)
     btn(s, px + 30, 330, 360, 80, "幫我修", "ok", 34)
     btn_ghost(s, px + 420, 330, 370, 80, "問小助手", "acc", 30)
@@ -792,15 +816,15 @@ def wire_three():
 
 
 def wire_swap():
-    s = S("ws", 1600, 720, "100G 粗線對調：正確是上 Grab 網卡 ① 孔接 spark-02 背面左邊 QSFP、下 Grab 網卡 ① 孔接 spark-03 背面左邊 QSFP。"
-                          "對調時上 Grab 接到 spark-03、下 Grab 接到 spark-02；小助手會偵測，可選「自動設定好」或「教我把線改回」。")
+    s = S("ws", 1600, 720, "100G 粗線對調：正確是上Grab 網卡 ① 孔接 上ip 背面左邊 QSFP、下Grab 網卡 ① 孔接 下ip 背面左邊 QSFP。"
+                          "對調時上Grab 接到 下ip、下Grab 接到 上ip；小助手會偵測，可選「自動設定好」或「教我把線改回」。")
 
     def panel(x, tone, title, swapped):
         s.rect(x, 20, 740, 540, f"s-s-{tone}", 18)
         (ok_mark if not swapped else bad_mark)(s, x + 50, 70, 22)
         T(s, x + 86, 82, title, 34, "s-txt", b=True)
-        boxes = [("上 Grab", "upper", x + 40, 140), ("下 Grab", "lower", x + 40, 360),
-                 ("spark-02", "upper", x + 460, 140), ("spark-03", "lower", x + 460, 360)]
+        boxes = [("上Grab", "upper", x + 40, 140), ("下Grab", "lower", x + 40, 360),
+                 ("上ip", "upper", x + 460, 140), ("下ip", "lower", x + 460, 360)]
         for n, t, bx, by in boxes:
             s.rect(bx, by, 240, 120, f"s-s-{t}", 14)
             (ic_server if "Grab" in n else ic_spark)(s, bx + 50, by + 60, t, 0.9)
@@ -816,7 +840,7 @@ def wire_swap():
             cable(s, f"M{x + 280},420 C{x + 370},420 {x + 370},200 {x + 460},200", c)
             s.circ(x + 370, 310, 30, "s-f-card")
             bad_mark(s, x + 370, 310, 26)
-            T(s, x + 370, 530, "上 Grab 接到 spark-03", 28, "s-t-bad", "m", True)
+            T(s, x + 370, 530, "上Grab 接到 下ip", 28, "s-t-bad", "m", True)
 
     panel(40, "ok", "正確", False)
     panel(820, "bad", "對調了", True)
@@ -928,19 +952,19 @@ def wire_paths():
 # 備援
 # ════════════════════════════════════════════════════════════════════
 def dr_where():
-    s = S("dw", 1600, 720, "小助手在哪裡：只在 spark-03（一台）跑模型；spark-02 放同一份模型當備援，spark-03 掛了改由 spark-02 載入；每天 03:30 把資料備份到下 Grab 與上 Grab。"
+    s = S("dw", 1600, 720, "小助手在哪裡：只在 下ip（一台）跑模型；上ip 放同一份模型當備援，下ip 掛了改由 上ip 載入；每天 03:30 把資料備份到下Grab 與上Grab。"
                           "Control 電腦上的操作手冊、網路健檢、異常卡不靠 Spark，Spark 都掛了也能用。")
-    host(s, 60, 40, 420, 180, "lower", "spark", "spark-03", ["主力：小助手在這台跑", "載入約 5 分鐘"], z=32)
-    host(s, 1120, 40, 420, 180, "upper", "spark", "spark-02", ["備援：放同一份模型", "平常不跑"], z=32)
+    host(s, 60, 40, 420, 180, "lower", "spark", "下ip", ["主力：小助手在這台跑", "載入約 5 分鐘"], z=32)
+    host(s, 1120, 40, 420, 180, "upper", "spark", "上ip", ["備援：放同一份模型", "平常不跑"], z=32)
     s.rect(380, 52, 130, 44, "s-f-ok", 22)
     T(s, 445, 82, "主", 26, "s-on", "m", True)
     s.rect(1440, 52, 80, 44, "s-f-info", 22)
     T(s, 1480, 82, "備", 26, "s-on", "m", True)
     cable(s, "M480,130 L1120,130", "ink2", 3, dash=True)
-    T(s, 800, 116, "平常只有 spark-03 跑", 24, "s-txt2", "m")
+    T(s, 800, 116, "平常只有 下ip 跑", 24, "s-txt2", "m")
     # 備份
-    host(s, 60, 400, 420, 170, "lower", "server", "下 Grab", ["資料備份（主檔）"], z=30)
-    host(s, 590, 400, 420, 170, "upper", "server", "上 Grab", ["資料備份（第三份）"], z=30)
+    host(s, 60, 400, 420, 170, "lower", "server", "下Grab", ["資料備份（主檔）"], z=30)
+    host(s, 590, 400, 420, 170, "upper", "server", "上Grab", ["資料備份（第三份）"], z=30)
     cable(s, "M270,222 L270,300 L1330,300 L1330,222", "ink2", 3, dash=True)
     arrow_p(s, "M270,300 L270,394", "ink", 3)
     arrow_p(s, "M800,300 L800,394", "ink", 3)
@@ -956,20 +980,20 @@ def dr_where():
 
 
 def dr_spark03():
-    s = S("d3", 1600, 720, "spark-03 掛了：下排檢測改用降級運轉 C，由 spark-02 算（變慢不漏檢）；小助手改由 spark-02 載入同一個模型（約 5 分鐘；第一次約 18 分鐘）。"
+    s = S("d3", 1600, 720, "下ip 掛了：下排檢測改用降級運轉 C，由 上ip 算（變慢不漏檢）；小助手改由 上ip 載入同一個模型（約 5 分鐘；第一次約 18 分鐘）。"
                           "人員：看異常卡 → 降級運轉 C → 通知工程師 → 等待時網路健檢、手冊、異常卡照常可用。")
-    host(s, 40, 60, 380, 170, "bad", "spark", "spark-03", ["掛了"], z=34)
+    host(s, 40, 60, 380, 170, "bad", "spark", "下ip", ["掛了"], z=34)
     s.rect(30, 50, 400, 190, "s-redframe", 20)
-    host(s, 40, 380, 380, 170, "ok", "spark", "spark-02", ["接手"], z=34)
+    host(s, 40, 380, 380, 170, "ok", "spark", "上ip", ["接手"], z=34)
     arrow_p(s, "M230,244 L230,370", "ok", 7)
     # 兩件事
     s.rect(520, 60, 1040, 150, "s-box", 16)
     T(s, 550, 110, "下排檢測", 32, "s-txt", b=True)
-    T(s, 550, 160, "降級運轉 C：改由 spark-02 算", 28, "s-txt")
+    T(s, 550, 160, "降級運轉 C：改由 上ip 算", 28, "s-txt")
     T(s, 1530, 160, "變慢・不漏檢", 26, "s-t-ok", "e", True)
     s.rect(520, 240, 1040, 150, "s-box", 16)
     T(s, 550, 290, "小助手", 32, "s-txt", b=True)
-    T(s, 550, 340, "改由 spark-02 載入同一個模型", 28, "s-txt")
+    T(s, 550, 340, "改由 上ip 載入同一個模型", 28, "s-txt")
     T(s, 1530, 340, "約 5 分鐘（第一次 18）", 26, "s-t-warn", "e", True)
     # 人員步驟
     T(s, 520, 460, "你要做的", 30, "s-txt", b=True)
@@ -981,14 +1005,14 @@ def dr_spark03():
         T(s, x + 122, 580, t, 26, "s-txt", "m", True)
         if i < 3:
             arrow(s, x + 247, 550, x + 263, 550, "ink", 3)
-    T(s, 520, 680, f"降級怎麼切 → 第 {ch_of('sub-degrade')} 章", 26, "s-t-acc", b=True)
+    T(s, 520, 680, f"降級怎麼切 → {ch_ref('sub-degrade', 'mt')}", 26, "s-t-acc", b=True)   # 本圖在維修保養手冊
     s.save("dr_spark03.svg")
 
 
 def dr_both():
     s = S("db", 1600, 720, "兩台 Spark 都掛：產線停（不能檢測）。還能用：異常卡、網路健檢、操作手冊、收診斷包。不能用：檢測、小助手。"
                           "工程師先恢復檢測（約 4 小時），小助手約 1–2 天。人員：收診斷包、通知工程師。")
-    for i, n in enumerate(["spark-02", "spark-03"]):
+    for i, n in enumerate(["上ip", "下ip"]):
         y = 40 + i * 200
         host(s, 40, y, 380, 160, "bad", "spark", n, ["掛了"], z=32)
         s.rect(30, y - 10, 400, 180, "s-redframe", 20)
@@ -1021,7 +1045,7 @@ def dr_both():
 # ════════════════════════════════════════════════════════════════════
 def machine_top():
     s = S("mt", 1600, 720, "機台俯視平面圖（3D 備用圖）：上排 37 台相機（紫）與下排 18 台相機（桃紅）橫跨玻璃；"
-                          "右側機櫃有 Control、5945 相機交換機、上 Grab、下 Grab、spark-02、spark-03。")
+                          "右側機櫃有 Control、5945 相機交換機、上Grab、下Grab、上ip、下ip。")
     T(s, 40, 50, "俯視圖（3D 無法顯示時）", 30, "s-txt", b=True)
     gx, gy, gw, gh = 60, 150, 1060, 460
     s.rect(gx, gy, gw, gh, "s-box2", 10)
@@ -1039,8 +1063,8 @@ def machine_top():
     rx = 1220
     s.rect(rx, 90, 340, 590, "s-box", 14)
     T(s, rx + 170, 130, "機櫃", 28, "s-txt", "m", True)
-    items = [("Control", "acc", "pc"), ("5945 交換機", "info", "switch"), ("上 Grab", "upper", "server"),
-             ("下 Grab", "lower", "server"), ("spark-02", "upper", "spark"), ("spark-03", "lower", "spark")]
+    items = [("Control", "acc", "pc"), ("5945 交換機", "info", "switch"), ("上Grab", "upper", "server"),
+             ("下Grab", "lower", "server"), ("上ip", "upper", "spark"), ("下ip", "lower", "spark")]
     for i, (n, t, ic) in enumerate(items):
         y = 160 + i * 86
         s.rect(rx + 20, y, 300, 72, f"s-s-{t}", 10)
@@ -1096,15 +1120,15 @@ def ex_safety2():
 
 
 def ex_devices():
-    s = S("ed", 1600, 600, "設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上 Grab 192.168.10.21 取 CCD01–37；"
-                          "下 Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；spark-02 192.168.3.1 上排檢測；spark-03 192.168.17.1 下排檢測。")
+    s = S("ed", 1600, 600, "設備與位址：上位機（產線主控電腦）送命令給 Control；Control 192.168.10.1；上Grab 192.168.10.21 取 CCD01–37；"
+                          "下Grab 192.168.10.22 取 CCD38–55；5945 相機交換機；上ip 192.168.3.1 上排檢測；下ip 192.168.17.1 下排檢測。")
     data = [("上位機", "pc", "acc", "產線主控電腦", "送命令給 Control"),
             ("Control", "pc", "acc", "唯一操作畫面", "192.168.10.1"),
-            ("上 Grab", "server", "upper", "CCD01–37 取像", "192.168.10.21"),
-            ("下 Grab", "server", "lower", "CCD38–55 取像", "192.168.10.22"),
+            ("上Grab", "server", "upper", "CCD01–37 取像", "192.168.10.21"),
+            ("下Grab", "server", "lower", "CCD38–55 取像", "192.168.10.22"),
             ("5945", "switch", "info", "相機交換機", "相機插右區任一孔"),
-            ("spark-02", "spark", "upper", "上排檢測", "192.168.3.1"),
-            ("spark-03", "spark", "lower", "下排檢測", "192.168.17.1")]
+            ("上ip", "spark", "upper", "上排檢測", "192.168.3.1"),
+            ("下ip", "spark", "lower", "下排檢測", "192.168.17.1")]
     for i, (n, ic, tone, role, ip) in enumerate(data):
         r, c = divmod(i, 4)
         x = 40 + c * 392 + (196 if r else 0)
@@ -1118,13 +1142,16 @@ def ex_devices():
 
 
 def ex_nav():
-    s = S("en", 1600, 720, f"左側選單：主控台（每天生產，第 {ch_of('sec-issue')} 章）、裝機設定（新機台、換相機，第 {ch_of('sec-setup')} 章）、相機工作台（單台架設，第 {ch_of('sec-tools')} 章）、"
-                          f"自動調整（換型號，第 {ch_of('sec-autotune')} 章）、檢測複判（有疑問時重測，第 {ch_of('sub-review')} 章）、缺陷分類（標 T / P，第 {ch_of('sub-defectsort')} 章）、"
-                          f"系統設定（狀態、重啟、診斷包，第 {ch_of('sec-status')} 章）、操作手冊。")
-    items = [("主控台", "每天生產：看燈號、異常卡", ch_of("sec-issue"), "sec-issue"), ("裝機設定", "新機台・換相機・換主機", ch_of("sec-setup"), "sec-setup"),
-             ("相機工作台", "單台相機架設", ch_of("sec-tools"), "sec-tools"), ("自動調整", "線上換型號", ch_of("sec-autotune"), "sec-autotune"),
-             ("檢測複判", "有疑問時重測", ch_of("sub-review"), "sub-review"), ("缺陷分類", "小圖標 T / P", ch_of("sub-defectsort"), "sub-defectsort"),
-             ("系統設定", "狀態・重啟・診斷包", ch_of("sec-status"), "sec-status"), ("操作手冊", "開啟本手冊", "", "")]
+    # 本圖在操作手冊；裝機設定、相機工作台、系統設定 2026-12-08 移到維修保養手冊 → 標「維修手冊第 N 章」、連到另一本
+    r = {k: ch_ref(k) for k in ("sec-issue", "sec-setup", "sec-tools", "sec-autotune", "sub-review", "sub-defectsort", "sec-status")}
+    s = S("en", 1600, 720, f"左側選單：主控台（每天生產，{r['sec-issue']}）、裝機設定（新機台、換相機，{r['sec-setup']}）、相機工作台（單台架設，{r['sec-tools']}）、"
+                          f"自動調整（換型號，{r['sec-autotune']}）、檢測複判（有疑問時重測，{r['sub-review']}）、缺陷分類（標 T / P，{r['sub-defectsort']}）、"
+                          f"系統設定（狀態、重啟、診斷包，{r['sec-status']}）、操作手冊。")
+    items = [("主控台", "每天生產：看燈號、異常卡", "sec-issue"), ("裝機設定", "新機台・換相機・換主機（維修）", "sec-setup"),
+             ("相機工作台", "單台相機架設（維修）", "sec-tools"), ("自動調整", "線上換型號", "sec-autotune"),
+             ("檢測複判", "有疑問時重測", "sub-review"), ("缺陷分類", "小圖標 T / P", "sub-defectsort"),
+             ("系統設定", "狀態・重啟・診斷包（維修）", "sec-status"), ("操作手冊", "開啟本手冊", "")]
+    items = [(n, d, r[k].replace("第 ", "").replace(" 章", "") if k else "", href_ref(k) if k else "") for n, d, k in items]
     s.rect(40, 20, 400, 680, "s-f-ink2", 16)
     for i, (n, d, ch, href) in enumerate(items):
         y = 40 + i * 82
@@ -1135,9 +1162,11 @@ def ex_nav():
         s.line(440, y + 33, 520, y + 33, "s-hair")
         T(s, 540, y + 44, d, 28, "s-txt")
         if ch:
-            s.add(f'<a href="#{href}">')
-            s.rect(1380, y + 6, 180, 54, "s-s-acc", 27)
-            T(s, 1470, y + 43, f"第 {ch} 章 →", 26, "s-txt", "m", True)
+            other = href.startswith("@")      # 另一本手冊：較寬的鈕、橘框
+            s.add(f'<a href="{href}">')
+            w = 300 if other else 180
+            s.rect(1560 - w, y + 6, w, 54, "s-s-warn" if other else "s-s-acc", 27)
+            T(s, 1560 - w / 2, y + 43, (ch.replace("維修手冊", "維修手冊 ") if other else f"第 {ch}") + " 章 →", 26, "s-txt", "m", True)
             s.add("</a>")
     s.save("ex_nav.svg")
 
@@ -1424,4 +1453,6 @@ if __name__ == "__main__":
         f()
     import gen_svg_hw   # 「認識機器背面」實體外觀線稿（依官方文件重畫）
     n_hw = gen_svg_hw.main()
-    print(f"ok：{len(ALL) + n_hw} 張")
+    import gen_svg_health   # 機台狀況燈列、監控資料流、光模組、更新部署（2026-12-08）
+    n_hl = gen_svg_health.main()
+    print(f"ok：{len(ALL) + n_hw + n_hl} 張")

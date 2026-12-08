@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 820" class="s-fig" role="img" aria-label="監控資料怎麼來：四台主機（上Grab、下Grab、上ip、下ip）的節點代理（8300 埠）每 15 秒回報 HEALTH 給 Control；交換機由上Grab 的節點代理經 console 線（/dev/ttyUSB0）每 60 秒唯讀一次，跟著上Grab 的回報送到 Control；Control 本機的溫度、風扇、硬碟由排程 CfAoi-HostSensors（SYSTEM，每 30 秒）寫到 host_sensors.json；Control 的 HealthService 判燈（防抖）後更新燈列、細項頁、H01–H03 異常卡，並存 health_last.json。" font-family="inherit">
+<title id="hf-title">監控資料怎麼來：四台主機（上Grab、下Grab、上ip、下ip）的節點代理（8300 埠）每 15 秒回報 HEALTH 給 Control；交換機由上Grab 的節點代理經 console 線（/dev/ttyUSB0）每 60 秒唯讀一次，跟著上Grab 的回報送到 Control；Control 本機的溫度、風扇、硬碟由排程 CfAoi-HostSensors（SYSTEM，每 30 秒）寫到 host_sensors.json；Control 的 HealthService 判燈（防抖）後更新燈列、細項頁、H01–H03 異常卡，並存 health_last.json。</title>
+<defs><marker id="hf-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hf-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hf-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hf-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hf-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hf-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hf-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hf-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
+<rect x="40.0" y="50.0" width="300.0" height="110.0" rx="14" class="s-s-info"/>
+<rect x="65.8" y="90.6" width="68.4" height="28.8" rx="5" class="s-f-info"/>
+<rect x="73.0" y="99.6" width="7.2" height="7.2" rx="1" class="s-f-card"/>
+<rect x="82.9" y="99.6" width="7.2" height="7.2" rx="1" class="s-f-card"/>
+<rect x="92.8" y="99.6" width="7.2" height="7.2" rx="1" class="s-f-card"/>
+<rect x="102.7" y="99.6" width="7.2" height="7.2" rx="1" class="s-f-card"/>
+<rect x="112.6" y="99.6" width="7.2" height="7.2" rx="1" class="s-f-card"/>
+<rect x="122.5" y="99.6" width="7.2" height="7.2" rx="1" class="s-f-card"/>
+<text x="150.0" y="100.0" class="s-txt s-z28 s-b">交換機</text>
+<text x="150.0" y="136.0" class="s-txt2 s-z20">HPE 5945</text>
+<path d="M344.0,105.0 L436.0,105.0" class="s-line s-c-info s-w3" marker-end="url(#hf-ah-info)"/>
+<text x="40.0" y="200.0" class="s-t-info s-z21">console 線</text>
+<text x="40.0" y="230.0" class="s-t-info s-z21">/dev/ttyUSB0</text>
+<text x="40.0" y="260.0" class="s-t-info s-z21">每 60 秒・唯讀</text>
+<text x="40.0" y="300.0" class="s-txt2 s-z20">溫度・風扇・電源</text>
+<text x="40.0" y="328.0" class="s-txt2 s-z20">埠狀態・CRC・光模組</text>
+<rect x="440.0" y="50.0" width="380.0" height="100.0" rx="14" class="s-s-upper"/>
+<rect x="466.0" y="77.6" width="48.0" height="44.8" rx="6" class="s-f-upper"/>
+<rect x="472.4" y="84.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="472.4" y="96.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="472.4" y="108.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<circle cx="504.4" cy="88.0" r="3.2" class="s-f-ok"/>
+<text x="540.0" y="96.0" class="s-txt s-z28 s-b">上Grab</text>
+<text x="540.0" y="130.0" class="s-txt2 s-z20 s-mono">節點代理 :8300</text>
+<path d="M824.0,100.0 L956.0,100.0" class="s-line s-w3" marker-end="url(#hf-ah-ink)"/>
+<rect x="440.0" y="170.0" width="380.0" height="100.0" rx="14" class="s-s-lower"/>
+<rect x="466.0" y="197.6" width="48.0" height="44.8" rx="6" class="s-f-lower"/>
+<rect x="472.4" y="204.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="472.4" y="216.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<rect x="472.4" y="228.8" width="25.6" height="5.6" rx="2" class="s-f-card"/>
+<circle cx="504.4" cy="208.0" r="3.2" class="s-f-ok"/>
+<text x="540.0" y="216.0" class="s-txt s-z28 s-b">下Grab</text>
+<text x="540.0" y="250.0" class="s-txt2 s-z20 s-mono">節點代理 :8300</text>
+<path d="M824.0,220.0 L956.0,220.0" class="s-line s-w3" marker-end="url(#hf-ah-ink)"/>
+<rect x="440.0" y="290.0" width="380.0" height="100.0" rx="14" class="s-s-upper"/>
+<rect x="466.0" y="319.2" width="48.0" height="41.6" rx="10" class="s-f-upper"/>
+<circle cx="478.8" cy="333.6" r="3.2" class="s-f-card"/>
+<circle cx="478.8" cy="346.4" r="3.2" class="s-f-card"/>
+<circle cx="490.0" cy="333.6" r="3.2" class="s-f-card"/>
+<circle cx="490.0" cy="346.4" r="3.2" class="s-f-card"/>
+<circle cx="501.2" cy="333.6" r="3.2" class="s-f-card"/>
+<circle cx="501.2" cy="346.4" r="3.2" class="s-f-card"/>
+<text x="540.0" y="336.0" class="s-txt s-z28 s-b">上ip</text>
+<text x="540.0" y="370.0" class="s-txt2 s-z20 s-mono">節點代理 :8300</text>
+<path d="M824.0,340.0 L956.0,340.0" class="s-line s-w3" marker-end="url(#hf-ah-ink)"/>
+<rect x="440.0" y="410.0" width="380.0" height="100.0" rx="14" class="s-s-lower"/>
+<rect x="466.0" y="439.2" width="48.0" height="41.6" rx="10" class="s-f-lower"/>
+<circle cx="478.8" cy="453.6" r="3.2" class="s-f-card"/>
+<circle cx="478.8" cy="466.4" r="3.2" class="s-f-card"/>
+<circle cx="490.0" cy="453.6" r="3.2" class="s-f-card"/>
+<circle cx="490.0" cy="466.4" r="3.2" class="s-f-card"/>
+<circle cx="501.2" cy="453.6" r="3.2" class="s-f-card"/>
+<circle cx="501.2" cy="466.4" r="3.2" class="s-f-card"/>
+<text x="540.0" y="456.0" class="s-txt s-z28 s-b">下ip</text>
+<text x="540.0" y="490.0" class="s-txt2 s-z20 s-mono">節點代理 :8300</text>
+<path d="M824.0,460.0 L956.0,460.0" class="s-line s-w3" marker-end="url(#hf-ah-ink)"/>
+<text x="890.0" y="40.0" class="s-txt s-z20 s-b s-mono s-mid">HEALTH</text>
+<text x="890.0" y="158.0" class="s-txt2 s-z20 s-mid">每 15 秒</text>
+<rect x="960.0" y="50.0" width="340.0" height="460.0" rx="16" class="s-s-acc"/>
+<rect x="981.2" y="74.8" width="57.6" height="39.6" rx="5" class="s-f-acc"/>
+<rect x="986.6" y="80.2" width="46.8" height="28.8" rx="3" class="s-f-card"/>
+<rect x="1006.4" y="114.4" width="7.2" height="8.1" rx="1" class="s-f-ink2"/>
+<rect x="993.8" y="121.6" width="32.4" height="5.4" rx="2" class="s-f-ink2"/>
+<text x="1056.0" y="108.0" class="s-txt s-z30 s-b">Control</text>
+<text x="984.0" y="176.0" class="s-txt s-z22">HealthService</text>
+<text x="984.0" y="214.0" class="s-txt s-z22">判燈：最差一項</text>
+<text x="984.0" y="252.0" class="s-txt s-z22">壞連 2 次才轉</text>
+<text x="984.0" y="290.0" class="s-txt s-z22">好連 3 次才回</text>
+<text x="984.0" y="328.0" class="s-txt s-z22">連不上 2 次 → 紅</text>
+<text x="984.0" y="366.0" class="s-txt s-z22">也看自己的連線：</text>
+<text x="984.0" y="404.0" class="s-txt s-z22">ip / Grab 心跳、</text>
+<text x="984.0" y="442.0" class="s-txt s-z22">上位機 8787</text>
+<rect x="1340.0" y="50.0" width="220.0" height="100.0" rx="14" class="s-box"/>
+<text x="1450.0" y="94.0" class="s-txt s-z26 s-b s-mid">頂端燈列</text>
+<text x="1450.0" y="128.0" class="s-txt2 s-z19 s-mid">6 顆燈</text>
+<path d="M1304.0,100.0 L1336.0,100.0" class="s-line s-c-acc s-w3" marker-end="url(#hf-ah-acc)"/>
+<rect x="1340.0" y="170.0" width="220.0" height="100.0" rx="14" class="s-box"/>
+<text x="1450.0" y="214.0" class="s-txt s-z26 s-b s-mid">機台狀況頁</text>
+<text x="1450.0" y="248.0" class="s-txt2 s-z19 s-mid">細項・門檻</text>
+<path d="M1304.0,220.0 L1336.0,220.0" class="s-line s-c-acc s-w3" marker-end="url(#hf-ah-acc)"/>
+<rect x="1340.0" y="290.0" width="220.0" height="100.0" rx="14" class="s-box"/>
+<text x="1450.0" y="334.0" class="s-txt s-z26 s-b s-mid">異常卡</text>
+<text x="1450.0" y="368.0" class="s-txt2 s-z19 s-mid">H01・H02・H03</text>
+<path d="M1304.0,340.0 L1336.0,340.0" class="s-line s-c-acc s-w3" marker-end="url(#hf-ah-acc)"/>
+<rect x="1340.0" y="410.0" width="220.0" height="100.0" rx="14" class="s-box"/>
+<text x="1450.0" y="454.0" class="s-txt s-z22 s-b s-mono s-mid">health_last.json</text>
+<text x="1450.0" y="488.0" class="s-txt2 s-z19 s-mid">重開沿用 60 分鐘內</text>
+<path d="M1304.0,460.0 L1336.0,460.0" class="s-line s-c-acc s-w3" marker-end="url(#hf-ah-acc)"/>
+<rect x="40.0" y="600.0" width="1520.0" height="200.0" rx="16" class="s-box2"/>
+<text x="64.0" y="638.0" class="s-txt s-z24 s-b">Control 本機（Windows）</text>
+<rect x="64.0" y="660.0" width="440.0" height="118.0" rx="12" class="s-box"/>
+<text x="84.0" y="698.0" class="s-txt s-z24 s-b s-mono">CfAoiSensors.exe</text>
+<text x="84.0" y="732.0" class="s-txt2 s-z20">排程 CfAoi-HostSensors</text>
+<text x="84.0" y="762.0" class="s-txt2 s-z20">SYSTEM・每 30 秒・需 PawnIO 驅動</text>
+<path d="M508.0,719.0 L576.0,719.0" class="s-line s-w3" marker-end="url(#hf-ah-ink)"/>
+<rect x="580.0" y="660.0" width="380.0" height="118.0" rx="12" class="s-box"/>
+<text x="600.0" y="704.0" class="s-txt s-z24 s-b s-mono">host_sensors.json</text>
+<text x="600.0" y="744.0" class="s-txt2 s-z20 s-mono">D:\cf-aoi\control</text>
+<path d="M964,719 L1130,719 L1130,514" class="s-line s-c-acc s-w3" marker-end="url(#hf-ah-acc)"/>
+<text x="1160.0" y="664.0" class="s-txt2 s-z20">CPU・主機板溫度、風扇、</text>
+<text x="1160.0" y="694.0" class="s-txt2 s-z20">硬碟溫度與剩餘壽命</text>
+<text x="1160.0" y="724.0" class="s-txt2 s-z20">超過 180 秒沒更新 → 讀不到</text>
+</svg>

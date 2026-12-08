@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="控制網（細網路線，Control 用來指揮各主機）：Control 任一網口、上 Grab 與下 Grab 主機板三個網口其中一個（用閃燈找）、spark-03 背面 RJ45；spark-02 的 RJ45 沒接，Control 經上 Grab 轉送。網路位址：Control 192.168.10.1、上 Grab .21、下 Grab .22、spark-03 .12。" font-family="inherit">
-<title id="nc-title">控制網（細網路線，Control 用來指揮各主機）：Control 任一網口、上 Grab 與下 Grab 主機板三個網口其中一個（用閃燈找）、spark-03 背面 RJ45；spark-02 的 RJ45 沒接，Control 經上 Grab 轉送。網路位址：Control 192.168.10.1、上 Grab .21、下 Grab .22、spark-03 .12。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="控制網（細網路線，Control 用來指揮各主機）：Control 任一網口、上Grab 與下Grab 主機板三個網口其中一個（用閃燈找）、下ip 背面 RJ45；上ip 的 RJ45 沒接，Control 經上Grab 轉送。網路位址：Control 192.168.10.1、上Grab .21、下Grab .22、下ip .12。" font-family="inherit">
+<title id="nc-title">控制網（細網路線，Control 用來指揮各主機）：Control 任一網口、上Grab 與下Grab 主機板三個網口其中一個（用閃燈找）、下ip 背面 RJ45；上ip 的 RJ45 沒接，Control 經上Grab 轉送。網路位址：Control 192.168.10.1、上Grab .21、下Grab .22、下ip .12。</title>
 <defs><marker id="nc-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="nc-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="nc-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="nc-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="nc-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="nc-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="nc-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="nc-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <path d="M60,360 L1540,360" class="s-cable s-c-acc"/>
 <text x="70.0" y="404.0" class="s-t-acc s-z26 s-b">控制網（細網路線）</text>
@@ -21,7 +21,7 @@
 <rect x="478.2" y="134.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <rect x="478.2" y="147.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <circle cx="514.2" cy="124.5" r="3.6" class="s-f-ok"/>
-<text x="546.0" y="148.0" class="s-txt s-z28 s-b">上 Grab</text>
+<text x="546.0" y="148.0" class="s-txt s-z28 s-b">上Grab</text>
 <text x="472.0" y="202.0" class="s-txt s-z24 s-mono">192.168.10.21</text>
 <text x="472.0" y="236.0" class="s-txt2 s-z22">主機板網口（閃燈找）</text>
 <path d="M990,270 L990,360" class="s-line s-c-acc s-w5"/>
@@ -32,7 +32,7 @@
 <rect x="868.2" y="134.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <rect x="868.2" y="147.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <circle cx="904.2" cy="124.5" r="3.6" class="s-f-ok"/>
-<text x="936.0" y="148.0" class="s-txt s-z28 s-b">下 Grab</text>
+<text x="936.0" y="148.0" class="s-txt s-z28 s-b">下Grab</text>
 <text x="862.0" y="202.0" class="s-txt s-z24 s-mono">192.168.10.22</text>
 <text x="862.0" y="236.0" class="s-txt2 s-z22">主機板網口（閃燈找）</text>
 <path d="M1380,270 L1380,360" class="s-line s-c-acc s-w5"/>
@@ -45,7 +45,7 @@
 <circle cx="1278.0" cy="145.2" r="3.6" class="s-f-card"/>
 <circle cx="1290.6" cy="130.8" r="3.6" class="s-f-card"/>
 <circle cx="1290.6" cy="145.2" r="3.6" class="s-f-card"/>
-<text x="1326.0" y="148.0" class="s-txt s-z28 s-b">spark-03</text>
+<text x="1326.0" y="148.0" class="s-txt s-z28 s-b">下ip</text>
 <text x="1252.0" y="202.0" class="s-txt s-z24 s-mono">192.168.10.12</text>
 <text x="1252.0" y="236.0" class="s-txt2 s-z22">背面 RJ45</text>
 <path d="M640,270 L640,348" class="s-line s-c-upper s-w3 s-dash"/>
@@ -58,10 +58,10 @@
 <circle cx="498.0" cy="525.2" r="3.6" class="s-f-card"/>
 <circle cx="510.6" cy="510.8" r="3.6" class="s-f-card"/>
 <circle cx="510.6" cy="525.2" r="3.6" class="s-f-card"/>
-<text x="546.0" y="528.0" class="s-txt s-z28 s-b">spark-02</text>
+<text x="546.0" y="528.0" class="s-txt s-z28 s-b">上ip</text>
 <text x="472.0" y="582.0" class="s-txt s-z24 s-mono">192.168.3.1</text>
 <text x="472.0" y="616.0" class="s-txt2 s-z22">RJ45 沒接</text>
-<text x="660.0" y="430.0" class="s-t-upper s-z22 s-b">經上 Grab 轉送</text>
+<text x="660.0" y="430.0" class="s-t-upper s-z22 s-b">經上Grab 轉送</text>
 <rect x="850.0" y="480.0" width="210.0" height="56.0" rx="28" class="s-s-acc"/>
 <text x="955.0" y="518.0" class="s-txt s-z26 s-b s-mid">只連機台內</text>
 <rect x="1080.0" y="480.0" width="210.0" height="56.0" rx="28" class="s-s-acc"/>

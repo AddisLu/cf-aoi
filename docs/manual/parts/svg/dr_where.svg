@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="小助手在哪裡：只在 spark-03（一台）跑模型；spark-02 放同一份模型當備援，spark-03 掛了改由 spark-02 載入；每天 03:30 把資料備份到下 Grab 與上 Grab。Control 電腦上的操作手冊、網路健檢、異常卡不靠 Spark，Spark 都掛了也能用。" font-family="inherit">
-<title id="dw-title">小助手在哪裡：只在 spark-03（一台）跑模型；spark-02 放同一份模型當備援，spark-03 掛了改由 spark-02 載入；每天 03:30 把資料備份到下 Grab 與上 Grab。Control 電腦上的操作手冊、網路健檢、異常卡不靠 Spark，Spark 都掛了也能用。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="小助手在哪裡：只在 下ip（一台）跑模型；上ip 放同一份模型當備援，下ip 掛了改由 上ip 載入；每天 03:30 把資料備份到下Grab 與上Grab。Control 電腦上的操作手冊、網路健檢、異常卡不靠 Spark，Spark 都掛了也能用。" font-family="inherit">
+<title id="dw-title">小助手在哪裡：只在 下ip（一台）跑模型；上ip 放同一份模型當備援，下ip 掛了改由 上ip 載入；每天 03:30 把資料備份到下Grab 與上Grab。Control 電腦上的操作手冊、網路健檢、異常卡不靠 Spark，Spark 都掛了也能用。</title>
 <defs><marker id="dw-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="dw-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="dw-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="dw-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="dw-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="dw-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="dw-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="dw-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="60.0" y="40.0" width="420.0" height="180.0" rx="14" class="s-s-lower"/>
 <rect x="81.0" y="64.6" width="54.0" height="46.8" rx="10" class="s-f-lower"/>
@@ -9,7 +9,7 @@
 <circle cx="108.0" cy="95.2" r="3.6" class="s-f-card"/>
 <circle cx="120.6" cy="80.8" r="3.6" class="s-f-card"/>
 <circle cx="120.6" cy="95.2" r="3.6" class="s-f-card"/>
-<text x="156.0" y="98.0" class="s-txt s-z32 s-b">spark-03</text>
+<text x="156.0" y="98.0" class="s-txt s-z32 s-b">下ip</text>
 <text x="82.0" y="152.0" class="s-txt s-z24 s-mono">主力：小助手在這台跑</text>
 <text x="82.0" y="186.0" class="s-txt2 s-z22">載入約 5 分鐘</text>
 <rect x="1120.0" y="40.0" width="420.0" height="180.0" rx="14" class="s-s-upper"/>
@@ -20,7 +20,7 @@
 <circle cx="1168.0" cy="95.2" r="3.6" class="s-f-card"/>
 <circle cx="1180.6" cy="80.8" r="3.6" class="s-f-card"/>
 <circle cx="1180.6" cy="95.2" r="3.6" class="s-f-card"/>
-<text x="1216.0" y="98.0" class="s-txt s-z32 s-b">spark-02</text>
+<text x="1216.0" y="98.0" class="s-txt s-z32 s-b">上ip</text>
 <text x="1142.0" y="152.0" class="s-txt s-z24 s-mono">備援：放同一份模型</text>
 <text x="1142.0" y="186.0" class="s-txt2 s-z22">平常不跑</text>
 <rect x="380.0" y="52.0" width="130.0" height="44.0" rx="22" class="s-f-ok"/>
@@ -28,14 +28,14 @@
 <rect x="1440.0" y="52.0" width="80.0" height="44.0" rx="22" class="s-f-info"/>
 <text x="1480.0" y="82.0" class="s-on s-z26 s-b s-mid">備</text>
 <path d="M480,130 L1120,130" class="s-line s-c-ink2 s-w3 s-dash"/>
-<text x="800.0" y="116.0" class="s-txt2 s-z24 s-mid">平常只有 spark-03 跑</text>
+<text x="800.0" y="116.0" class="s-txt2 s-z24 s-mid">平常只有 下ip 跑</text>
 <rect x="60.0" y="400.0" width="420.0" height="170.0" rx="14" class="s-s-lower"/>
 <rect x="81.0" y="422.8" width="54.0" height="50.4" rx="6" class="s-f-lower"/>
 <rect x="88.2" y="430.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <rect x="88.2" y="444.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <rect x="88.2" y="457.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <circle cx="124.2" cy="434.5" r="3.6" class="s-f-ok"/>
-<text x="156.0" y="458.0" class="s-txt s-z30 s-b">下 Grab</text>
+<text x="156.0" y="458.0" class="s-txt s-z30 s-b">下Grab</text>
 <text x="82.0" y="512.0" class="s-txt s-z24 s-mono">資料備份（主檔）</text>
 <rect x="590.0" y="400.0" width="420.0" height="170.0" rx="14" class="s-s-upper"/>
 <rect x="611.0" y="422.8" width="54.0" height="50.4" rx="6" class="s-f-upper"/>
@@ -43,7 +43,7 @@
 <rect x="618.2" y="444.4" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <rect x="618.2" y="457.9" width="28.8" height="6.3" rx="2" class="s-f-card"/>
 <circle cx="654.2" cy="434.5" r="3.6" class="s-f-ok"/>
-<text x="686.0" y="458.0" class="s-txt s-z30 s-b">上 Grab</text>
+<text x="686.0" y="458.0" class="s-txt s-z30 s-b">上Grab</text>
 <text x="612.0" y="512.0" class="s-txt s-z24 s-mono">資料備份（第三份）</text>
 <path d="M270,222 L270,300 L1330,300 L1330,222" class="s-line s-c-ink2 s-w3 s-dash"/>
 <path d="M270,300 L270,394" class="s-line s-w3" marker-end="url(#dw-ah-ink)"/>

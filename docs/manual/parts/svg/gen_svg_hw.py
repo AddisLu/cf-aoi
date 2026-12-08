@@ -213,12 +213,12 @@ def spark_rear(s, ox, oy, W, hl=None, name=None, tone="ink2"):
 def hw_spark():
     s = S("hs", 1240, 900, "DGX Spark 背面（依 NVIDIA DGX Spark User Guide 背板線稿重畫）：由左到右 ON/OFF 鍵、USB-C 電源、"
                           "3 個 USB-C、HDMI、RJ45 網口、2 個 QSFP 粗線孔。兩台疊放：最右邊的 QSFP 孔用一條粗線互接（小助手用）；"
-                          "左邊的 QSFP 孔用粗線接各自的 Grab 網卡；RJ45 只有下排 spark-03 接控制網；電源接 USB-C Power 孔。")
+                          "左邊的 QSFP 孔用粗線接各自的 Grab 網卡；RJ45 只有下排 下ip 接控制網；電源接 USB-C Power 孔。")
     T(s, 40, 44, "從背後看（有很多孔那面）", 28, "s-txt", b=True)
     badge_doc(s, 430, 18, "依官方背板圖")
     W = 820
-    top = spark_rear(s, 40, 90, W, {"qR": "ink2", "qL": "upper"}, "spark-02　上排檢測", "upper")
-    bot = spark_rear(s, 40, 440, W, {"qR": "ink2", "qL": "lower", "rj45": "acc"}, "spark-03　下排檢測", "lower")
+    top = spark_rear(s, 40, 90, W, {"qR": "ink2", "qL": "upper"}, "上ip　上排檢測", "upper")
+    bot = spark_rear(s, 40, 440, W, {"qR": "ink2", "qL": "lower", "rj45": "acc"}, "下ip　下排檢測", "lower")
     # 兩台互接（右 QSFP ↔ 右 QSFP）
     (ax, ay), (bx, by) = top["qR"], bot["qR"]
     for c in (top, bot):
@@ -226,11 +226,11 @@ def hw_spark():
         T(s, c["qR"][0], c["qR"][1] - 40, "右", 22, "s-txt", "m", True)
     cable(s, f"M{ax},{ay} C{ax + 120},{ay + 60} {bx + 120},{by - 60} {bx},{by}", "ink2")
     # 左 QSFP → Grab
-    for c, tone, who, yy in ((top, "upper", "→ 上 Grab 網卡 ①", 400), (bot, "lower", "→ 下 Grab 網卡 ①", 770)):
+    for c, tone, who, yy in ((top, "upper", "→ 上Grab 網卡 ①", 400), (bot, "lower", "→ 下Grab 網卡 ①", 770)):
         x0, y0 = c["qL"]
         cable(s, f"M{x0},{y0} C{x0},{yy} {x0 - 80},{yy} {x0 - 290},{yy}", tone)
         T(s, x0 - 300, yy + 9, who, 24, f"s-t-{tone}", "e", True)
-    # spark-03 RJ45 → 控制網
+    # 下ip RJ45 → 控制網
     x0, y0 = bot["rj45"]
     cable(s, f"M{x0},{y0} L{x0},{806}", "acc", 5)
     T(s, x0 + 14, 838, "細網路線 → 控制網", 22, "s-t-acc", "", True)
@@ -238,7 +238,7 @@ def hw_spark():
     # 編號說明（右欄）
     callout(s, 1, ax + 30, ay - 20, 980, 200, ["右 QSFP", "兩台互接", "小助手用"], "ink2")
     callout(s, 2, top["qL"][0], top["qL"][1] - 26, 980, 380, ["左 QSFP", "粗線到 Grab", "跑貨用"], "upper")
-    callout(s, 3, bot["rj45"][0] + 30, bot["rj45"][1] - 26, 980, 560, ["RJ45", "spark-03 接控制網", "spark-02 空著"], "acc")
+    callout(s, 3, bot["rj45"][0] + 30, bot["rj45"][1] - 26, 980, 560, ["RJ45", "下ip 接控制網", "上ip 空著"], "acc")
     callout(s, 4, bot["power"][0], bot["power"][1] + 26, 980, 740, ["Power（USB-C）", "原廠電源線"], "ink2")
     T(s, 40, 880, "QSFP 粗線：拉環朝上、滑進去，不要硬推（User Guide p.25）", 24, "s-txt", b=True)
     s.save("hw_spark.svg")
@@ -327,9 +327,9 @@ def nic_bracket(s, x, y, h, ports=2, label_nums=True, hl=None, kind="qsfp", w=No
 
 def hw_grab(up=True):
     tone = "upper" if up else "lower"
-    name = "上 Grab（UpGrab）" if up else "下 Grab（DownGrab）"
+    name = "上Grab" if up else "下Grab"
     nic = "ConnectX-5" if up else "ConnectX-6 Dx"
-    spark = "spark-02" if up else "spark-03"
+    spark = "上ip" if up else "下ip"
     sw = "中間大孔左起第 1 個上面（25）" if up else "中間大孔左起第 2 個上面（27）"
     pfx = "hu" if up else "hd"
     label = (f"{name}背面：上方是主機板背板（ADLINK IMB-M47，依官方 Figure 2 重畫：左到右 LAN3＋2 USB、COM1＋HDMI＋DP、COM2＋VGA、"
@@ -368,7 +368,7 @@ def hw_grab(up=True):
             T(s, x0 + 70, yy, a, 23, "s-txt", b=True)
             T(s, x0 + 70, yy + 30, b, 21, "s-txt2")
     else:
-        # 下 Grab 另有兩張 PoE 多孔卡（示意）
+        # 下Grab 另有兩張 PoE 多孔卡（示意）
         x0 = 760
         T(s, x0 - 20, 470, "③ 調機用 PoE 網卡（生產不用）", 24, "s-txt", b=True)
         nic_bracket(s, x0 + 20, 520, 300, 4, False, kind="rj45", w=78)
@@ -433,15 +433,15 @@ def switch_front(s, ox, oy, W, zones=True, mark=None, small=False):
 
 def hw_switch():
     s = S("hw", 1240, 900, "HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，"
-                          "哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上 Grab、"
-                          "第 2 欄上面（27）接下 Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。")
+                          "哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上Grab、"
+                          "第 2 欄上面（27）接下Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。")
     T(s, 40, 44, "正面（有很多孔那面）", 28, "s-txt", b=True)
     badge_doc(s, 330, 18, "依官方正面圖")
     pos = switch_front(s, 20, 90, 1200, True, {25: "upper", 27: "lower", 33: "info", 35: "info", 37: "info", 39: "info", 41: "info", 43: "info"})
     # 三區標題
     T(s, 20 + 287 * 0.8, 290, "左區：目前空著（預留）", 26, "s-txt2", "m", True)
     T(s, 20 + 727 * 0.8, 290, "中間：100G 粗線", 26, "s-t-acc", "m", True)
-    T(s, 20 + 727 * 0.8, 322, "接上 Grab、下 Grab", 22, "s-t-acc", "m")
+    T(s, 20 + 727 * 0.8, 322, "接上Grab、下Grab", 22, "s-t-acc", "m")
     T(s, 20 + 1190 * 0.8, 290, "右區：相機 1G", 26, "s-t-info", "m", True)
     T(s, 20 + 1190 * 0.8, 322, "哪個孔都可以", 22, "s-t-info", "m", True)
     # 右區說明
@@ -451,8 +451,8 @@ def hw_switch():
     TL(s, 770, 456, ["認相機的名字和 MAC，不看幾號孔", "上排、下排相機都插這區", "先插「1G 轉網路線」小模組，再插網路線"], 23, "s-txt2", lh=38)
     # 中間說明
     (ux, uy), (lx, ly) = pos[25], pos[27]
-    callout(s, 1, ux, uy - 18, 390, 400, ["左起第 1 個・上面（印 25）", "粗線 → 上 Grab 網卡 ②"], "upper")
-    callout(s, 2, lx, ly - 18, 390, 500, ["左起第 2 個・上面（印 27）", "粗線 → 下 Grab 網卡 ②"], "lower")
+    callout(s, 1, ux, uy - 18, 390, 400, ["左起第 1 個・上面（印 25）", "粗線 → 上Grab 網卡 ②"], "upper")
+    callout(s, 2, lx, ly - 18, 390, 500, ["左起第 2 個・上面（印 27）", "粗線 → 下Grab 網卡 ②"], "lower")
     T(s, 356, 600, "中間其他大孔：空著", 23, "s-txt2")
     # 燈號
     s.rect(20, 640, 1200, 200, "s-box2", 14)
@@ -527,7 +527,7 @@ def hw_control():
     callout(s, 1, 330, 368, 480, 368, ["RJ45 網口（任一個）", "細網路線 → 控制網"], "acc")
     s.rect(440, 480, 760, 200, "s-s-info", 14)
     T(s, 470, 530, "這台的位址：192.168.10.1", 28, "s-txt", b=True, mono=False)
-    TL(s, 470, 580, ["接到上 Grab、下 Grab、spark-03 的控制網", "哪個孔有接：Windows「網路連線」顯示「已連線」那個"], 23, "s-txt2", lh=40)
+    TL(s, 470, 580, ["接到上Grab、下Grab、下ip 的控制網", "哪個孔有接：Windows「網路連線」顯示「已連線」那個"], 23, "s-txt2", lh=40)
     s.save("hw_control.svg")
 
 
@@ -620,7 +620,7 @@ def hw_cables():
     s = S("hx", 1600, 760, "三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、Spark 左右 QSFP、交換機中間大孔；"
                           "細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。")
     cards = [("粗線（100G）", "acc", "QSFP：頭很大、有拉環", ["Grab 網卡 ① ② 孔", "Spark 左 / 右 QSFP", "交換機中間大孔"]),
-             ("細網路線", "info", "RJ45：水晶頭、有卡榫", ["控制網（Control、Grab、spark-03）", "相機 → 交換機右區"]),
+             ("細網路線", "info", "RJ45：水晶頭、有卡榫", ["控制網（Control、Grab、下ip）", "相機 → 交換機右區"]),
              ("1G 小模組", "warn", "SFP：插在交換機右區", ["先插模組、再插網路線", "目前裝在 33、35…43 號孔"])]
     for i, (t, tone, sub, ls) in enumerate(cards):
         x = 40 + i * 520
@@ -672,7 +672,7 @@ def hw_blink():
     # 1：Control 清單
     x = xs[0]
     s.rect(x + 50, Y + 100, 370, 230, "s-box", 12)
-    for j, (n, hot) in enumerate((("上 Grab 網卡 ①", True), ("上 Grab 網卡 ②", False), ("下 Grab 網卡 ①", False))):
+    for j, (n, hot) in enumerate((("上Grab 網卡 ①", True), ("上Grab 網卡 ②", False), ("下Grab 網卡 ①", False))):
         yy = Y + 130 + j * 66
         T(s, x + 70, yy + 26, n, 22, "s-txt", b=hot)
         s.rect(x + 300, yy, 100, 40, "s-f-acc" if hot else "s-box2", 20)
@@ -690,7 +690,7 @@ def hw_blink():
     x = xs[2]
     s.rect(x + 90, Y + 140, 290, 90, "s-f-card", 10)
     s.rect(x + 90, Y + 140, 290, 90, "s-k-ok", 10)
-    T(s, x + 235, Y + 196, "上 Grab ①", 32, "s-txt", "m", True)
+    T(s, x + 235, Y + 196, "上Grab ①", 32, "s-txt", "m", True)
     T(s, x + 235, Y + 300, "線兩頭都貼", 26, "s-txt2", "m")
     # 工程師
     s.rect(40, 540, 1520, 200, "s-box2", 16)
@@ -705,9 +705,9 @@ def hw_blink():
 # 8. 總覽地圖（每台設備去哪看）
 # ════════════════════════════════════════════════════════════════════
 def hw_map():
-    s = S("hm", 1600, 700, "認識機器背面：本章每台設備一頁。DGX Spark 兩台、上 Grab、下 Grab、HPE 5945 交換機（正面、背面）、"
+    s = S("hm", 1600, 700, "認識機器背面：本章每台設備一頁。DGX Spark 兩台、上Grab、下Grab、HPE 5945 交換機（正面、背面）、"
                           "Control 電腦、上排相機 racer、下排相機 L803k＋iPORT；正式上線用的 SN2201（尚未到貨）；最後一頁教你用「閃燈」找孔。每台設備都有原廠產品圖加編號，下一頁是插拔注意與線材。")
-    items = [("DGX Spark ×2", "sub-hw-spark", "spark"), ("上 Grab", "sub-hw-upgrab", "server"), ("下 Grab", "sub-hw-downgrab", "server"),
+    items = [("DGX Spark ×2", "sub-hw-spark", "spark"), ("上Grab", "sub-hw-upgrab", "server"), ("下Grab", "sub-hw-downgrab", "server"),
              ("交換機正面", "sub-hw-switch", "switch"), ("交換機背面", "sub-hw-switch-rear", "switch"), ("Control 電腦", "sub-hw-control", "pc"),
              ("上排相機", "sub-hw-racer", "cam"), ("下排相機", "sub-hw-iport", "cam"), ("SN2201（未到貨）", "sub-hw-sn2201", "switch"),
              ("找孔：讓燈閃", "sub-hw-blink", "blink")]

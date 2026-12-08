@@ -102,7 +102,7 @@ class S:
                 + "\n".join(self.b) + "\n</svg>\n")
 
     def save(self, name):
-        with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
+        with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as f:   # Windows 上也寫 LF（與 repo 一致）
             f.write(self.render())
 
 
@@ -119,7 +119,7 @@ def chip(s, x, y, w, h, color, title, sub=None, num=None, title_cls="s-txt s-md 
 # 1. 系統總覽（等角）
 # ════════════════════════════════════════════════════════════════════
 def overview():
-    s = S("ov", 900, 700, "系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、spark-02 與 spark-03（檢測主機）；"
+    s = S("ov", 900, 700, "系統總覽：上位機（產線主控電腦）送命令給 Control；Control 經控制網指揮上排與下排 Grab（取像主機）、上ip 與 下ip（檢測主機）；"
                          "上排 37 台 raL8192 相機與下排 18 台 L803K 相機經 HPE 5945 交換機接到 Grab；Grab 用粗線直連 Spark 送圖（RDMA）。")
     # 地板
     s.y0, s.h = 70, 630
@@ -179,10 +179,10 @@ def overview():
 
     # ── Spark ×2（小方塊） ──
     s.iso(760, 296, 50, 50, 34, "upper")
-    s.text(748, 190, "spark-02", "s-t-upper s-md s-b s-end")
+    s.text(748, 190, "上ip", "s-t-upper s-md s-b s-end")
     s.text(748, 207, "上排檢測", "s-txt2 s-sm s-end")
     s.iso(760, 426, 50, 50, 34, "lower")
-    s.text(760, 452, "spark-03", "s-t-lower s-md s-b s-mid")
+    s.text(760, 452, "下ip", "s-t-lower s-md s-b s-mid")
     s.text(760, 469, "下排檢測", "s-txt2 s-sm s-mid")
 
     # ── 交換機 ──
@@ -659,14 +659,14 @@ def degrade():
             for (ox, dead) in [(180, False), (470, True)]:
                 node(ox, by + 4, "上排 Grab", "upper", w=88)
                 node(ox + 100, by + 4, "下排 Grab", "lower", w=88)
-                node(ox, by + 74, "spark-02", "upper", w=88)
-                node(ox + 100, by + 74, "spark-03", "lower", dead, w=88)
+                node(ox, by + 74, "上ip", "upper", w=88)
+                node(ox + 100, by + 74, "下ip", "lower", dead, w=88)
                 s.line(ox + 44, by + 36, ox + 44, by + 72, "s-k-upper", "upper")
                 if not dead:
                     s.line(ox + 144, by + 36, ox + 144, by + 72, "s-k-lower", "lower")
                 else:
                     s.path(f"M{ox+134},{by+36} L{ox+70},{by+72}", "s-k-lower s-dash", "lower")
-            s.text(700, by + 30, "spark-02 多收一排", "s-txt s-sm")
+            s.text(700, by + 30, "上ip 多收一排", "s-txt s-sm")
             s.text(700, by + 52, "會變慢", "s-t-warn s-sm s-b")
             s.text(700, by + 72, "但不漏檢", "s-t-ok s-sm s-b")
     # 規則列
