@@ -92,6 +92,15 @@ public partial class App : Application
                         await Shot("wiring");
                     }
                     var so = System.Array.IndexOf(args, "--snapshot-only");
+                    // 裝機設定 ① 相機格子（上排顯示一鍵取像名稱 M4_6，2026-12-08）：不掃描，只看格子版面
+                    if (so >= 0 && so + 1 < args.Length && args[so + 1] == "setupcams")
+                    {
+                        vm.NavigateCommand.Execute("setup");
+                        vm.Setup.GoCommand.Execute("cameras");
+                        await Shot("setup_cameras_names");
+                        desktop.Shutdown();
+                        return;
+                    }
                     if (so >= 0 && so + 1 < args.Length && args[so + 1] == "assistant")
                     {
                         await AssistantShots();

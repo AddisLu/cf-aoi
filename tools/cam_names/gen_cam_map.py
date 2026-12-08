@@ -17,7 +17,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--names", help="逗號分隔的相機名稱，例 M4_1,M4_2")
-    g.add_argument("--module", help="整個模組，例 M4（C1 也可）")
+    g.add_argument("--module", help="整個模組，逗號分隔，例 M4 或 M4,M5（C1 也可）")
     g.add_argument("--all", action="store_true", help="37 台全列")
     ap.add_argument("-o", "--out", default="-", help="輸出檔（預設印到螢幕）")
     a = ap.parse_args(argv)
@@ -28,7 +28,11 @@ def main(argv=None):
     if a.all:
         pick = cams
     elif a.module:
-        pick = [c for c in cams if c["module"] == a.module]
+        mods = [m.strip() for m in a.module.split(",") if m.strip()]
+        bad = [m for m in mods if m not in {c["module"] for c in cams}]
+        if bad:
+            sys.exit(f"不認得的模組：{', '.join(bad)}（應為 M1…M6 或 C1）")
+        pick = [c for c in cams if c["module"] in mods]
     else:
         want = [n.strip() for n in a.names.split(",") if n.strip()]
         bad = [n for n in want if n not in by]

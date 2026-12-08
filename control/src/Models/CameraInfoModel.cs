@@ -31,6 +31,9 @@ public sealed class CameraInfoModel
     // Gap #21：grab cam_map.json 的綁定結果。舊版 grab 無此欄位 → CcdId="" / Bound=false（退回舊行為）。
     public string CcdId       { get; init; } = "";
     public bool   Bound       { get; init; }
+    // V.Grab.2026.12.02：相機 DeviceUserID（一鍵取像寫的名字，例 M4_6）與綁定方式（user_id=名字本身是 CCDnn / name=cam_map 名稱對照 / mac）。
+    public string UserId      { get; init; } = "";
+    public string BindSource  { get; init; } = "";
 
     public CamStatusKind Status =>
         !Online ? CamStatusKind.Offline :
@@ -48,9 +51,15 @@ public sealed class CameraInfoModel
     public string CcdLabel => string.IsNullOrEmpty(CcdId) ? $"CCD{CamId:00}" : CcdId;
 
     /// <summary>綁定來源說明（UI 明細用），避免使用者把「待綁定」誤解為相機故障。</summary>
-    public string BindSourceText => Bound
-        ? $"cam_map.json → {CcdId}"
-        : "未列於 cam_map.json（不指派槽位）";
+    public string BindSourceText => !Bound
+        ? "未列於 cam_map.json（不指派槽位）"
+        : BindSource switch
+        {
+            "user_id" => $"相機名字就是 {CcdId}",
+            "name"    => $"名稱對照 {UserId} → {CcdId}",
+            "mac"     => $"MAC 綁定 → {CcdId}",
+            _         => $"cam_map.json → {CcdId}",
+        };
 
     /// <summary>IP 設定方式。與綁定無關，獨立顯示避免與「已綁定」混淆。</summary>
     public string IpModeText => Persistent ? "固定 IP" : "自動 IP";

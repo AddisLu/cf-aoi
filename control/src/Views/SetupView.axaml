@@ -208,14 +208,17 @@
               <TextBlock Classes="dim2" FontSize="12" Text="□ 未綁定"/>
             </StackPanel>
           </Grid>
-          <TextBlock Classes="dim" FontSize="12" Text="上排（raL8192 → 192.168.5.nn）"/>
+          <TextBlock Classes="dim" FontSize="12" Text="上排（站在機台正面看，由左到右 1–37；格子下面是相機上的名字，例 M4_6 = Camera 20）"/>
           <ItemsControl ItemsSource="{Binding UpperSlots}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="19"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:SetupSlotItem">
                 <Button Classes="slot" Background="{Binding Fill}" ToolTip.Tip="{Binding Tip}"
                         Command="{ReflectionBinding #Root.DataContext.PickSlotCommand}" CommandParameter="{Binding}">
-                  <TextBlock Text="{Binding Camera}" FontWeight="Bold" Foreground="{Binding Ink}"/>
+                  <StackPanel HorizontalAlignment="Center">
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Camera}" FontWeight="Bold" Foreground="{Binding Ink}"/>
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" FontSize="10" Foreground="{Binding Ink}" IsVisible="{Binding HasName}"/>
+                  </StackPanel>
                 </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

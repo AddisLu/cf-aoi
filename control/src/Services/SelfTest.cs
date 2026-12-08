@@ -69,6 +69,7 @@ public static partial class SelfTest
                 case "netcheck":  return await NetCheckTest();     // 網路健檢（SelfTest.NetCheck.cs）
                 case "assistant": return await AssistantTest();    // 維運小助手（SelfTest.Assistant.cs）
                 case "health":    return await HealthTest();       // 機台健康總覽（SelfTest.Health.cs）
+                case "camlayout": return await CamLayoutTest();    // 相機安裝對照（SelfTest.CamLayout.cs）
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
                     return 2;

@@ -407,6 +407,9 @@ public sealed partial class SetupViewModel : ObservableObject
         Message = $"Camera {BindCamera} 已解除綁定（相機本身的名稱/IP 不變）";
     }
 
+    /// <summary>上排 37 台名稱對照（內嵌 camera_layout.json；讀不到 → 空，格子只顯示編號）。</summary>
+    private static readonly System.Collections.Generic.List<CameraLayoutEntry> CamLayout = CameraLayoutModel.Load().Cams;
+
     private void RebuildSlots()
     {
         UpperSlots.Clear(); LowerSlots.Clear();
@@ -418,7 +421,10 @@ public sealed partial class SetupViewModel : ObservableObject
             else if (_allDevices.Count == 0) state = "bound";                    // 尚未掃描：只知道有綁
             else if (online.TryGetValue(s.Mac, out var d)) state = d.Ccd == s.Camera && d.Ip == s.Ip ? "ok" : "conflict";
             else state = "offline";
-            var item = new SetupSlotItem(s.Camera, state, s.Bound ? $"{s.Model} {s.Serial}\n{s.Ip}\n{s.Grab}" : "未綁定");
+            // 上排加一鍵取像名稱（M4_6；shared/camera_layout.json，2026-12-08）：格子第二行顯示，提示寫全線位置
+            var lay = Model.IsUpper(s.Camera) ? CamLayout.FirstOrDefault(c => c.Pos == s.Camera) : null;
+            var head = lay is null ? "" : $"{lay.Name}・{lay.CcdId}・由左數第 {lay.Pos} 台（站在機台正面看）\n";
+            var item = new SetupSlotItem(s.Camera, state, head + (s.Bound ? $"{s.Model} {s.Serial}\n{s.Ip}\n{s.Grab}" : "未綁定"), lay?.Name ?? "");
             (Model.IsUpper(s.Camera) ? UpperSlots : LowerSlots).Add(item);
         }
         BoundCount = SetupPlanner.Active(Model).Count(s => s.Bound);
@@ -622,8 +628,9 @@ public sealed partial class SetupDevice : ObservableObject
 }
 
 /// <summary>Camera 1–55 槽位格子（① 下方）。State：ok / offline / conflict / empty / bound。</summary>
-public sealed record SetupSlotItem(int Camera, string State, string Tip)
+public sealed record SetupSlotItem(int Camera, string State, string Tip, string Name = "")
 {
+    public bool HasName => Name.Length > 0;
     public IBrush Fill => State switch
     {
         "ok" => AtCcdItem.Res("Ok", "#42C57E"),

@@ -20,6 +20,8 @@
     <None Include="..\..\docs\manual\CF-AOI_Maintenance.html" Link="docs\CF-AOI_Maintenance.html" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true"
           Condition="Exists('..\..\docs\manual\CF-AOI_Maintenance.html')" />
     <None Update="config\array_topology.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config\array_topology.json')" />
+    <!-- 相機安裝對照（名稱 M4_6 ↔ 位置 ↔ CCDnn；tools/cam_names/gen_layout.py 產生）：內嵌進 exe，FAB 離線機不用另外帶檔 -->
+    <EmbeddedResource Include="..\..\shared\camera_layout.json" LogicalName="camera_layout.json" Condition="Exists('..\..\shared\camera_layout.json')" />
   </ItemGroup>
 
   <!-- 最新代理版本：建置時算 tools/node_agent/cfaoi_agent.py 的 sha256 前 12 碼（= 代理 STATUS 回報的 agent_version 算法），

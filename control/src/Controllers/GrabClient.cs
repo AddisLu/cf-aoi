@@ -203,6 +203,8 @@ public sealed class GrabClient : IDisposable, IHeartbeatClient, ICommandBusyInfo
                     // 預設 ""/false，行為自動退回「全部未綁」的舊樣子，不可拋例外。
                     CcdId       = n["ccd_id"]?.GetValue<string>()     ?? "",
                     Bound       = n["bound"]?.GetValue<bool>()        ?? false,
+                    UserId      = n["user_id"]?.GetValue<string>()    ?? "",
+                    BindSource  = n["bind_source"]?.GetValue<string>() ?? "",
                 });
             }
         }
