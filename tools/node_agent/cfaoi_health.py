@@ -24,7 +24,16 @@ HWMON_SYS = "/sys/class/hwmon"
 NET_SYS = "/sys/class/net"
 IB_SYS = "/sys/class/infiniband"
 NVME_SYS = "/sys/class/nvme"
-NET_SKIP_PREFIX = ("lo", "docker", "veth", "tailscale", "br-", "virbr", "wg", "tun", "tap")
+NET_SKIP_PREFIX = ("lo", "docker", "veth", "tailscale", "br-", "virbr", "wg", "tun", "tap",
+                   "enx", "usb")      # USB 網卡（手機分享 / 臨時加的）不是產線網路，不監控（2026-12-08 Addis）
+
+
+def _is_usb_nic(path):
+    """/sys/class/net/<n>/device 實體路徑經過 usb 匯流排 → USB 網卡（名稱不一定是 enx…）。"""
+    try:
+        return "/usb" in os.path.realpath(os.path.join(path, "device"))
+    except OSError:
+        return False
 
 # 預設門檻（Control 可用 HEALTH params.thresholds 覆寫同名鍵）
 DEFAULTS = {
@@ -385,7 +394,8 @@ def nic_items(th, st, now):
     except OSError:
         return out
     for n in names:
-        if n.startswith(NET_SKIP_PREFIX) or not os.path.exists(os.path.join(NET_SYS, n, "device")):
+        if n.startswith(NET_SKIP_PREFIX) or not os.path.exists(os.path.join(NET_SYS, n, "device")) \
+                or _is_usb_nic(os.path.join(NET_SYS, n)):
             continue
         p = os.path.join(NET_SYS, n)
         carrier = _rd(os.path.join(p, "carrier"))
