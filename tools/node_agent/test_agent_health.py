@@ -134,6 +134,25 @@ check("journal 沒權限 → na", H.xid_item(run)["level"] == "na")
 run = fake_run_factory({"journalctl": (1, "", "Hint: You are currently not seeing messages from other users and the system.\n")})
 check("rc=1 但其實看不到 kernel log → na（不是 0 次）", H.xid_item(run)["level"] == "na")
 
+print("== SATA SMART")
+H.BLOCK_SYS = os.path.join(TMP, "block")
+w(f"{H.BLOCK_SYS}/sda/removable", 0)
+w(f"{H.BLOCK_SYS}/sdb/removable", 1)                      # 隨身碟 → 不列
+sm = {"model_name": "WDC WD40EZAX", "rotation_rate": 5400, "smart_status": {"passed": True},
+      "temperature": {"current": 57}, "ata_smart_attributes": {"table": [{"id": 5, "raw": {"value": 0}}, {"id": 197, "raw": {"value": 0}}]}}
+s = H.sata_items(fake_run_factory({"smartctl": (0, json.dumps(sm), "")}), H.State(), 0.0)
+lv = {i["id"]: i["level"] for i in s}
+check("SATA：SMART 通過 ok、HDD 57°C ≥ 55 → warn、隨身碟不列",
+      lv == {"sata:sda": "ok", "temp:sata:sda": "warn"}, s)
+sm["ata_smart_attributes"]["table"][1]["raw"]["value"] = 8
+s = H.sata_items(fake_run_factory({"smartctl": (4, json.dumps(sm), "")}), H.State(), 0.0)
+check("待重映射磁區 > 0 → warn", {i["id"]: i["level"] for i in s}["sata:sda"] == "warn", s)
+sm["smart_status"]["passed"] = False
+s = H.sata_items(fake_run_factory({"smartctl": (8, json.dumps(sm), "")}), H.State(), 0.0)
+check("SMART 自我評估失敗 → bad", {i["id"]: i["level"] for i in s}["sata:sda"] == "bad", s)
+s = H.sata_items(fake_run_factory({"smartctl": (1, "", "sudo: a password is required")}), H.State(), 0.0)
+check("沒 sudoers → na", s and s[0]["level"] == "na", s)
+
 print("== NVMe SMART")
 w(f"{H.NVME_SYS}/nvme0/model", "Samsung SSD 990 PRO")
 st = H.State()

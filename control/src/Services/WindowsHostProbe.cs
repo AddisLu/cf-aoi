@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -30,8 +31,70 @@ public sealed class WindowsHostProbe
         items.Add(Mem());
         Refresh(now);
         lock (_lock) { items.AddRange(_gpu); items.AddRange(_disks); }
-        items.Add(new("ctl_temp", "主機", "CPU / 硬碟溫度", "—", HealthLevel.Unknown, true,
-            "Windows 一般權限讀不到主機板 / 硬碟溫度感測器（需管理員權限的感測服務）；GPU 溫度有讀", ""));
+        items.AddRange(Sensors(now));
+        return items;
+    }
+
+    // ── 溫度 / 風扇：SYSTEM 排程 CfAoi-HostSensors（control/sensors，LibreHardwareMonitorLib + PawnIO）寫的 host_sensors.json ──
+    public string SensorsPath { get; set; } = System.IO.Path.Combine(AppContext.BaseDirectory, "host_sensors.json");
+
+    private List<HealthItem> Sensors(DateTime now)
+    {
+        var items = new List<HealthItem>();
+        System.Text.Json.Nodes.JsonNode? j;
+        try { j = System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(SensorsPath)); }
+        catch (Exception ex)
+        {
+            items.Add(new("ctl_temp", "主機", "CPU / 硬碟溫度", "—", HealthLevel.Unknown, true,
+                $"感測檔讀不到（{ex.GetType().Name}）→ 檢查排程 CfAoi-HostSensors 與 PawnIO 驅動", ""));
+            return items;
+        }
+        var at = j?["at"]?.GetValue<double>() ?? 0;
+        var age = DateTimeOffset.UtcNow.ToUnixTimeSeconds() - at;
+        if (age > 180)
+        {
+            items.Add(new("ctl_temp", "主機", "CPU / 硬碟溫度", $"{age / 60:0} 分鐘沒更新", HealthLevel.Unknown, true,
+                "感測程式沒在跑 → 檢查排程 CfAoi-HostSensors（開機自動啟動）", ""));
+            return items;
+        }
+        static double? D(System.Text.Json.Nodes.JsonNode? x) { try { return x?.GetValue<double>(); } catch { return null; } }
+        static HealthLevel Hi(double v, double w, double c) => v >= c ? HealthLevel.Bad : v >= w ? HealthLevel.Warn : HealthLevel.Ok;
+
+        foreach (var c in j!["cpu"]?.AsArray() ?? new())
+        {
+            var pkg = D(c?["package"]) ?? D(c?["core_max"]);
+            if (pkg is null) { items.Add(new("ctl_cpu_temp", "主機", "CPU 溫度", "—", HealthLevel.Unknown, true, "CPU 溫度沒讀到（PawnIO 驅動沒載入？）", "")); continue; }
+            var core = D(c?["core_max"]);
+            var lv = Hi(pkg.Value, 85, 95);
+            items.Add(new("ctl_cpu_temp", "主機", $"CPU 溫度（{c?["name"]}）", core is null ? $"{pkg:0}°C" : $"{pkg:0}°C（核心最高 {core:0}°C）", lv, false,
+                lv == HealthLevel.Ok ? "" : "CPU 過熱 → 檢查散熱器 / 風扇 / 機箱進風", "85 / 95°C"));
+        }
+        int di = 0;
+        foreach (var d in j["disks"]?.AsArray() ?? new())
+        {
+            var name = d?["name"]?.ToString() ?? "?";
+            var t = D(d?["temp"]);
+            if (t is null) continue;
+            bool hdd = System.Text.RegularExpressions.Regex.IsMatch(name, @"^(WDC|ST\d|HGST|TOSHIBA|Seagate|WD\d)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var (w, cr) = hdd ? (55.0, 60.0) : (70.0, 80.0);
+            var lv = Hi(t.Value, w, cr);
+            var life = D(d?["life_left"]);
+            string why = lv == HealthLevel.Ok ? "" : "硬碟過熱 → 檢查機箱風流 / 硬碟散熱片";
+            if (life is not null && life < 20 && lv < HealthLevel.Warn) { lv = life < 5 ? HealthLevel.Bad : HealthLevel.Warn; why = $"壽命剩 {life:0}% → 排程換碟"; }
+            items.Add(new($"ctl_disk_temp:{di++}", "儲存", $"硬碟溫度 {name}", life is null ? $"{t:0}°C" : $"{t:0}°C（壽命剩 {life:0}%）", lv, false,
+                why, $"{w:0} / {cr:0}°C"));
+        }
+        var board = (j["board"]?.AsArray() ?? new()).Select(b => D(b?["temp"])).Where(v => v is > 10 and < 120).Select(v => v!.Value).ToList();
+        if (board.Count > 0)
+        {
+            var mx = board.Max();
+            var lv = Hi(mx, 70, 85);
+            items.Add(new("ctl_board_temp", "主機", $"主機板溫度（{board.Count} 點，最高）", $"{mx:0}°C", lv, false,
+                lv == HealthLevel.Ok ? "" : "主機板 / 供電區過熱 → 檢查機箱風流", "70 / 85°C"));
+        }
+        var fans = (j["fans"]?.AsArray() ?? new()).Select(f => (Name: f?["name"]?.ToString() ?? "", Rpm: D(f?["rpm"]) ?? 0)).Where(f => f.Rpm > 0).ToList();
+        if (fans.Count > 0)
+            items.Add(new("ctl_fans", "主機", "風扇", string.Join("、", fans.Select(f => $"{f.Name} {f.Rpm:0} rpm")), HealthLevel.Ok, false, "", ""));
         return items;
     }
 

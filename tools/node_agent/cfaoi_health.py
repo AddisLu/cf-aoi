@@ -386,6 +386,56 @@ def nvme_items(run, th, st, now):
     return out
 
 
+BLOCK_SYS = "/sys/block"
+
+
+def sata_items(run, st, now):
+    """SATA / SAS 硬碟 SMART（sudo -n smartctl -j -a，靠 install_health_sudoers.sh 的唯讀規則）。
+    2026-12-08：Grab 兩台是 SATA 碟，原本只讀 NVMe → 沒有硬碟溫度 / 健康。USB 隨身碟不列。"""
+    out = []
+    try:
+        devs = sorted(d for d in os.listdir(BLOCK_SYS) if re.match(r"^sd[a-z]+$", d))
+    except OSError:
+        return out
+    for d in devs:
+        base = os.path.join(BLOCK_SYS, d)
+        if _rd(os.path.join(base, "removable")) == "1" or _is_usb_nic(base):
+            continue
+        rc, txt, err = run(["sudo", "-n", "/usr/sbin/smartctl", "-j", "-a", f"/dev/{d}"], 15)
+        try:
+            js = json.loads(txt or "")
+        except ValueError:
+            js = None
+        model = ((js or {}).get("model_name") or _rd(os.path.join(base, "device", "model"), "") or "").strip()
+        lab = f"{d}{'（' + model + '）' if model else ''}"
+        # smartctl 的 rc 是位元旗標：bit0/1 = 指令 / 開裝置失敗；其他位元是健康狀態，照樣有 JSON
+        if js is None or (rc & 0x3):
+            out.append(item(f"sata:{d}", "儲存", f"硬碟健康 {lab}", None, "", "na",
+                            "讀不到 SMART（未安裝 install_health_sudoers.sh 規則或沒有 smartmontools）"))
+            continue
+        hdd = int((js.get("rotation_rate") or 0)) > 0
+        attrs = {a.get("id"): a for a in ((js.get("ata_smart_attributes") or {}).get("table") or [])}
+        raw = lambda i: int(((attrs.get(i) or {}).get("raw") or {}).get("value") or 0)
+        realloc, pending, uncorr = raw(5), raw(197), raw(198)
+        passed = (js.get("smart_status") or {}).get("passed")
+        temp = _num((js.get("temperature") or {}).get("current"))
+        grow = st.rate_per_min(f"sata_realloc:{d}", realloc + pending + uncorr, now)
+        if passed is False:
+            lv, why = "bad", "SMART 自我評估失敗 → 立刻備份、換碟"
+        elif pending or uncorr:
+            lv, why = "warn", f"待重映射 {pending}、無法修正 {uncorr} 個磁區 → 排程換碟"
+        elif grow:
+            lv, why = "warn", f"重映射磁區增加（累計 {realloc}）→ 排程換碟"
+        else:
+            lv, why = "ok", f"SMART 通過、重映射 {realloc}"
+        out.append(item(f"sata:{d}", "儲存", f"硬碟健康 {lab}", "通過" if passed else ("失敗" if passed is False else "—"), "", lv, why))
+        if temp is not None:
+            w, c = (55, 60) if hdd else (70, 80)
+            tlv, twhy = _hi(temp, w, c, "°C", "硬碟溫度")
+            out.append(item(f"temp:sata:{d}", "儲存", f"硬碟溫度 {lab}", temp, "°C", tlv, twhy, w, c))
+    return out
+
+
 def nic_items(th, st, now):
     """實體網卡：曾經接上又斷 → bad；速率掉到比看過的低 → warn；CRC + rx_errors 每分鐘增量分級。"""
     out = []
@@ -483,6 +533,7 @@ def sample_host(ctx, st, th=None):
                lambda: gpu_items(ctx["run"], th),
                lambda: [xid_item(ctx["run"])] if os.path.exists("/proc/driver/nvidia") or ctx.get("force_xid") else [],
                lambda: nvme_items(ctx["run"], th, st, now),
+               lambda: sata_items(ctx["run"], st, now),
                lambda: nic_items(th, st, now),
                lambda: rdma_items(st, now)):
         try:

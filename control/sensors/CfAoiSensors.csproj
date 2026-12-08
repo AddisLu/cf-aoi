@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Control 本機（Windows）硬體溫度感測：以 SYSTEM 排程常駐，每 30 秒把 CPU / 主機板 / 硬碟溫度與風扇寫成
+       host_sensors.json 給 Control（一般權限）讀。CPU 溫度需要 PawnIO 驅動（winget install namazso.PawnIO）。
+       2026-12-08 新增：Windows 一般權限讀不到 CPU / 硬碟溫度。 -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
+  </ItemGroup>
+
+</Project>

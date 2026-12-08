@@ -182,10 +182,24 @@ public static partial class SelfTest
             hs.HostProbe = null;     // 本機實際硬體不納入判定（結果要固定）；下面另外測 WindowsHostProbe
             if (OperatingSystem.IsWindows())
             {
-                var hp = new WindowsHostProbe().Items(t0);
+                var probe = new WindowsHostProbe { SensorsPath = Path.Combine(Path.GetTempPath(), $"nosensor_{Guid.NewGuid():N}.json") };
+                var hp = probe.Items(t0);
                 Check(hp.Exists(i => i.Id == "ctl_mem" && i.Value.EndsWith("%")) && hp.Exists(i => i.Id == "ctl_cpu")
                       && hp.Exists(i => i.Id == "ctl_temp" && i.NotAvailable),
-                      "本機硬體：記憶體有值、CPU 有項、讀不到的溫度明列 na");
+                      "本機硬體：記憶體有值、CPU 有項、感測檔不在 → 溫度明列 na");
+                var spf = Path.Combine(Path.GetTempPath(), $"sensor_{Guid.NewGuid():N}.json");
+                File.WriteAllText(spf, $$"""
+                    {"at": {{DateTimeOffset.UtcNow.ToUnixTimeSeconds()}}, "cpu":[{"name":"Intel Core Ultra 7 265K","package":88,"core_max":91}],
+                     "disks":[{"name":"KINGSTON SKC3000S1024G","temp":45,"life_left":100},{"name":"WDC WD40EZAX","temp":61}],
+                     "board":[{"name":"T1","temp":38.5},{"name":"T3","temp":3}], "fans":[{"name":"Fan #2","rpm":720},{"name":"Fan #1","rpm":0}]}
+                    """);
+                probe.SensorsPath = spf;
+                var hs2i = probe.Items(t0);
+                HealthLevel L(string id) => hs2i.Find(i => i.Id == id)?.Level ?? HealthLevel.Unknown;
+                Check(L("ctl_cpu_temp") == HealthLevel.Warn && L("ctl_disk_temp:0") == HealthLevel.Ok && L("ctl_disk_temp:1") == HealthLevel.Bad
+                      && hs2i.Find(i => i.Id == "ctl_board_temp")?.Value == "39°C" && hs2i.Find(i => i.Id == "ctl_fans")!.Value == "Fan #2 720 rpm",
+                      "感測檔：CPU 88°C 黃、SSD 45 綠、HDD 61 紅、主機板略過 3°C 假值、只列有轉的風扇");
+                try { File.Delete(spf); } catch { }
             }
             hs.ApplyControl(new HealthService.ControlSnapshot(true, true, false, tmp, 0, false), t0);
             Check(ctl.Level == HealthLevel.Warn, "上位機未連、非生產中 → 黃");
