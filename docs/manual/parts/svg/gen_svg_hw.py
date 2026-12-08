@@ -213,7 +213,7 @@ def spark_rear(s, ox, oy, W, hl=None, name=None, tone="ink2"):
 def hw_spark():
     s = S("hs", 1240, 900, "DGX Spark 背面（依 NVIDIA DGX Spark User Guide 背板線稿重畫）：由左到右 ON/OFF 鍵、USB-C 電源、"
                           "3 個 USB-C、HDMI、RJ45 網口、2 個 QSFP 粗線孔。兩台疊放：最右邊的 QSFP 孔用一條粗線互接（小助手用）；"
-                          "左邊的 QSFP 孔用粗線接各自的 Grab 網卡；RJ45 只有下排 下ip 接控制網；電源接 USB-C Power 孔。")
+                          "左邊的 QSFP 孔用粗線接各自的 Grab 網卡；RJ45 兩台都沒接（ip 只有 100G）；電源接 USB-C Power 孔。")
     T(s, 40, 44, "從背後看（有很多孔那面）", 28, "s-txt", b=True)
     badge_doc(s, 430, 18, "依官方背板圖")
     W = 820
@@ -230,7 +230,7 @@ def hw_spark():
         x0, y0 = c["qL"]
         cable(s, f"M{x0},{y0} C{x0},{yy} {x0 - 80},{yy} {x0 - 290},{yy}", tone)
         T(s, x0 - 300, yy + 9, who, 24, f"s-t-{tone}", "e", True)
-    # 下ip RJ45 → 控制網
+    # RJ45：兩台 ip 都沒接（Addis 2026-12-08）
     x0, y0 = bot["rj45"]
     cable(s, f"M{x0},{y0} L{x0},{806}", "acc", 5)
     T(s, x0 + 14, 838, "細網路線 → 控制網", 22, "s-t-acc", "", True)
@@ -238,7 +238,7 @@ def hw_spark():
     # 編號說明（右欄）
     callout(s, 1, ax + 30, ay - 20, 980, 200, ["右 QSFP", "兩台互接", "小助手用"], "ink2")
     callout(s, 2, top["qL"][0], top["qL"][1] - 26, 980, 380, ["左 QSFP", "粗線到 Grab", "跑貨用"], "upper")
-    callout(s, 3, bot["rj45"][0] + 30, bot["rj45"][1] - 26, 980, 560, ["RJ45", "下ip 接控制網", "上ip 空著"], "acc")
+    callout(s, 3, bot["rj45"][0] + 30, bot["rj45"][1] - 26, 980, 560, ["RJ45", "兩台都沒接", "（ip 只有 100G）"], "acc")
     callout(s, 4, bot["power"][0], bot["power"][1] + 26, 980, 740, ["Power（USB-C）", "原廠電源線"], "ink2")
     T(s, 40, 880, "QSFP 粗線：拉環朝上、滑進去，不要硬推（User Guide p.25）", 24, "s-txt", b=True)
     s.save("hw_spark.svg")
@@ -397,7 +397,7 @@ def switch_front(s, ox, oy, W, zones=True, mark=None, small=False):
     zm = (585, 870)
     zr = (905, 1475)
     if zones:
-        s.rect(X(zl[0] - 10), Y(36), (zl[1] - zl[0] + 20) * k, 160 * k, "s-chassis2", 8)
+        s.rect(X(zl[0] - 10), Y(36), (zl[1] - zl[0] + 20) * k, 160 * k, "s-s-info", 8)   # 左右兩邊都是相機區（Addis 2026-12-08）
         s.rect(X(zm[0] - 10), Y(36), (zm[1] - zm[0] + 20) * k, 160 * k, "s-s-acc", 8)
         s.rect(X(zr[0] - 10), Y(36), (zr[1] - zr[0] + 20) * k, 160 * k, "s-s-info", 8)
     # 左右 SFP：每欄上下兩孔（奇上偶下）
@@ -432,14 +432,15 @@ def switch_front(s, ox, oy, W, zones=True, mark=None, small=False):
 
 
 def hw_switch():
-    s = S("hw", 1240, 900, "HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。右邊整排小孔（33–56）= 相機 1G，"
+    s = S("hw", 1240, 900, "HPE 5945 交換機正面（依 HPE QuickSpecs 正面圖重畫）：分三區。左右兩邊小孔（1–24、33–56）= 相機 1G，"
                           "哪個孔都可以，系統靠相機名稱與 MAC 自動認；中間 8 個大孔（25–32）= 100G 粗線：第 1 欄上面（25）接上Grab、"
-                          "第 2 欄上面（27）接下Grab；左邊整排小孔（1–24）目前空著。每個孔上下排：單號在上、雙號在下。")
+                          "第 2 欄上面（27）接下Grab。2027/1 底前只接上排 37 台。每個孔上下排：單號在上、雙號在下。")
     T(s, 40, 44, "正面（有很多孔那面）", 28, "s-txt", b=True)
     badge_doc(s, 330, 18, "依官方正面圖")
-    pos = switch_front(s, 20, 90, 1200, True, {25: "upper", 27: "lower", 33: "info", 35: "info", 37: "info", 39: "info", 41: "info", 43: "info"})
+    pos = switch_front(s, 20, 90, 1200, True, {25: "upper", 27: "lower", 1: "info", 3: "info", 5: "info", 33: "info", 35: "info", 37: "info", 39: "info", 41: "info", 43: "info"})
     # 三區標題
-    T(s, 20 + 287 * 0.8, 290, "左區：目前空著（預留）", 26, "s-txt2", "m", True)
+    T(s, 20 + 287 * 0.8, 290, "左區：相機 1G", 26, "s-t-info", "m", True)
+    T(s, 20 + 287 * 0.8, 322, "哪個孔都可以", 22, "s-t-info", "m", True)
     T(s, 20 + 727 * 0.8, 290, "中間：100G 粗線", 26, "s-t-acc", "m", True)
     T(s, 20 + 727 * 0.8, 322, "接上Grab、下Grab", 22, "s-t-acc", "m")
     T(s, 20 + 1190 * 0.8, 290, "右區：相機 1G", 26, "s-t-info", "m", True)
@@ -448,7 +449,7 @@ def hw_switch():
     s.rect(750, 350, 470, 230, "s-s-info", 16)
     ok_mark(s, 784, 396, 20)
     T(s, 814, 406, "相機：哪個孔都可以", 30, "s-txt", b=True)
-    TL(s, 770, 456, ["認相機的名字和 MAC，不看幾號孔", "上排、下排相機都插這區", "先插「1G 轉網路線」小模組，再插網路線"], 23, "s-txt2", lh=38)
+    TL(s, 770, 456, ["認相機的名字和 MAC，不看幾號孔", "左區、右區都可以（共 48 孔）", "先插「1G 轉網路線」小模組，再插網路線"], 23, "s-txt2", lh=38)
     # 中間說明
     (ux, uy), (lx, ly) = pos[25], pos[27]
     callout(s, 1, ux, uy - 18, 390, 400, ["左起第 1 個・上面（印 25）", "粗線 → 上Grab 網卡 ②"], "upper")
@@ -509,7 +510,7 @@ def hw_switch_rear():
 # 4. 上位 PC（Control 電腦）：型號未知 → 示意
 # ════════════════════════════════════════════════════════════════════
 def hw_control():
-    s = S("hc", 1240, 760, "Control 電腦（上位 PC）背面（示意，待現場照片確認）：任一個 RJ45 網口接控制網，網路位址 192.168.10.1；"
+    s = S("hc", 1240, 760, "Control 電腦（上位 PC）背面（示意，待現場照片確認）：加裝的網卡用兩條 1G 細網路線直接接上Grab、下Grab（沒有控制網交換器），網路位址 192.168.10.1；"
                           "要找是哪一個網口，用網路健檢第 1 層或 Windows 網路設定看「已連線」的那個。")
     T(s, 40, 44, "Control 電腦（上位 PC）背面", 28, "s-txt", b=True)
     badge_todo(s, 440, 18, "示意：機型待現場照片確認", z=20)
@@ -618,7 +619,7 @@ def hw_cam_iport():
 # ════════════════════════════════════════════════════════════════════
 def hw_cables():
     s = S("hx", 1600, 760, "三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、ip 左右 QSFP、交換機中間大孔；"
-                          "細網路線（RJ45，有卡榫）接控制網與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。")
+                          "細網路線（RJ45，有卡榫）接 Grab ↔ Control 與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。")
     cards = [("粗線（100G）", "acc", "QSFP：頭很大、有拉環", ["Grab 網卡 ① ② 孔", "ip 左 / 右 QSFP", "交換機中間大孔"]),
              ("細網路線", "info", "RJ45：水晶頭、有卡榫", ["控制網（Control、Grab、下ip）", "相機 → 交換機右區"]),
              ("1G 小模組", "warn", "SFP：插在交換機右區", ["先插模組、再插網路線", "目前裝在 33、35…43 號孔"])]

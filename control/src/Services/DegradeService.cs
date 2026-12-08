@@ -132,7 +132,7 @@ public sealed class DegradeService
         var plan = new DegradePlan { Kind = "spark", DeadNode = deadNode, AliveNode = alive?.Node ?? "" };
         if (dead is null || alive is null)
         {
-            plan.Checks.Add(new PreCheck("另一台 Spark", false, "裝機設定 ② 只有一台 Spark，沒有可以接手的"));
+            plan.Checks.Add(new PreCheck("另一台 ip", false, "裝機設定 ② 只有一台 ip，沒有可以接手的"));
             return plan;
         }
         plan.Checks.Add(new PreCheck($"{Label(alive.Node)} 線上", _svc.Connection.IsNodeConnected(alive.Node),
@@ -147,7 +147,7 @@ public sealed class DegradeService
         var altHost = (needAlt ? alive.AltRdmaDest : alive.RdmaDest).Split(':')[0];
         if (!System.Net.IPAddress.TryParse(altHost, out _))
         {
-            plan.Checks.Add(new PreCheck($"{Label(alive.Node)} 送圖位址", false, "沒設定 → 裝機設定 ② 填這台 Spark 的送圖位址"));
+            plan.Checks.Add(new PreCheck($"{Label(alive.Node)} 送圖位址", false, "沒設定 → 裝機設定 ② 填這台 ip 的送圖位址"));
             movingGrabs.Clear();
         }
         foreach (var g in movingGrabs)

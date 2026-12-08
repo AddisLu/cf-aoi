@@ -486,12 +486,12 @@ public sealed partial class SetupViewModel : ObservableObject
         ComputeWarnings.Clear();
         foreach (var l in loads.Where(l => l.Level != "ok"))
             ComputeWarnings.Add(l.Level == "over"
-                ? $"{l.Id} 預估 {l.LoadPct:0}% > 100%：掃描結束後還要 {l.LagS:0.0} s 才出完資料 → 搬幾台到別的 Spark"
+                ? $"{l.Id} 預估 {l.LoadPct:0}% > 100%：掃描結束後還要 {l.LagS:0.0} s 才出完資料 → 搬幾台到別的 ip"
                 : $"{l.Id} 預估 {l.LoadPct:0}%（≥ 85%）：之後加外圍線路區檢查會再增加負載");
         var multi = SetupPlanner.Active(Model).GroupBy(c => c.Spark)
             .Where(g => g.Select(c => SetupPlanner.GrabOf(Model, c)).Distinct().Count() > 1).Select(g => g.Key).ToList();
         foreach (var id in multi)
-            ComputeWarnings.Add($"{id} 同時收兩台 Grab 的圖：Spark 端要能接收多來源，且兩台 Grab → {id} 的網路路徑要先通");
+            ComputeWarnings.Add($"{id} 同時收兩台 Grab 的圖：ip 端要能接收多來源，且兩台 Grab → {id} 的網路路徑要先通");
         foreach (var e in SetupPlanner.Validate(Model)) ComputeWarnings.Add("✗ " + e);
 
         var max = loads.OrderByDescending(l => l.Load).FirstOrDefault();
@@ -659,7 +659,7 @@ public sealed record SetupChipItem(int Camera, string Spark, IBrush Tint, double
 {
     public string MsText => Ms.ToString("0.0");
     public IBrush MsBrush => Slow ? AtCcdItem.Res("Warn", "#E5B045") : AtCcdItem.Res("Txt2", "#A6AAB0");
-    public string Tip => $"Camera {Camera} → {Spark}，每張 {Ms:0.0} ms（{(Measured ? "自動調整實測" : "預設估計")}）；點一下換到下一台 Spark";
+    public string Tip => $"Camera {Camera} → {Spark}，每張 {Ms:0.0} ms（{(Measured ? "自動調整實測" : "預設估計")}）；點一下換到下一台 ip";
 }
 
 /// <summary>② 一台 Spark 的負載卡。</summary>

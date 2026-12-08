@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CfAoiControl.ViewModels"
              x:Class="CfAoiControl.Views.NodeAgentsView"
@@ -22,12 +22,12 @@
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8"
                       IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
             <Button Classes="primary" Content="一鍵健檢" Command="{Binding RunTriageCommand}"
-                    ToolTip.Tip="自動檢查相機（缺台/掉封包/參數被改）、交換機、Grab↔Spark RDMA、GPU，給出原因與該怎麼做"/>
+                    ToolTip.Tip="自動檢查相機（缺台/掉封包/參數被改）、交換機、Grab↔ip RDMA、GPU，給出原因與該怎麼做"/>
             <CheckBox Content="含 GPU" IsChecked="{Binding TriageGpu}" VerticalAlignment="Center"
                       ToolTip.Tip="另跑 GPU 深度檢查：離線單元測試 + 參考圖測圖（多 1–2 分鐘，不影響生產）"/>
             <Button Classes="ghost" Content="重新整理" Command="{Binding RefreshCommand}"/>
             <Button Classes="primary" Content="全部重新啟動" Command="{Binding RestartAllCommand}"
-                    ToolTip.Tip="先 Spark IP、再 Grab；只重啟目前在跑的服務"/>
+                    ToolTip.Tip="先 ip、再 Grab；只重啟目前在跑的服務"/>
             <Button Classes="ghost" Content="收集診斷包" Command="{Binding CollectDiagCommand}"
                     ToolTip.Tip="各節點 log/設定/系統現況 + Control log → 輸出資料夾 diag/（給工程師帶出 fab）"/>
           </StackPanel>
@@ -48,13 +48,13 @@
                       IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
             <Button Classes="primary" Content="開啟機況助手" Command="{Binding StartLoopCommand}"
                     IsVisible="{Binding LoopActive, Converter={StaticResource InverseBool}}"
-                    ToolTip.Tip="啟動 Loop 並在 spark-03 載入大模型（約 5 分鐘，第一次約 18 分鐘）"/>
+                    ToolTip.Tip="啟動 Loop 並在下ip 載入大模型（約 5 分鐘，第一次約 18 分鐘）"/>
             <Button Classes="primary" Content="開啟畫面" Command="{Binding OpenLoopCommand}"
                     IsEnabled="{Binding LoopReady}" IsVisible="{Binding LoopActive}"
                     ToolTip.Tip="在瀏覽器開啟 Loop（機況診斷、知識庫、對話）"/>
             <Button Classes="bad" Content="結束並回生產" Command="{Binding StopLoopCommand}"
                     IsVisible="{Binding LoopActive}"
-                    ToolTip.Tip="停止 Spark 上的大模型與 Loop，釋放記憶體；確認 IP 生產模式在跑"/>
+                    ToolTip.Tip="停止 ip 上的大模型與 Loop，釋放記憶體；確認 IP 生產模式在跑"/>
           </StackPanel>
         </Grid>
       </Border>
@@ -92,7 +92,7 @@
                   <Ellipse Width="11" Height="11" VerticalAlignment="Center" Margin="0,0,10,0"
                            Fill="{Binding ServicesHealthy, Converter={StaticResource BoolToGreenRed}}"/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock Classes="cardHead" Text="{Binding Name}"/>
+                    <TextBlock Classes="cardHead" Text="{Binding Title}"/>
                     <TextBlock Classes="mono dim" FontSize="11" VerticalAlignment="Center" Text="{Binding Endpoint}"/>
                   </StackPanel>
                   <Button Grid.Column="2" Classes="ghost" Content="重新開機" Command="{Binding RebootCommand}"

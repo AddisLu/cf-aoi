@@ -160,7 +160,7 @@
             <TextBlock Classes="h1" VerticalAlignment="Center" Text="進階設定（維修工程師）"/>
           </StackPanel>
           <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap"
-                     Text="一般裝機與復原用「機台對照」就夠了。這裡是細項：主機網路、相機逐台設定、運算分配、降級運轉。設定存在 Control（config/machine_setup.json），套用時推到 Grab 與 Spark。"/>
+                     Text="一般裝機與復原用「機台對照」就夠了。這裡是細項：主機網路、相機逐台設定、運算分配、降級運轉。設定存在 Control（config/machine_setup.json），套用時推到 Grab 與 ip。"/>
         </StackPanel>
 
         <Grid ColumnDefinitions="*,16,*">
@@ -180,7 +180,7 @@
               <StackPanel Spacing="6">
                 <TextBlock FontSize="18" FontWeight="Bold" Text="降級運轉"/>
                 <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                           Text="缺相機 / Grab / Spark 時，在負載允許內用剩下的設備先生產，修好後一鍵恢復。"/>
+                           Text="缺相機 / Grab / ip 時，在負載允許內用剩下的設備先生產，修好後一鍵恢復。"/>
               </StackPanel>
               <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center" Content="開啟"
                       Command="{Binding GoCommand}" CommandParameter="degrade"/>
@@ -570,7 +570,7 @@
           <Border Grid.Column="2" Classes="card" Padding="16">
             <StackPanel Spacing="10">
               <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                         Text="套用會寫入每台 Grab 的送圖路由（每台相機送哪台 Spark）、更新 Control 的運算節點；Grab 重啟後、下一片生效。"/>
+                         Text="套用會寫入每台 Grab 的送圖路由（每台相機送哪台 ip）、更新 Control 的運算節點；Grab 重啟後、下一片生效。"/>
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       Content="套用分配" Command="{Binding ApplyComputeCommand}" IsEnabled="{Binding !Busy}"/>
               <ItemsControl ItemsSource="{Binding ApplyLog}">
@@ -747,8 +747,8 @@
           </Border>
           <Border Grid.Column="4" Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock FontSize="17" FontWeight="Bold" Text="C Spark 找不到 → 改由一台算"/>
-              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="全部相機改送活著的 Spark；超過 100% 會變慢但不漏檢。"/>
+              <TextBlock FontSize="17" FontWeight="Bold" Text="C ip 找不到 → 改由一台算"/>
+              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="全部相機改送活著的 ip；超過 100% 會變慢但不漏檢。"/>
               <ItemsControl ItemsSource="{Binding Model.Sparks}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="m:SparkUnit">

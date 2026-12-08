@@ -147,7 +147,7 @@ public static class SetupPlanner
     public static List<string> Validate(MachineSetupModel m)
     {
         var err = new List<string>();
-        if (m.Sparks.Count == 0) err.Add("沒有任何運算單元（Spark）");
+        if (m.Sparks.Count == 0) err.Add("沒有任何運算單元（ip）");
         foreach (var s in m.Sparks)
             if (!DestOk(s.RdmaDest)) err.Add($"{s.Id} 的送圖位址「{s.RdmaDest}」應為 IP:PORT");
         var ids = m.Sparks.Select(s => s.Id).ToHashSet();

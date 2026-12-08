@@ -39,7 +39,7 @@ public sealed class ProductionMonitor
 
     private string Label(string node) =>
         _svc.NodeLabels.TryGetValue(node, out var l) ? l :
-        node == "GrabA" ? "Grab" : node == _svc.Config.ActiveIpNode ? "Spark（IP）" : node;
+        node == "GrabA" ? "Grab" : node == _svc.Config.ActiveIpNode ? "ip" : node;
     private bool IsGrab(string node) => node == "GrabA" || _svc.Config.ExtraGrabNodes.Contains(node);
     private string Addr(string node) => _svc.Config.Nodes.TryGetValue(node, out var n) ? $"{n.Host}:{n.Port}" : "未設定";
     private static string Now => DateTime.Now.ToString("HH:mm:ss.f");

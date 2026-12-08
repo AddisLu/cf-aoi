@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CfAoiControl.ViewModels"
         xmlns:svc="using:CfAoiControl.Services"
@@ -216,7 +216,7 @@
                 <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Text="{Binding CurCommand}"/></StackPanel>
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="相機狀態" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="ip 連線" Margin="0,0,0,6"/>
                 <Panel>
                   <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ok}" Text="{Binding CurCamStatus}" IsVisible="{Binding CamStatusOk}"/>
                   <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Bad}" Text="{Binding CurCamStatus}" IsVisible="{Binding !CamStatusOk}"/>

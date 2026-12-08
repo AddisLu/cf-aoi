@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -117,7 +117,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
                 : online < Nodes.Count ? $"⚠ {Nodes.Count - online} 個節點連不上"
                 : $"⚠ {bad} 個節點有服務未運作";
         // 版本一致性：Control 與各節點的 git 短碼（-dirty = 有未提交修改）
-        var vers = Nodes.Where(n => n.Online && n.Version != "").Select(n => $"{n.Name} {n.Version}").ToList();
+        var vers = Nodes.Where(n => n.Online && n.Version != "").Select(n => $"{n.Title} {n.Version}").ToList();
         bool mismatch = Nodes.Any(n => n.Online && n.Version != "" && !SameVersion(n.Version, ControlVersion));
         var warn = new StringBuilder();
         if (mismatch)
@@ -129,7 +129,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         if (agentWarn != "")
             warn.Append((warn.Length > 0 ? "　" : "") + agentWarn);
         foreach (var n in Nodes.Where(n => n.Online && n.TimeWarn))
-            warn.Append((warn.Length > 0 ? "　" : "") + $"{n.Name} 時間差 {n.TimeOffsetText}（>1 秒，結果日期/log 會對不上）。");
+            warn.Append((warn.Length > 0 ? "　" : "") + $"{n.Title} 時間差 {n.TimeOffsetText}（>1 秒，結果日期/log 會對不上）。");
         Warning = warn.ToString();
         UpdateLoop();
     }
@@ -144,7 +144,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         if (_loopNode is null)
         {
             LoopActive = LoopReady = false;
-            LoopStateText = LoopAvailable ? "⚠ 主 Spark 連不上，無法得知機況助手狀態" : "";
+            LoopStateText = LoopAvailable ? "⚠ 主 ip 連不上，無法得知機況助手狀態" : "";
             LoopDetail = "";
             _svc.DiagMode.Set(false, "");
             return;
@@ -162,8 +162,8 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
             _ when n.LoopService == "active" => "◐ Loop 已啟動，大模型未載入",
             _ => "○ 關閉（生產模式）",
         };
-        LoopDetail = $"{n.Name} 可用記憶體 {n.MemAvailGb:0.0} GB · 模型 {n.LoopModelId}";
-        _svc.DiagMode.Set(LoopActive, "診斷模式中（機況助手／大模型佔用 Spark 記憶體）→ 系統狀態按「結束並回生產」");
+        LoopDetail = $"{n.Title} 可用記憶體 {n.MemAvailGb:0.0} GB · 模型 {n.LoopModelId}";
+        _svc.DiagMode.Set(LoopActive, "診斷模式中（機況助手／大模型佔用 ip 記憶體）→ 系統狀態按「結束並回生產」");
     }
 
     private static string Elapsed(string since)
@@ -176,8 +176,8 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     [RelayCommand]
     private void StartLoop()
     {
-        if (_loopNode is not { } n) { ActionStatus = "❌ 主 Spark 連不上"; return; }
-        Ask("開啟機況助手？會在 spark-03 載入大模型（一台 Spark，約 5 分鐘，第一次約 18 分鐘），佔用該台約 70% 記憶體 —— " +
+        if (_loopNode is not { } n) { ActionStatus = "❌ 主 ip 連不上"; return; }
+        Ask("開啟機況助手？會在下ip 載入大模型（只用一台，約 5 分鐘，第一次約 18 分鐘），佔用該台約 70% 記憶體 —— " +
             "只在機台有問題或調機（停線）時使用；開著期間上位機 CF_READY 會回未就緒。", async () =>
         {
             ActionStatus = "啟動 Loop 並載入大模型…";
@@ -190,7 +190,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     [RelayCommand]
     private void OpenLoop()
     {
-        if (string.IsNullOrEmpty(_loopUrl)) { ActionStatus = "❌ 主 Spark 未設定 LOOP_PUBLIC_URL"; return; }
+        if (string.IsNullOrEmpty(_loopUrl)) { ActionStatus = "❌ 主 ip 未設定 LOOP_PUBLIC_URL"; return; }
         try
         {
             Process.Start(new ProcessStartInfo(_loopUrl) { UseShellExecute = true });
@@ -202,8 +202,8 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     [RelayCommand]
     private void StopLoop()
     {
-        if (_loopNode is not { } n) { ActionStatus = "❌ 主 Spark 連不上"; return; }
-        Ask("結束機況助手並回生產？會停止 Spark 上的大模型與 Loop（正在進行的對話會中斷），" +
+        if (_loopNode is not { } n) { ActionStatus = "❌ 主 ip 連不上"; return; }
+        Ask("結束機況助手並回生產？會停止 ip 上的大模型與 Loop（正在進行的對話會中斷），" +
             "並確認 IP 生產模式在跑。", async () =>
         {
             ActionStatus = "停止大模型與 Loop…";
@@ -214,7 +214,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
                 var prod = ip.Services.FirstOrDefault(sv => sv.Unit == "cfaoi-ip-production");
                 if (prod is { IsActive: false })
                 {
-                    ActionStatus = $"啟動 {ip.Name} IP 生產…";
+                    ActionStatus = $"啟動 {ip.Title} IP 生產…";
                     await ip.Client.ServiceAsync(prod.Unit, "start");
                 }
             }
@@ -276,53 +276,53 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
 
     // ── 單一服務 / 節點動作（由 item 的命令呼叫）─────────────────────────
     internal void AskRestart(AgentNodeItem n, AgentServiceItem s) =>
-        Ask($"重新啟動 {n.Name} 的「{s.Label}」？進行中的取像/檢測會中斷。", async () =>
+        Ask($"重新啟動 {n.Title} 的「{s.Label}」？進行中的取像/檢測會中斷。", async () =>
         {
-            ActionStatus = $"重新啟動 {n.Name} {s.Label}…";
+            ActionStatus = $"重新啟動 {n.Title} {s.Label}…";
             await n.Client.ServiceAsync(s.Unit, "restart");
-            ActionStatus = $"✓ 已重新啟動 {n.Name} {s.Label}";
-            _svc.Log.Info($"系統狀態：重新啟動 {n.Name} {s.Unit}");
+            ActionStatus = $"✓ 已重新啟動 {n.Title} {s.Label}";
+            _svc.Log.Info($"系統狀態：重新啟動 {n.Title} {s.Unit}");
         });
 
     // 停止 / 啟動（2026-12-05：裝機設定改相機 IP 前要先停該台 Grab，原本頁面上沒有停止鈕）
     internal void AskStop(AgentNodeItem n, AgentServiceItem s) =>
-        Ask($"停止 {n.Name} 的「{s.Label}」？停止期間這台不會取像 / 檢測，設定完請記得按「啟動」。", async () =>
+        Ask($"停止 {n.Title} 的「{s.Label}」？停止期間這台不會取像 / 檢測，設定完請記得按「啟動」。", async () =>
         {
-            ActionStatus = $"停止 {n.Name} {s.Label}…";
+            ActionStatus = $"停止 {n.Title} {s.Label}…";
             await n.Client.ServiceAsync(s.Unit, "stop");
-            ActionStatus = $"✓ 已停止 {n.Name} {s.Label}（完成後按「啟動」）";
-            _svc.Log.Warn($"系統狀態：停止 {n.Name} {s.Unit}");
+            ActionStatus = $"✓ 已停止 {n.Title} {s.Label}（完成後按「啟動」）";
+            _svc.Log.Warn($"系統狀態：停止 {n.Title} {s.Unit}");
         });
 
     internal void AskStart(AgentNodeItem n, AgentServiceItem s) =>
-        Ask($"啟動 {n.Name} 的「{s.Label}」？", async () =>
+        Ask($"啟動 {n.Title} 的「{s.Label}」？", async () =>
         {
-            ActionStatus = $"啟動 {n.Name} {s.Label}…";
+            ActionStatus = $"啟動 {n.Title} {s.Label}…";
             await n.Client.ServiceAsync(s.Unit, "start");
-            ActionStatus = $"✓ 已啟動 {n.Name} {s.Label}";
-            _svc.Log.Info($"系統狀態：啟動 {n.Name} {s.Unit}");
+            ActionStatus = $"✓ 已啟動 {n.Title} {s.Label}";
+            _svc.Log.Info($"系統狀態：啟動 {n.Title} {s.Unit}");
         });
 
     internal void AskSwitchTo(AgentNodeItem n, AgentServiceItem s) =>
-        Ask($"把 {n.Name} 切到「{s.Label}」？另一個模式會自動停止（生產↔調參互斥）。", async () =>
+        Ask($"把 {n.Title} 切到「{s.Label}」？另一個模式會自動停止（生產↔調參互斥）。", async () =>
         {
-            ActionStatus = $"切換 {n.Name} → {s.Label}…";
+            ActionStatus = $"切換 {n.Title} → {s.Label}…";
             await n.Client.ServiceAsync(s.Unit, "start");
-            ActionStatus = $"✓ {n.Name} 已切到 {s.Label}（開機預設仍是生產模式）";
-            _svc.Log.Info($"系統狀態：{n.Name} 切到 {s.Unit}");
+            ActionStatus = $"✓ {n.Title} 已切到 {s.Label}（開機預設仍是生產模式）";
+            _svc.Log.Info($"系統狀態：{n.Title} 切到 {s.Unit}");
         });
 
     internal void AskReboot(AgentNodeItem n) =>
-        Ask($"重新開機 {n.Name}（{n.Hostname}）？約 1–3 分鐘無法使用，開機後服務會自動啟動。", async () =>
+        Ask($"重新開機 {n.Title}（{n.Hostname}）？約 1–3 分鐘無法使用，開機後服務會自動啟動。", async () =>
         {
             await n.Client.PowerAsync("reboot");
-            ActionStatus = $"✓ 已送出 {n.Name} 重新開機";
-            _svc.Log.Warn($"系統狀態：{n.Name} 重新開機");
+            ActionStatus = $"✓ 已送出 {n.Title} 重新開機";
+            _svc.Log.Warn($"系統狀態：{n.Title} 重新開機");
         });
 
     internal async Task ShowLogsAsync(AgentNodeItem n, AgentServiceItem s)
     {
-        LogTitle = $"{n.Name} · {s.Label}（{s.Unit}）最近 300 行";
+        LogTitle = $"{n.Title} · {s.Label}（{s.Unit}）最近 300 行";
         LogText = "讀取中…";
         HasLog = true;
         try
@@ -347,7 +347,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     /// <summary>全部重新啟動：先 IP（收端要先聽著）再 Grab；只重啟目前在跑的服務（調參中就重啟調參）。</summary>
     [RelayCommand]
     private void RestartAll() =>
-        Ask("全部重新啟動（先 Spark IP、再 Grab）？進行中的取像/檢測會中斷，約 10–30 秒後恢復。", async () =>
+        Ask("全部重新啟動（先 ip、再 Grab）？進行中的取像/檢測會中斷，約 10–30 秒後恢復。", async () =>
         {
             foreach (var role in new[] { "ip", "grab" })
             foreach (var n in Nodes.Where(x => x.Role == role && x.Online))
@@ -356,7 +356,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
                 if (targets.Count == 0) targets = n.Services.Where(s => s.Enabled == "enabled").ToList();
                 foreach (var s in targets)
                 {
-                    ActionStatus = $"重新啟動 {n.Name} {s.Label}…";
+                    ActionStatus = $"重新啟動 {n.Title} {s.Label}…";
                     await n.Client.ServiceAsync(s.Unit, "restart");
                 }
             }
@@ -396,16 +396,16 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         var done = new StringBuilder("control_log.txt");
         foreach (var n in Nodes)
         {
-            ActionStatus = $"收集 {n.Name} 診斷包…";
+            ActionStatus = $"收集 {n.Title} 診斷包…";
             try
             {
                 var d = await n.Client.DiagAsync();
-                var name = d?["filename"]?.GetValue<string>() ?? $"{n.Name}.tar.gz";
+                var name = d?["filename"]?.GetValue<string>() ?? $"{n.Title}.tar.gz";
                 await File.WriteAllBytesAsync(Path.Combine(dir, name),
                     Convert.FromBase64String(d?["base64"]?.GetValue<string>() ?? ""));
                 done.Append($"、{name}");
             }
-            catch (Exception ex) { done.Append($"、{n.Name} 失敗（{ex.Message}）"); }
+            catch (Exception ex) { done.Append($"、{n.Title} 失敗（{ex.Message}）"); }
         }
         ActionStatus = $"✓ 診斷包已存到 {dir}：{done}";
         _svc.Log.Info($"系統狀態：診斷包 → {dir}");
@@ -418,6 +418,8 @@ public sealed partial class AgentNodeItem : ObservableObject
     private readonly NodeAgentsViewModel _owner;
     public AgentClient Client { get; }
     public string Name { get; }
+    /// <summary>畫面顯示名（appsettings Agents[].Label，例 上Grab；沒填 = Name）。</summary>
+    public string Title { get; }
     public string Role { get; }
     public string Endpoint => $"{Client.Host}:{Client.Port}";
     public bool IsIp => Role == "ip";
@@ -450,6 +452,7 @@ public sealed partial class AgentNodeItem : ObservableObject
     {
         _owner = owner;
         Name = cfg.Name;
+        Title = string.IsNullOrWhiteSpace(cfg.Label) ? cfg.Name : cfg.Label;
         Role = cfg.Role;
         Client = new AgentClient(cfg.Host, cfg.Port);
     }

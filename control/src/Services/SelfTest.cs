@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Collections.Generic;
 using System.IO;
@@ -1199,7 +1199,7 @@ public static partial class SelfTest
         svc.Issues.Resolve("P09", "operator");
         Check(svc.Issues.Active.Count == n - 1 && svc.Issues.History.Any(h => h.Key == "P09" && h.ResolvedBy == "operator"), "人員關閉 → 移到紀錄");
         Check(Issues.P04(12, "x", 3).Impact.Contains("已連續 3 片"), "P04 卡片顯示連續片數");
-        Check(Controllers.UpstreamWiring.ArmReason(JsonNode.Parse("{\"status\":\"ERR\",\"error\":\"RDMA connect failed\",\"detail\":{\"kind\":\"rdma\",\"dest\":\"192.168.17.1:18515\"}}")) == "Grab 連不上 Spark（192.168.17.1:18515）",
+        Check(Controllers.UpstreamWiring.ArmReason(JsonNode.Parse("{\"status\":\"ERR\",\"error\":\"RDMA connect failed\",\"detail\":{\"kind\":\"rdma\",\"dest\":\"192.168.17.1:18515\"}}")) == "Grab 連不上 ip（192.168.17.1:18515）",
               "Grab RDMA 失敗翻成人話");
 
         li.Stop(); lg.Stop();
@@ -1486,7 +1486,7 @@ public static partial class SelfTest
         vm.Model.Slot(1)!.Mac = "aa"; vm.Model.Slot(2)!.Mac = "bb"; vm.Model.Slot(3)!.Mac = "cc";
         foreach (var c in new[] { 1, 2, 3 }) vm.Model.Slot(c)!.Grab = "UpGrab";
         vm.PublishNodeMaps();
-        Check(svc.NodeLabels["GrabB"] == "下排 Grab" && svc.NodeLabels["IpSpark2"].StartsWith("下排 IP") && svc.NodeAgents["IpSpark"] == "SparkA",
+        Check(svc.NodeLabels["GrabB"] == "下Grab" && svc.NodeLabels["IpSpark2"] == "下ip" && svc.NodeAgents["IpSpark"] == "SparkA",
               $"節點名 → 人話 / 代理（{svc.NodeLabels["IpSpark2"]}）");
         await Task.Delay(1200);
         Check(svc.Connection.IsNodeConnected("GrabA") && svc.Connection.IsNodeConnected("GrabB") && svc.Connection.AllGrabs().Count() == 2,
@@ -1505,7 +1505,7 @@ public static partial class SelfTest
         mon.OnLinkChanged("IpSpark2", false);
         await Task.Delay(4000);
         var p01 = svc.Issues.Active.FirstOrDefault(i => i.Key == "P01:IpSpark2");
-        Check(p01 is not null && p01.Title.StartsWith("下排 IP"), $"開 P01 卡（{p01?.Title}）");
+        Check(p01 is not null && p01.Title.StartsWith("下ip"), $"開 P01 卡（{p01?.Title}）");
         Check(p01 is not null && p01.Timeline.Any(t => t.Contains("第 1 次")) && p01.Timeline.Any(t => t.Contains("判離線")), "即時紀錄：第 1 次沒回應 → 判離線");
         Check(p01 is not null && p01.What.Contains("①") && p01.Steps.Any(s => s.Action.StartsWith("degrade:spark:")), $"自動三項檢查 + 降級選項（{p01?.What}）");
         svc.Issues.Resolve("P01:IpSpark2");

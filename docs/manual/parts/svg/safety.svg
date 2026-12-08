@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" class="s-fig" role="img" aria-label="安全注意：取像中不要拔相機線或斷電；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。" font-family="inherit">
-<title id="sf-title">安全注意：取像中不要拔相機線或斷電；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" class="s-fig" role="img" aria-label="安全注意：產線在送料時不要拔相機線或斷電（主控台沒有「取像中」燈，先請上位機暫停送料）；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。" font-family="inherit">
+<title id="sf-title">安全注意：產線在送料時不要拔相機線或斷電（主控台沒有「取像中」燈，先請上位機暫停送料）；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。</title>
 <defs><marker id="sf-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="sf-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="sf-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="sf-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="sf-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="sf-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="sf-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="sf-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="20.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-bad"/>
 <circle cx="122.0" cy="108.0" r="58" class="s-f-card"/>
@@ -9,7 +9,7 @@
 <path d="M122.0,102 C142.0,102 136.0,132 152.0,132" class="s-line s-thick"/>
 <circle cx="152.0" cy="134.0" r="16" class="s-f-bad"/>
 <rect x="142.1" y="131.3" width="19.8" height="5.4" rx="2" class="s-on"/>
-<text x="122.0" y="202.0" class="s-txt s-md s-b s-mid">取像中勿拔線</text>
+<text x="122.0" y="202.0" class="s-txt s-md s-b s-mid">送料中勿拔線</text>
 <text x="122.0" y="230.0" class="s-txt2 s-sm s-mid">相機線、電源</text>
 <text x="122.0" y="250.0" class="s-txt2 s-sm s-mid">都不要動</text>
 <rect x="238.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-bad"/>
@@ -32,8 +32,8 @@
 <circle cx="594.0" cy="120.0" r="11" class="s-f-warn"/>
 <text x="594.0" y="125.0" class="s-on s-md s-b s-mid">4</text>
 <text x="558.0" y="202.0" class="s-txt s-md s-b s-mid">關機照順序</text>
-<text x="558.0" y="230.0" class="s-txt2 s-sm s-mid">上位機 → Control</text>
-<text x="558.0" y="250.0" class="s-txt2 s-sm s-mid">→ 主機 → 交換機</text>
+<text x="558.0" y="230.0" class="s-txt2 s-sm s-mid">上位機 → 主機</text>
+<text x="558.0" y="250.0" class="s-txt2 s-sm s-mid">→ Control → 交換機</text>
 <rect x="674.0" y="16.0" width="204.0" height="268.0" rx="14" class="s-s-warn"/>
 <circle cx="776.0" cy="108.0" r="58" class="s-f-card"/>
 <rect x="742.0" y="76.0" width="60.0" height="56.0" rx="6" class="s-box"/>

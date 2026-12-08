@@ -305,7 +305,7 @@ def power_on():
 
 
 def power_off():
-    s = S("poff", 900, 330, "關機順序：① 上位機在兩片之間停止送料 ② Grab 與 ip 按主機電源鍵關機（系統狀態只有「重新開機」，沒有關機）③ 先關 CF-AOI Control 程式視窗，再按 Windows 開始 → 電源 → 關機 ④ 最後關交換機與相機。主控台顯示「取像中」時不要斷電。")
+    s = S("poff", 900, 330, "關機順序：① 上位機在兩片之間停止送料 ② Grab 與 ip 按主機電源鍵關機（系統狀態只有「重新開機」，沒有關機）③ 先關 CF-AOI Control 程式視窗，再按 Windows 開始 → 電源 → 關機 ④ 最後關交換機與相機。產線在送料時不要斷電：先請上位機暫停送料。")
     s.text(20, 30, "關機（與開機相反）", "s-txt s-lg s-b")
 
     def draw1(x, y):
@@ -327,7 +327,7 @@ def power_off():
     ]
     steps_row(s, items, 46)
     s.stop_icon(34, 296, 13)
-    s.text(56, 302, "主控台顯示「取像中」時，不要關機或斷電。", "s-txt s-sm")
+    s.text(56, 302, "產線在送料時不要關機或斷電：先請上位機暫停送料（主控台沒有「取像中」燈）。", "s-txt s-sm")
     s.save("power_off.svg")
 
 
@@ -398,14 +398,14 @@ def panel_flow():
 # 4. 異常卡
 # ════════════════════════════════════════════════════════════════════
 def issue_card():
-    s = S("ic", 900, 560, "異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、橘色操作員照步驟、紅色需要工程師。")
+    s = S("ic", 900, 560, "異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、黃色操作員照步驟、黃代碼加紅框（寫「需要工程師」）找工程師；代碼開頭 S 小助手・裝機、T 換型號、P 生產、H 機台狀況、C 設定檔。")
     x0, y0, W = 20, 20, 620
     s.rect(x0, y0, W, 520, "s-box", 14)
     s.rect(x0, y0, 8, 520, "s-f-warn", 4)
     # 標題列
     s.rect(x0 + 24, y0 + 18, 56, 28, "s-f-warn", 6); s.text(x0 + 52, y0 + 38, "P04", "s-on s-md s-b s-mid s-mono")
     s.text(x0 + 92, y0 + 39, "CCD12 對位找不到 Mark", "s-txt s-lg s-b")
-    s.text(x0 + W - 18, y0 + 38, "×2 ・ 10:21", "s-txt2 s-sm s-end")
+    s.text(x0 + W - 18, y0 + 38, "10:21:41 ・ 發生 2 次", "s-txt2 s-sm s-end")
 
     def sec(n, y, title):
         s.num(x0 + 40, y, n, "acc", 13)
@@ -426,12 +426,12 @@ def issue_card():
         s.text(x0 + 76, yy + 23, f"{i+1}", "s-t-acc s-md s-b")
         s.text(x0 + 96, yy + 23, t, "s-txt s-sm")
         if b: s.button(x0 + W - 34 - (len(b) * 15 + 40), yy + 3, b, "acc")
-    sec(4, y0 + 392, "即時紀錄")
-    for i, (t, m) in enumerate([("10:21:05", "第 1 次發生"), ("10:21:41", "再次發生（×2）")]):
+    sec(4, y0 + 392, "即時紀錄（有紀錄才顯示）")
+    for i, (t, m) in enumerate([("10:21:41.2", "系統自動檢查的結果"), ("10:23:10.5", "人員已清潔鏡頭")]):
         yy = y0 + 420 + i * 22
         s.circ(x0 + 70, yy - 5, 4, "s-f-ink2")
         s.text(x0 + 84, yy, t, "s-txt2 s-sm s-mono")
-        s.text(x0 + 160, yy, m, "s-txt s-sm")
+        s.text(x0 + 184, yy, m, "s-txt s-sm")
     s.line(x0 + 70, y0 + 415, x0 + 70, y0 + 437, "s-thin")
     # 關閉按鈕
     s.rect(x0 + W - 230, y0 + 470, 210, 34, "s-boxd", 17)
@@ -440,19 +440,21 @@ def issue_card():
     # ── 圖例 ──
     lx = 670
     s.text(lx, 52, "代碼顏色", "s-txt s-md s-b")
-    leg = [("info", "藍", "系統已自動處理", "只通知"), ("warn", "橘", "操作員", "照步驟排除"), ("bad", "紅", "工程師", "收診斷包交給他")]
+    leg = [("info", "藍", "系統已自動處理", "只通知"), ("warn", "黃", "操作員", "照步驟排除"), ("bad", "黃", "需要工程師", "紅框・收診斷包")]
     for i, (c, w, a, b) in enumerate(leg):
         yy = 74 + i * 72
         s.rect(lx, yy, 210, 60, f"s-s-{c}", 10)
-        s.rect(lx + 12, yy + 14, 34, 32, f"s-f-{c}", 6)
+        s.rect(lx + 12, yy + 14, 34, 32, "s-f-warn" if c == "bad" else f"s-f-{c}", 6)
+        if c == "bad":
+            s.rect(lx + 8, yy + 10, 42, 40, "s-k-bad", 8)
         s.text(lx + 29, yy + 36, w, "s-on s-md s-b s-mid")
         s.text(lx + 58, yy + 28, a, "s-txt s-md s-b")
         s.text(lx + 58, yy + 48, b, "s-txt2 s-sm")
     s.text(lx, 316, "代碼開頭", "s-txt s-md s-b")
-    for i, (k, t) in enumerate([("S", "裝機"), ("T", "換型號"), ("P", "生產")]):
-        yy = 334 + i * 38
-        s.rect(lx, yy, 34, 28, "s-boxd", 6); s.text(lx + 17, yy + 20, k, "s-txt s-md s-b s-mid s-mono")
-        s.text(lx + 46, yy + 20, t, "s-txt s-md")
+    for i, (k, t) in enumerate([("S", "小助手・裝機"), ("T", "換型號"), ("P", "生產"), ("H", "機台狀況"), ("C", "設定檔")]):
+        xx, yy = (lx, 334 + i * 38) if i < 3 else (lx + 128, 334 + (i - 3) * 38)
+        s.rect(xx, yy, 34, 28, "s-boxd", 6); s.text(xx + 17, yy + 20, k, "s-txt s-md s-b s-mid s-mono")
+        s.text(xx + 42, yy + 20, t, "s-txt s-sm")
     s.info_icon(lx + 14, 470, 12)
     s.lines(lx + 34, 466, ["不確定的結果", "不會回報成 PASS"], "s-txt2 s-sm", 18)
     s.save("issue_card.svg")
@@ -472,7 +474,7 @@ def autotune():
         if i < 3: s.line(x + W + 2, y + 42, x + W + gap - 2, y + 42, "s-line", "ink")
     # 結果分類
     res = [("ok", "可用", ["參數已調好"]), ("warn", "重調", ["下一片再調", "最多 3 次"]),
-           ("bad", "要人看", ["連續 3 次不 OK", "（人員確認）"]), ("info", "略過", ["太暗 / 找不到", "晶片"]),
+           ("bad", "要人看", ["連續 3 次不 OK", "人檢查修正"]), ("info", "略過", ["太暗 / 找不到", "晶片"]),
            ("bad", "沒結果", ["ip 中途斷線"])]
     rw, rg, ry, rh = 158, 22, 196, 104
     xs = [20 + i * (rw + rg) for i in range(5)]
@@ -502,7 +504,7 @@ def autotune():
     s.path(f"M{xs[1]+rw-20},{ry} L{xs[1]+rw-20},{176} L{20+1*(W+gap)+W-30},{176} L{20+1*(W+gap)+W-30},{y+h+8}", "s-k-warn s-dash", "warn")
     s.text(20 + 1 * (W + gap) + W - 24, 140, "下一片", "s-t-warn s-sm")
     s.path(f"M{xs[4]+rw-22},{ry} L{xs[4]+rw-22},{y+h+10}", "s-k-bad s-dash", "bad")
-    s.text(xs[4] + 8, ry + rh + 22, "恢復後「重調未完成的台」", "s-t-bad s-sm")
+    s.text(xs[4] + 8, ry + rh + 22, "恢復後「重調未完成的 N 台」", "s-t-bad s-sm")
     # 底註
     s.info_icon(34, 528, 12)
     s.text(54, 533, "套用後存原圖自動關閉；上位機下一次載配方（CF_LOAD_RECIPE）時生效。", "s-txt s-sm")
@@ -562,7 +564,7 @@ def offline():
     ds = [(1, "主機有回應？", 245), (2, "管理程式？", 385), (3, "檢測程式？", 525)]
     concl = [("bad", "主機關機 / 斷線", ["看電源燈 → 開機", "查網路線兩端燈號", "當機 → 長按電源重開"]),
              ("warn", "主機卡住", ["等 1 分鐘", "系統狀態「重新開機」", "不行 → 按主機電源"]),
-             ("warn", "程式停了", ["自動重啟，等 30 秒", "按卡片「重新啟動取像 / 檢測服務」", "常發生 → 收診斷包"])]
+             ("warn", "程式停了", ["自動重啟，等 30 秒", "30 秒沒好 → 通知維修工程師（卡片有「重新啟動」鈕）", "常發生 → 收診斷包"])]
     for i, (n, label, cy) in enumerate(ds):
         s.poly([(cx, cy - 44), (cx + 130, cy), (cx, cy + 44), (cx - 130, cy)], "s-s-acc")
         s.circ(cx - 84, cy, 17, "s-f-acc")
@@ -689,7 +691,7 @@ def degrade():
 # 9. 符號說明
 # ════════════════════════════════════════════════════════════════════
 def symbols():
-    s = S("sy", 900, 430, "符號說明：警告、危險或禁止、提示、標註編號、按鈕；異常代碼 S 裝機、T 換型號、P 生產與藍橘紅三色；相機格子狀態燈綠、青、灰、紅與未綁定。")
+    s = S("sy", 900, 470, "符號說明：警告、危險或禁止、提示、標註編號、按鈕；異常代碼 S 小助手・裝機、T 換型號、P 生產、H 機台狀況、C 設定檔；代碼顏色藍 = 自動處理、黃 = 操作員、黃代碼加紅框 = 需要工程師；相機格子狀態燈綠、青、灰、紅與未綁定。")
     s.text(20, 30, "圖示", "s-txt s-md s-b")
     W = 164; y = 44
     items = [("warn", "警告", "照做可避免出錯"), ("stop", "危險 / 禁止", "不可以這樣做"), ("info", "提示", "知道就好"),
@@ -708,17 +710,20 @@ def symbols():
 
     s.text(20, 196, "異常代碼", "s-txt s-md s-b")
     y = 210
-    for i, (k, t) in enumerate([("S", "裝機"), ("T", "換型號"), ("P", "生產")]):
-        x = 20 + i * 100
+    for i, (k, t) in enumerate([("S", "小助手・裝機"), ("T", "換型號"), ("P", "生產"), ("H", "機台狀況"), ("C", "設定檔")]):
+        x = 20 + [0, 160, 270, 360, 500][i]
         s.rect(x, y, 34, 30, "s-boxd", 6); s.text(x + 17, y + 21, k, "s-txt s-md s-b s-mid s-mono")
         s.text(x + 42, y + 21, t, "s-txt s-sm")
-    for i, (c, t) in enumerate([("info", "藍 自動處理"), ("warn", "橘 操作員"), ("bad", "紅 工程師")]):
-        x = 330 + i * 186
-        s.rect(x, y, 56, 30, f"s-f-{c}", 6); s.text(x + 28, y + 21, "P10" if c == "info" else ("P04" if c == "warn" else "P07"), "s-on s-sm s-b s-mid s-mono")
-        s.text(x + 66, y + 21, t, "s-txt s-sm")
+    y = 250
+    for i, (c, t) in enumerate([("info", "藍 系統已自動處理"), ("warn", "黃 操作員"), ("bad", "黃＋紅框 需要工程師")]):
+        x = 20 + i * 280
+        s.rect(x, y, 56, 30, "s-f-warn" if c == "bad" else f"s-f-{c}", 6); s.text(x + 28, y + 21, "P10" if c == "info" else ("P04" if c == "warn" else "P07"), "s-on s-sm s-b s-mid s-mono")
+        if c == "bad":
+            s.rect(x - 4, y - 4, 64, 38, "s-k-bad", 8)
+        s.text(x + 68, y + 21, t, "s-txt s-sm")
 
-    s.text(20, 290, "相機格子（裝機設定 ①）", "s-txt s-md s-b")
-    y = 306
+    s.text(20, 320, "相機格子（裝機設定 ①）", "s-txt s-md s-b")
+    y = 336
     lamps = [("ok", "在線且相符"), ("acc", "已綁定（未掃描）"), ("ink2", "已綁定但沒掃到"), ("bad", "衝突"), (None, "未綁定")]
     for i, (c, t) in enumerate(lamps):
         x = 20 + i * 178
@@ -726,8 +731,8 @@ def symbols():
         else: s.rect(x, y, 34, 34, "s-box2", 6)
         s.text(x + 17, y + 23, "12", ("s-on" if c else "s-txt2") + " s-sm s-b s-mid")
         s.text(x + 44, y + 23, t, "s-txt s-sm")
-    s.text(20, 380, "主機燈號 / 負載", "s-txt s-md s-b")
-    y = 396
+    s.text(20, 410, "主機燈號 / 負載", "s-txt s-md s-b")
+    y = 426
     for i, (c, t) in enumerate([("ok", "線上 / 正常"), ("warn", "注意（負載 ≥ 85%）"), ("bad", "離線 / 超過 100%")]):
         x = 20 + i * 240
         s.circ(x + 10, y + 12, 9, f"s-f-{c}")
@@ -739,11 +744,11 @@ def symbols():
 # 10. 安全注意
 # ════════════════════════════════════════════════════════════════════
 def safety():
-    s = S("sf", 900, 300, "安全注意：取像中不要拔相機線或斷電；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。")
+    s = S("sf", 900, 300, "安全注意：產線在送料時不要拔相機線或斷電（主控台沒有「取像中」燈，先請上位機暫停送料）；改 IP 前確認沒在跑片；關機照順序；異常卡處理完才關閉，不確定就收診斷包。")
     W, gap = 204, 14
-    tiles = [("stop", "取像中勿拔線", ["相機線、電源", "都不要動"]),
+    tiles = [("stop", "送料中勿拔線", ["相機線、電源", "都不要動"]),
              ("stop", "跑片中不改位址", ["先請上位機", "暫停送片"]),
-             ("warn", "關機照順序", ["上位機 → Control", "→ 主機 → 交換機"]),
+             ("warn", "關機照順序", ["上位機 → 主機", "→ Control → 交換機"]),
              ("warn", "處理完才關卡", ["不確定就按", "「收診斷包」"])]
     for i, (k, t, d) in enumerate(tiles):
         x = 20 + i * (W + gap); y = 16

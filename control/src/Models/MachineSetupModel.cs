@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -119,14 +119,14 @@ public sealed class MachineSetupModel
                                           .Select(c => c.Camera).ToArray();
         foreach (var g in Grabs.Where(g => g.Node.Length > 0))
         {
-            labels[g.Node] = Site(g.Agent) ?? (g.Row == "down" ? "下排 Grab" : "上排 Grab");
+            labels[g.Node] = Site(g.Agent) ?? (g.Row == "down" ? "下Grab" : "上Grab");
             if (g.Agent.Length > 0) agents[g.Node] = g.Agent;
         }
         for (int i = 0; i < Sparks.Count; i++)
         {
             var sp = Sparks[i];
             if (sp.Node.Length == 0) continue;
-            labels[sp.Node] = Site(sp.Agent) ?? $"{(i == 0 ? "上排" : i == 1 ? "下排" : $"第 {i + 1} 台")} IP（{sp.Id}）";
+            labels[sp.Node] = Site(sp.Agent) ?? (i == 0 ? "上ip" : i == 1 ? "下ip" : $"第 {i + 1} 台 ip（{sp.Id}）");
             if (sp.Agent.Length > 0) agents[sp.Node] = sp.Agent;
         }
     }

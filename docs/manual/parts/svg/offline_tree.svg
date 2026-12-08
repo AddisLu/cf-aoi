@@ -43,7 +43,7 @@
 <rect x="860.0" y="461.0" width="720.0" height="128.0" rx="12" class="s-s-warn"/>
 <text x="880.0" y="495.0" class="s-txt s-b" style="font-size:24px">程式停了</text>
 <text x="880.0" y="525.0" class="s-txt" style="font-size:21px">1  自動重啟，等 30 秒</text>
-<text x="880.0" y="551.0" class="s-txt" style="font-size:21px">2  按卡片「重新啟動取像 / 檢測服務」</text>
+<text x="880.0" y="551.0" class="s-txt" style="font-size:21px">2  30 秒沒好 → 通知維修工程師（卡片有「重新啟動」鈕）</text>
 <text x="880.0" y="577.0" class="s-txt" style="font-size:21px">3  常發生 → 收診斷包</text>
 <path d="M640.0,569.0 L640.0,590.0" class="s-k-ok" marker-end="url(#ol-ah-ok)"/>
 <rect x="450.0" y="592.0" width="380.0" height="44.0" rx="10" class="s-box2"/>

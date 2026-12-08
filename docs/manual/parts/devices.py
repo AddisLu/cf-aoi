@@ -35,7 +35,7 @@ CABLES = {
 # 共用插拔注意（每台設備頁都會帶）
 CARE_COMMON = [
     ("esd", "摸背板前先摸一下機殼金屬放靜電（有靜電環就戴上）。"),
-    ("stop", "拔任何線前先確認<b>這片做完、上位機沒有在送料</b>（主控台沒有「取像中」）。"),
+    ("stop", "拔任何線前先確認<b>這片做完、上位機已暫停送料</b>（產線在送料時不要拔線；主控台沒有「取像中」燈，要問產線）。"),
     ("hand", "拔線拉<b>頭</b>不拉線；有卡榫的先壓卡榫；有拉環的拉拉環。"),
 ]
 
@@ -58,7 +58,7 @@ DEVICES = {
             dict(n=1, name="左 QSFP（靠網路孔那個）", cable="100G 粗線", to="上ip → 上Grab 網卡「1」；下ip → 下Grab 網卡「1」",
                  led="官方沒寫燈號 → 看 Control 網口清單", tone="acc"),
             dict(n=2, name="右 QSFP", cable="100G 粗線", to="另一台 ip 的右 QSFP（兩台互接）", led="生產時沒在用，也不要拔", tone="acc"),
-            dict(n=3, name="網路孔（RJ45）", cable="細網路線", to="下ip → 控制網交換器；上ip 空著", tone="main"),
+            dict(n=3, name="網路孔（RJ45）", cable="細網路線", to="兩台都沒接（ip 只有 100G）", tone="main"),
             dict(n=4, name="電源孔（有 ⎓ 記號的 USB-C）", cable="原廠 240 W 變壓器", to="插座", led="一插上就開機", tone="main"),
             dict(n=5, name="電源鍵", to="關機照操作手冊「開機 / 關機」順序", tone="main"),
             dict(n=6, name="其他 USB-C ×3、HDMI", to="平常不接（工程師接螢幕鍵盤用）", tone="warn"),
@@ -72,7 +72,7 @@ DEVICES = {
         eng="""<table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>依據</th></tr>
 <tr><td>① 左 QSFP</td><td><span class='mono'>enp1s0f0np0 + enP2p1s0f0np0</span>（Port 0）｜上ip 192.168.3.1、下ip 192.168.17.1</td><td><span class="st-doc">文件確定</span></td></tr>
 <tr><td>② 右 QSFP</td><td><span class='mono'>enp1s0f1np1 + enP2p1s0f1np1</span>（Port 1）｜192.168.177.12 / 178.12（上ip）、.13（下ip）</td><td><span class="st-doc">文件確定</span></td></tr>
-<tr><td>③ RJ45</td><td><span class='mono'>enP7s7</span>｜下ip 192.168.10.12；上ip 沒接</td><td><span class="st-doc">文件確定</span></td></tr></table>
+<tr><td>③ RJ45</td><td><span class='mono'>enP7s7</span>｜兩台都沒接（2026-12-08 兩台 ip 實查 NO-CARRIER）</td><td><span class="st-doc">文件確定</span></td></tr></table>
 <p class="src">盤點 2026-12-06：上ip 右 QSFP 兩個介面在線（177/178）、左 QSFP DOWN → 上Grab ↔ 上ip 粗線目前沒接。MTU 9000、RDMA 埠 18515。</p>""",
         care=[("qsfp", "QSFP 粗線<b>拉環朝上</b>插（官方 p.25）；滑不進去 = 方向反了，翻面再試，<b>不可硬推</b>（會弄壞孔）。"),
               ("qsfp", "拔粗線：拉藍色拉環，應該很輕鬆就出來。"),
@@ -102,7 +102,7 @@ DEVICES = {
             dict(n=1, name="網卡「1」孔", cable="100G 粗線", to="上ip 左 QSFP",
                  led="綠亮＝接通・綠閃＝有資料・黃慢閃＝被閃燈點到・黃快閃＝錯誤", tone="acc"),
             dict(n=2, name="網卡「2」孔", cable="100G 粗線", to="交換機中間大孔「25」", led="同 ①", tone="acc"),
-            dict(n=3, name="主機板網口 LAN3 / LAN2 / LAN1", cable="細網路線（其中一個）", to="控制網交換器 → Control",
+            dict(n=3, name="主機板網口 LAN3 / LAN2 / LAN1", cable="細網路線（其中一個）", to="直接插 Control 電腦加裝的網卡（沒有交換器）",
                  led="一顆：亮＝接通、閃＝有資料；另一顆：橘＝1G、綠＝2.5G", tone="main"),
             dict(n=4, name="COM、VGA、HDMI、USB、音源孔", to="平常不接", tone="warn"),
         ],
@@ -145,7 +145,7 @@ DEVICES = {
             dict(n=1, name="網卡「1」孔", cable="100G 粗線", to="下ip 左 QSFP",
                  led="綠亮＝接通・黃亮＝接通但較慢・黃慢閃＝被閃燈點到・黃快閃＝錯誤", tone="acc"),
             dict(n=2, name="網卡「2」孔", cable="100G 粗線", to="交換機中間大孔「27」", led="同 ①", tone="acc"),
-            dict(n=3, name="主機板網口 LAN3 / LAN2 / LAN1", cable="細網路線（其中一個）", to="控制網交換器 → Control",
+            dict(n=3, name="主機板網口 LAN3 / LAN2 / LAN1", cable="細網路線（其中一個）", to="直接插 Control 電腦加裝的網卡（沒有交換器）",
                  led="一顆：亮＝接通、閃＝有資料；另一顆：橘＝1G、綠＝2.5G", tone="main"),
             dict(n=4, name="PoE 網卡（4 孔＋2 孔）", cable="細網路線", to="調機用模組相機；生產不用",
                  led="沒有官方照片 → 位置看下一頁線稿", tone="main"),
@@ -160,7 +160,7 @@ DEVICES = {
         eng="""<table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>依據</th></tr>
 <tr><td>① 網卡印 1</td><td><span class='mono'>enp1s0f0np0</span>（f0）｜192.168.17.2 → 下ip</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>② 網卡印 2</td><td><span class='mono'>enp1s0f1np1</span>（f1）｜192.168.4.3 → HGE1/0/27</td><td><span class="st-blink">待閃燈確認</span></td></tr>
-<tr><td>③ LAN3 / LAN2 / LAN1</td><td><span class='mono'>enp11s0 / enp12s0 / enp13s0</span>；控制網 = enp13s0（192.168.10.22）</td><td><span class="st-blink">待閃燈確認</span></td></tr>
+<tr><td>③ LAN3 / LAN2 / LAN1</td><td><span class='mono'>enp11s0 / enp12s0 / enp13s0</span>；控制網 = enp13s0（192.168.10.22）；enp11s0 / enp12s0 = 調機相機槽 7 / 8（192.168.12.200 / 13.200，沒接線是正常）</td><td><span class="st-blink">待閃燈確認</span></td></tr>
 <tr><td>④ 4 孔 PoE 卡（I350）</td><td><span class='mono'>enp2s0f0–f3</span>｜192.168.6–9.200｜模組槽 1–4</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr>
 <tr><td>④ 2 孔 PoE 卡（82574L）</td><td><span class='mono'>enp7s0 / enp9s0</span>｜192.168.11.200 / 16.200｜模組槽 5–6</td><td><span class="st-blink">待閃燈確認</span>＋照片</td></tr></table>
 <p class="src">盤點 2026-12-06：enp1s0f0np0 與 enp1s0f1np1 都 UP（100G）。官方擋板圖印字 1 在左、2 在右（水平畫法）；直立後哪個在上待照片。</p>""",

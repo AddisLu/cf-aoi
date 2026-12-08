@@ -12,7 +12,7 @@
     "active_phase": "interim",
     "phases": {
       "interim": {
-        "why": "SN2201 未到貨。跑貨先用唯一一台 HPE 5945（48 埠）：上排為主 + 一部分下排相機；調機另走 DownGrab 的 9 個 1G 埠。",
+        "why": "SN2201 未到貨（預計 2027/1 底）。這段期間只用上排 37 台相機，全部接唯一一台 HPE 5945（左右兩邊 48 個小孔任一孔）；調機另走 DownGrab 的 9 個 1G 埠。（Addis 2026-12-08）",
         "wiring": [
           "兩台 Grab 的 100G 都接到同一台 5945（UpGrab HGE1/0/25、DownGrab HGE1/0/27）",
           "每台 Grab 再各自以 100G 直連自己的 DGX Spark（UpGrab↔spark-02、DownGrab↔spark-03）",
@@ -20,10 +20,11 @@
         ]
       },
       "target": {
-        "why": "SN2201 到貨後上下排各自獨立，不再共用一台交換器。",
+        "why": "2027/1 底後兩台 SN2201：55 台相機分成 27 台 / 28 台各接一台（依算力平均分，不是依上下排；Addis 2026-12-08）。",
+        "_todo": "哪 27 台、哪 28 台的分配表待定；定了之後改 cameras 的 link.switch，並確認 row_host 的判斷還適用",
         "wiring": [
-          "上排：相機 → SN2201-UP → UpGrab → spark-02",
-          "下排：相機 → SN2201-DOWN → DownGrab → spark-03",
+          "相機 27 台 → SN2201-UP → UpGrab → spark-02",
+          "相機 28 台 → SN2201-DOWN → DownGrab → spark-03",
           "兩台 Spark 之間仍保留直連線"
         ]
       }
@@ -46,7 +47,7 @@
       "driver": "comware",
       "console": "/dev/ttyUSB0",
       "baud": 9600,
-      "_note": "跑貨期間同時吃上排為主 + 一部分下排相機；SN2201 到貨後退場。",
+      "_note": "2027/1 底前只接上排 37 台相機（左右兩邊小孔任一孔）；SN2201 到貨後退場。",
       "ports": {
         "HGE1/0/25": {
           "desc": "UpGrab 相機網 100G",
@@ -63,11 +64,11 @@
       },
       "serial": "",
       "port_groups": [
-        {"id": "left", "label": "左邊小孔", "short": "左邊", "ports": ["WGE1/0/1-24"], "use": "spare"},
+        {"id": "left", "label": "左邊小孔", "short": "左邊", "ports": ["WGE1/0/1-24"], "use": "camera"},
         {"id": "mid", "label": "中間大孔", "short": "中間", "ports": ["HGE1/0/25-32"], "use": "uplink100g"},
         {"id": "right", "label": "右邊小孔", "short": "右邊", "ports": ["WGE1/0/33-56"], "use": "camera"}
       ],
-      "_zones": "5945（S3K87A 48SFP28 8QSFP28）面板三區：左 SFP28 WGE1/0/1–24、中 QSFP28 100G HGE1/0/25–32（UpGrab 25、DownGrab 27）、右 SFP28 WGE1/0/33–56。Addis 2026-12-06：右邊整排「1G 隨便插」——相機插右邊任一孔都對（靠 CCD 名稱 / MAC 認相機），插到左邊 / 中間或別台交換機才算錯。相機可只寫 link.zone 不寫 port。interim 一台吃兩排：分區沒有 host → 不判「插到另一排」。",
+      "_zones": "5945（S3K87A 48SFP28 8QSFP28）面板三區：左 SFP28 WGE1/0/1–24、中 QSFP28 100G HGE1/0/25–32（UpGrab 25、DownGrab 27）、右 SFP28 WGE1/0/33–56。Addis 2026-12-06：右邊整排「1G 隨便插」。Addis 2026-12-08：左右兩邊小孔都接相機（共 48 孔）——同一台交換機上 use=camera 的區任一孔都對（靠 CCD 名稱 / MAC 認相機），插到中間大孔或別台交換機才算錯。2027/1 底前只接上排 37 台到這台 5945；之後換兩台 SN2201（見 topology.phases.target）。相機可只寫 link.zone 不寫 port。interim 一台吃兩排：分區沒有 host → 不判「插到另一排」。",
       "config_backup": "cfaoi_triage.py --save-baseline 存的交換機設定基準（switch_cfg）"
     },
     {
@@ -188,7 +189,7 @@
           "peer": {
             "host": "Control"
           },
-          "_note": "2026-12-06 實機核對：DownGrab 控制網是板載 I226-LM enp13s0（192.168.10.22）；fab 經控制網交換器（非網管）接 Control"
+          "_note": "2026-12-06 實機核對：DownGrab 控制網是板載 I226-LM enp13s0（192.168.10.22）。Addis 2026-12-08：沒有控制網交換器，這條 1G 網路線直接插在 Control PC 上的網卡（UpGrab 同）"
         },
         {
           "iface": "enp2s0f0",
@@ -342,24 +343,12 @@
     {
       "name": "spark-03",
       "role": "ip",
-      "agent": "192.168.10.12:8300",
-      "agent_alt": ["192.168.17.1:8300"],
-      "_agent_alt_note": "控制網 RJ45 未接時，經下排 RDMA 直連 17.1 連代理（2026-12-06 實測可達）",
-      "ssh": "auo001@192.168.10.12",
-      "_ssh_verify": "帳號比照 spark-02（tools/archive 用 auo001），待實機核對；控制網 RJ45 未接時連不到 → 只能由 DownGrab 端鄰居表判斷",
-      "_note": "下排 18 CCD 的 IP（Tailscale spark-010f）。控制網 RJ45 enP7s7 = 192.168.10.12（fab 經控制網交換器）",
+      "agent": "192.168.17.1:8300",
+      "_agent_note": "Addis 2026-12-08：兩台 ip 都只有 100G（RJ45 沒接）→ 代理經下排 RDMA 直連 17.1（2026-12-06 實測可達；Control 要有 192.168.17.0/24 經 192.168.10.22 的路由）。原本的 enP7s7 = 192.168.10.12 控制網已移除",
+      "ssh": "auo001@192.168.17.1",
+      "_ssh_verify": "帳號比照 spark-02（tools/archive 用 auo001），待實機核對",
+      "_note": "下排 18 CCD 的 IP（Tailscale spark-010f）。背面 RJ45 沒接（Addis 2026-12-08）",
       "nics": [
-        {
-          "iface": "enP7s7",
-          "use": "control",
-          "addrs": [
-            "192.168.10.12/24"
-          ],
-          "mtu": 1500,
-          "peer": {
-            "host": "Control"
-          }
-        },
         {
           "iface": "enp1s0f0np0",
           "use": "rdma",

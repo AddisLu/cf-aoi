@@ -151,7 +151,7 @@ public static class PanelHealth
                     if ((bool?)c["faulted"] == true)
                         Add(cam, "P03", (string?)c["error"] ?? "");
                     else if (((int?)c["send_failed"] ?? 0) > 0)
-                        Add(cam, "P05", $"CCD{cam:00} 有 {(int?)c["send_failed"]} 張沒送到 Spark（Grab → Spark 傳送失敗）。");
+                        Add(cam, "P05", $"CCD{cam:00} 有 {(int?)c["send_failed"]} 張沒送到 ip（Grab → ip 傳送失敗）。");
                     else if (((int?)c["stitch_dropped"] ?? 0) > 0)
                         Add(cam, "P05", $"CCD{cam:00} 取像時有 {(int?)c["stitch_dropped"]} 張拼接作廢（網路掉封包），後面的影像位置可能錯開。");
                     else if (fpp > 0 && ((int?)c["sent"] ?? fpp) < fpp && (bool?)gp["done"] == true)
@@ -161,7 +161,7 @@ public static class PanelHealth
                 }
             }
             // Grab 查不到時仍有 IP 端每台收圖數把關（缺張照判），加上下面「應出現卻沒出現」的檢查 → 只記錄不中止
-            catch (Exception ex) { svc.Log.Warn($"結果檢查：{gname} 狀態查詢失敗（{ex.Message}），改以 Spark 收圖數判斷"); }
+            catch (Exception ex) { svc.Log.Warn($"結果檢查：{gname} 狀態查詢失敗（{ex.Message}），改以 ip 收圖數判斷"); }
         }
 
         // 應該出現卻完全沒出現在任何報告裡的相機（整台零張、Grab 還沒 done 時原本會漏掉）→ 待確認

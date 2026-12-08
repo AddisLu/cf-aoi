@@ -86,7 +86,7 @@
       <div><b>相機名稱 M4_6</b><span>相機上貼的名字；M4_6 ＝ CCD20，報修兩個都講</span></div>
       <div><b>待確認</b><span>這台這片沒有可靠結果；<b>不是 PASS</b></span></div>
       <div><b>停線</b><span>停止送料（請產線停送）</span></div>
-      <div><b>取像中</b><span>主控台顯示「取像中」＝相機正在拍；不要拔線、不要關機</span></div>
+      <div><b>送料中</b><span>上位機正在送玻璃、相機在拍；不要拔線、不要關機。主控台<b>沒有</b>「取像中」燈，要動先請上位機暫停送料</span></div>
       <div><b>KVM 切換器</b><span>一組螢幕鍵盤切看 3 台電腦：1 Control、2 上Grab、3 下Grab</span></div>
       <div><b>配方</b><span>每台相機的檢測設定；換型號要換配方</span></div>
       <div><b>檢測框（ROI）・Mark</b><span>檢測框 = 要檢查的範圍；Mark = 對位記號</span></div>
@@ -123,7 +123,7 @@
   <div class="body">
     <figure class="diagram">{{SVG:safety}}</figure>
     <div class="cols">
-      <div class="danger"><b>主控台顯示「取像中」時，不要拔插相機線、不要關交換機。</b>這片會缺張或中斷（<a href="#code-P03">P03</a> / <a href="#code-P05">P05</a>）。</div>
+      <div class="danger"><b>產線在送料時，不要拔插相機線、不要關交換機。</b>這片會缺張或中斷（<a href="#code-P03">P03</a> / <a href="#code-P05">P05</a>）。要動 → 兩片之間、請上位機暫停送料後才可以動（主控台沒有「取像中」燈）。</div>
       <div class="danger"><b>生產時不要開其他相機程式</b>（例如一鍵取像）。相機被佔用，生產開不起來（<a href="#code-P02">P02</a>）。</div>
     </div>
   </div>
@@ -209,7 +209,7 @@
 <section class="page" id="sub-screen-top" data-ch="4" data-title="畫面各部名稱" data-sub="畫面最上面兩列：連線燈與機台狀況燈列">
   <div class="body">
     <div class="kv c2">
-      <div><b>第一列：連線燈（右上）</b>IP（ip 檢測主機）、Grab、上位機三個燈＋異常數。三個都綠、沒有異常卡 → 可以送料。紅 → {{CHREF:sec-offline}}。</div>
+      <div><b>第一列：連線燈（右上）</b>IP（ip 檢測主機）、Grab、上位機三個燈（只看主要那台）。<b>三燈綠＋燈列沒有紅燈＋沒有 P01 / P09 卡</b> → 可以送料。紅 → {{CHREF:sec-offline}}。</div>
       <div><b>第二列：機台狀況燈列（2026-12-08 新增）</b>上Grab、下Grab、上ip、下ip、交換機、Control 各一顆燈；看<b>硬體健康</b>（溫度、風扇、硬碟、網路）。按燈看細項 → {{CHREF:sec-health}}。</div>
     </div>
     <div class="kv" style="margin-top:18px">
@@ -218,13 +218,18 @@
       <div class="k-bad"><b><span class="ld l-bad"></span>紅</b>不能生產或硬體有立即風險 → 叫維修</div>
       <div class="k-na"><b><span class="ld l-na"></span>灰</b>剛啟動、還沒資料</div>
     </div>
-    <div class="tip" style="margin-top:18px">燈列最右邊寫「幾台紅燈、幾台黃燈」與最後更新時間。<b>連線燈</b>看「連不連得上」，<b>機台狀況燈</b>看「機器本身健不健康」：兩排要一起看。</div>
+    <div class="tip" style="margin-top:18px">燈列最右邊寫「N 台紅燈、M 台黃燈」與最後更新時間；燈正在確認時寫「（確認中：…）」。<b>連線燈</b>看「連不連得上」，<b>機台狀況燈</b>看「機器本身健不健康」：兩排要一起看。</div>
   </div>
+</section>
+
+<section class="page" id="sub-screen-lower" data-ch="4" data-title="畫面各部名稱" data-sub="主控台下半部：CF 命令、配方、紀錄（沒有異常時）">
+  <div class="body">{{SHOT:health_A_yellow_strip}}</div>
 </section>
 
 <section class="page" id="sub-nav" data-ch="4" data-title="畫面各部名稱" data-sub="左側選單">
   <div class="body">
     <figure class="diagram">{{SVG:ex_nav}}</figure>
+    <div class="tip">選單分兩組：「配方 / 檢測」（裝機設定、相機工作台、自動調整、檢測複判、缺陷分類）與「系統」（系統設定、操作手冊）。<b>系統設定</b>（系統狀態、連線設定）是維修工程師用的 → {{XREF:mt:sec-status}}。左下角「作用中配方」是目前生產用的配方。</div>
   </div>
 </section>
 
@@ -246,7 +251,7 @@
 <section class="page" id="sub-power-off" data-type="sop" data-ch="5" data-title="開機 / 關機順序" data-sub="關機">
   <div class="body">
     <figure class="diagram">{{SVG:power_off}}</figure>
-    <div class="warn">關 Grab / ip：按<b>主機電源鍵</b>（<a href="@mt#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>主控台顯示「取像中」時不要斷電</b>。</div>
+    <div class="warn">關 Grab / ip：按<b>主機電源鍵</b>（<a href="@mt#sec-status">系統狀態</a> 只有「重新開機」，按了會重開不會關）；先關主機、<b>最後才關 Control</b>；<b>產線在送料時不要斷電</b>（先請上位機暫停送料）。</div>
     <div class="note"><b>關 Control 電腦</b>：先關 CF-AOI Control 程式視窗，再按 Windows「開始」→「電源」→「關機」。</div>
   </div>
 </section>
@@ -269,9 +274,9 @@
     <div class="tbl-wrap"><table class="tbl dense">
       <tr><th>結果</th><th>意思</th><th>你要做的</th></tr>
       <tr><td><b>PASS / NG</b></td><td>55 台都有可靠結果，依缺陷判定</td><td>照常</td></tr>
-      <tr><td><b>待確認</b>（某幾台）</td><td>那幾台這片<b>沒有可靠結果</b>：缺張（<a href="#code-P05">P05</a>）、對位失敗（<a href="#code-P04">P04</a>）、取像中斷線（<a href="#code-P03">P03</a>）、<b>結果檔讀不到（<a href="#code-P12">P12</a>）</b></td><td>依上位機規定：重送這片或人工判定；同一台每片都待確認 → 通知維修工程師</td></tr>
-      <tr><td><b>結果取得失敗</b></td><td>整片拿不到 ip 的結果（<a href="#code-P08">P08</a>）；<b>不會</b>當成 0 缺陷</td><td>看頂端燈列與連線燈；恢復後請上位機重送這片</td></tr>
-      <tr><td><b>NG（爆量）</b></td><td>某台單張缺陷達門檻（<a href="#code-P06">P06</a>），整片判 NG</td><td>剛換型號 → 重新自動調整；否則查鏡頭、光源</td></tr>
+      <tr><td><b>待確認</b>（某幾台）</td><td>那幾台這片<b>沒有可靠結果</b>：缺張（<a href="#code-P05">P05</a>）、對位失敗（<a href="#code-P04">P04</a>）、取像中斷線（<a href="#code-P03">P03</a>）、<b>結果檔讀不到（<a href="#code-P12">P12</a>）</b>；上位機收到的是「不檢 CCD」清單（略過＋待確認的台）</td><td>依上位機規定：重送這片或人工判定；同一台每片都待確認 → 通知維修工程師</td></tr>
+      <tr><td><b>結果取得失敗</b></td><td>整片拿不到 ip 的結果（<a href="#code-P08">P08</a>），上位機收到 <span class="mono">ERR result unavailable</span>；<b>不會</b>當成 0 缺陷</td><td>看頂端燈列與連線燈；恢復後請上位機重送這片</td></tr>
+      <tr><td><b>NG（爆量）</b></td><td>某台單張缺陷 ≥ 10000 點（<a href="#code-P06">P06</a>），整片判 NG</td><td>剛換型號 → 重新自動調整；否則查鏡頭、光源</td></tr>
     </table></div>
     <div class="kv c3" style="margin-top:18px">
       <div class="k-ok"><b>結果檔讀不到 ≠ 0 缺陷</b>2026-12-08 起：某台結果檔讀不到時，這台回報「待確認」並開 P12 卡，<b>不會</b>再當成沒缺陷的 PASS。</div>
@@ -293,10 +298,10 @@
     <div class="tbl-wrap"><table class="tbl dense">
       <tr><th style="width:150px">燈</th><th style="width:190px">能不能生產</th><th>你要做的</th><th style="width:230px">通知誰・多快</th></tr>
       <tr><td><span class="ld l-ok"></span><b>綠</b></td><td>可以</td><td>不用做</td><td>—</td></tr>
-      <tr><td><span class="ld l-warn"></span><b>黃（注意）</b></td><td><b>可以，繼續跑</b></td><td>按燈看是哪一項（例：磁碟 88%、風扇偏低）→ 記下主機名稱、項目、時間</td><td>維修工程師・當班內（排時間修）</td></tr>
+      <tr><td><span class="ld l-warn"></span><b>黃（注意）</b></td><td><b>可以，繼續跑</b></td><td>按燈看是哪一項（例：磁碟 88%、風扇偏低）→ 記下主機名稱、項目、時間。<b>Control 黃</b>也可能是：有沒關的異常卡、沒生產時上位機沒連</td><td>維修工程師・當班內（排時間修）</td></tr>
       <tr><td><span class="ld l-bad"></span><b>紅：主機</b><br><a href="#code-H01">H01</a></td><td>這台<b>不能生產</b>或硬體有<b>立即風險</b></td><td>照異常卡做 → 按燈看哪一項紅；<b>不要自己重開主機、不要拔線</b></td><td>維修工程師・<b>立即</b>；停不停線照工程師指示</td></tr>
       <tr><td><span class="ld l-bad"></span><b>紅：交換機</b><br><a href="#code-H02">H02</a></td><td>相機可能斷；有焦味 → <b>立刻停線</b></td><td>到交換機旁看風扇、聞有沒有焦味；<b>不要插拔模組</b></td><td>維修工程師・<b>立即</b></td></tr>
-      <tr><td><span class="ld l-bad"></span><b>紅：Control</b><br><a href="#code-H03">H03</a></td><td>看哪一項：上位機 / ip / Grab 斷線 → 不能生產</td><td>斷線類照 <a href="#code-P01">P01</a>；磁碟、溫度類照異常卡</td><td>維修工程師・<b>立即</b></td></tr>
+      <tr><td><span class="ld l-bad"></span><b>紅：Control</b><br><a href="#code-H03">H03</a></td><td>看哪一項：ip / Grab 斷線、生產中上位機斷線 → 不能生產</td><td>斷線類照 <a href="#code-P01">P01</a>；磁碟、溫度類照異常卡</td><td>維修工程師・<b>立即</b></td></tr>
       <tr><td><span class="ld l-na"></span><b>灰</b></td><td>可以（灰不影響燈號）</td><td>剛開機等 1 分鐘；一直灰 → 記下來</td><td>維修工程師・當班內</td></tr>
     </table></div>
     <div class="cols top" style="margin-top:14px">
@@ -306,7 +311,11 @@
   </div>
 </section>
 
-<section class="page" id="sub-health-detail" data-ch="7" data-title="機台狀況燈號" data-sub="按燈看細項：哪一項、目前值、門檻">
+<section class="page" id="sub-health-shot" data-ch="7" data-title="機台狀況燈號" data-sub="按燈看細項：機台狀況頁（實際畫面）">
+  <div class="body">{{SHOT:health_A_yellow_detail}}</div>
+</section>
+
+<section class="page" id="sub-health-detail" data-ch="7" data-title="機台狀況燈號" data-sub="紅燈時長這樣（示意）：哪一項、目前值、門檻">
   <div class="body">
     <figure class="diagram">{{SVG:hl_detail}}</figure>
     <div class="tip">告訴維修工程師時，照念這頁的<b>主機名稱＋項目＋目前值</b>（例：「下ip，NVMe 溫度 82 度，紅」）。各項門檻見 {{XREF:mt:sub-mon-host}}。</div>
@@ -329,7 +338,7 @@
 <section class="page" id="sub-issue-steps" data-type="sop" data-ch="8" data-title="異常卡怎麼處理" data-sub="處理步驟與代碼顏色">
   <div class="body">
     <figure class="diagram">{{SVG:ex_issue_steps}}</figure>
-    <div class="note">機台狀況卡 <a href="#code-H01">H01</a>／<a href="#code-H02">H02</a>／<a href="#code-H03">H03</a> 的按鈕：「看機台狀況」（開細項頁）、「開系統狀態」（維修工程師用）、「收診斷包」。</div>
+    <div class="note">機台狀況卡都有「看機台狀況」（開細項頁）與「收診斷包」；只有主機卡 <a href="#code-H01">H01</a> 多一個「開系統狀態」（維修工程師用）；交換機卡 <a href="#code-H02">H02</a> 多一步「到交換機現場看風扇、電源燈、摸模組溫度、聞焦味」（沒有按鈕）。卡片時間後面寫「需要工程師」＋紅框 = 找維修工程師。</div>
   </div>
 </section>
 
@@ -337,14 +346,12 @@
 <section class="page" id="sec-assist" data-ch="9" data-title="維運小助手" data-sub="開啟方式：生產中 / 停線（狀態 A–D）" data-aud="操作員" data-lead="先停線再開；結束一定按「結束並回生產」。">
   <div class="body">
     <figure class="diagram">{{SVG:assist_open}}</figure>
-    <div class="danger"><b>開小助手會關掉下ip 的檢測程式，下排相機都不能檢測。</b>開之前先停線；用完一定按「結束並回生產」。</div>
+    <div class="danger"><b>開小助手會關掉下ip 的檢測程式，下排相機都不能檢測。</b>開之前先停線；用完一定按「結束並回生產」（在 D「問題解決了」，或系統設定 → 系統狀態 →「機況助手」卡）。</div>
   </div>
 </section>
 
 <section class="page" id="sub-assist-panel" data-ch="9" data-title="維運小助手" data-sub="面板與四個快捷按鈕">
-  <div class="body">
-    <figure class="diagram">{{SVG:assist_panel}}</figure>
-  </div>
+  <div class="body">{{SHOT:assistant_panel}}</div>
 </section>
 
 <section class="page" id="sub-assist-ask" data-ch="9" data-title="維運小助手" data-sub="看不懂？貼截圖問">
@@ -363,8 +370,20 @@
 <section class="page" id="sub-assist-stop" data-ch="9" data-title="維運小助手" data-sub="結束並回生產（關小助手、開回檢測程式）">
   <div class="body">
     <figure class="diagram">{{SVG:assist_stop}}</figure>
-    <div class="tip">面板右上的「停用」鈕是另一個功能：只停小助手的自動操作（幫我修），不關大模型、不會開回檢測程式。要回生產一定按「結束並回生產」。</div>
+    <div class="tip">面板右上的「停用」鈕是另一個功能：停掉自動工具、自動重測、幫我修和問答（四個按鈕還能用），不關大模型、不會開回檢測程式。要回生產一定按「結束並回生產」。</div>
   </div>
+</section>
+
+<section class="page" id="sub-assist-shot-a" data-ch="9" data-title="維運小助手" data-sub="跑貨中按小助手：A「先停線」（實際畫面）">
+  <div class="body">{{SHOT:assistant_launch_A}}</div>
+</section>
+
+<section class="page" id="sub-assist-shot-d" data-ch="9" data-title="維運小助手" data-sub="問題解決了：D「結束並回生產」（實際畫面）">
+  <div class="body">{{SHOT:assistant_launch_D}}</div>
+</section>
+
+<section class="page" id="sub-assist-netcheck" data-ch="9" data-title="維運小助手" data-sub="網路健檢畫面：看紅格、按幫我修">
+  <div class="body">{{SHOT:netcheck}}</div>
 </section>
 
 <!-- ═════════ 10 自動調整 ═════════ -->
@@ -435,14 +454,14 @@
 <section class="page" id="sec-offline" data-ch="13" data-title="主機離線與降級運轉" data-sub="離線判斷樹（P01）" data-aud="操作員" data-lead="主機離線先看判斷樹；等不及就降級跑貨。">
   <div class="body">
     <figure class="diagram">{{SVG:offline_tree}}</figure>
-    <div class="tip">網路問題：小助手面板按「網路健檢」，看紅字、按「幫我修」；修完還是紅燈 → 收診斷包，通知維修工程師。</div>
+    <div class="tip">網路問題：小助手面板按「網路健檢」，看紅字、按「幫我修」；修完還是紅燈 → 收診斷包，通知維修工程師。小助手 C 的「看離線處理手冊」會開本手冊封面 → 翻到本章。</div>
   </div>
 </section>
 
 <section class="page" id="sub-degrade" data-ch="13" data-title="主機離線與降級運轉" data-sub="降級運轉：先讓機台跑起來">
   <div class="body">
     <figure class="diagram">{{SVG:degrade}}</figure>
-    <div class="warn"><b>降級運轉要經班長或維修工程師同意</b>才切換；切換由維修工程師操作。操作員看到主機離線 → 通知維修工程師。</div>
+    <div class="warn"><b>降級運轉要經班長或維修工程師同意</b>才切換；切換由維修工程師操作（裝機設定 → 進階設定（維修工程師）→ 降級運轉「開啟」，或 P01 卡的「降級運轉」鈕）。操作員看到主機離線 → 通知維修工程師。</div>
   </div>
 </section>
 

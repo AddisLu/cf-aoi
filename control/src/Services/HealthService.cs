@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -307,7 +307,7 @@ public sealed class HealthService
         if (node is null) return;
         var items = new List<HealthItem>
         {
-            new("ctl_ip", "連線", "IP（Spark）心跳", s.IpConnected ? "連線中" : "斷線",
+            new("ctl_ip", "連線", "ip 心跳", s.IpConnected ? "連線中" : "斷線",
                 s.IpConnected ? HealthLevel.Ok : HealthLevel.Bad, false, s.IpConnected ? "" : "Control 連不上 IP → 無法檢測", ""),
             new("ctl_grab", "連線", "Grab 心跳", s.GrabConnected ? "連線中" : "斷線",
                 s.GrabConnected ? HealthLevel.Ok : HealthLevel.Bad, false, s.GrabConnected ? "" : "Control 連不上 Grab → 無法取像", ""),

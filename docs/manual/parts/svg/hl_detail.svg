@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 860" class="s-fig" role="img" aria-label="機台狀況細項頁示意（數值為舉例）：左邊每台一列（燈、名稱、一句話）；右邊是選到那台的監控項目表，欄位：類別、項目、目前值、注意 / 異常門檻、說明，異常的排最前面；讀不到的項目顯示灰點、不影響燈號；下面是換燈紀錄（最近 10 次）。右上「立即更新」「到系統狀態操作」。" font-family="inherit">
-<title id="hd-title">機台狀況細項頁示意（數值為舉例）：左邊每台一列（燈、名稱、一句話）；右邊是選到那台的監控項目表，欄位：類別、項目、目前值、注意 / 異常門檻、說明，異常的排最前面；讀不到的項目顯示灰點、不影響燈號；下面是換燈紀錄（最近 10 次）。右上「立即更新」「到系統狀態操作」。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 860" class="s-fig" role="img" aria-label="機台狀況細項頁示意（數值為舉例）：左邊每台一列（燈、名稱、一句話）；右邊是選到那台的監控項目表，欄位：類別、項目、目前值、注意 / 異常門檻、說明；讀不到的項目顯示灰點、不影響燈號；下面是換燈紀錄（最近 10 次）。右上「立即更新」「到系統狀態操作」。" font-family="inherit">
+<title id="hd-title">機台狀況細項頁示意（數值為舉例）：左邊每台一列（燈、名稱、一句話）；右邊是選到那台的監控項目表，欄位：類別、項目、目前值、注意 / 異常門檻、說明；讀不到的項目顯示灰點、不影響燈號；下面是換燈紀錄（最近 10 次）。右上「立即更新」「到系統狀態操作」。</title>
 <defs><marker id="hd-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="hd-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="hd-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="hd-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="hd-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="hd-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="hd-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="hd-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <text x="40.0" y="62.0" class="s-txt s-z40 s-b">機台狀況</text>
 <text x="240.0" y="60.0" class="s-t-bad s-z26 s-b">1 台紅燈、1 台黃燈</text>
@@ -48,7 +48,7 @@
 <text x="670.0" y="168.0" class="s-txt s-z24">NVMe 溫度 82°C，超過異常門檻 80°C</text>
 <text x="502.0" y="210.0" class="s-txt2 s-z19 s-mono">agent · 192.168.17.1:8300 · 最後更新 10:42:12</text>
 <rect x="430.0" y="246.0" width="1130.0" height="470.0" rx="14" class="s-box"/>
-<text x="454.0" y="284.0" class="s-txt s-z24 s-b">監控項目（異常的排最前面）</text>
+<text x="454.0" y="284.0" class="s-txt s-z24 s-b">監控項目</text>
 <text x="490.0" y="326.0" class="s-txt2 s-z20 s-b">類別</text>
 <text x="590.0" y="326.0" class="s-txt2 s-z20 s-b">項目</text>
 <text x="870.0" y="326.0" class="s-txt2 s-z20 s-b">目前值</text>

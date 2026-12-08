@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -268,7 +268,7 @@ public sealed partial class AssistantViewModel : ObservableObject
         Report = rep;
         NetNodes.Clear();
         NetNodes.Add(new NetNodeCard("Control", rep.ControlAddr + (rep.ControlState == NetState.Err ? " ✕" : ""), rep.ControlState));
-        NetNodes.Add(new NetNodeCard("控制網交換機", "", rep.SwitchState));
+        NetNodes.Add(new NetNodeCard("網路線", "", rep.SwitchState));
         NetTargetsCards.Clear();
         foreach (var t in targets)
         {
@@ -283,7 +283,7 @@ public sealed partial class AssistantViewModel : ObservableObject
 
     public ObservableCollection<NetNodeCard> NetTargetsCards { get; } = new();
     [ObservableProperty] private NetNodeCard controlCard = new("Control", "", NetState.Skip);
-    [ObservableProperty] private NetNodeCard switchCard = new("控制網交換機", "", NetState.Skip);
+    [ObservableProperty] private NetNodeCard switchCard = new("網路線", "", NetState.Skip);
 
     [RelayCommand] private Task RecheckAsync() => RunNetCheckAsync();
     [RelayCommand] private void FixFromNetPage() { if (Report?.Primary is { } p) BeginFix(CardFrom(p, Report)); IsOpen = true; }
@@ -350,7 +350,7 @@ public sealed partial class AssistantViewModel : ObservableObject
             var issues = _svc.Issues.Active;
             chips.Chips.Add("✓ 看異常卡");
             await RefreshStateAsync();
-            chips.Chips.Add("✓ 查 Spark");
+            chips.Chips.Add("✓ 查 ip");
             Post(chips);
             ct.ThrowIfCancellationRequested();
             if (rep.Primary is not null) Post(CardFrom(rep.Primary, rep));
@@ -378,7 +378,7 @@ public sealed partial class AssistantViewModel : ObservableObject
             catch (AssistantUnavailableException)
             {
                 State = LaunchState.Unreachable;
-                Note("小助手連不上（兩台 Spark 都試過）：問答暫停，上面是規則判讀", "warn");
+                Note("小助手連不上（兩台 ip 都試過）：問答暫停，上面是規則判讀", "warn");
             }
             catch (Exception ex) when (ex is not OperationCanceledException) { Note($"問答失敗：{ex.Message}", "warn"); }
         }
@@ -519,7 +519,7 @@ public sealed partial class AssistantViewModel : ObservableObject
         ShowReport(rep, targets);
         Messages.Add(new ChatItem { Kind = "user", Text = "下排不能跑", ImageLabel = "截圖" });
         var chips = new ChatItem { Kind = "chips" };
-        chips.Chips.AddRange(new[] { "✓ 讀截圖", "✓ 網路健檢", "✓ 讀 log", "✓ 查 Spark" });
+        chips.Chips.AddRange(new[] { "✓ 讀截圖", "✓ 網路健檢", "✓ 讀 log", "✓ 查 ip" });
         Messages.Add(chips);
         Messages.Add(CardFrom(rep.Primary, rep));
         Messages.Add(new ChatItem { Kind = "note", Text = "修好後我會自動重測，全部綠燈才算完成。" });

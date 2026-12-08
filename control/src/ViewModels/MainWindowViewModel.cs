@@ -233,7 +233,7 @@ public partial class MainWindowViewModel : ViewModelBase
             IsIpConnected = _conn.IsIpConnected;
             IsGrabConnected = _conn.IsGrabConnected;
             IsUpstreamConnected = _conn.IsUpstreamConnected;
-            CurCamStatus = _conn.IsIpConnected ? "Spark 連線中" : "Spark 斷線";
+            CurCamStatus = _conn.IsIpConnected ? "ip 連線中" : "ip 斷線";
             CamStatusOk = _conn.IsIpConnected;
         };
         timer.Start();

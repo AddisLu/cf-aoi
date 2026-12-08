@@ -61,17 +61,17 @@
 <section class="page" id="sub-names" data-ch="1" data-title="本手冊怎麼用" data-sub="名稱對照表：畫面名稱、舊名、位址、服務埠">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl dense">
-      <tr><th>畫面名稱</th><th>舊名 / 設定檔名稱</th><th>角色</th><th>節點代理位址（appsettings Agents）</th><th>控制網 / 直連設計位址</th></tr>
-      <tr><td><b>上Grab</b></td><td class="mono">UpGrab</td><td>取像主機（上排 37 台）；交換機 console；時間主機</td><td class="mono">100.127.60.103:8300</td><td class="mono">192.168.10.21；直連 192.168.3.2</td></tr>
-      <tr><td><b>下Grab</b></td><td class="mono">DownGrab（Name=Grab）</td><td>取像主機（下排 18 台）</td><td class="mono">192.168.10.22:8300</td><td class="mono">192.168.10.22；直連 192.168.17.2</td></tr>
-      <tr><td><b>上ip</b></td><td class="mono">spark-02</td><td>檢測主機（上排）；小助手備援</td><td class="mono">100.104.224.17:8300</td><td class="mono">直連 192.168.3.1（經上Grab 轉送）</td></tr>
-      <tr><td><b>下ip</b></td><td class="mono">spark-03（Name=Spark）</td><td>檢測主機（下排）；小助手主機</td><td class="mono">192.168.17.1:8300</td><td class="mono">192.168.10.12；直連 192.168.17.1</td></tr>
+      <tr><th>畫面名稱</th><th>舊名 / 設定檔名稱</th><th>角色</th><th>節點代理（appsettings Agents：Name / Label / Host）</th><th>控制網 / 直連設計位址</th></tr>
+      <tr><td><b>上Grab</b></td><td class="mono">UpGrab</td><td>取像主機（上排 37 台）；交換機 console；時間主機</td><td class="mono">UpGrab / 上Grab / 192.168.10.21:8300</td><td class="mono">192.168.10.21；直連 192.168.3.2</td></tr>
+      <tr><td><b>下Grab</b></td><td class="mono">DownGrab</td><td>取像主機（下排 18 台）</td><td class="mono">DownGrab / 下Grab / 192.168.10.22:8300</td><td class="mono">192.168.10.22；直連 192.168.17.2</td></tr>
+      <tr><td><b>上ip</b></td><td class="mono">spark-02</td><td>檢測主機（上排）；小助手備援</td><td class="mono">spark-02 / 上ip / 192.168.3.1:8300</td><td class="mono">直連 192.168.3.1（經上Grab 轉送）</td></tr>
+      <tr><td><b>下ip</b></td><td class="mono">spark-03</td><td>檢測主機（下排）；小助手主機</td><td class="mono">spark-03 / 下ip / 192.168.17.1:8300</td><td class="mono">192.168.17.1（經下Grab 轉送；RJ45 沒接）</td></tr>
       <tr><td><b>Control</b>（主控台）</td><td>操作電腦</td><td>操作畫面、判燈、異常卡</td><td>—</td><td class="mono">192.168.10.1</td></tr>
       <tr><td><b>交換機</b></td><td class="mono">SW1（HPE 5945 借用機）</td><td>相機網；正式機 SN2201 未到貨</td><td>經上Grab <span class="mono">/dev/ttyUSB0</span> 唯讀</td><td>—</td></tr>
     </table></div>
     <div class="cols top" style="margin-top:14px">
       <div class="card small"><b>服務埠</b>：上位機 → Control <span class="mono">8787</span>；Grab <span class="mono">8100</span>；IP <span class="mono">8200</span>；節點代理 <span class="mono">8300</span>；RDMA <span class="mono">18515</span>（RDMA CM，<span class="mono">ss -ltn</span> 看不到）。</div>
-      <div class="warn small"><b>100.x.x.x 是實驗室遠端（Tailscale）位址，產線沒有這個網段</b>：上Grab、上ip 的代理位址目前是 12-08 實驗室設定。裝到產線一定要把 appsettings 的 Agents 改成右欄的控制網設計位址，否則 Control 連不到、燈列一直灰 / 紅。畫面、手冊、異常卡一律用<b>上Grab、下Grab、上ip、下ip</b>；需要連線時才寫主機名（例 上ip（spark-02））。</div>
+      <div class="warn small"><b>四台都要填進 Agents</b>（Name / Label / Host / Port 8300），Label 就是燈列與卡片上的名稱。下ip 也可填直連 <span class="mono">192.168.17.1</span>，但 Control 要有路由 <span class="mono">192.168.17.0/24 via 192.168.10.22</span>。repo 內附的 appsettings.json 是實驗室 2 台範例（Grab、Spark，沒有 Label）：<b>不能直接拿到產線用</b>，完整寫法見 {{CHREF:sub-spec-cfg}}。100.x.x.x（Tailscale）產線沒有這個網段。</div>
     </div>
     <p class="small" style="margin:12px 0 0">英文縮寫白話說明在下一頁 {{CHREF:sub-glossary|名詞小卡}}。</p>
   </div>
@@ -90,7 +90,7 @@
       <div><b>服務埠</b><span>程式在網路上的門號：8100 Grab、8200 檢測程式、8300 代理</span></div>
       <div><b>Tailscale（100.x）</b><span>實驗室遠端用的虛擬網路；產線沒有</span></div>
       <div><b>上位機命令（CF_）</b><span>CF_READY 問就緒、CF_LOAD_RECIPE 送配方、CF_GRAB_START 開始取像、CF_GET_RESULT 要結果</span></div>
-      <div><b>控制網交換機 / 相機交換機</b><span>控制網：Control 指揮各主機的細網路線；相機交換機：HPE 5945，接相機</span></div>
+      <div><b>控制網 / 相機交換機</b><span>控制網：Control 指揮各主機的細網路線（沒有交換器，兩台 Grab 直接插 Control 的網卡）；相機交換機：HPE 5945，接相機</span></div>
       <div><b>KVM 切換器</b><span>ATEN CS784H：埠 1 Control、2 上Grab、3 下Grab、4 未用</span></div>
       <div><b>RustDesk</b><span>遠端桌面程式：從 Grab 桌面連上ip / 下ip（ip 沒有螢幕）</span></div>
       <div><b>SMART / NVMe</b><span>硬碟自我檢查資料 / 插主機板的固態硬碟</span></div>
@@ -156,7 +156,7 @@
       <tr><td>即時負載</td><td>27 台 ≈ 80%</td><td>27 × 11.6 ms ÷ 392 ms</td></tr>
       <tr><td>離線判定</td><td>約 5–13 s</td><td>每 2.5 s 一次心跳、逾時 5 s，連續 2 次沒回應</td></tr>
       <tr><td>IP 試套用</td><td>120 s</td><td>沒確認自動還原</td></tr>
-      <tr><td>缺陷爆量</td><td>配方爆點門檻（預設 1000）</td><td>同一台單張達門檻 → 這片判 NG（P06）；10000 = GPU 每張上限</td></tr>
+      <tr><td>缺陷爆量</td><td>單張 ≥ 10000 點</td><td>同一台單張缺陷數到 GPU 每張上限 → 這片判 NG（P06）</td></tr>
       <tr><td>機台狀況</td><td>每 15 s 問一次</td><td>交換機每 60 s；Control 本機感測每 30 s（第 8 章）</td></tr>
     </table></div>
   </div>
@@ -166,15 +166,16 @@
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>設定（appsettings.json / 檔案）</th><th>用途</th></tr>
-      <tr><td class="mono">Nodes.GrabA / ExtraGrabNodes</td><td>上排 / 下排 Grab 的 8100 位址</td></tr>
-      <tr><td class="mono">ActiveIpNode / ExtraIpNodes</td><td>上排 / 下排 IP 的 8200 位址</td></tr>
-      <tr><td class="mono">Agents（Name、Label、Host、Port）</td><td>各主機的節點代理（8300）：掃相機、網口、重啟服務、降級、<b>HEALTH</b>；Label = 燈列顯示名稱</td></tr>
-      <tr><td class="mono">Health.PollSeconds / SwitchAgent / SwitchLabel</td><td>機台狀況：問 HEALTH 的間隔（15 s）、由哪台代理讀交換機（上Grab）、燈列名稱</td></tr>
+      <tr><td class="mono">Nodes.GrabA / GrabB、ExtraGrabNodes ["GrabB"]</td><td>上排 / 下排 Grab 的 8100 位址（192.168.10.21 / .22）</td></tr>
+      <tr><td class="mono">Nodes.IpSpark / IpSpark2、ActiveIpNode、ExtraIpNodes ["IpSpark2"]</td><td>上排 / 下排 IP 的 8200 位址</td></tr>
+      <tr><td class="mono">Agents（Name、Label、Host、Port）</td><td>四台：UpGrab / 上Grab、DownGrab / 下Grab、spark-02 / 上ip、spark-03 / 下ip（位址見 {{CHREF:sub-names}}）；掃相機、網口、重啟服務、降級、<b>HEALTH</b></td></tr>
+      <tr><td class="mono">Health.PollSeconds / SwitchAgent "UpGrab" / SwitchLabel</td><td>機台狀況：問 HEALTH 的間隔（15 s）、由哪台代理讀交換機、燈列名稱</td></tr>
       <tr><td class="mono">Grab.BypassCcds</td><td>停用 / 略過的相機</td></tr>
       <tr><td class="mono">config/machine_setup.json</td><td>Camera 1–55 綁定、運算分配、送圖位址</td></tr>
-      <tr><td class="mono">D:\cf-aoi\control\health_last.json</td><td>上次燈號（Control 重開沿用 60 分鐘內）</td></tr>
-      <tr><td class="mono">D:\cf-aoi\control\host_sensors.json</td><td>Control 本機溫度、風扇、硬碟（感測排程每 30 s 寫）</td></tr>
+      <tr><td class="mono">&lt;Control 資料夾&gt;\health_last.json</td><td>上次燈號（Control 重開沿用 60 分鐘內）</td></tr>
+      <tr><td class="mono">&lt;Control 資料夾&gt;\host_sensors.json</td><td>Control 本機溫度、風扇、硬碟；<b>要放在 exe 同一個資料夾</b>，感測排程的輸出要指到這裡</td></tr>
     </table></div>
+    <div class="note small">&lt;Control 資料夾&gt; 預設是 <span class="mono">%USERPROFILE%\cf-aoi\control</span>（Install.cmd 裝的位置）；現場若裝在 <span class="mono">D:\cf-aoi\control</span>，以實際為準。</div>
     <div class="note">設定檔、配方、<span class="mono">cam_config.json</span> 都用安全寫入（先寫暫存檔再換名、留 <span class="mono">.bak</span>）；壞掉怎麼辦見 {{CHREF:sub-backup-cfg}}。</div>
   </div>
 </section>
@@ -191,10 +192,10 @@
     <figure class="diagram">{{SVG:net_ctrl}}</figure>
     <details class="eng"><summary>給工程師：控制網系統名稱</summary><div class="eng-body"><table>
       <tr><th>設備</th><th>介面</th><th>位址</th></tr>
-      <tr><td>Control</td><td>任一網口</td><td class="mono">192.168.10.1/24；route 192.168.3.0/24 via 192.168.10.21</td></tr>
+      <tr><td>Control</td><td>加裝網卡（直插兩台 Grab；孔數、兩孔是否同一網段：待確認）</td><td class="mono">192.168.10.1/24；route 192.168.3.0/24 via 192.168.10.21；route 192.168.17.0/24 via 192.168.10.22</td></tr>
       <tr><td>上Grab</td><td class="mono">enp3s0（I226）</td><td class="mono">192.168.10.21/24，ip_forward=1</td></tr>
-      <tr><td>下Grab</td><td class="mono">enp13s0（I226-LM）</td><td class="mono">192.168.10.22/24</td></tr>
-      <tr><td>下ip</td><td class="mono">enP7s7（RJ45 10GbE）</td><td class="mono">192.168.10.12/24</td></tr>
+      <tr><td>下Grab</td><td class="mono">enp13s0（I226-LM）</td><td class="mono">192.168.10.22/24，轉送到下ip 192.168.17.1（下ip 2026-12-08 實查：Control 經下Grab 連進來）</td></tr>
+      <tr><td>下ip</td><td class="mono">enP7s7（RJ45 10GbE）</td><td class="mono">沒接（Control 經下Grab 連 192.168.17.1）</td></tr>
       <tr><td>上ip</td><td>RJ45 沒接</td><td class="mono">經上Grab 轉送到 192.168.3.1</td></tr>
       <tr><td colspan="3">MTU 1500、不設閘道。服務埠：上位機→Control 8787、Grab 8100、IP 8200、節點代理 8300</td></tr>
     </table></div></details>
@@ -264,7 +265,7 @@
   <div class="body">{{DEVCARE:downgrab}}</div>
 </section>
 
-<section class="page" id="sub-hw-switch" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 正面：右區相機哪個孔都可以、中間大孔 25 / 27 接 Grab">
+<section class="page" id="sub-hw-switch" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 正面：左右兩邊小孔相機哪個孔都可以、中間大孔 25 / 27 接 Grab">
   <div class="body">{{DEVICE:switch}}</div>
 </section>
 <section class="page" id="sub-hw-switch-care" data-type="device-care" data-ch="4" data-title="認識機器背面" data-sub="HPE 5945 正面：插拔注意・看到狀況先查哪・線材">
@@ -285,7 +286,7 @@
   <div class="body">{{DEVCARE:sn2201}}</div>
 </section>
 
-<section class="page" id="sub-hw-control" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="Control 電腦（主控台）：任一網口接控制網（示意）">
+<section class="page" id="sub-hw-control" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="Control 電腦（主控台）：加裝網卡直插兩台 Grab（示意）">
   <div class="body">
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:hw_control}}</figure>
@@ -326,7 +327,7 @@
       <tr><td>ip（DGX Spark）背面右 QSFP</td><td class="mono">enp1s0f1np1 / enP2p1s0f1np1</td><td class="st-doc">文件確定；盤點相符（177/178 在這孔）</td></tr>
       <tr><td>ip（DGX Spark）背面 RJ45</td><td class="mono">enP7s7</td><td class="st-doc">文件確定（只有 1 個 RJ45）</td></tr>
       <tr><td>Grab 網卡印 1 / 印 2 的孔</td><td class="mono">enp1s0f0np0 / enp1s0f1np1</td><td class="st-blink">擋板印字文件確定；對應 f0 / f1 待閃燈</td></tr>
-      <tr><td>Grab 主機板 LAN1 / 2 / 3</td><td class="mono">上 enp3s0–5s0、下 enp11s0–13s0</td><td class="st-blink">待閃燈</td></tr>
+      <tr><td>Grab 主機板 LAN1 / 2 / 3</td><td class="mono">上 enp3s0–5s0、下 enp11s0–13s0</td><td class="st-blink">待閃燈。下Grab enp11s0 / enp12s0 是調機相機槽 7 / 8（192.168.12.200 / 13.200），沒接線是正常</td></tr>
       <tr><td>下Grab PoE 網卡各孔</td><td class="mono">enp2s0f0–f3、enp7s0、enp9s0</td><td class="st-blink">待閃燈＋照片</td></tr>
       <tr><td>交換機中間大孔印 25 / 27</td><td class="mono">HundredGigE1/0/25 / 27</td><td class="st-doc">面板絲印（現場對印字）</td></tr>
       <tr><td>交換機右區小孔 33–56</td><td class="mono">Twenty-FiveGigE1/0/33–56</td><td class="st-doc">面板絲印</td></tr>
@@ -356,7 +357,7 @@
 <section class="page" id="sub-wiring-port" data-ch="5" data-title="接線與換硬體" data-sub="相機插到別的孔">
   <div class="body">
     <figure class="diagram">{{SVG:wire_port}}</figure>
-    <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">右區 = <span class="mono">Twenty-FiveGigE1/0/33–56</span>（1G）；左區 = <span class="mono">1/0/1–24</span>；中間 = <span class="mono">HundredGigE1/0/25–32</span>。plantctl 對「同排換埠」只更新宣告檔（interim 沒有 port_groups，不判插到另一排）。</div></details>
+    <details class="eng"><summary>給工程師：系統名稱</summary><div class="eng-body">右區 = <span class="mono">Twenty-FiveGigE1/0/33–56</span>（1G）；左區 = <span class="mono">1/0/1–24</span>；中間 = <span class="mono">HundredGigE1/0/25–32</span>。plantctl 對「同排換埠」只更新宣告檔；interim 宣告檔有 port_groups，但分區沒有指定主機，所以不判「插到另一排」。</div></details>
   </div>
 </section>
 
@@ -371,6 +372,10 @@
   <div class="body">
     <figure class="diagram">{{SVG:wire_paths}}</figure>
   </div>
+</section>
+
+<section class="page" id="sub-wiring-shot" data-ch="5" data-title="接線與換硬體" data-sub="接線檢查畫面：100G 對調、相機插錯區、新相機">
+  <div class="body">{{SHOT:wiring}}</div>
 </section>
 
 <section class="page" id="sub-wiring-3d" data-ch="5" data-title="接線與換硬體" data-sub="接線 3D：切換「正確 / 對調」，點線看對不對">
@@ -407,7 +412,7 @@
 <section class="page" id="sec-setup" data-type="sop" data-ch="6" data-title="裝機設定・機台對照" data-sub="新機台・換相機・整台復原：接線 → 檢查 → 照卡片做" data-aud="維修工程師・操作員" data-lead="只有一條路：照圖接線 → 按「檢查整台機台」→ 每張卡片按一個按鈕。IP、名字、對照表都由系統自動設定。">
   <div class="body">
     {{SOP:setup}}
-    <div class="note small">「進階設定」（⓪ 主機網路、① 相機、② 運算分配）只有維修工程師需要。＊前提：Control 的 appsettings.json 已填齊上 / 下Grab、上ip / 下ip（Nodes、Agents、ExtraGrabNodes、ExtraIpNodes）。只填上排兩台 → 下排的相機會一直顯示「沒看到」。</div>
+    <div class="note small">「進階設定（維修工程師）」（⓪ 主機網路、降級運轉、① 相機、② 運算分配）只有維修工程師需要。＊前提：Control 的 appsettings.json 已填齊上 / 下Grab、上ip / 下ip（Nodes、Agents、ExtraGrabNodes、ExtraIpNodes）。只填上排兩台 → 下排的相機會一直顯示「沒看到」。</div>
   </div>
 </section>
 
@@ -429,11 +434,13 @@
       <tr><th>卡片標題（例）</th><th>按鈕</th><th>系統做什麼 / 你做什麼</th></tr>
       <tr><td>Camera 21（M4_5）的 IP 不對</td><td>自動修好</td><td>系統把相機 IP 改成該排的規則（上排 192.168.5.n、下排 192.168.4.n），斷電後也保留。取像中 → 先暫停那台 Grab，改好自動恢復。</td></tr>
       <tr><td>Camera 7（M2_6）換過相機</td><td>自動修好</td><td>更新紀錄（新相機的 MAC、型號、序號）。</td></tr>
-      <tr><td>UpGrab 還不認得 Camera 20（M4_6）</td><td>自動修好</td><td>把相機名字補進那台 Grab 的對照表（cam_map），不用自己改檔。</td></tr>
+      <tr><td>上Grab 還不認得 Camera 20（M4_6）</td><td>自動修好</td><td>把相機名字補進那台 Grab 的對照表（cam_map），不用自己改檔。</td></tr>
       <tr><td>有一台新相機，裝在哪個位置？</td><td>點它裝在哪</td><td>你點圖上的位置 → 系統寫名字（上排 M4_6 這種、下排 CCD38–55）、IP、對照，再讀回檢查。</td></tr>
       <tr><td>兩台相機都說自己是 Camera 20</td><td>教我接</td><td>拔掉不是裝在這個位置的那台 → 再按「檢查整台機台」；它接回去時會當新相機問你位置。</td></tr>
       <tr><td>Camera 5 接到下排的網路</td><td>教我接</td><td>把這台的網路線改插到自己那一排的區域（圖上會閃）。</td></tr>
-      <tr><td>UpGrab 沒有回應</td><td>教我接</td><td>看那台主機電源燈；KVM 切過去看有沒有開機；控制網的線有沒有插好。</td></tr>
+      <tr><td>上Grab 沒有回應</td><td>教我接</td><td>看那台主機電源燈；KVM 切過去看有沒有開機；控制網的線有沒有插好。</td></tr>
+      <tr><td>網路設定不對</td><td>自動修好</td><td>主機網口位址和設計不同，系統直接改回（{{CHREF:sub-setup-0}}）。</td></tr>
+      <tr><td>網路線接錯</td><td>教我接</td><td>例：100G 粗線插反、插錯網口 → 照圖把線改回（{{CHREF:sub-wiring-shot}}）。</td></tr>
       <tr><td>Camera 22（M4_4）沒看到 / 還有 18 台相機沒看到</td><td>教我接</td><td>看相機電源與網路燈、交換機那一區的燈。新機台還沒接完是正常的。</td></tr>
     </table></div>
     <div class="tip">「全部自動修好（N 件）」= 一次按完所有「自動修好」。每改一件都會讀回檢查；失敗的寫在下面的紀錄，不會影響其他件。</div>
@@ -460,7 +467,7 @@
   <div class="body">
     <figure class="diagram">{{SVG:cam_find}}</figure>
     <div class="tip"><b>平常不用手動改對照表：</b>裝機設定「檢查整台機台」看到 Grab 還不認得某台相機 → 卡片「自動修好」會直接補進那台 Grab 的對照（SET_CAM_MAP，名稱條目）。換相機照 {{CHREF:sub-wiring-newcam|換了一台新相機}}。</div>
-    <details class="eng"><summary>給工程師：手動產生 cam_map.json（Control 連不上 Grab 時）</summary><div class="eng-body">① 在 repo 跑 <span class="mono">python tools/cam_names/gen_cam_map.py --module M4,M5 -o cam_map.json</span>（同時列已經接的模組）→ ② 放到那台 Grab 的 <span class="mono">~/cf-aoi/grab/cam_map.json</span> → ③ 系統狀態把那台 Grab「重新啟動」→ ④ 相機頁「綁定方式」是「名稱對照」、CCD 編號對。<b>放檔、重啟 Grab 要先停線。</b>畫面切換（KVM）見 {{CHREF:sub-access}}。</div></details>
+    <details class="eng"><summary>給工程師：手動產生 cam_map.json（Control 連不上 Grab 時）</summary><div class="eng-body">① 在 repo 跑 <span class="mono">python tools/cam_names/gen_cam_map.py --module M4,M5 -o cam_map.json</span>（同時列已經接的模組）→ ② 放到那台 Grab 的 <span class="mono">~/Addis/cf-aoi/grab/cam_map.json</span> → ③ 系統狀態把那台 Grab「重新啟動」→ ④ 系統狀態看那台 Grab 的 log，有 <span class="mono">LIST_CAMERAS bind_source=name</span>、CCD 編號對。<b>放檔、重啟 Grab 要先停線。</b>畫面切換（KVM）見 {{CHREF:sub-access}}。</div></details>
   </div>
 </section>
 
@@ -497,7 +504,7 @@
 <section class="page" id="sub-status-btns" data-ch="7" data-title="系統狀態與節點代理" data-sub="按鈕做什麼">
   <div class="body">
     <figure class="diagram">{{SVG:ex_status_btns}}</figure>
-    <div class="note">機台狀況頁右上「到系統狀態操作」會直接開這頁。截圖是 12-05 版畫面（主機名稱仍是舊名）；12-08 起每台另顯示代理版本（V.Agent…）。</div>
+    <div class="note">機台狀況頁右上「到系統狀態操作」會直接開這頁；每台另顯示代理版本（V.Agent…）。</div>
   </div>
 </section>
 
@@ -510,10 +517,32 @@
       <tr><td>Control 用它做什麼</td><td>掃相機、看網口、重啟 / 停止 / 啟動服務、看 log、收診斷包、降級切換、<b>HEALTH（機台狀況，每 15 秒）</b></td></tr>
       <tr><td>STATUS 回什麼</td><td><span class="mono">release</span>（V.Agent 版號）、<span class="mono">repo_releases</span>（原始碼裡的 Grab / IP 版號）、服務狀態</td></tr>
       <tr><td>HEALTH 需要的權限</td><td>NVMe / SATA SMART 唯讀免密碼、<span class="mono">systemd-journal</span> 群組（讀 GPU Xid）→ 每台跑一次 <span class="mono">install_health_sudoers.sh</span>（{{CHREF:sub-deploy-sudoers}}）</td></tr>
-      <tr><td>交換機</td><td>只有上Grab 的代理讀（Health.SwitchAgent）：console <span class="mono">/dev/ttyUSB0</span>、9600 8N1、每 60 秒、只下 display 指令</td></tr>
+      <tr><td>交換機</td><td>只有上Grab 的代理讀（Health.SwitchAgent）：9600 8N1、只下 display 指令。上Grab 的 <span class="mono">/etc/default/cfaoi-agent</span> 一定要有 <span class="mono">SWITCH_CONSOLE=/dev/ttyUSB0</span>（另可設 SWITCH_NAME、SWITCH_UPLINKS、SWITCH_MODULE_PORTS、SWITCH_INTERVAL_S 預設 60）；沒設 → 燈列交換機黃「交換機監控未啟用」</td></tr>
       <tr><td>重啟代理</td><td><span class="mono">sudo systemctl restart cfaoi-agent　（或 systemctl --user restart cfaoi-agent）</span><br>在那台主機本機執行：Grab 用 KVM 埠 2 / 3、ip 從 Grab 桌面 RustDesk 連進去</td></tr>
-      <tr><td>代理沒回應時</td><td>燈列該台連 2 次連不上 → 紅（H01）；系統狀態頁那台按不動 → 到主機本機看服務</td></tr>
+      <tr><td>代理沒回應時</td><td>燈列該台紅「節點代理連不上」（H01）；系統狀態頁那台按不動 → 到主機本機看服務</td></tr>
     </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-status-cmds" data-ch="7" data-title="系統狀態與節點代理" data-sub="節點代理指令與設定・常用工具（查問題時用）">
+  <div class="body">
+    <div class="cols top">
+      <div class="tbl-wrap"><table class="tbl xdense">
+        <tr><th style="width:150px">代理指令（8300）</th><th>做什麼</th></tr>
+        <tr><td class="mono">STATUS / CHECK_HEALTH</td><td>版號（release）、服務狀態 / 活著沒</td></tr>
+        <tr><td class="mono">HEALTH</td><td>機台狀況（每 15 秒）；上Grab 另讀交換機</td></tr>
+        <tr><td class="mono">SERVICE / LOGS / DIAG / POWER</td><td>重啟服務、看 log、收診斷包、重新開機</td></tr>
+        <tr><td class="mono">NETINFO / NETTEST / RESOURCE</td><td>網口、連線測試、CPU / 記憶體</td></tr>
+        <tr><td class="mono">NETSET</td><td>改網口位址；120 秒沒確認自動還原；記在 <span class="mono">~/cfaoi_output/netset_audit.log</span></td></tr>
+        <tr><td class="mono">ROUTES / CAMNET / PLANT</td><td>送圖路由、相機網、接線對帳（plantctl）</td></tr>
+        <tr><td class="mono">VERIFY / AUTOTUNE / TRIAGE / LOOP</td><td>驗證、自動調整、一鍵健檢、機況助手（小助手）</td></tr>
+      </table></div>
+      <div class="stack">
+        <div class="card small"><b>代理設定</b> <span class="mono">/etc/default/cfaoi-agent</span>：ROLE、REPO、PORT（8300）、<span class="mono">HEALTH_INTERVAL_S</span>（15）、<span class="mono">SWITCH_*</span>（只在上Grab）、<span class="mono">ALLOW</span>。<b>ALLOW 預設沒有 192.168.17.0/24</b>：下排經直連來的連線會被拒 → 要加。</div>
+        <div class="card small"><b>清理排程</b> <span class="mono">/etc/default/cfaoi-cleanup</span>：結果 30 天、原圖 7 天、診斷 180 天。</div>
+        <div class="card small"><b>工具</b>：<span class="mono">plantctl.py lint / show / check / plan / apply / detect-changes / import-csv</span>（apply 不加 --yes 只是試跑）；<span class="mono">gen_cam_map.py --module / --names / --all</span>。</div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -556,7 +585,7 @@
       <tr><td>網路</td><td>RDMA 埠</td><td>重傳 / 序號錯誤增加</td><td>不是 ACTIVE</td><td><span class="mono">rdma link</span>、<span class="mono">ibv_devinfo</span></td></tr>
       <tr><td>GPU</td><td>Xid 錯誤（24 小時）</td><td>程式類</td><td>硬體類（48、63、79、94、95…）</td><td>讀不到 kernel log → 灰（缺 systemd-journal 群組）</td></tr>
       <tr><td>主機</td><td>時間同步 / 開機時間</td><td>差 &gt; 1 秒 / 開機 &lt; 10 分</td><td>—</td><td>上Grab 是 chrony 時間主機</td></tr>
-      <tr><td>服務</td><td>cfaoi-grab / IP 檢測 / 代理</td><td>異常重生</td><td>開機自啟卻沒在跑</td><td>IP 生產 / 調參 / 手動有一個在跑就算正常</td></tr>
+      <tr><td>服務</td><td>cfaoi-grab / IP 檢測</td><td>異常重生</td><td>開機自啟卻沒在跑</td><td>IP 生產 / 調參 / 手動有一個在跑就算正常；代理自己停了 → 整台紅「節點代理連不上」</td></tr>
     </table></div>
   </div>
 </section>
@@ -578,13 +607,14 @@
         <tr><td>Control 資料碟使用率</td><td>85 %</td><td>95 %</td></tr>
         <tr><td>ip / Grab 心跳</td><td colspan="2">斷線 → 紅（同 P01）</td></tr>
         <tr><td>上位機 8787</td><td colspan="2">生產中斷線 → 紅</td></tr>
-        <tr><td>未處理異常卡</td><td>&gt; 0 張</td><td>—</td></tr>
+        <tr><td>未處理異常卡（H 卡不算）</td><td>&gt; 0 張</td><td>—</td></tr>
+        <tr><td>上位機 8787（沒生產時）</td><td colspan="2">未連線 → 黃</td></tr>
       </table></div>
       <div class="stack">
-        <div class="card small"><b>感測排程</b>：工作排程器 <span class="mono">CfAoi-HostSensors</span>（SYSTEM 身分、開機啟動、每 30 秒）執行 <span class="mono">D:\cf-aoi\sensors\CfAoiSensors.exe</span>，寫 <span class="mono">D:\cf-aoi\control\host_sensors.json</span>。需要 <b>PawnIO</b> 驅動才讀得到 CPU / 主機板溫度與風扇。</div>
+        <div class="card small"><b>感測排程</b>：工作排程器 <span class="mono">CfAoi-HostSensors</span>（SYSTEM 身分、開機啟動、每 30 秒）執行 CfAoiSensors.exe（感測程式不在 Control 更新包裡，安裝方式待確認），寫 <span class="mono">&lt;Control 資料夾&gt;\host_sensors.json</span>（要和 exe 同資料夾）。需要 <b>PawnIO</b> 驅動才讀得到 CPU / 主機板溫度與風扇：沒載入 → 「CPU 溫度讀不到」灰。</div>
         <div class="card small"><b>讀不到</b>：檔案超過 <b>180 秒</b>沒更新 → 這幾項顯示「讀不到」（灰，不影響燈號）。查：排程是否在跑、<span class="mono">host_sensors.json</span> 時間、PawnIO 是否安裝。</div>
         <div class="card small"><b>版號</b>：<span class="mono">host_sensors.json</span> 的 <span class="mono">version</span> = V.Sensors。</div>
-        <div class="note small">門檻多數可在 appsettings 的 Health 區段調整（例：資料碟 <span class="mono">ControlDiskWarnPct</span> 預設 85、<span class="mono">ControlDiskBadPct</span> 預設 95）；改了要重開 Control。</div>
+        <div class="note small">Control 本機門檻大多寫死在程式裡；只有資料碟 <span class="mono">ControlDiskWarnPct</span>（85）/ <span class="mono">ControlDiskBadPct</span>（95）與 <span class="mono">SwitchStale*</span> 可在 appsettings 的 Health 區段改（要重開 Control）。<span class="mono">Health.Thresholds</span> 是送給四台代理的門檻，下一輪讀取就生效，不用重開。</div>
       </div>
     </div>
   </div>
@@ -597,12 +627,13 @@
       <tr><td>機內溫度（hotspot 各點）</td><td>≥ 交換機自己的 Warning</td><td>≥ Alarm</td><td class="mono">display environment</td></tr>
       <tr><td>風扇 ×5 / 電源 ×2</td><td>有一顆異常（備援還在）</td><td>全部異常</td><td class="mono">display fan / display power</td></tr>
       <tr><td>埠連線</td><td>原本 UP 的相機埠 DOWN</td><td>上行 HGE1/0/25、27 DOWN</td><td class="mono">display interface brief</td></tr>
-      <tr><td>埠輸入錯誤（CRC）</td><td>≥ 1 / 分</td><td>≥ 100 / 分</td><td class="mono">display interface</td></tr>
+      <tr><td>埠輸入錯誤（CRC）</td><td>≥ 1 / 分</td><td>≥ 100 / 分</td><td class="mono">display counters inbound interface</td></tr>
       <tr><td>光模組溫度、收發光（DOM）</td><td>模組自帶 warning</td><td>模組自帶 alarm</td><td class="mono">display transceiver diagnosis</td></tr>
-      <tr><td>模組在位 / 讀不到 / 紀錄</td><td colspan="2">見 {{CHREF:sec-switch}}</td><td class="mono">display transceiver、logbuffer</td></tr>
+      <tr><td>模組在位 / 告警 / 紀錄</td><td colspan="2">上行埠空籠 → 紅；其他該有模組的埠空籠 → 黃（{{CHREF:sec-switch}}）</td><td class="mono">display interface | include …hardware type；display transceiver alarm interface；display logbuffer reverse | include OPTMOD</td></tr>
+      <tr><td>交換機時鐘</td><td colspan="2">只影響 log 時間</td><td class="mono">display clock</td></tr>
       <tr><td>讀取本身</td><td>3 分鐘讀不到</td><td>10 分鐘讀不到</td><td>剛開機顯示「等待第一次讀取」</td></tr>
     </table></div>
-    <div class="note small">console 線偶有雜訊（約 5% 行有 1 個字元錯），已用多次讀取共識避免誤報。交換機時鐘若停在 2001 年只影響 log 時間。SN2201 到貨後指令不同，另補。</div>
+    <div class="note small">console 線偶有雜訊（約 5% 行有 1 個字元錯），已用多次讀取共識避免誤報。SN2201 到貨後指令不同，另補。</div>
   </div>
 </section>
 
@@ -662,6 +693,10 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
   </div>
 </section>
 
+<section class="page" id="sub-netcheck-shot" data-ch="10" data-title="網路健檢" data-sub="網路健檢畫面（實際截圖）">
+  <div class="body">{{SHOT:netcheck}}</div>
+</section>
+
 <section class="page" id="sub-netcheck-colors" data-ch="10" data-title="網路健檢" data-sub="紅框、虛線怎麼看">
   <div class="body">
     <figure class="diagram">{{SVG:nc_colors}}</figure>
@@ -693,7 +728,7 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
         <div class="card small"><b>一鍵健檢</b>（約 1 分鐘；取像中自動略過取像測試）<br><b>在哪台執行</b>：上Grab／下Grab 本機 → KVM 切到埠 2（上Grab）或 3（下Grab），開終端機（{{CHREF:sub-access}}）<pre class="cmd">python3 ~/Addis/cf-aoi/tools/triage/cfaoi_triage.py
   --gpu            GPU 深度檢查（1–2 分鐘）
   --save-baseline  系統正常時存基準</pre></div>
-        <div class="card small"><b>報告</b>：<span class="mono">/srv/cfaoi/10_logs/&lt;日期&gt;/grab_triage_&lt;時間&gt;.md</span>；第一段「結論」❌ 異常 ⚠️ 注意。結束碼 0 全正常、1 注意、2 異常。</div>
+        <div class="card small"><b>報告</b>：<span class="mono">/srv/cfaoi/10_logs/&lt;日期&gt;/grab_triage_&lt;時間&gt;.md</span>（＋同名 .json）；沒有 /srv/cfaoi 時存 <span class="mono">~/cfaoi_logs/triage/&lt;日期&gt;/</span>。第一段「結論」❌ 異常 ⚠️ 注意。結束碼 0 全正常、1 注意、2 異常。其他選項：<span class="mono">--only --out --capture-sec --json</span>。</div>
         <div class="danger small">不要刪 log、不要在生產機重置 GPU / 重灌驅動、不要猜交換機埠號（講 CCD 編號）。</div>
       </div>
     </div>
@@ -706,7 +741,7 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
       <tr><th>症狀</th><th>健檢會說</th><th>處理</th></tr>
       <tr><td>某一台沒影像</td><td>線路沒有訊號</td><td>相機燈 → 重插標示該 CCD 的線兩端 → 換線或交換機換空埠</td></tr>
       <tr><td>同上</td><td>線路有訊號但相機沒回應</td><td>相機工具掃描看是否在別的 IP → 斷電 10 秒</td></tr>
-      <tr><td>同上，燈都亮、線重插過</td><td>IP 被改到 192.168.5.x 以外</td><td>斷電 10 秒；仍不對 → 相機工具「裝置設定」寫入</td></tr>
+      <tr><td>同上，燈都亮、線重插過</td><td>IP 被改到 192.168.5.x 以外</td><td>斷電 10 秒；仍不對 → 裝機設定「檢查整台機台」→ 卡片「IP 不對」→ 自動修好</td></tr>
       <tr><td>全部相機都沒影像</td><td>全部不見 → 共用的那一段</td><td>交換機電源 → Grab ↔ 交換機 100G 線 → 相機總電源 → 交換機設定</td></tr>
       <tr><td>影像缺一截、黑橫條</td><td>掉封包（完整度 &lt; 99.5%）</td><td>CRC 增加 → 線 / 模組；最大框長 1536 → 設回 9416；MTU ≠ 9000 → 設回</td></tr>
       <tr><td>所有相機都有缺</td><td>N 台同時掉封包</td><td>Grab 相機網卡 MTU 設回 9000（不要逐台換線）</td></tr>
@@ -743,13 +778,13 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
       <tr><td>Grab 燈紅、按什麼都沒反應</td><td>Grab 程式（8100）停止或當掉</td><td>系統狀態 → Grab →「重新啟動」</td></tr>
       <tr><td>影像常缺、log 寫不進去</td><td>磁碟 ≥ 85%</td><td>確認 cfaoi-cleanup / cfaoi-archive 有跑；調保留天數</td></tr>
       <tr><td>P12 一直出現</td><td>ip 寫不出 / 讀不到結果檔</td><td>那台 ip 磁碟使用率、SMART、<span class="mono">dmesg</span> I/O 錯誤</td></tr>
-      <tr><td>結果日期、log 時間對不上</td><td>時間差 &gt; 1 秒</td><td>ip 的校時（NTP = 上Grab 192.168.3.2）</td></tr>
+      <tr><td>結果日期、log 時間對不上</td><td>時間差 &gt; 1 秒</td><td>ip 的校時：安裝腳本兩台 ip 都設 NTP=192.168.3.2；下ip 連不到 3.2，應改 192.168.17.2 或 192.168.10.22（待修）</td></tr>
       <tr><td>燈列溫度黃 / 紅</td><td>風扇、進風、灰塵、環境溫度</td><td>{{CHREF:sec-pm}} 清潔；風扇 0 rpm → 換風扇</td></tr>
       <tr><td>「GPU 是不是壞了？」</td><td colspan="2"><span class="mono">cfaoi_triage.py --gpu</span>：nvidia-smi、離線單元測試 5 組、參考圖測圖（IP04 第 27 張，1 顆暗缺陷，±2 px、兩次一致）全過 = GPU 沒壞</td></tr>
       <tr><td>Xid 很多</td><td colspan="2">硬體類（48、63、64、79、92、94、95、119、120…）→ 重開觀察、重複送修；程式類且不是 cfaoi_ip → 不影響生產</td></tr>
-      <tr><td>缺陷爆量、整片 NG</td><td colspan="2">先看某台參數被改 / 偏暗 / 對焦；確認配方沒換錯（爆點門檻 1000）</td></tr>
+      <tr><td>缺陷爆量、整片 NG</td><td colspan="2">先看某台參數被改 / 偏暗 / 對焦；確認配方沒換錯（P06 = 單張 ≥ 10000 點）</td></tr>
       <tr><td>重開機後暗缺陷抓不到</td><td colspan="2">IP 參數檔 <span class="mono">default_zone.ini</span> 被改 → 還原後重啟 IP</td></tr>
-      <tr><td>CF_READY 回「診斷模式中」</td><td colspan="2">小助手大模型還開著 → 小助手面板按「結束並回生產」</td></tr>
+      <tr><td>CF_READY 回「診斷模式中」</td><td colspan="2">小助手大模型還開著 → 小助手面板（狀態 D）或系統狀態「機況助手」卡按「結束並回生產」</td></tr>
     </table></div>
   </div>
 </section>
@@ -784,7 +819,7 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
 <section class="page" id="sec-deploy" data-ch="12" data-title="更新部署" data-sub="Linux 主機：apply_update.sh" data-aud="維修工程師" data-lead="USB 帶更新包；只往前更新，任何一步失敗就停。">
   <div class="body">
     <figure class="diagram">{{SVG:mt_update}}</figure>
-    <div class="tip"><b>在哪台執行</b>：上Grab／下Grab 本機 → KVM 切到埠 2（上Grab）或 3（下Grab），開終端機（{{CHREF:sub-access}}）；加 <span class="mono">--spark</span> 會經直連網段順便更新 ip。要單獨在 ip 上操作 → 從 Grab 桌面 RustDesk 連進去。</div>
+    <div class="tip"><b>在哪台執行</b>：上Grab／下Grab 本機 → KVM 切到埠 2（上Grab）或 3（下Grab），開終端機（{{CHREF:sub-access}}）；<span class="mono">--spark</span> 預設送到<b>上ip</b>（<span class="mono">CFAOI_SPARK_SSH</span>，預設 auo001@192.168.3.1）；在下Grab 要先 <span class="mono">export CFAOI_SPARK_SSH=auo001@&lt;下ip 位址&gt;</span>，或從下Grab 桌面 RustDesk 進下ip 本機執行。</div>
   </div>
 </section>
 
@@ -794,15 +829,15 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
       <div class="stack">
         <div class="card small"><b>在 Grab 上執行</b>（KVM 埠 2 上Grab／埠 3 下Grab → 開終端機；更新包從 USB 複製或直接指 USB）<pre class="cmd">cd ~/Addis/cf-aoi
 scripts/deploy/apply_update.sh /media/usb/update --spark
-#  --spark       順便更新 ip（經直連網段 SSH）
+#  --spark       順便更新 ip（預設上ip；改 CFAOI_SPARK_SSH）
 #  --no-restart  只更新＋編譯，換班再重啟</pre></div>
-        <div class="card small"><b>它會做</b>：<span class="mono">git bundle verify</span> → 工作樹有未提交修改就停 → 只允許 fast-forward（不倒退、不分岔）→ <span class="mono">cmake --build grab/build</span> 或 <span class="mono">ip/build</span> → 重啟在跑的 cfaoi 服務與代理 → 印新版本。</div>
+        <div class="card small"><b>它會做</b>：<span class="mono">git bundle verify</span> → 工作樹有未提交修改就停 → 只允許 fast-forward（不倒退、不分岔）→ <span class="mono">cmake --build grab/build</span> 或 <span class="mono">ip/build</span> → 只重啟系統層、正在跑的 <span class="mono">cfaoi-grab</span> 或 <span class="mono">cfaoi-ip-production / -offline</span> 與代理 → 印 <b>git 短碼</b>（不是 V. 版號）。<b>不會重啟</b> <span class="mono">cfaoi-ip-manual</span> 與 <span class="mono">--user</span> 服務（下ip）→ 要自己 <span class="mono">systemctl --user restart &lt;服務&gt;</span>。改到服務設定時會提示重跑 install_linux_services.sh。</div>
       </div>
       <div class="stack">
         <div class="warn small"><b>不要在取像中重啟</b>：先停線或用 <span class="mono">--no-restart</span>，換班再 <span class="mono">systemctl restart</span>。</div>
         <div class="card small"><b>失敗時</b>：編譯失敗服務不會重啟（仍跑舊程式），畫面印回退指令 <span class="mono">git reset --hard &lt;舊版&gt; &amp;&amp; cmake --build …</span>。</div>
         <div class="danger small"><b>git reset --hard 會丟掉這台所有沒提交的修改，救不回來。</b>下之前先 <span class="mono">git status</span> 看有沒有修改；有 → 先問清楚是誰改的、先備份（<span class="mono">git stash</span> 或複製資料夾），不要直接丟掉。</div>
-        <div class="card small"><b>做完檢查</b>：{{CHREF:sec-ver}} 四台版號一致；燈列全綠；跑一片。</div>
+        <div class="card small"><b>做完檢查</b>：V. 版號看系統狀態頁（代理 8300 STATUS 的 release）{{CHREF:sec-ver}}，四台一致；燈列全綠；跑一片。</div>
       </div>
     </div>
   </div>
@@ -820,7 +855,7 @@ sudo systemctl restart cfaoi-agent
       <div class="stack">
         <div class="note small">沒有 <span class="mono">nvme-cli</span> / <span class="mono">smartmontools</span> 會用 apt 裝；產線沒網路時先離線裝好套件。</div>
         <div class="tip small"><b>沒跑會怎樣</b>：NVMe / SATA 健康、GPU Xid、風扇顯示「讀不到」（灰，不影響燈號）→ 等於沒在監控。群組要<b>代理重啟後</b>才生效。</div>
-        <div class="card small"><b>Control 端</b>：<span class="mono">CfAoi-HostSensors</span> 排程與 PawnIO 驅動（{{CHREF:sub-mon-control}}）；Control 更新 = 解壓 <span class="mono">cfaoi-control-win-x64-&lt;版本&gt;.zip</span> 覆蓋 <span class="mono">D:\cf-aoi\control</span>（見更新包「更新說明.txt」），重開 Control。</div>
+        <div class="card small"><b>Control 端</b>：<span class="mono">CfAoi-HostSensors</span> 排程與 PawnIO 驅動（{{CHREF:sub-mon-control}}）；Control 更新 = 解壓 <span class="mono">cfaoi-control-win-x64-&lt;git 短碼&gt;.zip</span>，關 Control，雙擊裡面的 <b>Install.cmd</b>：先備份到 <span class="mono">cf-aoi\backup\control_&lt;時間&gt;</span>，保留 appsettings.json 與 config\（說明見包內「安裝說明.txt」）。<b>不要手動覆蓋 appsettings.json。</b>要退回舊版：手動把備份資料夾複製回 control。</div>
       </div>
     </div>
   </div>

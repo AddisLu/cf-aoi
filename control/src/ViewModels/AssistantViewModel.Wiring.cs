@@ -99,10 +99,10 @@ public sealed partial class AssistantViewModel
     public bool WiringHasChange => Wiring?.Changes.Count > 0;
     public string WiringChangeText => Wiring?.Changes.FirstOrDefault()?.Text ?? "";
     public bool WiringCanAuto => Wiring?.CanAutoFix == true;
-    public string WiringGrabUp => Wiring?.BadLinks.ElementAtOrDefault(0) is { } l ? (l.GrabLabel != "" ? l.GrabLabel : l.Grab) : "上 Grab";
-    public string WiringGrabDown => Wiring?.BadLinks.ElementAtOrDefault(1) is { } l ? (l.GrabLabel != "" ? l.GrabLabel : l.Grab) : "下 Grab";
-    public string WiringSparkUp => Wiring?.BadLinks.ElementAtOrDefault(0) is { } l ? (l.ExpectedLabel != "" ? l.ExpectedLabel : l.ExpectedPeer) : "上 Spark";
-    public string WiringSparkDown => Wiring?.BadLinks.ElementAtOrDefault(1) is { } l ? (l.ExpectedLabel != "" ? l.ExpectedLabel : l.ExpectedPeer) : "下 Spark";
+    public string WiringGrabUp => Wiring?.BadLinks.ElementAtOrDefault(0) is { } l ? (l.GrabLabel != "" ? l.GrabLabel : l.Grab) : "上Grab";
+    public string WiringGrabDown => Wiring?.BadLinks.ElementAtOrDefault(1) is { } l ? (l.GrabLabel != "" ? l.GrabLabel : l.Grab) : "下Grab";
+    public string WiringSparkUp => Wiring?.BadLinks.ElementAtOrDefault(0) is { } l ? (l.ExpectedLabel != "" ? l.ExpectedLabel : l.ExpectedPeer) : "上ip";
+    public string WiringSparkDown => Wiring?.BadLinks.ElementAtOrDefault(1) is { } l ? (l.ExpectedLabel != "" ? l.ExpectedLabel : l.ExpectedPeer) : "下ip";
     public List<WiringZoneView> WiringZones { get; } = new();
     public ObservableCollection<WiringBadRow> WiringBadRows { get; } = new();
     public ObservableCollection<string> WiringMoved { get; } = new();

@@ -138,7 +138,7 @@ public sealed class AssistantService
                 errs.Add($"{ep.Name}：{ex.Message}");
             }
         }
-        LastError = errs.Count == 0 ? "沒有設定 Spark 節點代理" : string.Join("；", errs);
+        LastError = errs.Count == 0 ? "沒有設定 ip 節點代理" : string.Join("；", errs);
         throw new AssistantUnavailableException(LastError);
     }
 
@@ -255,7 +255,7 @@ public sealed class AssistantService
     {
         if (Disabled) throw new AssistantUnavailableException("小助手已停用");
         if (_svc.InProduction) throw new InvalidOperationException("生產中：先停線才能開小助手");
-        var ep = Endpoints().FirstOrDefault(e => e.Name == info.LoopNode) ?? throw new AssistantUnavailableException("找不到有設 Loop 的 Spark");
+        var ep = Endpoints().FirstOrDefault(e => e.Name == info.LoopNode) ?? throw new AssistantUnavailableException("找不到有設 Loop 的 ip");
         await _agent(ep.Host, ep.Port).LoopAsync("start");
         _svc.Log.Warn($"小助手：開啟（{ep.Name} 載入大模型；診斷模式）");
     }
@@ -301,7 +301,7 @@ public sealed class AssistantService
         var info = await ProbeAsync(AutoToken);
         bool expected = _svc.DiagMode.Active || info.ModelBusy;
         if (expected && (!info.Reachable || info.ModelStatus == "error"))
-            _svc.Issues.Raise(Issues.S01(info.Reachable ? $"大模型載入失敗：{info.ModelError}" : $"兩台 Spark 都連不上（{string.Join("、", info.Down)}）"), countAsNew: false);
+            _svc.Issues.Raise(Issues.S01(info.Reachable ? $"大模型載入失敗：{info.ModelError}" : $"兩台 ip 都連不上（{string.Join("、", info.Down)}）"), countAsNew: false);
         else _svc.Issues.Resolve("S01");
 
         string kbProblem = "";

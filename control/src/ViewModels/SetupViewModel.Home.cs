@@ -67,6 +67,7 @@ public sealed partial class SetupViewModel
                 Cameras = _allDevices.Select(ToSeen).ToList(),
                 GrabUp = new Dictionary<string, bool>(_grabUp),
                 CamMaps = maps,
+                Labels = AgentLabels(),
             };
             ShowCards(MachineDiff.Compare(inp));
             CheckSummary = $"{DateTime.Now:HH:mm} 檢查完：" + (Cards.Count == 0 ? "全部正常" : $"{Cards.Count} 件要處理");
@@ -296,11 +297,14 @@ public sealed partial class SetupViewModel
                                           Grab = "UpGrab", Model = "raL8192-8gm", Serial = "25569999", Reachable = false });
         foreach (var g in Model.Grabs) _grabUp[g.Agent] = true;
         ApplyFilter(); RebuildSlots();
-        ShowCards(MachineDiff.Compare(new DiffInput { Model = Model, Cameras = _allDevices.Select(ToSeen).ToList(), GrabUp = new Dictionary<string, bool>(_grabUp) }));
+        ShowCards(MachineDiff.Compare(new DiffInput { Model = Model, Cameras = _allDevices.Select(ToSeen).ToList(), GrabUp = new Dictionary<string, bool>(_grabUp), Labels = AgentLabels() }));
         CheckSummary = $"{DateTime.Now:HH:mm} 檢查完：{Cards.Count} 件要處理";
         if (ask) { Asking = Cards.First(c => c.Card.Kind == "NewCamera").Card; SendAsk(); }
         else CancelAsk();
     }
+
+    private Dictionary<string, string> AgentLabels() =>
+        _svc.Config.Agents.Where(a => a.Name.Length > 0).GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.First().Label);
 
     /// <summary>正視圖格子（3D 不能用時）：問位置中 → 點格子 = 選這個位置。</summary>
     private bool PickSlotForAsk(SetupSlotItem s)

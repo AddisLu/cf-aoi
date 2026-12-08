@@ -863,8 +863,13 @@ def _zone_check(plant, add, cam, row, link, loc, zexp):
     row['zone_expected_id'] = z['id']
     row['zone_actual'] = (zact or {}).get('label') or ''
     row['zone_actual_id'] = (zact or {}).get('id') or ''
-    if loc[0] == sw_exp and zact is not None and zact['id'] == z['id']:
-        if link.get('port') and loc[1] != link['port']:
+    # 同一台交換機上「用途 = 相機」的區都算對（Addis 2026-12-08：5945 左右兩邊小孔都接相機，任一孔都可以）
+    same = zact is not None and (zact['id'] == z['id'] or (zact.get('use') == 'camera' and z.get('use') == 'camera'))
+    if loc[0] == sw_exp and same:
+        if zact['id'] != z['id']:
+            row['moved'] = True
+            row['note'] = f'{cid} 插在{zone_short(zact)}（也是相機區，不用改）'
+        elif link.get('port') and loc[1] != link['port']:
             row['moved'] = True
             row['note'] = f'{cid} 在{zone_short(z)}換了孔'
         return
@@ -876,11 +881,14 @@ def _zone_check(plant, add, cam, row, link, loc, zexp):
         where = zact.get('label') or zact['id']
     else:
         where = f'{loc[1]}（不在任何分區）'
-    to = f' {sw_exp} {row["zone_expected"]}' if other_sw else row['zone_expected']
+    # 正確的地方：那台交換機上所有「相機區」（5945 左右兩邊都是 → 「左邊小孔或右邊小孔」）
+    cz = [g for g in plant.zones(sw_exp) if g.get('use') == 'camera'] if z.get('use') == 'camera' else []
+    target = '或'.join(g.get('label') or g['id'] for g in cz) if len(cz) > 1 else row['zone_expected']
+    to = f' {sw_exp} {target}' if other_sw else target
     fix_a = f'改插{to}任一空孔'
     add('cam_wrong_zone', [cid], f'{cid} 插在{where}（{loc[1]}）→ {fix_a}',
         camera=cid, switch=loc[0], port=loc[1], switch_expected=sw_exp,
-        zone_expected=z['id'], zone_expected_label=row['zone_expected'],
+        zone_expected=z['id'], zone_expected_label=row['zone_expected'], zone_target_label=target,
         zone_actual=row['zone_actual_id'], zone_actual_label=row['zone_actual'], where=where,
         other_switch=other_sw, fix_a=fix_a)
     # Control 與人看的摘要都要的那一句，直接掛在 finding 上

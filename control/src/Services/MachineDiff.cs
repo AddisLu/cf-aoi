@@ -52,6 +52,8 @@ public sealed class DiffInput
     public IReadOnlyDictionary<string, IReadOnlyCollection<CamMapEntry>> CamMaps { get; init; } = new Dictionary<string, IReadOnlyCollection<CamMapEntry>>();
     public IReadOnlyList<WiringIssue> Wiring { get; init; } = Array.Empty<WiringIssue>();
     public List<CameraLayoutEntry>? Layout { get; init; }   // null = 程式內建對照表
+    /// <summary>代理名 → 現場顯示名（appsettings Agents[].Label，例 UpGrab → 上Grab）；沒列 = 用代理名。</summary>
+    public IReadOnlyDictionary<string, string> Labels { get; init; } = new Dictionary<string, string>();
 }
 
 public static class MachineDiff
@@ -66,13 +68,14 @@ public static class MachineDiff
         string Name(int cam) => CameraLayoutModel.NameFor(cam, inp.Layout);
         string Who(SeenCamera c) => $"{c.Model} {c.Serial}".Trim();
         string RowText(string? row) => row == "down" ? "下排" : "上排";
+        string L(string? agent) => agent is { Length: > 0 } && inp.Labels.TryGetValue(agent, out var l) && l.Length > 0 ? l : agent ?? "";
         string? RowOfGrab(string g) => m.Grabs.FirstOrDefault(x => x.Agent == g)?.Row;
         bool Up(string g) => !inp.GrabUp.TryGetValue(g, out var u) || u;
 
         // ── 主機沒回應：它那排的相機都看不到，先處理這個 ──
         foreach (var g in m.Grabs.Where(g => !Up(g.Agent)))
-            cards.Add(new DiffCard("GrabDown", $"{g.Agent} 沒有回應",
-                $"{RowText(g.Row)}的相機都看不到。看 {g.Agent} 主機電源燈；KVM 切到它的畫面看是否開機；網路線（控制網）有沒有插好。接好後按「檢查整台機台」。",
+            cards.Add(new DiffCard("GrabDown", $"{L(g.Agent)} 沒有回應",
+                $"{RowText(g.Row)}的相機都看不到。看 {L(g.Agent)} 主機電源燈；KVM 切到它的畫面看是否開機；網路線（控制網）有沒有插好。接好後按「檢查整台機台」。",
                 DiffFix.Guide, Grab: g.Agent, Highlight: new[] { "host:" + g.Agent }));
 
         // ── 接線檢查 ──
@@ -86,12 +89,12 @@ public static class MachineDiff
         {
             var name = string.IsNullOrWhiteSpace(c.UserId) ? "沒有名字" : $"名字「{c.UserId}」";
             cards.Add(new DiffCard("NewCamera", "有一台新相機，裝在哪個位置？",
-                $"{Who(c)}（{name}）接在 {c.Grab}。在左邊的圖點它裝的位置，系統會自動寫好名字、IP 和對照。",
+                $"{Who(c)}（{name}）接在 {L(c.Grab)}。在左邊的圖點它裝的位置，系統會自動寫好名字、IP 和對照。",
                 DiffFix.Ask, Mac: c.Mac, Grab: c.Grab, Highlight: new[] { "host:" + c.Grab }));
         }
         foreach (var (cam, list) in byCam.Where(kv => kv.Value.Count > 1))
             cards.Add(new DiffCard("NameClash", $"兩台相機都說自己是 Camera {cam}（{Name(cam)}）",
-                string.Join("、", list.Select(c => $"{Who(c)}（{c.Ip}，在 {c.Grab}）")) +
+                string.Join("、", list.Select(c => $"{Who(c)}（{c.Ip}，在 {L(c.Grab)}）")) +
                 $"。拔掉不是裝在這個位置的那台，按「檢查整台機台」；它再接回去時會當新相機問你位置。",
                 DiffFix.Guide, Camera: cam, Highlight: new[] { $"cam:{cam}" }));
 
@@ -106,13 +109,13 @@ public static class MachineDiff
             {
                 // 上排相機接到下排的網路（或反過來）：取像會被另一台 Grab 開走 → 要動手換孔
                 cards.Add(new DiffCard("WrongRow", $"Camera {cam}（{name}）接到{RowText(gRow)}的網路",
-                    $"它是{RowText(row)}的相機，卻是 {c.Grab} 看到。把這台相機的網路線改插到{RowText(row)}那一區的孔，再按「檢查整台機台」。",
+                    $"它是{RowText(row)}的相機，卻是 {L(c.Grab)} 看到。把這台相機的網路線改插到{RowText(row)}那一區的孔，再按「檢查整台機台」。",
                     DiffFix.Guide, Camera: cam, Mac: c.Mac, Grab: c.Grab, Highlight: new[] { $"cam:{cam}", "host:" + c.Grab }));
                 continue;
             }
             if (c.Ip != want)
                 cards.Add(new DiffCard("CamIp", $"Camera {cam}（{name}）的 IP 不對",
-                    $"現在 {c.Ip}，應該是 {want}。" + (c.Busy == true ? $"會先暫停 {c.Grab} 的取像，改好自動恢復。" : "按一下自動改好（斷電後也保留）。"),
+                    $"現在 {c.Ip}，應該是 {want}。" + (c.Busy == true ? $"會先暫停 {L(c.Grab)} 的取像，改好自動恢復。" : "按一下自動改好（斷電後也保留）。"),
                     DiffFix.Auto, Camera: cam, Mac: c.Mac, Grab: c.Grab, TargetName: c.UserId, TargetIp: want,
                     Highlight: new[] { $"cam:{cam}" }));
             var slot = m.Slot(cam);
@@ -121,8 +124,8 @@ public static class MachineDiff
                     $"現在是 {Who(c)}（{c.Mac}）" + (slot.Bound ? $"，原本記錄的是 {slot.Model} {slot.Serial}" : "") + "。按一下更新紀錄。",
                     DiffFix.Auto, Camera: cam, Mac: c.Mac, Grab: c.Grab, Highlight: new[] { $"cam:{cam}" }));
             if (inp.CamMaps.TryGetValue(c.Grab, out var map) && !Mapped(map, c, cam))
-                cards.Add(new DiffCard("CamMap", $"{c.Grab} 還不認得 Camera {cam}（{name}）",
-                    $"相機名字「{c.UserId}」在 {c.Grab} 的對照表裡沒有（或對到別的位置），取像時會被拒開。按一下補上對照。",
+                cards.Add(new DiffCard("CamMap", $"{L(c.Grab)} 還不認得 Camera {cam}（{name}）",
+                    $"相機名字「{c.UserId}」在 {L(c.Grab)} 的對照表裡沒有（或對到別的位置），取像時會被拒開。按一下補上對照。",
                     DiffFix.Auto, Camera: cam, Mac: c.Mac, Grab: c.Grab, TargetName: c.UserId, Highlight: new[] { $"cam:{cam}", "host:" + c.Grab }));
         }
 

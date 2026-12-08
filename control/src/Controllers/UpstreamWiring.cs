@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -197,16 +197,16 @@ public static class UpstreamWiring
                 missing.Add($"{GrabLabel(svc, e.Name)} 未連線（{g}）");
             }
             // 剛恢復連線的節點：配方重送 / 重新預熱完成前不算就緒（避免用預設配方檢測）
-            foreach (var n in svc.PendingReload.Keys) missing.Add($"{n} 剛恢復連線，正在重送配方");
+            foreach (var n in svc.PendingReload.Keys) missing.Add($"{(svc.NodeLabels.TryGetValue(n, out var nl) && nl != "" ? nl : n)} 剛恢復連線，正在重送配方");
             if (!c.IsIpConnected && !c.Suspended.ContainsKey(svc.Config.ActiveIpNode))
             {
                 var ip = svc.Config.ActiveIp is { } n ? $"{n.Host}:{n.Port}" : "未設定";
-                missing.Add($"IP 未連線（{ip}）");
+                missing.Add($"{(svc.NodeLabels.TryGetValue(svc.Config.ActiveIpNode, out var al) && al != "" ? al : "IP")} 未連線（{ip}）");
             }
             foreach (var e in c.ExtraIps.Where(e => !e.Connected && !c.Suspended.ContainsKey(e.Name)))
             {
                 var ip = svc.Config.Nodes.TryGetValue(e.Name, out var n2) ? $"{n2.Host}:{n2.Port}" : "未設定";
-                missing.Add($"IP {e.Name} 未連線（{ip}）");
+                missing.Add($"{(svc.NodeLabels.TryGetValue(e.Name, out var il) && il != "" ? il : "IP " + e.Name)} 未連線（{ip}）");
             }
             // 機況助手（Loop + 大模型）開著 = 診斷模式：大模型佔 Spark 大部分記憶體，不可送料生產
             if (svc.DiagMode.Active) missing.Add(svc.DiagMode.Reason);
@@ -249,7 +249,7 @@ public static class UpstreamWiring
                 }
                 catch (Exception ex)
                 {
-                    var err = $"Spark {name} 沒有回應（{ex.Message}）";
+                    var err = $"ip {name} 沒有回應（{ex.Message}）";
                     svc.Log.Warn($"CF_GET_RESULT：{err}");
                     svc.Issues.Raise(Issues.P08(err));
                     return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: err);
@@ -322,7 +322,7 @@ public static class UpstreamWiring
                 // → 不知道結果，不能回「0 缺陷 OK」（假 PASS）。舊版 IP 沒有 panel_known 才維持舊行為。
                 if (svc.LastLoad is not null && anyFiltered && !anyKnown)
                 {
-                    var err = "這片在 Spark 找不到任何結果（Spark 可能重啟過，或片號對不上）";
+                    var err = "這片在 ip 找不到任何結果（ip 可能重啟過，或片號對不上）";
                     svc.Log.Warn($"CF_GET_RESULT：{err}");
                     svc.Issues.Raise(Issues.P08(err));
                     return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: err);
@@ -521,7 +521,7 @@ public static class UpstreamWiring
                 return failed.Count > 0 ? $"相機開啟失敗：{string.Join("、", failed)}" : err;
             }
             case "rdma":
-                return $"Grab 連不上 Spark（{(string?)d["dest"] ?? "?"}）";
+                return $"Grab 連不上 ip（{(string?)d["dest"] ?? "?"}）";
             case "cam_identity":
                 return "相機身分不對（有相機沒有設定 CCD 編號，或編號重複）→ 到裝機設定 ① 掃描並設定";
             case "busy":

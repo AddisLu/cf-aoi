@@ -174,7 +174,7 @@ public static class Issues
     {
         var restartLabel = isGrab ? "重新啟動取像服務" : "重新啟動檢測服務";
         var degrade = isGrab ? S("等不及修好 → 改用一台 Grab 繼續生產（降級，看可行性）", $"degrade:grab:{node}", "降級運轉")
-                             : S("等不及修好 → 改由另一台 Spark 計算（降級，看可行性）", $"degrade:spark:{node}", "降級運轉");
+                             : S("等不及修好 → 改由另一台 ip 計算（降級，看可行性）", $"degrade:spark:{node}", "降級運轉");
         var steps = diag?.Kind switch
         {
             Controllers.OfflineKind.HostDown => new List<IssueStep>
@@ -278,7 +278,7 @@ public static class Issues
         {
             S("偶爾一次不用處理"),
             S("每片都缺同一台 → 查這台相機的網路線與交換機 port"),
-            S("很多台一起缺 → Grab 到 Spark 的連線有問題，收診斷包叫工程師", Diag, "收診斷包"),
+            S("很多台一起缺 → Grab 到 ip 的連線有問題，收診斷包叫工程師", Diag, "收診斷包"),
         },
     };
 
@@ -288,13 +288,13 @@ public static class Issues
     {
         Key = $"P12:{cam}", Code = "P12", Owner = IssueOwner.Engineer,
         Title = $"CCD{cam:00} 結果檔讀不到",
-        What = $"CCD{cam:00} 這片有 {frames} 張的結果檔（ResultInfo.json）在 Spark 上讀不到或內容損毀——" +
+        What = $"CCD{cam:00} 這片有 {frames} 張的結果檔（ResultInfo.json）在 ip 上讀不到或內容損毀——" +
                "可能是寫檔途中斷電、硬碟有問題，或結果還沒寫完上位機就來取。",
         Impact = "這台的缺陷數不可信，已回報上位機「待確認」（不會當成 0 缺陷 PASS）。下一片正常就自動解除。",
         Steps = new()
         {
             S("偶爾一次：請上位機重送這片或人工判定"),
-            S("每片都發生 → 查這台 Spark 的硬碟（使用率、SMART）與 IP 服務 log", "nav:settings", "開系統狀態"),
+            S("每片都發生 → 查這台 ip 的硬碟（使用率、SMART）與 IP 服務 log", "nav:settings", "開系統狀態"),
             S("收診斷包叫工程師", Diag, "收診斷包"),
         },
     };
@@ -334,7 +334,7 @@ public static class Issues
         Key = "P07", Code = "P07", Owner = IssueOwner.Engineer,
         Title = $"配方 {recipe} 被拒載",
         What = err,
-        Impact = "Spark 保留上一個配方，這片不跑；已回報上位機。",
+        Impact = "ip 保留上一個配方，這片不跑；已回報上位機。",
         Steps = new()
         {
             S("確認上位機要的型號 / 配方名稱正確"),
@@ -351,8 +351,8 @@ public static class Issues
         Impact = "這片沒有結果，已回報上位機「結果取得失敗」（不會當成 0 缺陷）。",
         Steps = new()
         {
-            S("看 Spark 是否斷線（主控台上方燈號 / 系統狀態）", "nav:settings", "開系統狀態"),
-            S("Spark 恢復後請上位機重送這片，或人工判定"),
+            S("看 ip 是否斷線（主控台上方燈號 / 系統狀態）", "nav:settings", "開系統狀態"),
+            S("ip 恢復後請上位機重送這片，或人工判定"),
             S("收診斷包叫工程師", Diag, "收診斷包"),
         },
     };
@@ -388,10 +388,10 @@ public static class Issues
         Key = $"T08:{node}", Code = "T08", Owner = IssueOwner.Auto,
         Title = $"自動調整：{node} 中途斷線",
         What = $"{node} 連續查詢沒有回應，它負責的台這輪標「沒結果」，本輪已結束。",
-        Impact = "其他 Spark 的結果照常可用。",
+        Impact = "其他 ip 的結果照常可用。",
         Steps = new()
         {
-            S("到系統狀態看這台 Spark 是否恢復", "nav:settings", "開系統狀態"),
+            S("到系統狀態看這台 ip 是否恢復", "nav:settings", "開系統狀態"),
             S("恢復後到自動調整按「重調未完成的台」", "nav:autotune", "開自動調整"),
         },
     };
@@ -420,7 +420,7 @@ public static class Issues
         Steps = new()
         {
             S("先跑網路健檢，看是不是網路問題", "nav:netcheck", "網路健檢"),
-            S("到系統狀態看兩台 Spark 是否綠燈", "nav:settings", "開系統狀態"),
+            S("到系統狀態看兩台 ip 是否綠燈", "nav:settings", "開系統狀態"),
             S("仍不行 → 收診斷包交給工程師", Diag, "收診斷包"),
         },
     };
@@ -431,7 +431,7 @@ public static class Issues
         Title = "小助手知識庫版本不對",
         What = why,
         Impact = "不影響生產。小助手的回答可能是舊資料。",
-        Steps = new() { S("請工程師更新 Spark 上的知識庫") },
+        Steps = new() { S("請工程師更新 ip 上的知識庫") },
     };
 
     public static Issue S03(double ageH, double maxH) => new()
@@ -439,7 +439,7 @@ public static class Issues
         Key = "S03", Code = "S03", Owner = IssueOwner.Engineer,
         Title = "小助手知識庫備份太舊",
         What = $"最新備份是 {ageH:0} 小時前（上限 {maxH:0} 小時）。",
-        Impact = "不影響生產。Spark 壞掉時知識庫可能救不回來。",
+        Impact = "不影響生產。ip 壞掉時知識庫可能救不回來。",
         Steps = new() { S("請工程師檢查知識庫自動備份") },
     };
 }

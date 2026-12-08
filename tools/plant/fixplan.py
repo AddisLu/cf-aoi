@@ -142,10 +142,10 @@ def _plan_cam_port_moved(f, plant, obs):
 
 
 def _plan_cam_wrong_zone(f, plant, obs):
-    """相機插到錯的區（左邊備用 / 中間 100G / 別台交換機）：只能改線，插到正確區任一空孔就好（不用找原本那一孔）。"""
+    """相機插到錯的區（中間 100G / 備用區 / 別台交換機）：只能改線，插到相機區任一空孔就好（不用找原本那一孔）。"""
     d = f['data']
     cid, where = d['camera'], d['where']
-    to = (f' {d["switch_expected"]} ' if d.get('other_switch') else '') + d['zone_expected_label']
+    to = (f' {d["switch_expected"]} ' if d.get('other_switch') else '') + (d.get('zone_target_label') or d['zone_expected_label'])
     a = [f'把 {cid} 的線從{where}（{d["port"]}）拔下', f'插到{to}任一空孔（哪一孔都可以，系統靠相機名稱 / MAC 認）',
          '看那一孔的燈亮（約 5 秒），按「重新檢查」']
     t = [teach(f'把 {cid} 的線從{where}拔下，插到{to}任一空孔', where, to.strip())]

@@ -23,7 +23,7 @@ NAV_TASKS = [
     ("sfp", "交換機・光模組", "焦味、讀不到", "sec-switch", False),
     ("net", "網路健檢", "由近到遠一層層查", "sec-netcheck", False),
     ("plug", "機器背面・接線", "哪個孔接什麼", "sec-hw", False),
-    ("tool", "裝機設定", "⓪①② 相機綁定", "sec-setup", False),
+    ("tool", "裝機設定", "機台對照・檢查整台機台", "sec-setup", False),
     ("update", "更新部署", "apply_update.sh", "sec-deploy", False),
     ("ver", "版號查核", "四台要一致", "sec-ver", False),
     ("cal", "定期保養", "每日・週・月・季", "sec-pm", False),

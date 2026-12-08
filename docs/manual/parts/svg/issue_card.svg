@@ -1,12 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、橘色操作員照步驟、紅色需要工程師。" font-family="inherit">
-<title id="ic-title">異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、橘色操作員照步驟、紅色需要工程師。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" class="s-fig" role="img" aria-label="異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、黃色操作員照步驟、黃代碼加紅框（寫「需要工程師」）找工程師；代碼開頭 S 小助手・裝機、T 換型號、P 生產、H 機台狀況、C 設定檔。" font-family="inherit">
+<title id="ic-title">異常卡四段式：發生什麼、這片會怎樣、你要做的 1-2-3（可帶按鈕）、即時紀錄；代碼顏色：藍色系統已自動處理、黃色操作員照步驟、黃代碼加紅框（寫「需要工程師」）找工程師；代碼開頭 S 小助手・裝機、T 換型號、P 生產、H 機台狀況、C 設定檔。</title>
 <defs><marker id="ic-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="ic-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="ic-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="ic-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="ic-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="ic-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="ic-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="ic-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="11" markerHeight="11" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="20.0" y="20.0" width="620.0" height="520.0" rx="14" class="s-box"/>
 <rect x="20.0" y="20.0" width="8.0" height="520.0" rx="4" class="s-f-warn"/>
 <rect x="44.0" y="38.0" width="56.0" height="28.0" rx="6" class="s-f-warn"/>
 <text x="72.0" y="58.0" class="s-on s-md s-b s-mid s-mono">P04</text>
 <text x="112.0" y="59.0" class="s-txt s-lg s-b">CCD12 對位找不到 Mark</text>
-<text x="622.0" y="58.0" class="s-txt2 s-sm s-end">×2 ・ 10:21</text>
+<text x="622.0" y="58.0" class="s-txt2 s-sm s-end">10:21:41 ・ 發生 2 次</text>
 <circle cx="60.0" cy="102.0" r="13" class="s-f-acc"/>
 <text x="60.0" y="107.0" class="s-on s-md s-b s-mid">1</text>
 <text x="82.0" y="108.0" class="s-txt s-md s-b">發生什麼</text>
@@ -37,13 +37,13 @@
 <text x="534.0" y="372.0" class="s-on s-sm s-b">收診斷包</text>
 <circle cx="60.0" cy="412.0" r="13" class="s-f-acc"/>
 <text x="60.0" y="417.0" class="s-on s-md s-b s-mid">4</text>
-<text x="82.0" y="418.0" class="s-txt s-md s-b">即時紀錄</text>
+<text x="82.0" y="418.0" class="s-txt s-md s-b">即時紀錄（有紀錄才顯示）</text>
 <circle cx="90.0" cy="435.0" r="4" class="s-f-ink2"/>
-<text x="104.0" y="440.0" class="s-txt2 s-sm s-mono">10:21:05</text>
-<text x="180.0" y="440.0" class="s-txt s-sm">第 1 次發生</text>
+<text x="104.0" y="440.0" class="s-txt2 s-sm s-mono">10:21:41.2</text>
+<text x="204.0" y="440.0" class="s-txt s-sm">系統自動檢查的結果</text>
 <circle cx="90.0" cy="457.0" r="4" class="s-f-ink2"/>
-<text x="104.0" y="462.0" class="s-txt2 s-sm s-mono">10:21:41</text>
-<text x="180.0" y="462.0" class="s-txt s-sm">再次發生（×2）</text>
+<text x="104.0" y="462.0" class="s-txt2 s-sm s-mono">10:23:10.5</text>
+<text x="204.0" y="462.0" class="s-txt s-sm">人員已清潔鏡頭</text>
 <path d="M90.0,435.0 L90.0,457.0" class="s-thin"/>
 <rect x="410.0" y="490.0" width="210.0" height="34.0" rx="17" class="s-boxd"/>
 <text x="515.0" y="512.0" class="s-txt s-sm s-b s-mid">我已處理，關閉這張</text>
@@ -55,24 +55,31 @@
 <text x="728.0" y="122.0" class="s-txt2 s-sm">只通知</text>
 <rect x="670.0" y="146.0" width="210.0" height="60.0" rx="10" class="s-s-warn"/>
 <rect x="682.0" y="160.0" width="34.0" height="32.0" rx="6" class="s-f-warn"/>
-<text x="699.0" y="182.0" class="s-on s-md s-b s-mid">橘</text>
+<text x="699.0" y="182.0" class="s-on s-md s-b s-mid">黃</text>
 <text x="728.0" y="174.0" class="s-txt s-md s-b">操作員</text>
 <text x="728.0" y="194.0" class="s-txt2 s-sm">照步驟排除</text>
 <rect x="670.0" y="218.0" width="210.0" height="60.0" rx="10" class="s-s-bad"/>
-<rect x="682.0" y="232.0" width="34.0" height="32.0" rx="6" class="s-f-bad"/>
-<text x="699.0" y="254.0" class="s-on s-md s-b s-mid">紅</text>
-<text x="728.0" y="246.0" class="s-txt s-md s-b">工程師</text>
-<text x="728.0" y="266.0" class="s-txt2 s-sm">收診斷包交給他</text>
+<rect x="682.0" y="232.0" width="34.0" height="32.0" rx="6" class="s-f-warn"/>
+<rect x="678.0" y="228.0" width="42.0" height="40.0" rx="8" class="s-k-bad"/>
+<text x="699.0" y="254.0" class="s-on s-md s-b s-mid">黃</text>
+<text x="728.0" y="246.0" class="s-txt s-md s-b">需要工程師</text>
+<text x="728.0" y="266.0" class="s-txt2 s-sm">紅框・收診斷包</text>
 <text x="670.0" y="316.0" class="s-txt s-md s-b">代碼開頭</text>
 <rect x="670.0" y="334.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
 <text x="687.0" y="354.0" class="s-txt s-md s-b s-mid s-mono">S</text>
-<text x="716.0" y="354.0" class="s-txt s-md">裝機</text>
+<text x="712.0" y="354.0" class="s-txt s-sm">小助手・裝機</text>
 <rect x="670.0" y="372.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
 <text x="687.0" y="392.0" class="s-txt s-md s-b s-mid s-mono">T</text>
-<text x="716.0" y="392.0" class="s-txt s-md">換型號</text>
+<text x="712.0" y="392.0" class="s-txt s-sm">換型號</text>
 <rect x="670.0" y="410.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
 <text x="687.0" y="430.0" class="s-txt s-md s-b s-mid s-mono">P</text>
-<text x="716.0" y="430.0" class="s-txt s-md">生產</text>
+<text x="712.0" y="430.0" class="s-txt s-sm">生產</text>
+<rect x="798.0" y="334.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
+<text x="815.0" y="354.0" class="s-txt s-md s-b s-mid s-mono">H</text>
+<text x="840.0" y="354.0" class="s-txt s-sm">機台狀況</text>
+<rect x="798.0" y="372.0" width="34.0" height="28.0" rx="6" class="s-boxd"/>
+<text x="815.0" y="392.0" class="s-txt s-md s-b s-mid s-mono">C</text>
+<text x="840.0" y="392.0" class="s-txt s-sm">設定檔</text>
 <circle cx="684.0" cy="470.0" r="12" class="s-f-info"/>
 <circle cx="684.0" cy="464.6" r="1.56" class="s-on"/>
 <rect x="682.8" y="467.6" width="2.4" height="8.2" rx="1" class="s-on"/>

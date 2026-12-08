@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -60,11 +60,11 @@ public sealed partial class SetupViewModel
     private IEnumerable<(string Role, string Agent, string Node, IBrush Tint)> HostRoles()
     {
         foreach (var g in Model.Grabs)
-            yield return (g.Row == "down" ? "下排 Grab" : "上排 Grab", g.Agent, g.Node, Brush.Parse(g.Row == "down" ? "#E39B4A" : "#4FA8E8"));
+            yield return (g.Row == "down" ? "下Grab" : "上Grab", g.Agent, g.Node, Brush.Parse(g.Row == "down" ? "#E39B4A" : "#4FA8E8"));
         for (int i = 0; i < Model.Sparks.Count; i++)
         {
             var s = Model.Sparks[i];
-            yield return ($"{(i == 0 ? "上排" : i == 1 ? "下排" : $"第 {i + 1} 台")} IP（{s.Id}）", s.Agent, s.Node,
+            yield return (i == 0 ? "上ip" : i == 1 ? "下ip" : $"第 {i + 1} 台 ip（{s.Id}）", s.Agent, s.Node,
                           Brush.Parse(i == 0 ? "#4FA8E8" : "#E39B4A"));
         }
     }
@@ -104,7 +104,7 @@ public sealed partial class SetupViewModel
             foreach (var s in dests)
             {
                 var host = s!.RdmaDest.Split(':')[0];
-                var name = $"{(g.Row == "down" ? "下排" : "上排")} Grab → {s.Id}（RDMA {host}）";
+                var name = $"{(g.Row == "down" ? "下Grab" : "上Grab")} → {s.Id}（RDMA {host}）";
                 if (a is null || host.Length == 0) { HostLinks.Add(new HostLinkItem(name, false, "沒有代理或沒設送圖位址")); continue; }
                 try
                 {
@@ -268,7 +268,7 @@ public sealed partial class SetupViewModel
             };
             if (p is null) { DegradeMessage = ""; return; }
             DegradePlan = p;
-            DegradeTitle = p.Kind switch { "cams" => "停用找不到的相機", "spark" => "改由一台 Spark 計算", _ => "改用一台 Grab" };
+            DegradeTitle = p.Kind switch { "cams" => "停用找不到的相機", "spark" => "改由一台 ip 計算", _ => "改用一台 Grab" };
             foreach (var c in p.Checks) DegradeChecks.Add(new PreCheckItem(c));
             DegradeCanRun = p.CanExecute && (p.Kind != "cams" || p.Cams.Count > 0);
             DegradeMessage = p.Summary + (DegradeCanRun ? "" : (p.Kind == "cams" && p.Cams.Count == 0 ? "" : "。檢查沒全部通過，不能切換"));
@@ -402,7 +402,7 @@ public sealed class HostNicItem
         var issues = new List<string>();
         Unused = ips.Count == 0 && !up;                 // 沒 IP 又沒接線 = 這台沒用到的網口，不算異常
         if (!up && !Unused) issues.Add("沒接線 / 未啟用");
-        if ((Use.StartsWith("RDMA") || Use.StartsWith("相機") || Use.StartsWith("Spark")) && Mtu > 0 && Mtu < 9000) issues.Add("MTU 應為 9000");
+        if ((Use.StartsWith("RDMA") || Use.StartsWith("相機") || Use.StartsWith("ip ↔")) && Mtu > 0 && Mtu < 9000) issues.Add("MTU 應為 9000");
         Check = Unused ? "未使用" : issues.Count == 0 ? "✓" : "⚠ " + string.Join("、", issues);
         Ok = issues.Count == 0 || Unused;
         EditCommand = new CommunityToolkit.Mvvm.Input.RelayCommand(() => card.EditNicCommand.Execute(this));

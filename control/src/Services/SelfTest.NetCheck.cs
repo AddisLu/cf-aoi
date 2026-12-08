@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -64,13 +64,14 @@ public static partial class SelfTest
         $"'zone_expected':'{zoneExp}','zone_actual':'{(zoneActual != "" ? zoneActual : ok ? zoneExp : "")}','moved':{(moved ? "true" : "false")}," +
         $"'note':'{note}','actual_switch':'{actualSwitch}','fix_a':'{fixA}'}}";
 
-    /// <summary>plantctl switch_zones[]：5945 三區（左 WGE1/0/1-24 備用、中 HGE1/0/25-32 100G、右 WGE1/0/33-56 相機）。</summary>
-    internal static string ZonesJson(string left = "", string mid = "", string right = "")
+    /// <summary>plantctl switch_zones[]：5945 三區（左 WGE1/0/1-24、中 HGE1/0/25-32 100G、右 WGE1/0/33-56 相機）。
+    /// 自測預設左邊 = 備用（測「插錯區」）；實際 plant.json 2026-12-08 起左邊也是相機（leftUse: "camera"）。</summary>
+    internal static string ZonesJson(string left = "", string mid = "", string right = "", string leftUse = "spare")
     {
         static string Z(string id, string label, string shortName, string use, string pfx, int a, int b, string cams) =>
             $"{{'switch':'SW1','id':'{id}','label':'{label}','short':'{shortName}','use':'{use}','ports':[" +
             string.Join(",", Enumerable.Range(a, b - a + 1).Select(i => $"'{pfx}1/0/{i}'")) + $"],'cameras_present':[{cams}]}}";
-        return "'switch_zones':[" + Z("left", "左邊小孔", "左邊", "spare", "WGE", 1, 24, left) + "," +
+        return "'switch_zones':[" + Z("left", "左邊小孔", "左邊", leftUse, "WGE", 1, 24, left) + "," +
                Z("mid", "中間大孔", "中間", "uplink100g", "HGE", 25, 32, mid) + "," +
                Z("right", "右邊小孔", "右邊", "camera", "WGE", 33, 56, right) + "]";
     }
@@ -201,11 +202,11 @@ public static partial class SelfTest
         rep = await svc.RunAsync(targets);
         Check(rep.Verdict.Contains("下 Spark") && rep.Verdict.Contains("回程路由"), $"結論「{rep.Verdict}」");
 
-        Console.WriteLine("netcheck：全部不通 → 交換機 / 網路線");
+        Console.WriteLine("netcheck：全部不通 → Control↔Grab 網路線 / 網卡");
         Reset();
         foreach (var t in targets) { pingOk[t.Host] = false; portRes[$"{t.AgentHost}:8300"] = PortResult.Timeout; }
         rep = await svc.RunAsync(targets);
-        Check(rep.Verdict.Contains("交換機") && rep.SwitchState == NetState.Err, $"結論「{rep.Verdict}」");
+        Check(rep.Verdict.Contains("網路線") && !rep.Verdict.Contains("交換機") && rep.SwitchState == NetState.Err, $"結論「{rep.Verdict}」");
 
         Console.WriteLine("netcheck：refused 與逾時分開判讀");
         Reset();
@@ -299,8 +300,8 @@ public static partial class SelfTest
         Check(rep.Primary?.Key == "cfg", "沒有節點 → 設定檔錯");
 
         Console.WriteLine("netcheck：網段用途（裝機設定 ⓪ 共用）");
-        Check(ViewModels.HostNicItem.Purpose(new() { "192.168.177.12/24" }) == "Spark ↔ Spark", "192.168.177.x = Spark ↔ Spark（舊版比對不到）");
-        Check(ViewModels.HostNicItem.Purpose(new() { "192.168.178.13/24" }) == "Spark ↔ Spark", "192.168.178.x = Spark ↔ Spark");
+        Check(ViewModels.HostNicItem.Purpose(new() { "192.168.177.12/24" }) == "ip ↔ ip", "192.168.177.x = ip ↔ ip（舊版比對不到）");
+        Check(ViewModels.HostNicItem.Purpose(new() { "192.168.178.13/24" }) == "ip ↔ ip", "192.168.178.x = ip ↔ ip");
         Check(ViewModels.HostNicItem.Purpose(new() { "192.168.17.2/24" }).StartsWith("RDMA"), "192.168.17.x = RDMA");
         Check(ViewModels.HostNicItem.Purpose(new() { "192.168.6.2/24" }).Contains("舊"), "192.168.6.x = RDMA 舊位址");
         Check(ViewModels.HostNicItem.Purpose(new() { "192.168.5.200/24", "169.254.0.200/16" }) == "相機（上排）", "相機網卡（5.200 + 169.254）= 相機");

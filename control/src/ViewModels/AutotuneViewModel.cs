@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -29,6 +29,8 @@ namespace CfAoiControl.ViewModels;
 public sealed partial class AutotuneViewModel : ObservableObject
 {
     private readonly AppServices _svc;
+    /// <summary>代理名 → 現場顯示名（Agents[].Label，例 spark-02 → 上ip）。</summary>
+    private string Lbl(string n) => _svc.Config.Agents.FirstOrDefault(a => a.Name == n)?.Label is { Length: > 0 } l ? l : n;
     private readonly List<AtNode> _nodes = new();
     private readonly DispatcherTimer? _timer;
     private DateTime _startedAt;
@@ -85,7 +87,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
     [RelayCommand]
     public async Task UseLatestSourceAsync()
     {
-        StatusMessage = "轉檔中（每台 Spark 把最新一片原圖轉成調參輸入）…";
+        StatusMessage = "轉檔中（每台 ip 把最新一片原圖轉成調參輸入）…";
         var dirs = new List<string>(); var errs = new List<string>(); var info = new List<string>();
         foreach (var n in _nodes)
         {
@@ -108,7 +110,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
         if (dirs.Count == 0) { StatusMessage = "轉檔失敗：" + string.Join("；", errs); return; }
         GlassDir = dirs[0];
         StatusMessage = $"已轉檔：{string.Join("、", info)}" +
-                        (dirs.Distinct().Count() > 1 ? $"。⚠ 各台 Spark 的玻璃資料夾不同（{string.Join(" / ", dirs.Distinct())}），請確認是同一片" : "") +
+                        (dirs.Distinct().Count() > 1 ? $"。⚠ 各台 ip 的玻璃資料夾不同（{string.Join(" / ", dirs.Distinct())}），請確認是同一片" : "") +
                         (errs.Count > 0 ? $"。失敗：{string.Join("；", errs)}" : "。按「開始自動調整」。");
         _svc.Log.Info("自動調整：" + StatusMessage);
     }
@@ -239,7 +241,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
                 node.Running = true;
                 foreach (var c in mine) { c.Reset(); c.RunId = node.RunId; c.Set(AtState.Running, "排隊中"); }
             }
-            catch (Exception ex) { errs.Add($"{node.Name}：{ex.Message}"); node.RunId = ""; }
+            catch (Exception ex) { errs.Add($"{Lbl(node.Name)}：{ex.Message}"); node.RunId = ""; }
         }
         if (_nodes.All(n => string.IsNullOrEmpty(n.RunId)))
         {
@@ -279,12 +281,12 @@ public sealed partial class AutotuneViewModel : ObservableObject
             {
                 // 原本 continue → node.Running 永遠不清，本輪永遠不結束、畫面卡在 100%（盤點 2026-12-05 T08）。
                 // 連續 3 次（約 6 秒）沒回應 → 判斷線：它負責的台標「沒結果」、本輪照常收尾，可「重調未完成的台」。
-                if (++node.Fails < 3) { StatusMessage = $"{node.Name} 暫時沒回應，重試中…"; continue; }
+                if (++node.Fails < 3) { StatusMessage = $"{Lbl(node.Name)} 暫時沒回應，重試中…"; continue; }
                 if (node.Running)
                 {
                     node.Running = false;
                     foreach (var c in Ccds.Where(c => c.Node == node && c.RunId == node.RunId && c.State is (AtState.Running or AtState.Pending)))
-                        c.Set(AtState.Failed, $"{node.Name} 中途斷線（沒結果）");
+                        c.Set(AtState.Failed, $"{Lbl(node.Name)} 中途斷線（沒結果）");
                     _svc.Issues.Raise(Issues.T08(node.Name));
                     _svc.Log.Warn($"自動調整：{node.Name} 連續 3 次查詢失敗（{ex.Message}）→ 它負責的台標沒結果");
                 }
@@ -758,7 +760,7 @@ public sealed partial class AtCcdItem : ObservableObject
     public string Label => State switch
     {
         AtState.Pending => "待調", AtState.Running => "調整中", AtState.Ok => "可用", AtState.Retry => "重調",
-        AtState.Review => "人員確認", AtState.Bypass => "略過", AtState.Failed => "沒結果", _ => "",
+        AtState.Review => "要人看", AtState.Bypass => "略過", AtState.Failed => "沒結果", _ => "",
     };
 
     public IBrush Color => Edits.ForceBypass ? Res("Bad", "#E85F4D") : State switch

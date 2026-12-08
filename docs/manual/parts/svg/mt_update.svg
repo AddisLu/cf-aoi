@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="Linux 主機更新部署：在 Grab 上執行 scripts/deploy/apply_update.sh 更新包（--spark 順便更新 ip，--no-restart 只編譯不重啟）。依序：驗證更新包 → 工作目錄要乾淨 → 只允許往前更新（fast-forward）→ 編譯 → 重啟服務與節點代理 → 印新版號。任何一步失敗就停。第一次裝健康監控：各台跑 install_health_sudoers.sh 後重啟節點代理。Control：解壓覆蓋 cf-aoi\control，重開後看視窗標題版號。" font-family="inherit">
-<title id="mu-title">Linux 主機更新部署：在 Grab 上執行 scripts/deploy/apply_update.sh 更新包（--spark 順便更新 ip，--no-restart 只編譯不重啟）。依序：驗證更新包 → 工作目錄要乾淨 → 只允許往前更新（fast-forward）→ 編譯 → 重啟服務與節點代理 → 印新版號。任何一步失敗就停。第一次裝健康監控：各台跑 install_health_sudoers.sh 後重啟節點代理。Control：解壓覆蓋 cf-aoi\control，重開後看視窗標題版號。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 760" class="s-fig" role="img" aria-label="Linux 主機更新部署：在 Grab 上執行 scripts/deploy/apply_update.sh 更新包（--spark 順便更新 ip，--no-restart 只編譯不重啟）。依序：驗證更新包 → 工作目錄要乾淨 → 只允許往前更新（fast-forward）→ 編譯 → 重啟服務與節點代理 → 印新版號。任何一步失敗就停。--spark 預設送上ip（CFAOI_SPARK_SSH）；印的是 git 短碼，V. 版號看系統狀態；cfaoi-ip-manual 與 --user 服務不會自動重啟。第一次裝健康監控：各台跑 install_health_sudoers.sh 後重啟節點代理。Control：解壓 zip 後雙擊 Install.cmd（自動備份、保留 appsettings.json 與 config）。" font-family="inherit">
+<title id="mu-title">Linux 主機更新部署：在 Grab 上執行 scripts/deploy/apply_update.sh 更新包（--spark 順便更新 ip，--no-restart 只編譯不重啟）。依序：驗證更新包 → 工作目錄要乾淨 → 只允許往前更新（fast-forward）→ 編譯 → 重啟服務與節點代理 → 印新版號。任何一步失敗就停。--spark 預設送上ip（CFAOI_SPARK_SSH）；印的是 git 短碼，V. 版號看系統狀態；cfaoi-ip-manual 與 --user 服務不會自動重啟。第一次裝健康監控：各台跑 install_health_sudoers.sh 後重啟節點代理。Control：解壓 zip 後雙擊 Install.cmd（自動備份、保留 appsettings.json 與 config）。</title>
 <defs><marker id="mu-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="mu-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="mu-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="mu-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="mu-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="mu-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="mu-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="mu-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="30.0" width="1520.0" height="74.0" rx="14" class="s-f-ink2"/>
 <text x="64.0" y="78.0" class="s-on s-z26 s-b s-mono">$ scripts/deploy/apply_update.sh &lt;更新包&gt; [--spark] [--no-restart]</text>
@@ -31,13 +31,13 @@
 <circle cx="1112.0" cy="180.0" r="22" class="s-f-ok"/>
 <text x="1112.0" y="189.4" class="s-on s-z26 s-b s-mid">5</text>
 <text x="1187.0" y="246.0" class="s-txt s-z32 s-b s-mid">重啟</text>
-<text x="1187.0" y="286.0" class="s-txt2 s-z20 s-mid">服務＋節點代理</text>
+<text x="1187.0" y="286.0" class="s-txt2 s-z20 s-mid">系統層服務＋代理</text>
 <path d="M1304.0,225.0 L1328.0,225.0" class="s-line s-w3" marker-end="url(#mu-ah-ink)"/>
 <rect x="1330.0" y="140.0" width="230.0" height="170.0" rx="16" class="s-s-ok"/>
 <circle cx="1370.0" cy="180.0" r="22" class="s-f-ok"/>
 <text x="1370.0" y="189.4" class="s-on s-z26 s-b s-mid">6</text>
-<text x="1445.0" y="246.0" class="s-txt s-z32 s-b s-mid">查版號</text>
-<text x="1445.0" y="286.0" class="s-txt2 s-z20 s-mono s-mid">STATUS release</text>
+<text x="1445.0" y="246.0" class="s-txt s-z32 s-b s-mid">印短碼</text>
+<text x="1445.0" y="286.0" class="s-txt2 s-z20 s-mono s-mid">git 短碼</text>
 <rect x="40.0" y="330.0" width="1520.0" height="70.0" rx="14" class="s-s-bad"/>
 <polygon points="84.0,350.6 100.0,377.8 68.0,377.8" class="s-f-warn"/>
 <rect x="82.4" y="360.2" width="3.2" height="9.6" rx="1" class="s-on"/>
@@ -51,11 +51,11 @@
 <rect x="553.0" y="430.0" width="494.0" height="300.0" rx="16" class="s-s-info"/>
 <text x="581.0" y="482.0" class="s-txt s-z30 s-b">服務名稱</text>
 <text x="581.0" y="548.0" class="s-txt s-z24 s-mono">Grab：cfaoi-grab</text>
-<text x="581.0" y="600.0" class="s-txt s-z24 s-mono">ip：cfaoi-ip-production</text>
-<text x="581.0" y="652.0" class="s-txt s-z24 s-mono">（或 -offline）＋ cfaoi-agent</text>
+<text x="581.0" y="600.0" class="s-txt s-z24">ip：-production / -offline</text>
+<text x="581.0" y="652.0" class="s-txt s-z24">-manual、--user 要手動重啟</text>
 <rect x="1066.0" y="430.0" width="494.0" height="300.0" rx="16" class="s-s-acc"/>
 <text x="1094.0" y="482.0" class="s-txt s-z30 s-b">Control（Windows）</text>
 <text x="1094.0" y="548.0" class="s-txt s-z24 s-mono">解壓 cfaoi-control-win-x64</text>
-<text x="1094.0" y="600.0" class="s-txt s-z24 s-mono">覆蓋 D:\cf-aoi\control</text>
-<text x="1094.0" y="652.0" class="s-txt s-z24">重開 → 視窗標題看版號</text>
+<text x="1094.0" y="600.0" class="s-txt s-z24 s-mono">雙擊 Install.cmd</text>
+<text x="1094.0" y="652.0" class="s-txt s-z24">自動備份・保留設定</text>
 </svg>

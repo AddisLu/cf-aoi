@@ -74,16 +74,25 @@ public partial class App : Application
                 var dir = args[sn + 1];
                 var win = desktop.MainWindow;
                 win.Width = 1600; win.Height = 1000;
+                var sc = System.Array.IndexOf(args, "--snapshot-scale");
+                double shotScale = sc >= 0 && sc + 1 < args.Length && double.TryParse(args[sc + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s0) && s0 >= 1 && s0 <= 3 ? s0 : 1;
                 win.Opened += async (_, _) =>
                 {
                     System.IO.Directory.CreateDirectory(dir);
                     async System.Threading.Tasks.Task Shot(string name)
                     {
                         await System.Threading.Tasks.Task.Delay(900);
-                        var px = new PixelSize((int)win.Bounds.Width, (int)win.Bounds.Height);
-                        using var bmp = new Avalonia.Media.Imaging.RenderTargetBitmap(px);
+                        // --snapshot-scale 2：手冊用高解析度（2x，96→192 dpi），文字邊緣清楚
+                        var px = new PixelSize((int)(win.Bounds.Width * shotScale), (int)(win.Bounds.Height * shotScale));
+                        using var bmp = new Avalonia.Media.Imaging.RenderTargetBitmap(px, new Vector(96 * shotScale, 96 * shotScale));
                         bmp.Render(win);
                         bmp.Save(System.IO.Path.Combine(dir, name + ".png"));
+                    }
+                    // 截完就結束：Shutdown 後背景服務（心跳 / 健康輪詢）偶爾讓程序留著不退（2026-12-08 實測 >5 分鐘）→ 5 s 後強制結束（只在截圖模式）
+                    void Done()
+                    {
+                        desktop.Shutdown();
+                        _ = System.Threading.Tasks.Task.Run(async () => { await System.Threading.Tasks.Task.Delay(5000); System.Environment.Exit(0); });
                     }
                     // 維運小助手三張（assistant_panel / netcheck / assistant_launch）＋ A/B/D 狀態、接線檢查；示範資料，不連任何主機
                     async System.Threading.Tasks.Task AssistantShots()
@@ -119,7 +128,7 @@ public partial class App : Application
                         vm.NavigateCommand.Execute("setup");
                         vm.Setup.GoCommand.Execute("cameras");
                         await Shot("setup_cameras_names");
-                        desktop.Shutdown();
+                        Done();
                         return;
                     }
                     // 裝機設定首頁「機台對照」（2026-12-08）：示範差異卡 + 問位置（不連任何主機）
@@ -131,13 +140,13 @@ public partial class App : Application
                         await Shot("setup_home_cards");
                         vm.Setup.ShowDemo(ask: true);
                         await Shot("setup_home_ask");
-                        desktop.Shutdown();
+                        Done();
                         return;
                     }
                     if (so >= 0 && so + 1 < args.Length && args[so + 1] == "assistant")
                     {
                         await AssistantShots();
-                        desktop.Shutdown();
+                        Done();
                         return;
                     }
                     // 機台狀況：綠 / 黃 / 紅三種情境 × A / B 主題（燈列在主控台、細項在 health 頁）
@@ -162,7 +171,7 @@ public partial class App : Application
                                 await Shot($"health_{variant}_{sc}_detail");
                             }
                         }
-                        desktop.Shutdown();
+                        Done();
                         return;
                     }
                     // 主控台：等心跳判定（測試設定的節點連不上 → 異常卡）
@@ -203,7 +212,7 @@ public partial class App : Application
                     await vm.Setup.PlanDegradeCommand.ExecuteAsync("spark:IpSpark2");
                     await Shot("setup_d_degrade");
                     await AssistantShots();
-                    desktop.Shutdown();
+                    Done();
                 };
             }
         }

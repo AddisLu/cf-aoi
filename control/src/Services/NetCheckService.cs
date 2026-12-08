@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -160,7 +160,7 @@ public static class NetPurpose
         if (Any(IsRdmaOld)) return "RDMA（舊位址 6.x）";
         if (Any(i => In(i, "192.168.5."))) return "相機（上排）";
         if (Any(i => In(i, "192.168.4."))) return "相機（下排）";
-        if (Any(IsSparkLink)) return "Spark ↔ Spark";
+        if (Any(IsSparkLink)) return "ip ↔ ip";
         if (ips.Count > 0 && ips.All(IsLinkLocal)) return "自動位址 169.254（沒設 IP）";
         if (ips.Count == 0) return "未設定";
         return "其他";
@@ -241,7 +241,7 @@ public sealed class NetCheckService
             if (role == "ip" && (NetPurpose.IsRdmaDown(nc.Host) || NetPurpose.IsRdmaOld(nc.Host))) row = "down";
             if (role == "ip" && NetPurpose.IsRdmaUp(nc.Host)) row = "up";
             var label = svc.NodeLabels.TryGetValue(node, out var l) && l != "" ? Short(l)
-                      : $"{(row == "up" ? "上" : "下")} {(role == "grab" ? "Grab" : "Spark")}";
+                      : $"{(row == "up" ? "上" : "下")}{(role == "grab" ? "Grab" : "ip")}";
             var ag = svc.NodeAgents.TryGetValue(node, out var an) ? cfg.Agents.FirstOrDefault(a => a.Name == an) : null;
             ag ??= cfg.Agents.FirstOrDefault(a => a.Host == nc.Host);
             list.Add(new NetTarget(node, label, role, nc.Host, nc.Port, row, ag?.Name ?? "", ag?.Host ?? "", ag?.Port ?? 0));
@@ -256,7 +256,7 @@ public sealed class NetCheckService
     {
         var row = label.StartsWith("下") ? "下" : label.StartsWith("上") ? "上" : "";
         if (row == "") return label;
-        return $"{row} {(label.Contains("Grab") ? "Grab" : "Spark")}";
+        return $"{row}{(label.Contains("Grab") ? "Grab" : "ip")}";
     }
 
     public async Task<NetCheckReport> RunAsync(IReadOnlyList<NetTarget> targets, CancellationToken ct = default)
@@ -305,7 +305,7 @@ public sealed class NetCheckService
         // ── 最可能原因 ────────────────────────────
         if (allDown)
         {
-            rep.Verdict = "全部主機都不通 → 控制網交換機沒電，或 Control 的網路線";
+            rep.Verdict = "全部主機都不通 → 看 Control 加裝網卡到兩台 Grab 的細網路線（沒有交換器），或 Control 網卡";
             rep.Primary = rep.Items.FirstOrDefault(i => i.Layer == 3 && i.State == NetState.Err);
         }
         else
@@ -402,7 +402,7 @@ public sealed class NetCheckService
         var ok = new Dictionary<string, bool>();
         if (targets.Count == 0)
         {
-            rep.Items.Add(new NetCheckItem(2, "cfg", "設定檔", NetState.Err, "沒有節點", "上下 Grab、上下 Spark",
+            rep.Items.Add(new NetCheckItem(2, "cfg", "設定檔", NetState.Err, "沒有節點", "上下 Grab、上下 ip",
                 "appsettings.json 的 Nodes 沒有 Grab / IP → 找工程師補設定", "設定檔沒有任何節點"));
             return ok;
         }
@@ -468,10 +468,10 @@ public sealed class NetCheckService
             {
                 var viaGrab = !t.IsGrab && !NetPurpose.In(t.Host, NetPurpose.ControlNet);
                 outp.Add(new NetCheckItem(3, $"ping:{t.Key}", $"ping {t.Label}", NetState.Err, $"{t.Host} 不通", "通",
-                    viaGrab ? "Control → Spark 要經 Grab 轉送：查 Grab 的轉送與 Spark 的回程路由（192.168.10.0/24 經 Grab）"
+                    viaGrab ? "Control → ip 要經 Grab 轉送：查 Grab 的轉送與 ip 的回程路由（192.168.10.0/24 經 Grab）"
                             : "看這台的電源燈、控制網路線兩端燈號；重插或換線",
-                    viaGrab ? $"{t.Label} 不通 → Grab 轉送或 Spark 回程路由" : $"{t.Label} 不通 → 主機沒開或網路線鬆了",
-                    viaGrab ? FixAction.Guide("檢查 Spark 轉送路由", "系統狀態看 Grab 是否綠燈", "請工程師檢查 Grab 的轉送與 Spark 回程路由") :
+                    viaGrab ? $"{t.Label} 不通 → Grab 轉送或 ip 回程路由" : $"{t.Label} 不通 → 主機沒開或網路線鬆了",
+                    viaGrab ? FixAction.Guide("檢查 ip 轉送路由", "系統狀態看 Grab 是否綠燈", "請工程師檢查 Grab 的轉送與 ip 回程路由") :
                               FixAction.Guide("檢查主機與網路線", "看主機電源燈；沒亮 → 開機", "看網路線兩端燈號 → 重插或換線", "回小助手按「網路健檢」"),
                     t.Key));
                 lock (reach) reach[t.Key] = false;
@@ -558,7 +558,7 @@ public sealed class NetCheckService
                 var first = w.BadCameras.FirstOrDefault();
                 return new NetCheckItem(6, "wiring", "接線", NetState.Err,
                     w.Swapped ? w.SwapText : first is not null ? first.WrongText : w.Summary,
-                    w.Swapped ? "上 Grab ↔ 上 Spark、下 Grab ↔ 下 Spark" : first is not null ? first.FixText : "一致",
+                    w.Swapped ? "上Grab ↔ 上ip、下Grab ↔ 下ip" : first is not null ? first.FixText : "一致",
                     "開接線檢查：按「自動設定好」，或「教我把線改回」", $"接線不一致：{what}", WiringFix(ah, g.AgentPort), g.Key);
             }
             if (w.Changes.Count > 0)

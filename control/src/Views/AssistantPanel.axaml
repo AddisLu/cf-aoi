@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+﻿<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CfAoiControl.ViewModels"
              xmlns:sys="using:System"
@@ -117,7 +117,7 @@
                 </Grid>
                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                   <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoBulb}" Stroke="{DynamicResource Warn}"/>
-                  <TextBlock Text="約 5 分鐘，會用掉 spark-03 大部分記憶體" FontSize="12" Classes="dim"/>
+                  <TextBlock Text="約 5 分鐘，會用掉下ip 大部分記憶體" FontSize="12" Classes="dim"/>
                 </StackPanel>
               </StackPanel>
               <!-- A 生產中 -->
@@ -131,7 +131,7 @@
                 </Button>
                 <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                   <Path Classes="ico" Width="14" Height="14" Data="{StaticResource IcoBulb}" Stroke="{DynamicResource Warn}"/>
-                  <TextBlock Text="小助手會用掉 Spark 大部分記憶體" FontSize="12" Classes="dim"/>
+                  <TextBlock Text="小助手會用掉下ip 大部分記憶體" FontSize="12" Classes="dim"/>
                 </StackPanel>
               </StackPanel>
               <!-- B 啟動中 -->
@@ -156,7 +156,7 @@
               </StackPanel>
               <!-- C 連不到 -->
               <StackPanel IsVisible="{Binding IsUnreachable}" Spacing="10">
-                <TextBlock Text="C　連不到 Spark" FontSize="11" Classes="dim"/>
+                <TextBlock Text="C　連不到下ip" FontSize="11" Classes="dim"/>
                 <Path Classes="ico" Width="40" Height="40" Data="{StaticResource IcoPlugOff}" Stroke="{DynamicResource Bad}" HorizontalAlignment="Center"/>
                 <TextBlock Text="小助手連不上" FontSize="17" FontWeight="Bold" HorizontalAlignment="Center"/>
                 <TextBlock Text="多半是網路問題，先健檢" Classes="dim" HorizontalAlignment="Center"/>

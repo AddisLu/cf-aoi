@@ -811,9 +811,9 @@ ZONE_PASS0 = PASS
 
 sw1 = next(s for s in REAL['switches'] if s['id'] == 'SW1')
 zg = {g['id']: g for g in sw1.get('port_groups', [])}
-check('plant.json SW1 三區：左 WGE1/0/1-24 備用、中 HGE1/0/25-32 100G、右 WGE1/0/33-56 相機',
+check('plant.json SW1 三區：左 WGE1/0/1-24 相機、中 HGE1/0/25-32 100G、右 WGE1/0/33-56 相機（Addis 2026-12-08）',
       {k: (g['label'], g['ports'], g['use']) for k, g in zg.items()} ==
-      {'left': ('左邊小孔', ['WGE1/0/1-24'], 'spare'), 'mid': ('中間大孔', ['HGE1/0/25-32'], 'uplink100g'),
+      {'left': ('左邊小孔', ['WGE1/0/1-24'], 'camera'), 'mid': ('中間大孔', ['HGE1/0/25-32'], 'uplink100g'),
        'right': ('右邊小孔', ['WGE1/0/33-56'], 'camera')}, str(zg))
 rp = Plant(copy.deepcopy(REAL), profile='production')
 ups = {(h['name'], n['uplink']['port']) for h in rp.hosts for n in h.get('nics', [])
@@ -850,8 +850,8 @@ def zplant(mutate=None, sw2=False):
     return Plant(d)
 
 
-def zrun(name='healthy', sw2=False, **kw):
-    p = zplant(sw2=sw2)
+def zrun(name='healthy', sw2=False, mut=None, **kw):
+    p = zplant(mutate=mut, sw2=sw2)
     s, _ = simulate.scenario(p, name, **kw)
     o = s.obs()
     return p, o, wiring.analyze(p, o)
@@ -907,8 +907,20 @@ check('兩台相機在右邊互換孔 → 沒有 finding（兩台都 moved）',
       rep['findings'] == [] and all(c['moved'] for c in rep['cameras'] if c['ccd'] in ('CCD05', 'CCD38')),
       str(kinds(rep)))
 
-# ── 插到別區 ──
+# ── 左右兩邊都是相機區（實際 plant.json）：宣告右邊、插左邊 → 不算錯 ──
 p, o, rep = zrun('cam_move', cam='CCD05', port='WGE1/0/5')
+c5 = {c['ccd']: c for c in rep['cameras']}['CCD05']
+check('左右都是相機區：宣告右邊、插到左邊 /5 → 沒有 finding、ok、moved、note「也是相機區」',
+      rep['findings'] == [] and rep['ok'] is True and c5['ok'] and c5['moved'] is True
+      and c5['zone_actual'] == '左邊小孔' and '也是相機區' in c5['note'], str(rep['findings']) + str(c5))
+
+
+def _left_spare(d):
+    d['switches'][0]['port_groups'][0]['use'] = 'spare'
+
+
+# ── 插到別區（左邊設成備用時）──
+p, o, rep = zrun('cam_move', cam='CCD05', port='WGE1/0/5', mut=_left_spare)
 c5 = {c['ccd']: c for c in rep['cameras']}['CCD05']
 f = rep['findings'][0] if rep['findings'] else {}
 check('插到左邊小孔 → 一項 cam_wrong_zone、ok=false', kinds(rep) == ['cam_wrong_zone'] and rep['ok'] is False,
@@ -943,8 +955,8 @@ c5 = {c['ccd']: c for c in rep['cameras']}['CCD05']
 f = rep['findings'][0] if rep['findings'] else {}
 check('插到另一台交換機（SW2 右邊）→ cam_wrong_zone，即使區名相同也算錯',
       kinds(rep) == ['cam_wrong_zone'] and f['data']['other_switch'] is True, str(rep['findings']))
-check('另一台交換機 → summary 講 SW2、fix_a「改插 SW1 右邊小孔任一空孔」',
-      '另一台交換機 SW2' in f['summary'] and f['fix_a'] == '改插 SW1 右邊小孔任一空孔', f.get('summary', ''))
+check('另一台交換機 → summary 講 SW2、fix_a「改插 SW1 左邊小孔或右邊小孔任一空孔」（兩邊都是相機區）',
+      '另一台交換機 SW2' in f['summary'] and f['fix_a'] == '改插 SW1 左邊小孔或右邊小孔任一空孔', f.get('summary', ''))
 check('另一台交換機 → cameras[] ok=false、actual_switch SW2、switch 仍是宣告的 SW1',
       c5['ok'] is False and c5['actual_switch'] == 'SW2' and c5['switch'] == 'SW1', str(c5))
 check('另一台交換機 → switch_zones 有 SW2 三區、CCD05 列在 SW2 右邊',
@@ -969,8 +981,10 @@ def _cam(d, cid):
 
 pr = zprob(lambda d: _cam(d, 'CCD12')['link'].update(zone='rihgt'))
 check('lint：link.zone 打錯（rihgt）→ 擋下並列出有哪些區', any('rihgt' in m and 'right' in m for m in pr), str(pr))
+pr = zprob(lambda d: (_left_spare(d), _cam(d, 'CCD12')['link'].update(zone='left')))
+check('lint：link.zone 指到備用區（left 設成備用時）→ 不是相機區', any('不是相機區' in m for m in pr), str(pr))
 pr = zprob(lambda d: _cam(d, 'CCD12')['link'].update(zone='left'))
-check('lint：link.zone 指到備用區（left）→ 不是相機區', any('不是相機區' in m for m in pr), str(pr))
+check('lint：link.zone = left（實際 plant.json 左邊也是相機區）→ 沒問題', not any('不是相機區' in m for m in pr), str(pr))
 pr = zprob(lambda d: _cam(d, 'CCD12')['link'].pop('switch'))
 check('lint：寫了 link.zone 沒寫 link.switch → 擋下', any('link.switch' in m for m in pr), str(pr))
 pr = zprob(lambda d: _cam(d, 'CCD12')['link'].update(port='WGE1/0/10'))

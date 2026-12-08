@@ -41,8 +41,8 @@ EVAL = dict(
 # ── 適用版號與編修日期（格式見 docs/VERSIONS.md：V.<元件>.<年>.<月>.<當月第幾版>）
 #    內容對到這兩個版號：演算法 = RowStat 最終版 e8dd824；之後與檢測結果、結果判定有關的改動見「版本紀錄」頁（sub-release）。
 #    程式碼的版號跳了、這份還沒跟著改 → build 時會印警告（不擋）。
-REL_IP = "V.IP.2026.12.01"
-REL_CONTROL = "V.Control.2026.12.01"
+REL_IP = "V.IP.2026.12.02"
+REL_CONTROL = "V.Control.2026.12.05"
 EDIT_DATE = "2026-12-08"
 
 
@@ -376,7 +376,7 @@ def fig_rowstat_strip():
 def fig_rowstat_rule():
     b = D["rowstat_example"]
     sv = b["sorted"]
-    floor, R, K = 8, 0.10, 2.0
+    floor, R, K = 3, 0.10, 2.0      # 程式預設：RowStatFloor 3、RowStatSigmaK 5 → 下限 max(3, 5σ)；R 由配方 0.10 / 0.10
     o = [T(30, 50, "① 6 個鄰點由小排到大（上一頁那顆真缺陷的實際數字）", 26, "s-txt", bold=True)]
     bw, gap, x0, y0 = 180, 24, 60, 80
     for i, v in enumerate(sv):
@@ -391,7 +391,7 @@ def fig_rowstat_rule():
     o.append(T(30, 290, "② 暗缺陷分數 d = 第 2 小 − 中心；亮缺陷分數 d = 中心 − 第 2 大", 26, "s-txt", bold=True))
     o.append(T(60, 334, "= 6 個鄰點至少 5 個都說「你不一樣」才算（容許 1 個鄰點自己有問題）。這顆：d = %.1f − %.1f = %.1f" % (sv[1], b["c"], b["d"]), 24, "s-txt"))
     o.append(T(30, 400, "③ 三個條件都過才判缺陷（全部台同一組參數）", 26, "s-txt", bold=True))
-    conds = [("雜訊下限", "d ≥ %d 灰階" % floor, "%.1f ≥ %d" % (b["d"], floor), b["d"] >= floor, "太小的差一律不算"),
+    conds = [("雜訊下限", "d ≥ max(3, 5σ) 灰階", "%.1f ≥ %d（這一塊 5σ 較大時改用 5σ）" % (b["d"], floor), b["d"] >= floor, "σ = 每 64×64 區塊的雜訊（預設 RowStatFloor 3、SigmaK 5）"),
              ("相對對比 R", "d ≥ R ×（鄰點中位數 + 8）", "%.1f ≥ %.2f × (%.1f + 8) = %.1f" % (b["d"], R, b["med"], R * (b["med"] + 8)), b["d"] >= R * (b["med"] + 8), "亮度、光源、換線都不影響"),
              ("鄰點一致性 K", "d ≥ K ×（第 2 大 − 第 2 小 + 1）", "%.1f ≥ %g × (%.1f + 1) = %.1f" % (b["d"], K, b["spread"], K * (b["spread"] + 1)), b["d"] >= K * (b["spread"] + 1), "鄰點彼此不一致（非圖樣區、邊緣）就不報")]
     for i, (name, rule, num, ok, why) in enumerate(conds):
@@ -445,7 +445,7 @@ def fig_why_row():
     o.append(rect(X + 40, 546, 660, 164, "s-s-ok"))
     o.append(T(X + 64, 590, "所以 RowStat 不需要", 24, "s-txt2"))
     o.append(T(X + 64, 632, "平場校正、Remap、局部搜尋", 30, "s-txt", bold=True))
-    o.append(T(X + 64, 676, "只做一次 3×3 平滑 → 快（見第 9 章）", 24, "s-txt"))
+    o.append(T(X + 64, 676, "最多一次 3×3 平滑（SmoothTimes2 > 0）→ 快", 24, "s-txt"))
     return svg("".join(o), "為什麼只比同一列：同一列是同一瞬間拍的，不受蛇行、Y 週期、閃爍影響；左右對稱抵銷亮度斜坡")
 
 
@@ -469,16 +469,23 @@ def fig_truth():
 
 
 def fig_smooth():
-    o = [T(30, 50, "偵測前只做一件事：3×3 二項式平滑", 26, "s-txt", bold=True)]
+    o = [T(30, 50, "RowStat 偵測前：3×3 二項式平滑", 26, "s-txt", bold=True)]
     k = [[1, 2, 1], [2, 4, 2], [1, 2, 1]]
     for r in range(3):
         for c in range(3):
-            o.append(rect(80 + c * 120, 90 + r * 120, 108, 108, "s-s-acc" if (r, c) == (1, 1) else "s-box2"))
-            o.append(T(80 + c * 120 + 54, 90 + r * 120 + 70, str(k[r][c]), 48, "s-txt", "m", True))
-    o.append(T(470, 240, "÷ 16", 40, "s-txt", bold=True))
-    o.append(T(80, 500, "作用 1：把 1×1 的單點雜訊壓下去", 24, "s-txt"))
-    o.append(T(80, 540, "作用 2：≥ 2 px 的缺陷訊號變集中（匹配濾波）", 24, "s-txt"))
-    o.append(T(80, 580, "結果存成 16 bit（灰階 × 16），不四捨五入", 24, "s-txt"))
+            o.append(rect(80 + c * 100, 84 + r * 100, 90, 90, "s-s-acc" if (r, c) == (1, 1) else "s-box2"))
+            o.append(T(80 + c * 100 + 45, 84 + r * 100 + 60, str(k[r][c]), 42, "s-txt", "m", True))
+    o.append(T(400, 220, "÷ 16", 40, "s-txt", bold=True))
+    o.append(T(80, 420, "作用 1：把 1×1 的單點雜訊壓下去", 22, "s-txt"))
+    o.append(T(80, 454, "作用 2：≥ 2 px 的缺陷訊號變集中（匹配濾波）", 22, "s-txt"))
+    o.append(T(80, 488, "結果存成 16 bit（灰階 × 16），不四捨五入", 22, "s-txt"))
+    o.append(T(80, 522, "SmoothTimes2 寫 1 或 5 都只做一次；寫 0 = 不平滑", 22, "s-txt", bold=True))
+    o.append(rect(60, 544, 680, 172, "s-box2"))
+    o.append(T(80, 576, "可選的前處理（預設都不做）", 21, "s-txt", bold=True))
+    for j, l in enumerate(("・逐欄平場：配方 ColFlat = 1；欄平均用 max(64, 4×PitchX) 欄寬平滑", "　在平滑之前、四種方式都適用（下一頁）",
+                           "・逐欄校正表：ip 參數 --col-cal / --col-cal-dir（只給 RowStat）",
+                           "・逐列亮度正規化：ip 參數 --row-norm 1（光源閃爍、曝光跳動）")):
+        o.append(T(80, 610 + j * 30, l, 18, "s-txt"))
     X = 760
     o.append(T(X, 50, "關鍵：平滑結果保留 16 bit，不量化回 8 bit", 26, "s-txt", bold=True))
     ch = Chart(X + 60, 110, 640, 360, 0, 3, 0, 380)
@@ -561,6 +568,39 @@ def fig_ptable():
     return svg("".join(o), "週期表：跑一片自動量出各台各欄位置的週期，寫進配方直接套用")
 
 
+def fig_pitch_cal():
+    """沒有週期表時每張自己校準週期（cuda_kernels.cu launchRowStatKernel / kernelRowPitchSad）；週期表的規則（zone_config_adapter.cpp）。"""
+    o = [T(30, 50, "沒有週期表（PitchTableX）的 zone：每張影像在 GPU 上自己量 X 週期，再開始 RowStat", 26, "s-txt", bold=True)]
+    o.append(_flow([("分欄帶", ["約每 512 px 一帶", "（寬度 ÷ 512 帶，", "至少 1 帶）"]),
+                    ("試 65 個週期", ["配方 PitchX ± 0.8 px", "每 0.025 px 一個"]),
+                    ("比 32 列", ["平均分布的 32 列", "x 對 x + 3 個週期", "（出界改 x − 3 個）"]),
+                    ("挑差最小的", ["最小 < 平均 × 0.8", "而且不在搜尋兩端", "→ 這一帶採用"]),
+                    ("補洞＋內插", ["沒採用的帶 =", "採用帶的中位數", "都沒有 → 整數 PitchX"])], 84, h=210))
+    o.append(T(30, 336, "差 = 灰階差的總和（SAD）；最後在各帶中心之間線性內插到每一欄，兩端持平。", 22, "s-txt2"))
+    X1, X2 = 30, 820
+    o.append(rect(X1, 364, 760, 352, "s-s-ok"))
+    o.append(T(X1 + 24, 404, "有週期表就不校準：PitchTableX / PitchTableW", 24, "s-txt", bold=True))
+    for j, l in enumerate(("・PitchTableX = 逗號分隔的週期值，最多讀 64 個節點",
+                           "・每個值要 > 2 且 < 1000；有一個不合格 → 整張表不用",
+                           "・PitchTableW < 16 或沒有值 → 不用表（改每張校準）",
+                           "・節點均勻分布在 PitchTableW 寬上，各在自己那一格的中心",
+                           "・節點之間線性內插；超出頭尾 = 用頭尾的值（不外推）",
+                           "・用整張影像的欄位置查表（zone 在哪都對得上）",
+                           "・只有 RowStat（mode 3）讀週期表")):
+        o.append(T(X1 + 24, 448 + j * 38, l, 20, "s-txt"))
+    o.append(rect(X2, 364, 750, 170, "s-box2"))
+    o.append(T(X2 + 24, 404, "精度", 24, "s-txt", bold=True))
+    o.append(T(X2 + 24, 444, "週期存成 Q16 定點（1/65536 px）", 21, "s-txt"))
+    o.append(T(X2 + 24, 478, "取鄰點時兩個像素線性內插，權重 8 bit（1/256）", 21, "s-txt"))
+    o.append(T(X2 + 24, 512, "→ 不必在附近搜尋「最像的位置」", 21, "s-txt2"))
+    o.append(rect(X2, 548, 750, 168, "s-s-info"))
+    o.append(T(X2 + 24, 588, "週期表怎麼來", 24, "s-txt", bold=True))
+    o.append(T(X2 + 24, 628, "tools/eval/pitch_table.py 跑一片量（上一頁）", 21, "s-txt"))
+    o.append(T(X2 + 24, 662, "→ to_rowstat.py --pitch-table 寫進每台配方", 21, "s-txt"))
+    o.append(T(X2 + 24, 696, "沒給 --pitch-table → 配方沒有表 → 每張自己校準", 20, "s-txt2"))
+    return svg("".join(o), "沒有週期表時每張影像在 GPU 上校準週期：每 512 px 一帶、65 個候選、32 列比對；週期表的格式與內插規則")
+
+
 def fig_blob():
     o = [T(30, 50, "kernel 判出來的是「像素」；連起來成一顆一顆（Blob）後，依舊版的順序過濾與合併", 26, "s-txt", bold=True)]
     o.append(_flow([("形狀排除", ["太細長的不要", "BlobElongation", "BlobFeretElong"]), ("預篩孤立小點", ["附近沒有同伴的", "小碎點先拿掉", "（新版加的，為了速度）"]),
@@ -592,25 +632,29 @@ def fig_blob():
 
 def fig_flood():
     o = [T(30, 50, "異常影像（週期設錯、相機異常、非圖樣區）會一次冒出幾十萬個點 → 要能判 NG，又不能把 TT 拖垮", 25, "s-txt", bold=True)]
-    items = [("131072", "GPU 原始 blob 上限", ["過濾 / 合併之前最多記這麼多", "（與最終缺陷上限分開）"], "s-box"),
-             ("10000", "每張最終缺陷上限", ["過濾 / 合併之後", "最多留這麼多顆"], "s-box"),
-             ("0.5 %", "缺陷像素佔面積比例", ["超過 → 判爆量", "（--flood-pixel-ratio）"], "s-s-warn"),
-             ("200000", "RowStat 候選像素", ["超過只取前 20 萬個建 blob", "仍判爆量，時間有上限"], "s-s-info")]
+    items = [("131072", "GPU 原始 blob 上限", ["整張連通的路徑才用", "（RowStat 稀疏路徑不走這裡）", "超過 → 截斷、判爆量"], "s-box"),
+             ("10000", "每個 zone 最終缺陷上限", ["過濾 / 合併之後", "每個 zone 最多留這麼多顆", "（不是每張）"], "s-box"),
+             ("0.5 %", "缺陷像素佔 zone 面積", ["超過 → 這個 zone 判爆量：", "不做 Blob 過濾、判 NG", "（--flood-pixel-ratio）"], "s-s-warn"),
+             ("200000", "RowStat 稀疏路徑", ["GPU 候選最多收 1,048,576 個", "> 20 萬 → 留索引最小 20 萬", "→ 一定判爆量（raw_truncated）"], "s-s-info")]
     w, gap = 360, 33
     for i, (big, t, ls, cls) in enumerate(items):
         x = 30 + i * (w + gap)
-        o.append(rect(x, 100, w, 300, cls))
-        o.append(T(x + w / 2, 190, big, 60, "s-txt", "m", True))
-        o.append(T(x + w / 2, 244, t, 25, "s-txt", "m", True))
+        o.append(rect(x, 86, w, 300, cls))
+        o.append(T(x + w / 2, 166, big, 56, "s-txt", "m", True))
+        o.append(T(x + w / 2, 216, t, 24, "s-txt", "m", True))
         for j, l in enumerate(ls):
-            o.append(T(x + w / 2, 296 + j * 34, l, 22, "s-txt2", "m"))
-    o.append(rect(30, 440, 1540, 250, "s-box2"))
-    o.append(T(54, 488, "原則", 24, "s-txt2"))
-    o.append(T(54, 534, "爆量 = 這一片判 NG，不會被洗成「乾淨」", 30, "s-txt", bold=True))
-    o.append(T(54, 584, "以前的問題：正常影像原始 blob 超過 10000 就被當成觸頂；修掉雜湊碰撞後，原始上限與最終上限分開，", 23, "s-txt"))
-    o.append(T(54, 620, "爆量改看「缺陷像素比例」。連續爆量的相機可設定停算（--flood-skip-after），不拖累其他台。", 23, "s-txt"))
-    o.append(T(54, 664, "第一個要懷疑的永遠是週期（Pitch）設錯：差 1–4 px 就會整張爆。", 22, "s-txt2"))
-    return svg("".join(o), "爆量保護：原始 blob、最終缺陷、像素比例、RowStat 候選各有上限")
+            o.append(T(x + w / 2, 266 + j * 34, l, 20, "s-txt2", "m"))
+    o.append(rect(30, 404, 1540, 320, "s-box2"))
+    o.append(T(54, 444, "原則", 22, "s-txt2"))
+    o.append(T(54, 484, "爆量 = 這一片判 NG，不會被洗成「乾淨」", 28, "s-txt", bold=True))
+    lines = [("配方 MaxDefectCountPass：一張影像累計缺陷 > 這個值 → 後面的 zone 不做（已做完的照報）。", "s-txt"),
+             ("連續爆點停算（rdma-process；--flood-skip-after，預設開 = 3）：同一台這一片連續 3 張缺陷數 ≥ MaxDefectCountPass（沒設 = 1000）", "s-txt"),
+             ("→ 這一片剩下的張不送 GPU；結果檔 DefectCnt 寫門檻值、pass = false，JSON 多一段 flood_skip（看的是缺陷數，不是像素比例）。", "s-txt"),
+             ("工程師注意（現行行為）：Control 的 P06 只在某張 DefectCnt ≥ 10000 時開；停算的張寫的是門檻值（預設 1000），不會開 P06。", "s-t-warn"),
+             ("第一個要懷疑的永遠是週期（Pitch）設錯：差 1–4 px 就會整張爆。", "s-txt2")]
+    for j, (l, cls) in enumerate(lines):
+        o.append(T(54, 526 + j * 38, l, 20, cls, bold=(cls == "s-t-warn")))
+    return svg("".join(o), "爆量保護：原始 blob、每個 zone 的最終缺陷、像素比例、RowStat 候選各有上限；連續爆點停算預設開")
 
 
 def _edge_band():
@@ -707,21 +751,23 @@ def fig_old_edge():
 
 
 def fig_e_profiles():
-    o = [T(30, 46, "每 64 列一段，量 E(x) = 同一列上「這一欄」和「往內一個週期那一欄」差多少（取各列的中位數）", 25, "s-txt", bold=True)]
-    items = [("ip01_edge", "IP01：真的晶片邊", True), ("ip04_seg", "IP04：只是配方分段", False), ("ip02_band", "IP02：縱向暗帶", False)]
+    o = [T(30, 46, "每 64 列一段，量 Ein(x) = 同一列上「這一欄」和「往內一個週期那一欄」差多少（Eout 同理、往外）", 25, "s-txt", bold=True)]
+    items = [("ip01_edge", "IP01：真的晶片邊（Ein）", True), ("ip04_seg", "IP04：只是配方分段", False), ("ip02_band", "IP02：縱向暗帶", False)]
     for i, (name, t, real) in enumerate(items):
         p = D["e_profiles"][name]
         lvl = sorted(p["lvl"])[len(p["lvl"]) // 2]
         thr = 0.12 * (lvl + 8)
-        ch = Chart(90 + i * 520, 110, 430, 400, p["x0"], p["x0"] + len(p["e"]), 0, 40)
+        ch = Chart(90 + i * 520, 110, 430, 360, p["x0"], p["x0"] + len(p["e"]), 0, 40)
         o.append(ch.frame([p["x0"], p["bx"], p["x0"] + len(p["e"])], [0, 10, 20, 30, 40], ylabel=t))
         o.append(ch.poly([(p["x0"] + j, v) for j, v in enumerate(p["e"])], "var(--acc)", 3.5))
-        o.append(ch.hline(thr, "var(--bad)", "門檻 =（亮度＋8）× 12%% = %.1f" % thr, size=19))
+        o.append(ch.hline(thr, "var(--bad)", "（亮度＋8）× 12%% = %.1f" % thr, size=19))
         pk = max(p["e"])
         cls = "s-s-ok" if real else "s-box2"
-        o.append(rect(ch.x - 50, 580, 480, 120, cls))
-        o.append(T(ch.x - 26, 624, "最高 %.1f 灰階（亮度 %.0f）" % (pk, lvl), 23, "s-txt"))
-        o.append(T(ch.x - 26, 664, "超過門檻、長度 ≥ 一個週期 → 是邊" if real else "沒有超過門檻 → 不是邊", 23, "s-t-ok" if real else "s-txt", bold=True))
+        o.append(rect(ch.x - 50, 600, 480, 110, cls))
+        o.append(T(ch.x - 26, 640, "最高 %.1f 灰階（亮度 %.0f）" % (pk, lvl), 23, "s-txt"))
+        o.append(T(ch.x - 26, 680, "超過門檻、長度夠 → 是邊" if real else "沒有超過門檻 → 不是邊", 23, "s-t-ok" if real else "s-txt", bold=True))
+    o.append(T(40, 548, "怎麼算：每段 64 列分 8 組、每組 8 列先平均，再取 8 組的中位數（Ein、Eout 各算一份）。高門檻 = max（12% ×（亮度＋8），4 × 基準，基準＋1.5）；", 19, "s-txt"))
+    o.append(T(40, 578, "基準 = 這一段 min(Ein, Eout) 的中位數。搜尋範圍：zone 邊界往外 89 px、往內 14 個週期；轉換區兩側各多留 2 欄不當鄰點。", 19, "s-txt2"))
     return svg("".join(o), "週期中斷量 E 的實測輪廓：真晶片邊遠高於門檻，配方分段與縱向暗帶都在門檻以下")
 
 
@@ -765,7 +811,7 @@ def fig_three_zone():
     o.append(ring(bx, by, 14, RED, 4.5))
     o.append(OT(bx - 1.5 * px * s, by - 26, "往外比", 22, YEL, "m"))
     X = 1340
-    cards = [("s-box", "① 空白區", ["只跟空白比", "（往外 1–6 個週期）"]), ("s-s-lower", "② dummy 欄", ["左右沒有同類", "→ 跟同一欄上下", "1、2、3 個 Y 週期比"]),
+    cards = [("s-box", "① 空白區", ["只跟空白比", "（往外 1–6 個週期）"]), ("s-s-lower", "② dummy 欄", ["左右沒有同類 →", "同欄上下 ±1–3 個 L", "L = 該欄自找 6–26 px"]),
              ("s-s-ok", "③ 圖樣", ["落到別區的鄰點不用，", "改用另一側", "第 4–6 個週期"]), ("s-box2", "配方分段", ["外面還是同一片圖樣", "→ 照常左右對稱"])]
     for i, (cls, t, ls) in enumerate(cards):
         yy = 60 + i * 168
@@ -1013,8 +1059,8 @@ def fig_anim_rowstat():
     hl += T(ccx - 20, by + 136, "d = %.1f − %.1f = %.1f（暗）" % (b["sorted"][1], b["c"], b["d"]), 26, "s-txt", bold=True)
     o.append(G(hl, an(kf_in(48), DUR)))
     # ④ 三個條件
-    floor, R, K = 8, 0.10, 2.0
-    conds = [("雜訊下限", "%.1f ≥ %d" % (b["d"], floor)), ("相對對比", "%.1f ≥ %.2f ×（%.1f + 8）= %.1f" % (b["d"], R, b["med"], R * (b["med"] + 8))),
+    floor, R, K = 3, 0.10, 2.0      # 程式預設下限 max(3, 5σ)（這裡以 3 示意）
+    conds = [("雜訊下限 max(3, 5σ)", "%.1f ≥ %d（5σ 較大時用 5σ）" % (b["d"], floor)), ("相對對比", "%.1f ≥ %.2f ×（%.1f + 8）= %.1f" % (b["d"], R, b["med"], R * (b["med"] + 8))),
              ("鄰點一致", "%.1f ≥ %g ×（%.1f + 1）= %.1f" % (b["d"], K, b["spread"], K * (b["spread"] + 1)))]
     for i, (n, t) in enumerate(conds):
         xx = 60 + i * 510
@@ -1071,7 +1117,7 @@ def fig_anim_pitch():
     o.append(rect(X, 548, 500, 168, "s-s-ok"))
     o.append(T(X + 22, 586, "解法", 22, "s-txt2"))
     o.append(T(X + 22, 624, "週期用小數，鄰點用內插取值", 27, "s-txt", bold=True))
-    o.append(T(X + 22, 660, "定點數（1/65536 px）＋ 相鄰兩個像素線性內插", 21, "s-txt"))
+    o.append(T(X + 22, 660, "週期存 Q16（1/65536 px）；內插權重 8 bit（1/256）", 21, "s-txt"))
     o.append(T(X + 22, 694, "→ 不必在附近搜尋「最像的位置」", 21, "s-txt"))
     return svg("".join(o), "非整數週期為什麼會慢慢錯位：每多一個週期就多差一點，T320 到第三個週期已超過一個像素")
 
@@ -1171,7 +1217,7 @@ def fig_anim_scan():
     ch = Chart(560, 110, 560, 330, p["x0"], p["x0"] + len(p["e"]), 0, 40)
     o.append(ch.frame([p["x0"], p["bx"], p["x0"] + len(p["e"])], [0, 10, 20, 30, 40], ylabel="每一段都量：這一欄和往內一個週期那一欄差多少"))
     o.append(ch.poly([(p["x0"] + j, v) for j, v in enumerate(p["e"])], "var(--acc)", 3.5))
-    o.append(ch.hline(thr, "var(--bad)", "門檻 %.1f" % thr, size=20))
+    o.append(ch.hline(thr, "var(--bad)", "門檻（12%% 項）%.1f" % thr, size=20))
     hi_x = [p["x0"] + j for j, v in enumerate(p["e"]) if v > thr]
     if hi_x:
         o.append('<rect x="%.1f" y="%.1f" width="%.1f" height="%.1f" fill="%s" fill-opacity="0.18"/>' % (ch.px(hi_x[0]), ch.y, ch.px(hi_x[-1]) - ch.px(hi_x[0]), ch.h, MAG))
@@ -1179,10 +1225,10 @@ def fig_anim_scan():
         o.append(arrow(ch.px(hi_x[-1]) + 70, ch.y + 90, ch.px(hi_x[-1]) + 4, ch.y + 150, "var(--acc)", 3))
         o.append(T(ch.px(hi_x[-1]) + 76, ch.y + 84, "內端 = 圖樣內緣", 20, "s-t-acc", bold=True))
     o.append(T(560, 500, "X（px）；第 47 段的實測輪廓", 20, "s-txt2"))
-    cards = [("幅度夠大", "中斷量 ≥（亮度 ＋ 8）× 12%"), ("夠長", "高的那一段 ≥ 一個週期"), ("連續", "各段位置只會慢慢移（取 5 段中位數）")]
+    cards = [("幅度夠大", "≥ 高門檻（至少 12% ×（亮度 ＋ 8））"), ("夠長", "Ein、Eout 高區都 ≥ 0.9 ×（週期取整＋1）"), ("連續", "一半以上段找到；八成離 5 段中位數 ≤ 半週期")]
     for i, (a, t) in enumerate(cards):
         yy = 530 + i * 62
-        o.append(rect(560, yy, 560, 52, "s-box") + check(590, yy + 26, 16) + T(620, yy + 35, a, 23, "s-txt", bold=True) + T(760, yy + 35, t, 20, "s-txt"))
+        o.append(rect(560, yy, 560, 52, "s-box") + check(590, yy + 26, 16) + T(620, yy + 35, a, 23, "s-txt", bold=True) + T(730, yy + 34, t, 17, "s-txt"))
     X = 1170
     o.append(rect(X, 110, 400, 190, "s-s-ok"))
     o.append(T(X + 22, 152, "三個都成立 → 真的晶片邊", 24, "s-txt", bold=True))
@@ -1195,9 +1241,9 @@ def fig_anim_scan():
     o.append(T(X + 22, 448, "主機端找邊：每側 0.076 ms", 23, "s-txt"))
     o.append(T(X + 22, 484, "整張只多 0.12 ms", 23, "s-txt"))
     o.append(rect(X, 540, 400, 176, "s-s-info"))
-    o.append(T(X + 22, 582, "為什麼取各列的中位數", 21, "s-txt2"))
+    o.append(T(X + 22, 582, "為什麼 8 列一組平均、8 組取中位數", 21, "s-txt2"))
     o.append(T(X + 22, 622, "邊上剛好有缺陷或異物時，", 22, "s-txt"))
-    o.append(T(X + 22, 656, "只佔少數幾列，", 22, "s-txt"))
+    o.append(T(X + 22, 656, "只佔少數幾組，", 22, "s-txt"))
     o.append(T(X + 22, 690, "不會把邊的位置帶歪", 22, "s-txt"))
     return svg("".join(o), "每 64 列一段追邊：量週期在哪裡中斷，三個條件成立才當成真的晶片邊")
 
@@ -1210,7 +1256,7 @@ def fig_anim_dummy():
     x0, y0 = 40, 70
     t0, t1 = _edge_band()
     px, py = 25.7, D["crops"]["pattern_ip04_s22"]["pitch_y"]
-    o = [T(40, 44, "真實影像（IP01 第 22 張，放大 4 倍）：紅圈 = dummy 欄裡要判的像素", 23, "s-txt2"),
+    o = [T(40, 44, "真實影像（IP01 第 22 張，放大 4 倍）：紅圈 = dummy 欄裡要判的像素；青圈 = 同一欄上下 ±1–3 個 L（圖中 L 以 Y 週期示意）", 22, "s-txt2"),
          sub_image("edge_ip01_s22.png", x0, y0, sw * s, c["h"] * s, sx, 0, sw, c["h"])]
     def X(ax):
         return x0 + (ax - c["x0"] - sx) * s
@@ -1232,23 +1278,28 @@ def fig_anim_dummy():
         yy = dy + k * py * s
         if y0 + 10 < yy < y0 + H - 10:
             h2 += ring(dx, yy, 13, CYA)
-            h2 += OT(dx + 22, yy + 8, "%+d" % k, 21, CYA)
+            h2 += OT(dx + 22, yy + 8, "%+d L" % k, 21, CYA)
     o.append(G(h2, an(kf_slot(46, 100, 0.3), DUR)))
     o.append(ring(dx, dy, 16, RED, 5))
     X2 = 820
     o.append(G(rect(X2, 70, 750, 150, "s-s-bad") + T(X2 + 24, 116, "① 左右比：不行", 28, "s-txt", bold=True) +
                T(X2 + 24, 158, "dummy 欄的形狀和裡面的圖樣不一樣，左邊又是空白；", 22, "s-txt") +
                T(X2 + 24, 192, "同一列上找不到「應該長得一樣」的鄰點。", 22, "s-txt"), an(kf_slot(0, 42, 0.35), DUR)))
-    o.append(G(rect(X2, 240, 750, 220, "s-s-ok") + T(X2 + 24, 286, "② 改跟同一欄的上下比：可以", 28, "s-txt", bold=True) +
-               T(X2 + 24, 328, "上下隔 1、2、3 個 Y 週期（%.2f 列）的 dummy 像素長得一樣；" % py, 22, "s-txt") +
-               T(X2 + 24, 362, "同一欄 = 同一顆感測像素、同一條光路，亮度也相同。", 22, "s-txt") +
-               T(X2 + 24, 404, "上下成對取平均 → 三組取中位數 → 再用同樣的三個條件判。", 22, "s-txt") +
-               T(X2 + 24, 438, "鄰點的欄位置跟著追到的邊移動（把蛇行拉直）。", 22, "s-txt"), an(kf_slot(46, 100, 0.35), DUR)))
+    vl = ("每一欄自己找上下最像的距離 L（6–26 px，每 0.5 px 一個，共 41 個）",
+          "和同欄上下 ±1、±2、±3 個 L 成對平均比 → 三組取中位數",
+          "（第 3 組超出影像 → 用前兩組平均；第 2 組也超出 → 不檢）",
+          "下限 = max（固定下限，3 × 這一欄的上下差）；不用 5σ、不做相位否決",
+          "上下差 > 亮度 6% 的欄不檢；轉換區最多處理 16 個週期寬",
+          "蛇行先拉直：每 32 列對位一次，從中間往兩端、每組 ±3 px")
+    box2 = rect(X2, 232, 750, 252, "s-s-ok") + T(X2 + 24, 270, "② 改跟同一欄的上下比：可以", 26, "s-txt", bold=True)
+    for j, l in enumerate(vl):
+        box2 += T(X2 + 24, 304 + j * 31, l, 18, "s-txt")
+    o.append(G(box2, an(kf_slot(46, 100, 0.35), DUR)))
     E = EVAL["inject"]
-    o.append(rect(X2, 480, 750, 230, "s-box2"))
-    o.append(T(X2 + 24, 522, "dummy 欄的植入檢出率（CPU 原型，IP01 四張，下限 5、對比 0.3）", 21, "s-txt2"))
+    o.append(rect(X2, 496, 750, 220, "s-box2"))
+    o.append(T(X2 + 24, 532, "dummy 欄的植入檢出率（CPU 原型，IP01 四張，下限 5、對比 0.3）", 21, "s-txt2"))
     for i, (reg, size, a, b_, m) in enumerate(E[2:4]):
-        yy = 548 + i * 76
+        yy = 552 + i * 76
         o.append(T(X2 + 24, yy + 40, size, 26, "s-txt", bold=True))
         o.append('<rect x="%d" y="%d" width="%.1f" height="26" fill="var(--bad)" rx="4"/>' % (X2 + 110, yy + 4, a * 4.4))
         o.append(T(X2 + 120 + a * 4.4, yy + 25, "左右比 %g%%" % a, 20, "s-txt"))
@@ -2341,8 +2392,8 @@ FINAL = dict(
 
 
 def fig_unified():
-    o = [T(30, 46, "統一參數 = 程式預設：三個型號同一組，配方不用寫任何 RowStat 欄位（上ip／下ip 實測，e8dd824）", 24, "s-txt", bold=True)]
-    chips = [("相對對比", "0.10", "差要達亮度的 10%"), ("一致性 K", "2", "鄰點彼此差多少的 2 倍"), ("雜訊下限", "max(3, 5σ)", "每 64×64 一塊量雜訊"),
+    o = [T(30, 46, "統一參數：RowStat* 欄位用程式預設，門檻、平滑、Blob 由 to_rowstat.py 寫進配方（三個型號同一組；上ip／下ip 實測，e8dd824）", 22, "s-txt", bold=True)]
+    chips = [("相對對比", "0.10", "配方寫：亮、暗門檻都 0.10"), ("一致性 K", "2", "鄰點彼此差多少的 2 倍"), ("雜訊下限", "max(3, 5σ)", "每 64×64 一塊量雜訊"),
              ("取樣相位否決", "開", "對齊像素格的小亮點不算"), ("動態 ROI", "開", "每張自己追晶片邊"), ("逐欄校正", "不做", "有了相位否決就不需要")]
     w, gap = 244, 15
     for i, (a, b, c_) in enumerate(chips):
@@ -2352,30 +2403,34 @@ def fig_unified():
         o.append(T(x + w / 2, 178, b, 40 if len(b) < 6 else 30, "s-txt", "m", True))
         o.append(T(x + w / 2, 222, c_, 18, "s-txt2", "m"))
     # 之前 → 之後
-    y = 290
-    o.append(rect(30, y, 700, 250, "s-box2", 14))
+    y = 274
+    o.append(rect(30, y, 700, 276, "s-box2", 14))
     o.append(rect(48, y + 16, 86, 40, "s-s-warn", 20) + T(91, y + 44, "之前", 22, "s-txt", "m", True) + T(150, y + 46, "每台、每個 ROI 各調一組", 26, "s-txt", bold=True))
     for i in range(6):
-        xx, yy = 60 + (i % 3) * 220, y + 80 + (i // 3) * 76
+        xx, yy = 60 + (i % 3) * 220, y + 84 + (i // 3) * 80
         o.append(rect(xx, yy, 200, 60, "s-box", 8) + T(xx + 100, yy + 26, "IP%02d" % (i + 1), 18, "s-txt2", "m") + T(xx + 100, yy + 50, "門檻 %s / %s" % (("+17", "−16"), ("+21", "−19"), ("1.40", "0.60"), ("+15", "−18"), ("1.33", "0.70"), ("+19", "−16"))[i], 18, "s-txt", "m"))
-    o.append(T(60, y + 238, "（數字為示意）換線、換光源就要重調", 18, "s-txt2"))
-    o.append(arrow(742, y + 125, 858, y + 125, "var(--acc)", 8))
-    o.append(rect(870, y, 700, 250, "s-box", 14))
-    o.append(rect(888, y + 16, 86, 40, "s-s-ok", 20) + T(931, y + 44, "之後", 22, "s-txt", "m", True) + T(990, y + 46, "全部台同一組，寫在程式裡", 26, "s-txt", bold=True))
-    o.append(rect(900, y + 80, 640, 60, "s-s-ok", 8) + T(1220, y + 119, "M_AlgorithmWayCompare = Awc_RowStat", 24, "s-txt", "m", True, extra=' font-family="Consolas,monospace"'))
-    o.append(T(900, y + 178, "配方只要寫這一行（加 ROI 與週期表）", 21, "s-txt"))
-    o.append(T(900, y + 212, "to_rowstat.py：把自動調整產出的每台配方轉成 RowStat", 19, "s-txt2"))
-    o.append(T(900, y + 240, "Control 已認得 Awc_RowStat 配方（82ce211）", 19, "s-txt2"))
+    o.append(T(60, y + 258, "（數字為示意）換線、換光源就要重調", 18, "s-txt2"))
+    o.append(arrow(742, y + 138, 858, y + 138, "var(--acc)", 8))
+    o.append(rect(870, y, 700, 276, "s-box", 14))
+    o.append(rect(888, y + 16, 86, 40, "s-s-ok", 20) + T(931, y + 44, "之後", 22, "s-txt", "m", True) + T(990, y + 46, "全部台同一組：配方一定要有這幾項", 24, "s-txt", bold=True))
+    mono = ' font-family="Consolas,monospace"'
+    o.append(rect(890, y + 64, 660, 116, "s-s-ok", 8))
+    for j, l in enumerate(("M_AlgorithmWayCompare = Awc_RowStat", "BrightThreshold = DarkThreshold = 0.10",
+                           "SmoothTimes2 = 1、BlobMinSize = 2、其他 Blob 欄 = 0", "PitchTableX / PitchTableW（有量週期表時）")):
+        o.append(T(906, y + 88 + j * 26, l, 17, "s-txt", bold=(j < 2), extra=mono))
+    o.append(T(890, y + 208, "一律用 tools/eval/to_rowstat.py 產生（不寫 RowStat* 欄 = 用程式預設）", 18, "s-txt", bold=True))
+    o.append(T(890, y + 236, "只寫 Awc_RowStat 一行 → 門檻用 ini 預設 1.40 / 0.60（不在 0–1）→ 拒載", 17, "s-t-bad"))
+    o.append(T(890, y + 262, "Control 新增 zone 預設（1.4 / 0.6、BlobMinSize 80）不適用；Elongation > 0 → 不走稀疏路徑", 15, "s-txt2"))
     cards = [("為什麼可以統一", ["門檻是相對亮度 → 光源、換線不影響", "下限跟著每一塊的雜訊走", "週期、晶片邊、蛇行都是每張自己量"], "s-s-info"),
              ("驗過什麼", ["TGT_G：預設與固定下限 3 逐筆相同", "三個型號用同一組跑過（T320 只能整張）", "回歸 %s 全過；跑兩次逐筆相同" % FINAL["reg"]], "s-box2"),
              ("Addis 的要求", ["「我希望後續能統一參數，", "　特別是線掃亮度會根據光源而變化」", ""], "s-box2")]
     for i, (t, ls, cls) in enumerate(cards):
         x = 30 + i * 520
-        o.append(rect(x, 570, 500, 150, cls, 12))
-        o.append(T(x + 22, 608, t, 23, "s-txt", bold=True))
+        o.append(rect(x, 568, 500, 150, cls, 12))
+        o.append(T(x + 22, 604, t, 23, "s-txt", bold=True))
         for j, l in enumerate(ls):
-            o.append(T(x + 22, 642 + j * 30, l, 19, "s-txt"))
-    return svg("".join(o), "統一參數等於程式預設：相對對比零點一、K 二、下限取三與五倍雜訊的較大值、取樣相位否決開、動態 ROI 開、不做逐欄校正")
+            o.append(T(x + 22, 638 + j * 30, l, 19, "s-txt"))
+    return svg("".join(o), "統一參數：RowStat 欄位用程式預設（K 二、下限取三與五倍雜訊的較大值、取樣相位否決開、動態 ROI 開），門檻 0.10、SmoothTimes2 1、BlobMinSize 2 由 to_rowstat.py 寫進配方")
 
 
 def fig_final():
@@ -2725,7 +2780,7 @@ CH_LEAD = {
     "1": "現在做到哪：一頁看完；適用版號與這一版改了什麼。",
     "2": "線掃影像的四個現實：週期不是整數、暗角、蛇行、面板歪斜。",
     "3": "DIV、SUB 投票、DIV 投票、RowStat：鄰點在哪、怎麼判；取樣相位。",
-    "4": "偵測前只做 3×3 平滑；週期、逐欄增益跑一片自動量。",
+    "4": "偵測前：3×3 平滑（SmoothTimes2 ≥ 1 才做）與可選的逐欄 / 逐列校正；週期表或每張自動校準週期。",
     "5": "像素連成一顆一顆之後：過濾、合併、爆量保護；結果怎麼回上位機。",
     "6": "晶片邊長什麼樣、為什麼誤報、怎麼追邊、每一層怎麼比。",
     "7": "同一件事舊版怎麼做、新版怎麼做；哪些改回、哪些保留。",

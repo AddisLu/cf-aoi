@@ -33,7 +33,7 @@ def dot(s, x, y, tone, r=12):
 # ════════════════════════════════════════════════════════════════════
 def hl_strip():
     s = S("hs", 1600, 640, "主控台頂端的機台狀況燈列：上Grab、下Grab、上ip、下ip、交換機、Control 各一顆燈。"
-                          "綠 = 可以生產；黃 = 降級、可以繼續跑，排時間修；紅 = 不能生產或硬體有立即風險，通知維修工程師；"
+                          "綠 = 可以生產；黃 = 注意、可以繼續跑，排時間修（Control 黃也可能是有沒關的異常卡、上位機沒連）；紅 = 不能生產或硬體有立即風險，通知維修工程師；"
                           "灰 = 剛啟動還沒資料。整台的燈是這台最差的一項；按燈進入機台狀況細項頁。")
     # Control 視窗頂部示意
     s.rect(40, 24, 1520, 62, "s-f-ink2", 12)
@@ -56,7 +56,7 @@ def hl_strip():
     T(s, 1373, 242, "按燈 → 機台狀況細項頁", 24, "s-txt", "m", True)
     # 四種燈號
     cards = [("ok", "綠：正常", ["可以生產，照常跑"]),
-             ("warn", "黃：注意", ["降級，可以繼續跑", "排時間請維修處理"]),
+             ("warn", "黃：注意", ["注意，可以繼續跑", "排時間請維修處理"]),
              ("bad", "紅：異常", ["不能生產或硬體有", "立即風險 → 通知維修"]),
              ("line", "灰：無資料", ["剛啟動還沒讀到", "不影響整台燈號"])]
     for i, (tone, t, ls) in enumerate(cards):
@@ -79,7 +79,7 @@ def hl_strip():
 # ════════════════════════════════════════════════════════════════════
 def hl_detail():
     s = S("hd", 1600, 860, "機台狀況細項頁示意（數值為舉例）：左邊每台一列（燈、名稱、一句話）；右邊是選到那台的監控項目表，"
-                          "欄位：類別、項目、目前值、注意 / 異常門檻、說明，異常的排最前面；讀不到的項目顯示灰點、不影響燈號；"
+                          "欄位：類別、項目、目前值、注意 / 異常門檻、說明；讀不到的項目顯示灰點、不影響燈號；"
                           "下面是換燈紀錄（最近 10 次）。右上「立即更新」「到系統狀態操作」。")
     T(s, 40, 62, "機台狀況", 40, "s-txt", b=True)
     T(s, 240, 60, "1 台紅燈、1 台黃燈", 26, "s-t-bad", b=True)
@@ -107,7 +107,7 @@ def hl_detail():
     T(s, x0 + 240, 168, "NVMe 溫度 82°C，超過異常門檻 80°C", 24, "s-txt")
     T(s, x0 + 72, 210, "agent · 192.168.17.1:8300 · 最後更新 10:42:12", 19, "s-txt2", mono=True)
     s.rect(x0, 246, 1130, 470, "s-box", 14)
-    T(s, x0 + 24, 284, "監控項目（異常的排最前面）", 24, "s-txt", b=True)
+    T(s, x0 + 24, 284, "監控項目", 24, "s-txt", b=True)
     cols = [(x0 + 60, "類別"), (x0 + 160, "項目"), (x0 + 440, "目前值"), (x0 + 620, "注意 / 異常"), (x0 + 800, "說明")]
     for cx, h in cols:
         T(s, cx, 326, h, 20, "s-txt2", b=True)
@@ -274,11 +274,12 @@ def sw_optics():
 def mt_update():
     s = S("mu", 1600, 760, "Linux 主機更新部署：在 Grab 上執行 scripts/deploy/apply_update.sh 更新包（--spark 順便更新 ip，--no-restart 只編譯不重啟）。"
                           "依序：驗證更新包 → 工作目錄要乾淨 → 只允許往前更新（fast-forward）→ 編譯 → 重啟服務與節點代理 → 印新版號。任何一步失敗就停。"
-                          "第一次裝健康監控：各台跑 install_health_sudoers.sh 後重啟節點代理。Control：解壓覆蓋 cf-aoi\\control，重開後看視窗標題版號。")
+                          "--spark 預設送上ip（CFAOI_SPARK_SSH）；印的是 git 短碼，V. 版號看系統狀態；cfaoi-ip-manual 與 --user 服務不會自動重啟。"
+                          "第一次裝健康監控：各台跑 install_health_sudoers.sh 後重啟節點代理。Control：解壓 zip 後雙擊 Install.cmd（自動備份、保留 appsettings.json 與 config）。")
     s.rect(40, 30, 1520, 74, "s-f-ink2", 14)
     T(s, 64, 78, "$ scripts/deploy/apply_update.sh <更新包> [--spark] [--no-restart]", 26, "s-on", b=True, mono=True)
     steps = [("驗證", "更新包沒壞", "info"), ("乾淨", "沒有現場手改", "warn"), ("往前", "只 fast-forward", "acc"),
-             ("編譯", "cmake --build", "acc"), ("重啟", "服務＋節點代理", "ok"), ("查版號", "STATUS release", "ok")]
+             ("編譯", "cmake --build", "acc"), ("重啟", "系統層服務＋代理", "ok"), ("印短碼", "git 短碼", "ok")]
     for i, (t, sub, tone) in enumerate(steps):
         x = 40 + i * 258
         s.rect(x, 140, 230, 170, f"s-s-{tone}", 16)
@@ -292,8 +293,8 @@ def mt_update():
     T(s, 120, 374, "任何一步失敗就停：編譯失敗不會重啟，機台照跑舊程式（畫面會印回退指令）", 24, "s-txt", b=True)
     # 下排：三種情況
     boxes = [("第一次裝健康監控", ["四台 Linux 各跑一次：", "install_health_sudoers.sh", "→ 重啟 cfaoi-agent"], "warn"),
-             ("服務名稱", ["Grab：cfaoi-grab", "ip：cfaoi-ip-production", "（或 -offline）＋ cfaoi-agent"], "info"),
-             ("Control（Windows）", ["解壓 cfaoi-control-win-x64", "覆蓋 D:\\cf-aoi\\control", "重開 → 視窗標題看版號"], "acc")]
+             ("服務名稱", ["Grab：cfaoi-grab", "ip：-production / -offline", "-manual、--user 要手動重啟"], "info"),
+             ("Control（Windows）", ["解壓 cfaoi-control-win-x64", "雙擊 Install.cmd", "自動備份・保留設定"], "acc")]
     for i, (t, ls, tone) in enumerate(boxes):
         x = 40 + i * 513
         s.rect(x, 430, 494, 300, f"s-s-{tone}", 16)

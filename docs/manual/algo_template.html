@@ -57,7 +57,7 @@
 <section class="page" id="sec-now" data-ch="1" data-title="先看結論" data-sub="最終版（2026-12-07，e8dd824，上ip、下ip 實測）">
   <div class="body">
     <div class="st-list">
-      <div class="st-item"><span class="pill ok">已實測</span><b>統一參數 = 程式預設</b><span class="d">相對對比 0.10、K 2、下限 max(3, 5σ)、取樣相位否決開、動態 ROI 開、不做逐欄校正。三個型號同一組，配方不用寫任何 RowStat 欄位。→ 第 9 章</span></div>
+      <div class="st-item"><span class="pill ok">已實測</span><b>統一參數：三個型號同一組</b><span class="d">K 2、下限 max(3, 5σ)、相位否決、動態 ROI = 程式預設；門檻 0.10、SmoothTimes2 1、BlobMinSize 2 寫進配方（to_rowstat.py）。→ 第 9 章</span></div>
       <div class="st-item"><span class="pill ok">已實測</span><b>TGT_G：必抓 13 顆抓到 12 顆</b><span class="d">已知誤判 0、弱缺陷 3 / 8、每張平均 0.71 顆；預設與固定下限 3 逐筆相同。植入檢出 50.9%（固定下限 8 是 38.5%）。</span></div>
       <div class="st-item"><span class="pill ok">已實測</span><b>TGT_PS：每張平均 0.6 顆</b><span class="d">15 台 × 3 張，8 台全 0；必抓 3 / 3、弱缺陷 1 / 1。植入檢出 80.6%（固定下限 8 是 70.6%）。</span></div>
       <div class="st-item"><span class="pill ok">已實測</span><b>晶片邊：每一層都檢得到</b><span class="d">轉換區每一欄用自己的上下距離比；蛇行從中間往兩端接力追蹤。IP09 第 5 張頂端 13–18 顆 → 0 顆。→ 第 6 章</span></div>
@@ -92,7 +92,7 @@
   </div>
 </section>
 
-<section class="page" id="sub-release" data-ch="1" data-title="先看結論" data-sub="版本紀錄：{{REL_IP}}／{{REL_CONTROL}}" data-type="table">
+<section class="page" id="sub-release" data-ch="1" data-title="先看結論" data-sub="版本紀錄 ①：2026.12.01 的內容" data-type="table">
   <div class="body">
     <div class="tbl-wrap"><table class="tbl">
       <tr><th>範圍</th><th>2026.12.01 包含的內容</th><th>對檢測輸出的影響</th><th>來源</th></tr>
@@ -103,9 +103,20 @@
       <tr><td><b>配方與曝光設定</b>（Control、Grab）</td><td>配方、設定檔、cam_config 改安全寫入；壞檔用 .bak 還原；配方都壞 → CF_LOAD_RECIPE 回 ERR；cam_config 壞且沒備份 → 不套用曝光／增益</td><td>不會再靜默換成預設配方或出廠曝光（70 µs／256）在檢</td><td class="mono">4538db9<br>（盤點 F2／F5／F6）</td></tr>
       <tr><td><b>版號</b></td><td>ip 啟動第一行、8200 GET_STATUS／CHECK_HEALTH 回 version；Control 視窗標題與系統狀態頁顯示版號</td><td>不影響結果</td><td class="mono">d7815d4</td></tr>
     </table></div>
+  </div>
+</section>
+
+<section class="page" id="sub-release-2" data-ch="1" data-title="先看結論" data-sub="版本紀錄 ②：之後到 {{REL_IP}}／{{REL_CONTROL}}" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>範圍</th><th>內容</th><th>對檢測輸出的影響</th><th>版號</th></tr>
+      <tr><td><b>結果可信度</b>（Control 12.03）</td><td>只採用這一片的 ip panel_report（比對 panel hash），不再拿上一片的數字判；應有圖卻沒有這片紀錄的台 → 待確認「沒有任何收圖」</td><td><b>會變</b>：少了「上一片滿張 → 這片 0 張當完整」的假 PASS → <a href="#sub-result-3rd">第 5 章</a></td><td class="mono">V.Control.<br>2026.12.03</td></tr>
+      <tr><td><b>張數交叉比對</b>（Control 12.04）</td><td>收到的張數少於 Control 設定 <span class="mono">Grab.FramesPerPanel</span> → 待確認 P05；多於只記 log；設定 0（連續模式）不比</td><td><b>會變</b>：幀標頭張數寫錯也抓得到</td><td class="mono">V.Control.<br>2026.12.04</td></tr>
+      <tr><td><b>收圖服務停止</b>（ip 12.02）</td><td>rdma-process 閒置時被 systemctl stop，結束碼 4 → 0（systemd 不再記成 failed）</td><td>不影響結果</td><td class="mono">V.IP.<br>2026.12.02</td></tr>
+    </table></div>
     <div class="cols" style="flex:none">
       <div class="note"><b>怎麼確認現場是這一版</b>：ip 服務 log 第一行 <span class="mono">==== CF-AOI IP {{REL_IP}} (mode=…) ====</span>，或 8200 GET_STATUS 的 <span class="mono">version</span>；Control 看視窗標題。版號格式 V.&lt;元件&gt;.&lt;年&gt;.&lt;月&gt;.&lt;當月第幾版&gt;，每個元件各自跳號（docs/VERSIONS.md）。</div>
-      <div class="tip"><b>沒有列的</b>：12-07 後的燈號、監控等改動不影響檢測，見操作手冊；kernel（GPU 上跑的運算程式）在 e8dd824 後沒再改。<b>盤點 Fn</b> = 12-08 程式盤點清單編號（F1 結果檔讀不到當 0 顆；F2／F5 配方、設定被洗掉）。</div>
+      <div class="tip"><b>沒有列的</b>：12-07 後的燈號、監控等改動、Control 12.02（異常卡名稱）、12.05（裝機設定首頁、機台對照）不影響檢測，見操作手冊；kernel（GPU 上跑的運算程式）在 e8dd824 後沒再改。<b>盤點 Fn</b> = 12-08 程式盤點清單編號（F1 結果檔讀不到當 0 顆；F2／F5 配方、設定被洗掉）。</div>
     </div>
   </div>
 </section>
@@ -158,8 +169,8 @@
       <tr><td><b>RowStat</b>（mode 3）</td><td>同列 6 個鄰點排序，取第 2 小 / 第 2 大</td><td>相對對比 R、雜訊下限、一致性 K</td><td>不用找：週期用小數、只比同一列</td><td>2026-12-06 新增</td></tr>
     </table></div>
     <div class="cols" style="flex:none">
-      <div class="note"><b>配方怎麼選</b>：看 <span class="mono">M_AlgorithmWayCompare</span>。含 Sub → SUB；含 Div 且有 Way / Star → DIV 投票；含 RowStat → RowStat。判不出來一律<b>拒載</b>，不會默默換一種。</div>
-      <div class="warn"><b>門檻不能混用</b>：比值和灰階差是兩回事。標 DIV 卻給負的暗門檻（其實是 SUB 的值）→ 拒載。</div>
+      <div class="note"><b>配方怎麼選（照這個順序，不分大小寫）</b>：<span class="mono">M_AlgorithmWayCompare</span> 含 rowstat → RowStat（3）；含 sub → SUB（1）；含 div 且含 star 或 way → DIV 投票（2）；含 div、或 <span class="mono">AlgorithmCompare = DIV</span> → DIV（0）；都不是 → <b>拒載</b>，不會默默換一種。<br><span class="mono">recipes/DEFAULT/IP0</span> 是 Awc_None ＋ DIV、門檻 1.55 / 0.55 → mode 0（DIV），不是 RowStat。</div>
+      <div class="warn"><b>門檻範圍不對就拒載</b>（比值和灰階差是兩回事）：RowStat 0 &lt; 亮、暗 &lt; 1；SUB 暗 &lt; 0 &lt; 亮；DIV 投票 亮 &gt; 1 &gt; 暗 &gt; 0；DIV 暗 ≥ 0（負的暗門檻其實是 SUB 的值）。<span class="mono">zone_config_adapter.cpp</span></div>
     </div>
   </div>
 </section>
@@ -201,7 +212,7 @@
 </section>
 
 <!-- ═════════ 4 前處理與週期表 ═════════ -->
-<section class="page" id="sec-pre" data-ch="4" data-title="前處理與週期表" data-sub="3×3 平滑：保留 16 bit">
+<section class="page" id="sec-pre" data-ch="4" data-title="前處理與週期表" data-sub="3×3 平滑（SmoothTimes2 &gt; 0 才做）：保留 16 bit；可選的前處理">
   <div class="body"><figure class="diagram">{{FIG:smooth}}</figure></div>
 </section>
 
@@ -211,6 +222,10 @@
 
 <section class="page" id="sub-ptable" data-ch="4" data-title="前處理與週期表" data-sub="週期表：跑一片自動量，直接套用">
   <div class="body"><figure class="diagram">{{FIG:ptable}}</figure></div>
+</section>
+
+<section class="page" id="sub-pitch-cal" data-ch="4" data-title="前處理與週期表" data-sub="沒有週期表時：每張自己校準週期；週期表的規則">
+  <div class="body"><figure class="diagram">{{FIG:pitch_cal}}</figure></div>
 </section>
 
 <section class="page" id="sub-colfix" data-ch="4" data-title="前處理與週期表" data-sub="逐欄固定圖樣：每一欄的增益差一點點">
@@ -240,15 +255,35 @@
       <tr><th>這片某台有什麼問題</th><th>代碼（誰處理）</th><th>回上位機</th></tr>
       <tr><td>取像中斷線</td><td>P03（操作員）</td><td>列第 3 參數「待確認」</td></tr>
       <tr><td>對位找不到 Mark、Mark 那張沒收到</td><td>P04（操作員）</td><td>列第 3 參數</td></tr>
-      <tr><td>缺張、傳輸中遺失、拼接作廢</td><td>P05（自動）</td><td>列第 3 參數</td></tr>
+      <tr><td>缺張、傳輸中遺失、拼接作廢；收到張數少於設定 FramesPerPanel、這片沒有任何收圖紀錄（Control 12.03／12.04）</td><td>P05（自動）</td><td>列第 3 參數</td></tr>
       <tr><td><b>結果檔讀不到</b>（2026.12.01 新增）</td><td>P12（工程師）</td><td>列第 3 參數；讀得到的張照常加進第 2 參數；下一片讀得到自動解除</td></tr>
       <tr><td>配方設定略過的台</td><td>—</td><td>列第 3 參數（不檢）</td></tr>
-      <tr><td>缺陷爆量（某張 ≥ 10000 顆）</td><td>P06（操作員）</td><td>照回缺陷數（判 NG），不列第 3 參數</td></tr>
+      <tr><td>缺陷爆量（某張結果檔 DefectCnt ≥ 10000，Control 固定門檻）；連續爆點停算的張寫的是爆點門檻（預設 1000），<b>不會</b>開 P06</td><td>P06（操作員）</td><td>照回缺陷數（判 NG），不列第 3 參數</td></tr>
       <tr><td>某台 ip 沒回應、可信度檢查失敗、這片在 ip 找不到任何結果</td><td>P08（工程師）</td><td>整個回 ERR，不回缺陷數</td></tr>
     </table></div>
     <div class="cols" style="flex:none">
       <div class="warn"><b>之前的風險</b>：ip 讀不到 <span class="mono">&lt;夾&gt;_ResultInfo.json</span>（斷電寫一半、硬碟壞、還沒寫完）時回 −1，Control 用 <span class="mono">Math.Max(0, −1)</span>（取 0 和 −1 中較大的，結果是 0）當 0 顆 → 那台被回報成乾淨 PASS，缺陷可能整台漏掉。</div>
       <div class="tip"><b>原則</b>：不知道結果時，寧可回「待確認」或 ERR，也不回 0 顆。偶爾一次：請上位機重送或人工判；每片都發生：查那台 ip 的硬碟與檢測程式（ip 服務）log。</div>
+    </div>
+  </div>
+</section>
+
+<section class="page" id="sub-result-file" data-ch="5" data-title="後處理" data-sub="結果檔長什麼樣：ResultInfo.json／.xml（給工程師）" data-type="table">
+  <div class="body">
+    <div class="tbl-wrap"><table class="tbl">
+      <tr><th>項目</th><th>內容（欄位名照檔案原樣）</th></tr>
+      <tr><td><b>放在哪</b></td><td><span class="mono">&lt;輸出夾&gt;/&lt;yyyyMMdd&gt;/&lt;panelId&gt;_&lt;recipeName&gt;/</span>，每張兩個檔：<span class="mono">&lt;panelId&gt;_&lt;recipeName&gt;_ResultInfo.json</span>（新版）與 <span class="mono">_ResultInfo.xml</span>（舊版 <span class="mono">JudgeResult</span> 格式，上位機鏈相容）；缺陷小圖 <span class="mono">Defect_&lt;IP&gt;_Slice…_Roi…_Run…_X…_Y…_Dr….png</span></td></tr>
+      <tr><td><b>最上層</b></td><td class="mono">panel_id、recipe_name、DefectCnt、AiOkCnt（0）、RuleOkCnt（0）、pass、total_time_ms、image_width、image_height、RoiInfoList、IoiInfoList</td></tr>
+      <tr><td><b>RoiInfoList</b>（每個 zone 一筆）</td><td><span class="mono">RoiIndex、roi_offset_x、roi_offset_y、num_defects、process_time_ms、DefectInfoList</span></td></tr>
+      <tr><td><b>DefectInfoList</b>（每顆）</td><td><span class="mono">GlobalPosX／Y</span> = zone 位置 ＋ 重心（整張座標）；<span class="mono">GC_X／GC_Y</span> = zone 內重心；<span class="mono">X_Min…Y_Max、Size、Width、Height</span>；<span class="mono">Type</span> = PointBright／PointDark（合併過的：PointMergeBright／Dark／All）；<span class="mono">DetectReason</span> = Bright／Dark；<span class="mono">GL_Mean</span> = 平均灰階；另有 <span class="mono">RunIndex、GlobalPosX_um／Y_um、CcdIndex、Filter、CV_*、GL_*、AiIndex、AiType、AiScore、RuleType、MeanValue、ImagePath</span>（AI 沒開時 AiType = 待人工複核）</td></tr>
+      <tr><td><b>IoiInfoList</b></td><td><span class="mono">IoiIndex、StartX、StartY、EndX、EndY、GlobalPosX、GlobalPosY</span>（只裁圖、不檢測）</td></tr>
+      <tr><td><b>edge_check</b>（有開才有）</td><td>玻璃前緣／尾緣健檢：<span class="mono">leading_found、leading_line、align_ok、tail_found、transport_ok、drift_pct</span> 等</td></tr>
+      <tr><td><b>frame_loss</b>（有遺失才有）</td><td><span class="mono">panel_incomplete、lost_frames、lost_slices、unattributed</span>：DefectCnt = 0 也<b>不能</b>當乾淨</td></tr>
+      <tr><td><b>flood_skip</b>（停算才有）</td><td><span class="mono">skipped、note、threshold、consecutive</span>：這張沒檢，DefectCnt = 爆點門檻代表值、pass = false</td></tr>
+    </table></div>
+    <div class="cols" style="flex:none">
+      <div class="note"><b>XML 和 JSON 差在哪</b>：XML 多 <span class="mono">SaveDefectWidth／Height</span>，RoiInfo 只有 <span class="mono">RoiIndex</span> 與缺陷清單；<b>沒有</b> edge_check、frame_loss、flood_skip（刻意不加，保上位機相容）。<span class="mono">ip/src/result_saver.cpp</span></div>
+      <div class="tip"><b>DefectCnt 怎麼來</b>：各 zone 的顆數加總（每個 zone 最多 10000）；停算的張寫爆點門檻。Control 讀到的 <span class="mono">defect_count</span> 就是它；讀不到 = −1（第 5 章前兩頁）。</div>
     </div>
   </div>
 </section>
@@ -360,9 +395,9 @@
       <div class="st-item"><span class="pill ok">main</span><b>命令重入防呆</b><span class="d">前一個命令還沒做完又來一個 → 回 busy。</span></div>
       <div class="st-item"><span class="pill ok">main</span><b>CF_GET_RESULT 每台一筆</b><span class="d">之前一片回約 1100 筆結果夾。</span></div>
       <div class="st-item"><span class="pill ok">main</span><b>ChooseAmount ≤ 0 = 每一路都要超標</b><span class="d">之前被改成「任一路」＝最鬆，會大量誤判。</span></div>
-      <div class="st-item"><span class="pill info">blob-legacy</span><b>Blob 規則照舊版重寫</b><span class="d">先合併後過濾、亮暗各自合併、Elongation / FeretElong；拿掉 GPU 寫死的 300 px 與長寬比過濾。</span></div>
-      <div class="st-item"><span class="pill info">blob-legacy</span><b>ROI 邊界照舊版 9 區塊比對</b><span class="d">配方 EdgeMode 1：SUB / DIV 投票比到 zone（配方裡的檢測區塊）邊，不留盲區。</span></div>
-      <div class="st-item"><span class="pill info">blob-legacy</span><b>原始 blob 上限與爆量判定</b><span class="d">上限 131072 與最終 10000 分開；爆量看缺陷像素比例。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>Blob 規則照舊版重寫</b><span class="d">先合併後過濾、亮暗各自合併、Elongation / FeretElong；GPU 主路徑拿掉寫死的 300 px 與長寬比過濾（例外：DIV 兩段式第一段的 CPU 統計仍保留 1–300 px、長寬比與密度規則，只有 mode 0 開兩段式時才走）。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>ROI 邊界照舊版 9 區塊比對</b><span class="d">配方 EdgeMode 1：SUB / DIV 投票比到 zone（配方裡的檢測區塊）邊，不留盲區。EdgeMode 2：只用落在 zone 內的方向投票、要幾票照有效路數等比例縮小；有效路數不到一半（角落）→ 退回 EdgeMode 1。</span></div>
+      <div class="st-item"><span class="pill info">blob-legacy</span><b>原始 blob 上限與爆量判定</b><span class="d">上限 131072 與每個 zone 最終 10000 分開；zone 爆量看缺陷像素比例（0.5%）；連續爆點停算看缺陷數。</span></div>
     </div>
   </div>
 </section>
@@ -374,7 +409,7 @@
       <div class="st-item"><span class="pill ok">保留</span><b>為 TT 設計的管線</b><span class="d">GPU 上做連通與 blob 統計、稀疏輸出、兩段式門檻；Blob 合併用格子索引加速。</span></div>
       <div class="st-item"><span class="pill ok">保留</span><b>配方守門</b><span class="d">演算法和門檻對不上就拒載，不會默默換演算法或靜默判 PASS。</span></div>
       <div class="st-item"><span class="pill ok">保留</span><b>結果可重現</b><span class="d">同一張跑兩次結果完全相同（連通收斂 ＋ 固定排序）。</span></div>
-      <div class="st-item"><span class="pill ok">保留</span><b>爆量保護</b><span class="d">異常影像判 NG 但時間有上限；連續爆量的相機可停算。</span></div>
+      <div class="st-item"><span class="pill ok">保留</span><b>爆量保護</b><span class="d">異常影像判 NG 但時間有上限；連續 3 張爆量 → 剩下的張不算（預設開）。</span></div>
       <div class="st-item"><span class="pill ok">保留</span><b>每台相機自己的配方與對位</b><span class="d">每台各自的 ROI、對位 Mark，背景執行不擋主迴圈。</span></div>
       <div class="st-item"><span class="pill info">新增</span><b>RowStat、週期表、逐欄平場</b><span class="d">舊版沒有：小數週期、同列比對、暗角校正、全部台統一參數。</span></div>
       <div class="st-item"><span class="pill info">新增</span><b>動態 ROI 追邊</b><span class="d">舊版用固定 ROI ＋ IndentLeft / Right；新做法每張自己找邊。GPU 版（CUDA：NVIDIA 顯示卡的程式平台）已在 ip 實測（aeefef8）。</span></div>
@@ -466,7 +501,7 @@
 </section>
 
 <!-- ═════════ 9 速度與驗證 ═════════ -->
-<section class="page" id="sub-unified" data-ch="9" data-title="速度與驗證" data-sub="統一參數 = 程式預設">
+<section class="page" id="sub-unified" data-ch="9" data-title="速度與驗證" data-sub="統一參數：程式預設 ＋ to_rowstat.py 寫進配方的幾項">
   <div class="body"><figure class="diagram">{{FIG:unified}}</figure></div>
 </section>
 
@@ -548,7 +583,7 @@
       <tr><td>統一參數的評測設定（另 3 組對照）</td><td class="mono">tools/eval/configs_rs10.json</td></tr>
       <tr><td>這份文件</td><td class="mono">docs/manual/algo_template.html、build_algo.py、make_algo_assets.py、parts/algo_three.js</td></tr>
     </table></div>
-    <div class="note">最終版配方只要寫 <span class="mono">M_AlgorithmWayCompare=Awc_RowStat</span>（加 ROI 與週期表 <span class="mono">PitchTableX / PitchTableW</span>）；其餘 RowStat 欄位用程式預設。Control 已認得這種配方（82ce211）。</div>
+    <div class="note"><b>RowStat 配方一律用 to_rowstat.py 產生</b>（只寫 Awc_RowStat 會拒載）；自動調整 recipe_writer.py 只產生 div／sub／divvote。Control 已認得 RowStat 配方（82ce211）。</div>
   </div>
 </section>
 

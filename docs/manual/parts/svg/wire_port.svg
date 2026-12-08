@@ -1,16 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="相機插到別的孔：在交換機正面右區（小孔）裡換孔不算錯，系統靠相機名字自動跟上，不用處理；插到左區或中間大孔，或插到另一台交換機（上下排分開以後），才要處理：照小助手提示改插回右區任一孔。" font-family="inherit">
-<title id="wp-title">相機插到別的孔：在交換機正面右區（小孔）裡換孔不算錯，系統靠相機名字自動跟上，不用處理；插到左區或中間大孔，或插到另一台交換機（上下排分開以後），才要處理：照小助手提示改插回右區任一孔。</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 720" class="s-fig" role="img" aria-label="相機插到別的孔：在交換機正面左右兩邊小孔之間換孔都不算錯，系統靠相機名字自動跟上，不用處理；插到中間大孔，或插到另一台交換機（兩台 SN2201 以後），才要處理：照小助手提示改插回左右兩邊任一小孔。" font-family="inherit">
+<title id="wp-title">相機插到別的孔：在交換機正面左右兩邊小孔之間換孔都不算錯，系統靠相機名字自動跟上，不用處理；插到中間大孔，或插到另一台交換機（兩台 SN2201 以後），才要處理：照小助手提示改插回左右兩邊任一小孔。</title>
 <defs><marker id="wp-ah-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ink"/></marker><marker id="wp-ah-acc" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-acc"/></marker><marker id="wp-ah-ok" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-ok"/></marker><marker id="wp-ah-warn" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-warn"/></marker><marker id="wp-ah-bad" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-bad"/></marker><marker id="wp-ah-info" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-info"/></marker><marker id="wp-ah-upper" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-upper"/></marker><marker id="wp-ah-lower" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="22" markerHeight="22" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0,0 L10,5 L0,10 z" class="s-ah-lower"/></marker></defs>
 <rect x="40.0" y="300.0" width="1100.0" height="154.0" rx="8" class="s-chassis"/>
-<rect x="54.7" y="326.4" width="392.3" height="117.3" rx="8" class="s-chassis2"/>
+<rect x="54.7" y="326.4" width="392.3" height="117.3" rx="8" class="s-s-info"/>
 <rect x="461.7" y="326.4" width="223.7" height="117.3" rx="8" class="s-s-acc"/>
 <rect x="696.3" y="326.4" width="432.7" height="117.3" rx="8" class="s-s-info"/>
 <rect x="64.2" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="68.3" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="64.2" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="68.3" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="95.7" y="341.1" width="27.1" height="41.1" rx="2" class="s-s-bad"/>
-<rect x="99.7" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-ink2"/>
+<rect x="95.7" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
+<rect x="99.7" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="95.7" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="99.7" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="127.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
@@ -21,8 +21,8 @@
 <rect x="162.7" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="158.6" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="162.7" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="190.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
-<rect x="194.1" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
+<rect x="190.1" y="341.1" width="27.1" height="41.1" rx="2" class="s-s-ok"/>
+<rect x="194.1" y="350.1" width="19.0" height="23.0" rx="1" class="s-f-ink2"/>
 <rect x="190.1" y="389.5" width="27.1" height="41.1" rx="2" class="s-cage"/>
 <rect x="194.1" y="398.5" width="19.0" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="221.6" y="341.1" width="27.1" height="41.1" rx="2" class="s-cage"/>
@@ -85,8 +85,8 @@
 <rect x="954.3" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="949.7" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="954.3" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
-<rect x="984.5" y="341.1" width="30.4" height="41.1" rx="2" class="s-s-ok"/>
-<rect x="989.1" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-ink2"/>
+<rect x="984.5" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
+<rect x="989.1" y="350.1" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="984.5" y="389.5" width="30.4" height="41.1" rx="2" class="s-cage"/>
 <rect x="989.1" y="398.5" width="21.3" height="23.0" rx="1" class="s-f-card2"/>
 <rect x="1019.4" y="341.1" width="30.4" height="41.1" rx="2" class="s-cage"/>
@@ -115,6 +115,8 @@
 <rect x="582.6" y="346.3" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
 <rect x="579.0" y="392.4" width="45.5" height="45.5" rx="3" class="s-f-ink2"/>
 <rect x="582.6" y="400.6" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
+<rect x="622.9" y="332.1" width="57.5" height="57.5" rx="6" class="s-k-bad"/>
+<rect x="621.9" y="331.1" width="59.5" height="59.5" rx="7" class="s-k-bad"/>
 <rect x="628.9" y="338.1" width="45.5" height="45.5" rx="3" class="s-f-ink2"/>
 <rect x="632.5" y="346.3" width="38.2" height="29.1" rx="2" class="s-f-card2"/>
 <rect x="628.9" y="392.4" width="45.5" height="45.5" rx="3" class="s-f-ink2"/>
@@ -126,39 +128,39 @@
 <text x="703.7" y="322.0" class="s-ondark s-z18 s-mono">△33  34▽</text>
 <text x="1121.7" y="322.0" class="s-ondark s-z18 s-mono s-end">△55  56▽</text>
 <text x="912.7" y="482.0" class="s-t-info s-z24 s-b s-mid">右區：相機區</text>
-<text x="250.5" y="482.0" class="s-txt2 s-z24 s-b s-mid">左區</text>
+<text x="250.5" y="482.0" class="s-t-info s-z24 s-b s-mid">左區：相機區</text>
 <text x="641.3" y="482.0" class="s-t-acc s-z24 s-b s-mid">中間大孔</text>
 <rect x="887.6" y="84.8" width="54.0" height="50.4" rx="4" class="s-f-upper"/>
 <rect x="941.6" y="93.8" width="16.2" height="32.4" rx="2" class="s-f-upper"/>
 <circle cx="914.6" cy="110.0" r="12.6" class="s-f-card"/>
 <text x="920.0" y="180.0" class="s-txt s-z26 s-b s-mono s-mid">CCD12</text>
 <path d="M900,200 C900,250 721.0833333333334,250 721.0833333333334,343.6" class="s-line s-c-ok s-w5 s-dash"/>
-<path d="M940,200 C940,250 999.75,250 999.75,343.6" class="s-cable s-c-ok"/>
-<text x="760.0" y="545.0" class="s-t-ok s-z28 s-b">右區裡換孔：OK</text>
+<path d="M940,200 C940,250 203.62499999999997,250 203.62499999999997,343.6" class="s-cable s-c-ok"/>
+<text x="560.0" y="545.0" class="s-t-ok s-z28 s-b">左右區之間換孔：OK</text>
 <rect x="267.6" y="84.8" width="54.0" height="50.4" rx="4" class="s-f-upper"/>
 <rect x="321.6" y="93.8" width="16.2" height="32.4" rx="2" class="s-f-upper"/>
 <circle cx="294.6" cy="110.0" r="12.6" class="s-f-card"/>
 <text x="300.0" y="180.0" class="s-txt s-z26 s-b s-mono s-mid">CCD07</text>
-<path d="M290,200 C290,250 109.20833333333333,250 109.20833333333333,343.6" class="s-cable s-c-bad"/>
-<path d="M320,200 C320,260 601.7333333333333,240 601.7333333333333,342.8666666666667" class="s-line s-c-bad s-w5 s-dash"/>
-<text x="60.0" y="545.0" class="s-t-bad s-z28 s-b">插到左區 / 中間：要處理</text>
+<path d="M290,200 C290,250 601.7333333333333,250 601.7333333333333,342.8666666666667" class="s-cable s-c-bad"/>
+<path d="M320,200 C320,260 651.6,240 651.6,342.8666666666667" class="s-line s-c-bad s-w5 s-dash"/>
+<text x="60.0" y="590.0" class="s-t-bad s-z28 s-b">插到中間大孔：要處理</text>
 <rect x="1180.0" y="40.0" width="380.0" height="230.0" rx="16" class="s-s-ok"/>
 <circle cx="1220.0" cy="86.0" r="20" class="s-f-ok"/>
 <path d="M1211.0,86.0 L1218.0,94.0 L1230.0,78.0" class="s-on-stroke"/>
 <text x="1252.0" y="96.0" class="s-txt s-z30 s-b">不用處理</text>
-<text x="1206.0" y="146.0" class="s-txt2 s-z24">右區任一孔都可以</text>
+<text x="1206.0" y="146.0" class="s-txt2 s-z24">左右兩邊任一小孔</text>
 <text x="1206.0" y="182.0" class="s-txt2 s-z24">系統認相機名字</text>
 <text x="1206.0" y="218.0" class="s-txt2 s-z24">自動跟上</text>
 <rect x="1180.0" y="300.0" width="380.0" height="230.0" rx="16" class="s-s-bad"/>
 <circle cx="1220.0" cy="346.0" r="20" class="s-f-bad"/>
 <path d="M1211.6,337.6 L1228.4,354.4 M1228.4,337.6 L1211.6,354.4" class="s-x"/>
 <text x="1252.0" y="356.0" class="s-txt s-z30 s-b">要處理</text>
-<text x="1206.0" y="406.0" class="s-txt2 s-z24">插到左區或中間大孔</text>
+<text x="1206.0" y="406.0" class="s-txt2 s-z24">插到中間大孔</text>
 <text x="1206.0" y="442.0" class="s-txt2 s-z24">插到另一台交換機</text>
-<text x="1206.0" y="478.0" class="s-txt2 s-z24">→ 改插回右區任一孔</text>
-<rect x="40.0" y="590.0" width="1520.0" height="110.0" rx="12" class="s-s-warn"/>
-<circle cx="74.0" cy="645.0" r="18" class="s-f-warn"/>
-<text x="74.0" y="654.0" class="s-on s-z26 s-b s-mid">!</text>
-<text x="106.0" y="636.8" class="s-txt s-z24">插錯區：「掃描相機」會少這台（S12）→ 改插回右區任一孔，再掃一次</text>
-<text x="106.0" y="669.8" class="s-txt s-z24">另一台交換機：上下排分開以後才有（現在只有一台 5945）；到時小助手會提示「插到另一排」</text>
+<text x="1206.0" y="478.0" class="s-txt2 s-z24">→ 改插回左右任一小孔</text>
+<rect x="40.0" y="610.0" width="1520.0" height="100.0" rx="12" class="s-s-warn"/>
+<circle cx="74.0" cy="660.0" r="18" class="s-f-warn"/>
+<text x="74.0" y="669.0" class="s-on s-z26 s-b s-mid">!</text>
+<text x="106.0" y="651.8" class="s-txt s-z24">插錯區：「掃描相機」會少這台（S12）→ 改插回左右任一小孔，再掃一次</text>
+<text x="106.0" y="684.8" class="s-txt s-z24">另一台交換機：2027/1 底換兩台 SN2201 以後才有（現在只有一台 5945）；到時小助手會提示</text>
 </svg>
