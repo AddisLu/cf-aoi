@@ -102,7 +102,7 @@ control/
         ├── SetupPlanner.cs            ← 裝機設定純邏輯：負載估算、快速分配（上下排/平分/平衡）、rdma_dest_map 產生、ExtraIpNodes
         ├── PitchEstimator.cs          ← 純 managed FFT 估 Pitch
         ├── LogService.cs
-        └── SelfTest.cs                ← --selftest 無頭驗證（19 個子命令，見 docs/control_程式完整說明.md §15）
+        └── SelfTest.cs                ← --selftest 無頭驗證（20 個子命令，見 docs/control_程式完整說明.md §15）
 ```
 
 ---
@@ -354,3 +354,11 @@ dotnet publish -r linux-x64 --self-contained \
     - 轉紅開 H01（`H01:<代理名>`）/ H02（交換機）/ H03（Control），離開紅自動解除。門檻覆寫 `Health.Thresholds` 隨 HEALTH params 送代理。
     - 介面：頂列下方燈列（每畫面都有）→ 按燈開 `health` 頁（`Views/HealthView.axaml`）。ISA-101：顏色只表狀態，數值與原因只在細項。
     - 驗證：`--selftest health`；Python `tools/node_agent/test_agent_health.py`；截圖 `--snapshot <資料夾> --snapshot-only health`（示範資料，綠黃紅 × A/B）。
+22. **配方 / 設定一律安全寫入（2026-12-08 盤點 F2/F5：跑貨中配方消失、設定被洗掉）**：寫 RecipeInfo.xml、RecipeSetting.xml、
+    DetectOptions.json、對位樣板、appsettings.json、machine_setup.json **只能經 `Services/AtomicFile`**（tmp → 落盤 → rename，舊的好檔留 `.bak`），
+    不可 `File.Create` / `File.WriteAllText` 直接覆寫正式檔。
+    - 讀到壞檔 / 正式檔不見 → 用 `.bak` 並還原（壞檔留 `.corrupt-時間`、log 警告）；**都壞 → 丟例外**，不可默默回預設參數
+      （上位機路徑 = CF_LOAD_RECIPE 回 ERR；`LoadRecipeSetting(strict:true)`）。正式檔不見但有 `.bak` 時**不可走自動生成配方**。
+    - appsettings 壞：啟動改用 `.bak` + C01 卡；都壞 → 以預設啟動 + C01（不能生產）；只改一個鍵的寫入在壞檔且無備份時**拒絕寫回**（原本會洗掉其他設定）。
+    - 刻意刪除配方檔（自動調整還原版本）要連 `.bak` 一起刪，否則會被還原回來。
+    - 驗證：`--selftest storage`。

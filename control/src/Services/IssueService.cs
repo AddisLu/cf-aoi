@@ -396,6 +396,20 @@ public static class Issues
         },
     };
 
+    // ── 設定檔（2026-12-08 盤點 F5）──────────────────────────────
+    /// <summary>C01：appsettings.json 損毀。failed = 連備份都不能用（以預設設定啟動，所有位址未設定 → 不能生產）。</summary>
+    public static Issue C01(string why, bool failed) => new()
+    {
+        Key = "C01", Code = "C01", Owner = IssueOwner.Engineer,
+        Title = failed ? "設定檔損毀，無法還原" : "設定檔損毀，已用備份還原",
+        What = why,
+        Impact = failed ? "Control 用預設設定啟動，連不到任何主機 → 不能生產。"
+                        : "已自動改用上一份好的設定（appsettings.json.bak），可以照常生產；損毀的檔案留成 .corrupt-時間 供查。",
+        Steps = failed
+            ? new() { S("從備份或其他上位機複製一份 appsettings.json 回程式資料夾，重開 Control"), S("收診斷包叫工程師", Diag, "收診斷包") }
+            : new() { S("確認系統狀態各主機連線正常", "nav:settings", "開系統狀態"), S("近期改過的設定可能要重設一次；常發生 → 查這台電腦的硬碟 / 斷電紀錄") },
+    };
+
     // ── 系統（小助手健康監看，2026-12-06）──────────────────────
     public static Issue S01(string why) => new()
     {

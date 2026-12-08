@@ -52,7 +52,14 @@ public sealed class AppServices
         var store = new RecipeStore(recipes, log, cfg.RecipeIps);
         var review = new OfflineReviewService(conn.Ip, recipes, cfg, log);
         var upstream = new UpstreamServer(cfg.UpstreamServer.ListenPort, log.Info);   // Optional → 監聽失敗不阻塞
-        return new AppServices(cfg, log, conn, recipes, store, review, upstream);
+        var svc = new AppServices(cfg, log, conn, recipes, store, review, upstream);
+        // 設定檔損毀（已用備份還原 / 無法還原）→ log + 異常卡（盤點 F5）
+        if (ConfigLoader.LastLoadWarning is { } w)
+        {
+            if (ConfigLoader.LastLoadFailed) log.Error(w); else log.Warn(w);
+            svc.Issues.Raise(CfAoiControl.Services.Issues.C01(w, ConfigLoader.LastLoadFailed));
+        }
+        return svc;
     }
 
     /// <summary>設計階段/預覽用（最小可運作，不連線）。</summary>

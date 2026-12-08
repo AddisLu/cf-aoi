@@ -412,3 +412,8 @@ grab/
    - **I/O 不可在 frame_cb、不可持 state_mtx**：持鎖時 `PanelReport::take_record` 只把字串排進 `panel_log_q`（自己的 mutex），
      由狀態 thread 在放開 state_mtx 後 `flush_panel_log()` 寫檔；frame_cb 只多一次 relaxed atomic store（last_frame）。
    - 寫失敗只印 stderr，不影響取像。測試：`grab/test/panel_log/`。
+18. **cam_config.json 安全讀寫（2026-12-08 盤點 F6；取代 B12）**：只能經 `src/cam_config_io.h`。
+   - 寫：tmp → fsync → rename，目前的檔讀得懂才先存 `.bak`；ARM 整份讀一次、全部台套完、**有變才寫一次**（原本每台各覆寫一次）。
+   - 讀：壞 / 空 / 不見 → 用 `.bak` 並還原（壞檔留 `.corrupt-時間`）。**兩者都壞 → ARM 不套曝光 / 增益（相機維持目前值）、不覆寫檔案**
+     ——原本靜默回出廠值 70µs/256 並設進相機，再以空 JSON 重寫洗掉其他台設定。
+   - 測試：`grab/test/cam_config_io/`（main.cpp 串接只經編譯確認）。

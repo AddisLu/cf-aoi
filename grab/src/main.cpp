@@ -67,6 +67,7 @@
 #include "rdma_sender.h"
 #include "rdma_dest_map.h"
 #include "grab_flow.h"
+#include "cam_config_io.h"
 #include "../../shared/FrameHeader.h"
 
 #include <sched.h>
@@ -95,55 +96,40 @@
 using json = nlohmann::json;
 
 // ---- cam_config.json helpers（每台一筆 {cam_id, exposure_us, gain_raw}）----
+// 安全讀寫在 cam_config_io.h（2026-12-08 盤點 F6，取代 B12 的「壞檔靜默回出廠值 + 直接覆寫」）。
+using cam_config_io::CamCfg;
 
-struct CamCfg {
-    float exposure_us = 70.0f;   // Stage 0 actual: raL8192-12gm 出廠預設
-    int   gain_raw    = 256;     // Stage 0 actual: min raw = 0dB 基準
-};
+static cam_config_io::Loaded load_cam_doc(const std::string& path) {
+    auto L = cam_config_io::load_doc(path);
+    if (L.status == cam_config_io::LoadStatus::FromBackup)
+        printf("[main] 警告：cam_config %s %s\n", path.c_str(), L.why.c_str());
+    else if (L.status == cam_config_io::LoadStatus::Corrupt)
+        printf("[main] 錯誤：cam_config %s 損毀且無可用備份（%s）\n", path.c_str(), L.why.c_str());
+    return L;
+}
 
-// ⚠️ 已知限制（docs/code_review_20260802.md B12）：檔案存在但 JSON 壞掉時 catch(...) 靜默回
-//   出廠預設（70µs/256）——與 cam_map 的 fail-fast 哲學不一致；save_cam_config 寫失敗亦全吞。
+// 單台查詢（GET_CAM_PARAMS 相機未開 / 啟動訊息用）；沒有該台或檔案壞 → 出廠值（只顯示，不套用）
 static CamCfg load_cam_config(const std::string& path, int cam_id) {
     CamCfg cfg;
-    try {
-        std::ifstream f(path);
-        if (!f.is_open()) return cfg;
-        auto j = json::parse(f);
-        if (j.contains("cameras") && j["cameras"].is_array()) {
-            for (auto& c : j["cameras"]) {
-                if (c.value("cam_id", -1) == cam_id) {
-                    cfg.exposure_us = c.value("exposure_us", cfg.exposure_us);
-                    cfg.gain_raw    = c.value("gain_raw",    cfg.gain_raw);
-                    break;
-                }
-            }
-        }
-    } catch (...) {}
+    cam_config_io::find_cam(load_cam_doc(path).doc, cam_id, cfg);
     return cfg;
 }
 
-static void save_cam_config(const std::string& path, int cam_id, float exp_us, int gain_raw) {
-    json j;
-    try {
-        std::ifstream fi(path);
-        if (fi.is_open()) j = json::parse(fi);
-    } catch (...) {}
-    if (!j.contains("cameras") || !j["cameras"].is_array())
-        j["cameras"] = json::array();
-    bool found = false;
-    for (auto& c : j["cameras"]) {
-        if (c.value("cam_id", -1) == cam_id) {
-            c["exposure_us"] = exp_us;
-            c["gain_raw"]    = gain_raw;
-            found = true; break;
-        }
+// 單台寫回（SET_CAM_PARAMS / TUNE_MEAN：人員明確設定的值）。檔案損毀且無備份 → 壞檔留 .corrupt-時間，以新檔存這一台。
+static bool save_cam_config(const std::string& path, int cam_id, float exp_us, int gain_raw) {
+    auto L = load_cam_doc(path);
+    if (L.status == cam_config_io::LoadStatus::Corrupt) {
+        ::rename(path.c_str(), (path + ".corrupt-" + cam_config_io::stamp()).c_str());
+        printf("[main] 警告：cam_config 損毀檔已改名保留，以新檔存 cam%d（其他台設定需重設）\n", cam_id);
+        L.doc = json::object();
     }
-    if (!found)
-        j["cameras"].push_back({{"cam_id",cam_id},{"exposure_us",exp_us},{"gain_raw",gain_raw}});
-    try {
-        std::ofstream fo(path);
-        fo << j.dump(2) << "\n";
-    } catch (...) {}
+    if (!cam_config_io::set_cam(L.doc, cam_id, exp_us, gain_raw)) return true;   // 沒變 → 不寫
+    std::string why;
+    if (!cam_config_io::save_doc(path, L.doc, why)) {
+        printf("[main] 錯誤：cam_config 寫入失敗（%s）\n", why.c_str());
+        return false;
+    }
+    return true;
 }
 
 // ---- 全域停止旗標（SIGINT/SIGTERM 用）----
@@ -580,18 +566,33 @@ int main(int argc, char** argv) {
         // 降級 ARM（disabled/cam_count）不做這個覆寫：身分必須來自相機（不變式 15）
         if (cam_count == 1 && !mgr.empty() && !mgr.open_opts().degraded()) mgr.entries().front().cam_id = cam_id;
 
-        // 每台套用 cam_config.json 對應條目的曝光/增益（read-back actual 後 re-save）
+        // 每台套用 cam_config.json 對應條目的曝光/增益（read-back actual）。
+        // 盤點 F6（2026-12-08）：整份讀一次（壞 → .bak）、全部台套完、有變才寫一次（原本每台各覆寫一次）。
+        // 檔案損毀且無備份 → 不套用（相機維持目前曝光/增益，不改回出廠值）、不覆寫檔案（原本會洗掉其他台設定）。
+        auto cam_doc = load_cam_doc(cam_cfg_path);
+        if (cam_doc.status == cam_config_io::LoadStatus::Corrupt) {
+            printf("[main] 錯誤：cam_config 讀不到 → 本次 ARM 不套曝光/增益，相機維持目前值；"
+                   "請從備份還原 %s 或重設各台曝光\n", cam_cfg_path.c_str());
+            return;
+        }
+        bool cam_doc_changed = false;
         for (auto& e : mgr.entries()) {
-            auto cfg = load_cam_config(cam_cfg_path, e.cam_id);
+            CamCfg cfg;
+            cam_config_io::find_cam(cam_doc.doc, e.cam_id, cfg);   // 沒有該台 → 出廠值（新相機，同舊行為）
             float exp_actual; int gain_actual;
             if (e.cam->set_params(cfg.exposure_us, cfg.gain_raw, exp_actual, gain_actual)) {
-                save_cam_config(cam_cfg_path, e.cam_id, exp_actual, gain_actual);
+                cam_doc_changed |= cam_config_io::set_cam(cam_doc.doc, e.cam_id, exp_actual, gain_actual);
                 printf("[main] cam%u 套用 cam_config：exp=%.1f→%.1fµs  gain=%d→%d raw\n",
                        e.cam_id, cfg.exposure_us, exp_actual, cfg.gain_raw, gain_actual);
             } else {
                 printf("[main] 警告：cam%u cam_config 套用失敗，使用相機目前曝光/增益\n",
                        e.cam_id);
             }
+        }
+        if (cam_doc_changed) {
+            std::string why;
+            if (!cam_config_io::save_doc(cam_cfg_path, cam_doc.doc, why))
+                printf("[main] 錯誤：cam_config 寫入失敗（%s）\n", why.c_str());
         }
     };
     // 連 RDMA（冪等；frame_cap = 陣列最大 PayloadSize）。

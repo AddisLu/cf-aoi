@@ -40,7 +40,8 @@ public static class UpstreamWiring
                 // 舊版對照 A#9（2026-12-06）：配方不存在 → 回 ERR（舊版 MainProc.cs:449-469）。
                 // 原本走 EnsureRecipeExists：上位機打錯名 / 新產品還沒建配方 → 自動生出預設參數配方並回 OK，整批用錯參數跑。
                 // 自動生成只留給人員在畫面上開新配方。
-                if (string.IsNullOrWhiteSpace(recipe) || !System.IO.File.Exists(svc.Recipes.RecipeXmlPath(recipe, defPart)))
+                // 正式檔不見但有 .bak（上一份好的）→ 算存在，讀取時自動還原（盤點 F2）
+                if (string.IsNullOrWhiteSpace(recipe) || !Services.AtomicFile.ExistsOrBackup(svc.Recipes.RecipeXmlPath(recipe, defPart)))
                 {
                     var err = string.IsNullOrWhiteSpace(recipe) ? "上位機沒有給配方名稱"
                                                                 : $"配方 {recipe} 不存在（找不到 {svc.Recipes.RecipeXmlPath(recipe, defPart)}）";
@@ -67,7 +68,8 @@ public static class UpstreamWiring
                 var ensure = svc.Recipes.EnsureRecipeExists(recipe, defPart);
                 var xml = svc.Recipes.ToXmlString(ensure.Recipe);
                 // #16/#32 + 存圖設定：per-recipe RecipeSaving 經 recipe_saving 一併送 IP
-                var saving = svc.Recipes.LoadRecipeSetting(recipe).BuildRecipeSavingJson();
+                // strict：RecipeSetting 損毀又沒備份 → 丟例外 → 回 ERR（不可默默用預設存圖 / 判定門檻跑貨）
+                var saving = svc.Recipes.LoadRecipeSetting(recipe, strict: true).BuildRecipeSavingJson();
                 // UI 顯示同步（不影響送出內容）：只有在工作台沒選別台時才跟著切
                 if (svc.RecipeStore.SelectedIp == defPart)
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => svc.RecipeStore.Select(recipe));
