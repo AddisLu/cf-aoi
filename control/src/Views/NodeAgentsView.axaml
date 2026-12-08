@@ -15,7 +15,7 @@
           <StackPanel Grid.Column="1" VerticalAlignment="Center">
             <TextBlock FontSize="15" FontWeight="Bold" Text="{Binding Summary}"/>
             <TextBlock Classes="mono dim" FontSize="11">
-              <Run Text="Control 版本 "/><Run Text="{Binding ControlVersion}"/>
+              <Run Text="Control 版本 "/><Run Text="{Binding ControlVersionDisplay, Mode=OneWay}"/>
               <Run Text="　·　每 5 秒自動更新"/>
             </TextBlock>
           </StackPanel>

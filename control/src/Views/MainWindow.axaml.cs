@@ -10,6 +10,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        Title = $"CF-AOI Control {AppVersion.Release}";
 
         // A/B 外觀切換：抽換 Application.Resources 第一個 MergedDictionary（ThemeConsole/ThemeLab）。
         // 所有 View 以 DynamicResource 取 token → 即時換膚。

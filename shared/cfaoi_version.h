@@ -1,0 +1,7 @@
+// CF-AOI 各軟體發行版號（2026-12-08 起）。規則見 docs/VERSIONS.md。
+// 格式：V.<元件>.<年>.<月>.<當月第幾版>，例：V.Grab.2026.12.01 = Grab 2026 年 12 月第一版。
+// 每個元件各自跳號：只改到 Grab 就只改 CFAOI_GRAB_VERSION（同步改 docs/VERSIONS.md 的表）。
+#pragma once
+
+#define CFAOI_GRAB_VERSION "V.Grab.2026.12.01"
+#define CFAOI_IP_VERSION   "V.IP.2026.12.01"

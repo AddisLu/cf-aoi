@@ -256,19 +256,21 @@ public sealed class AgentClient
 /// 所以畫面優先顯示 agent_version（代理檔案 sha256 前 12 碼，啟動時算 = 正在跑的版本）。
 /// 舊版代理的 agent_version 是寫死的協定號 "1"（純數字）→ 視為「舊版代理」，退回顯示 version。
 /// </summary>
-public sealed record AgentVersionInfo(string AgentVersion, string ToolsRev, string RepoVersion)
+public sealed record AgentVersionInfo(string AgentVersion, string ToolsRev, string RepoVersion, string Release = "")
 {
     /// <summary>agent_version 不是雜湊（缺欄位或舊版的純數字 "1"）→ 代理還沒更新到會回報雜湊的版本。</summary>
     public bool IsLegacy => AgentVersion == "" || AgentVersion.All(char.IsDigit);
 
-    /// <summary>畫面顯示用：優先 agent_version；舊版代理 → 「舊版代理（repo 版本）」。</summary>
-    public string Display => !IsLegacy ? AgentVersion
-                           : RepoVersion == "" ? "舊版代理" : $"舊版代理（repo {RepoVersion}）";
+    /// <summary>畫面顯示用：有發行版號（STATUS release，2026-12-08 起）→「V.Agent.2026.12.01（雜湊）」；
+    /// 否則 agent_version；舊版代理 → 「舊版代理（repo 版本）」。</summary>
+    public string Display => IsLegacy ? (RepoVersion == "" ? "舊版代理" : $"舊版代理（repo {RepoVersion}）")
+                           : Release != "" ? $"{Release}（{AgentVersion}）" : AgentVersion;
 
     public static AgentVersionInfo From(JsonNode? status)
     {
         static string Str(JsonNode? n) => n is JsonValue v && v.TryGetValue<string>(out var s) ? s.Trim() : "";
-        return new AgentVersionInfo(Str(status?["agent_version"]), Str(status?["tools_rev"]), Str(status?["version"]));
+        return new AgentVersionInfo(Str(status?["agent_version"]), Str(status?["tools_rev"]), Str(status?["version"]),
+                                    Str(status?["release"]));
     }
 
     /// <summary>

@@ -14,6 +14,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "../../shared/cfaoi_version.h"
+
 using json = nlohmann::json;
 
 // ---- 連線讀輔助（與 IP 端 control_server.cpp 相同模式）----
@@ -171,6 +173,7 @@ void ControlServer::handle_client(int fd) {
 
             } else if (cmd == "CHECK_HEALTH") {
                 resp["status"] = "OK";
+                resp["version"] = CFAOI_GRAB_VERSION;
                 if (status_fn_) {
                     // status_fn_ 回傳 JSON 物件字串，嵌入 data 欄位
                     try { resp["data"] = json::parse(status_fn_()); }

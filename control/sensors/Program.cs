@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using LibreHardwareMonitor.Hardware;
 
+const string Release = "V.Sensors.2026.12.01";   // 發行版號（docs/VERSIONS.md）：2026 年 12 月第一版
 var outPath = args.FirstOrDefault(a => !a.StartsWith("--")) ?? @"D:\cf-aoi\control\host_sensors.json";
 bool once = args.Contains("--once");
 int interval = 30;
@@ -80,7 +81,7 @@ static JsonObject Sample(Computer c)
                 break;
         }
     }
-    return new JsonObject { ["at"] = Now(), ["cpu"] = cpu, ["disks"] = disks, ["board"] = board, ["fans"] = fans };
+    return new JsonObject { ["at"] = Now(), ["version"] = Release, ["cpu"] = cpu, ["disks"] = disks, ["board"] = board, ["fans"] = fans };
 }
 
 static double? R(float? v) => v is null ? null : Math.Round(v.Value, 1);

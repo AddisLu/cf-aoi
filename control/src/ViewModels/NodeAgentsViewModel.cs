@@ -32,6 +32,8 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
 
     /// <summary>本 Control 的 git 短碼（建置時 SDK 寫入 InformationalVersion "x.y.z+&lt;sha&gt;"）。</summary>
     public string ControlVersion { get; } = ReadControlVersion();
+    /// <summary>畫面顯示：發行版號＋git 短碼，例「V.Control.2026.12.01（5f94fbf）」。</summary>
+    public string ControlVersionDisplay => ControlVersion == "" ? AppVersion.Release : $"{AppVersion.Release}（{ControlVersion}）";
 
     [ObservableProperty] private string summary = "尚未取得狀態";
     [ObservableProperty] private bool allHealthy;

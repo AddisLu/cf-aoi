@@ -69,6 +69,7 @@
 #include "grab_flow.h"
 #include "cam_config_io.h"
 #include "../../shared/FrameHeader.h"
+#include "../../shared/cfaoi_version.h"
 
 #include <sched.h>
 
@@ -225,6 +226,8 @@ static bool apply_cpu_affinity(const std::string& spec) {
 }
 
 int main(int argc, char** argv) {
+    printf("==== CF-AOI Grab %s ====\n", CFAOI_GRAB_VERSION);
+    fflush(stdout);
     // ---- 解析 CLI ----
     std::string rdma_dest;
     std::string rdma_map_path;                 // 空 = 不分流（全部走 --rdma-dest，舊行為）

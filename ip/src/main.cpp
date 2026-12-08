@@ -63,6 +63,7 @@
 #include "image_source/source_image_writer.h"
 #include "image_source/tcp_source.h"
 #include "control_server.h"
+#include "../../shared/cfaoi_version.h"
 #include "result_saver.h"
 #include "overlay_writer.h"
 #include "async_image_writer.h"
@@ -2005,7 +2006,7 @@ int main(int argc, char** argv) {
     Args args;
     if (!parse_args(argc, argv, args)) return 1;
 
-    std::cout << "==== CF-AOI IP (mode=" << args.mode << ") ====\n";
+    std::cout << "==== CF-AOI IP " << CFAOI_IP_VERSION << " (mode=" << args.mode << ") ====\n";
 
     // 沒給 --ini 且 CWD 相對路徑不存在 → 錨定到執行檔上一層（ip/config/…），不靜默用內建值
     if (!args.ini_explicit && !file_exists(args.ini)) {

@@ -102,6 +102,7 @@ LOOP_BACKUP_DIR = os.path.expanduser(os.environ.get("LOOP_BACKUP_DIR", ""))
 SMALL_LINE = 64 * 1024              # 一般命令上限（UpGrab 審查 12-06：不讓每條連線都能緩衝 8 MB）
 MAX_LINE = 8 * 1024 * 1024          # 一行命令上限：LOOP ocr 圖片 base64（≤ 5 MB 圖 ≈ 6.7 MB）、chat 20×8000 字
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
+RELEASE = "V.Agent.2026.12.01"       # 發行版號（docs/VERSIONS.md；改代理就跳號）
 VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
 
 
@@ -136,6 +137,19 @@ def git_version():
     ver = out.strip()
     rc, _, _ = run(["git", "-C", REPO, "diff", "--quiet", "HEAD"], 5)
     return ver + ("-dirty" if rc == 1 else "")
+
+
+def repo_releases():
+    """REPO 目前檔案裡的 Grab / IP 發行版號（shared/cfaoi_version.h）。這是「原始碼」版號；
+    實際在跑的執行檔版號看 Grab 8100 CHECK_HEALTH / IP 8200 GET_STATUS 的 version。讀不到 → {}。"""
+    out = {}
+    try:
+        with open(os.path.join(REPO, "shared", "cfaoi_version.h"), encoding="utf-8") as f:
+            for m in re.finditer(r'#define\s+CFAOI_(\w+)_VERSION\s+"([^"]+)"', f.read()):
+                out[m.group(1).lower()] = m.group(2)
+    except OSError:
+        pass
+    return out
 
 
 def tools_rev():
@@ -882,6 +896,8 @@ def status():
         # 版本：agent_version = 正在跑的代理檔案雜湊（Control 優先顯示）；tools_rev = tools/ 最後 commit；
         # version = repo HEAD（舊欄位，保留相容）；agent_protocol = 協定版本（原本 agent_version 的 "1"）
         "agent_version": AGENT_HASH or VERSION,
+        "release": RELEASE,
+        "repo_releases": repo_releases(),
         "agent_protocol": VERSION,
         "tools_rev": tools_rev(),
         "hostname": socket.gethostname(),

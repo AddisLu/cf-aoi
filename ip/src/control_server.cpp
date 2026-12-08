@@ -4,6 +4,7 @@
 // [手冊 p2] bad_json/frame_validation/queue_* 破案卡
 // ═══════════════════════════════════════════════════════════════
 #include "control_server.h"
+#include "../../shared/cfaoi_version.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -680,6 +681,7 @@ void ControlServer::handle_client(int fd) {
 
         } else if (cmd == "GET_STATUS") {
             resp["status"] = "OK";
+            resp["version"] = CFAOI_IP_VERSION;
             try {
                 resp["data"] = status_ ? json::parse(status_()) : json::object();
             } catch (...) { resp["data"] = json::object(); }
@@ -687,6 +689,7 @@ void ControlServer::handle_client(int fd) {
 
         } else if (cmd == "CHECK_HEALTH") {
             resp["status"] = "OK";
+            resp["version"] = CFAOI_IP_VERSION;
             resp["ai"] = ai_enabled_;
             reply(fd, resp);
 
