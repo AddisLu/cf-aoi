@@ -95,6 +95,7 @@ public static class HealthSnapshotDemo
                 if (a.Name == cfg.Health.SwitchAgent) data["switch"] = Switch(scenario, epoch);
                 hs.ApplyAgent(a.Name, data, null, now);
             }
+            hs.HostProbe = null;
             hs.ApplyControl(new HealthService.ControlSnapshot(true, true, true, AppContext.BaseDirectory,
                                                               0, true), now);
         }

@@ -181,6 +181,9 @@ check("每分鐘 495 筆錯誤 → bad", r[0]["level"] == "bad", r)
 nic("enp1s0f1np1", 0, -1, 500, 5)
 r = H.nic_items(TH, st, 240.0)
 check("原本有接的網卡斷線 → bad", r[0]["level"] == "bad" and r[0]["value"] == "DOWN", r)
+nic("enx462915a23ad2", 1, -1, 0, 0)               # USB 網卡 speed -1（12-08 下Grab 實機：KeyError 讓整段網卡檢查中斷）
+r = H.nic_items(TH, st, 300.0)
+check("USB 網卡 speed -1 → 列 UP、不出錯", any(i["id"] == "nic:enx462915a23ad2" and i["value"] == "UP" and i["level"] == "ok" for i in r), r)
 p = f"{H.IB_SYS}/mlx5_1/ports/1"
 w(f"{p}/state", "4: ACTIVE")
 w(f"{p}/hw_counters/out_of_sequence", 10)

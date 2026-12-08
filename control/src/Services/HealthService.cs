@@ -60,6 +60,8 @@ public sealed class HealthService
     public int EscalateSamples { get; set; } = 2;
     public int RecoverSamples { get; set; } = 3;
     public int OfflineMisses { get; set; } = 2;
+    /// <summary>Control 本機硬體（CPU / 記憶體 / GPU / 硬碟健康）；selftest / 截圖示範關掉，結果才固定。</summary>
+    public WindowsHostProbe? HostProbe { get; set; } = new();
 
     /// <summary>Control 本機狀態（由 UI 層提供，避免本類別依賴 ConnectionManager 的執行緒模型）。</summary>
     public sealed record ControlSnapshot(bool IpConnected, bool GrabConnected, bool UpstreamConnected,
@@ -247,6 +249,8 @@ public sealed class HealthService
         items.Add(new("ctl_issues", "異常卡", "待處理異常卡", s.OpenIssues.ToString(),
             s.OpenIssues > 0 ? HealthLevel.Warn : HealthLevel.Ok, false,
             s.OpenIssues > 0 ? "主控台有異常卡還沒處理" : "", ""));
+        try { if (HostProbe is { } hp) items.AddRange(hp.Items(now)); }
+        catch (Exception ex) { items.Add(new("ctl_host", "主機", "本機硬體", "—", HealthLevel.Unknown, true, $"讀不到：{ex.Message}", "")); }
         var (l, sum) = Summarize(items, "全部正常");
         lock (_lock)
         {

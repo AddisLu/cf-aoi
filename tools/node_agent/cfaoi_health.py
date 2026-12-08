@@ -146,7 +146,15 @@ def hwmon_items(th):
                 cat, w, c, what = "儲存", th["nvme_temp_warn"], th["nvme_temp_crit"], "NVMe 溫度"
             else:
                 # 其他晶片（網卡、主機板…）：以感測器自帶的 max / crit 為準（合理範圍內），沒有才用通用值
-                cat, what = "主機", "溫度"
+                cat, what = "主機", ("網卡晶片溫度" if low.startswith(("mlx", "ixgbe", "i40e", "ice", "bnxt"))
+                                     else "Wi-Fi 晶片溫度" if low.startswith(("mt79", "iwl", "ath")) else "溫度")
+                # 同型晶片多顆（4 張 mlx5 都叫 mlx5）→ 附上它掛的網卡名，才分得出是哪一張
+                try:
+                    nets = sorted(os.listdir(os.path.join(base, "device", "net")))
+                except OSError:
+                    nets = []
+                if nets:
+                    lab = nets[0]
                 w = mx if mx and 40 < mx < 150 else th["other_temp_warn"]
                 c = cr if cr and 40 < cr < 160 else th["other_temp_crit"]
                 if c <= w:
@@ -217,7 +225,8 @@ def uptime_item(th, uptime_path="/proc/uptime"):
     if up < th["reboot_recent_s"]:
         return item("uptime", "主機", "開機時間", round(up), "s", "warn",
                     f"{int(up // 60)} 分鐘前才開機（有排定的重開嗎？意外重開要查電源）", th["reboot_recent_s"])
-    return item("uptime", "主機", "開機時間", round(up), "s", "ok", "")
+    d, h = int(up // 86400), int(up % 86400 // 3600)
+    return item("uptime", "主機", "開機時間", f"{d} 天 {h} 小時" if d else f"{h} 小時 {int(up % 3600 // 60)} 分", "", "ok", "")
 
 
 def timesync_item(ts, th):
@@ -231,7 +240,9 @@ def timesync_item(ts, th):
     if off is not None and abs(off) > th["time_offset_warn"]:
         return item("time", "主機", "時間同步", round(off, 3), "s", "warn",
                     f"時間差 {off:+.3f}s > {th['time_offset_warn']:g}s", th["time_offset_warn"])
-    return item("time", "主機", "時間同步", off, "s", "ok", src)
+    if off is None:
+        return item("time", "主機", "時間同步", "已同步", "", "ok", src)
+    return item("time", "主機", "時間同步", f"已同步（差 {off * 1000:+.0f} ms）", "", "ok", src)
 
 
 def service_items(services, is_ip):
@@ -393,13 +404,14 @@ def nic_items(th, st, now):
             errs += int(v or 0)
         rate = st.rate_per_min(f"nic_err:{n}", errs, now)
         lv, why = "ok", ""
-        if speed and st.max_speed.get(n, 0) > speed:
+        # speed -1 = 驅動不回報（USB 網卡 enx…）→ 不比速率（原本 0 > -1 成立，再讀 max_speed[n] KeyError，整段網卡檢查中斷）
+        if speed is not None and speed > 0 and st.max_speed.get(n, 0) > speed:
             lv, why = "warn", f"速率 {speed:g} Mb/s 低於原本 {st.max_speed[n]:g} Mb/s（線材 / 模組？）"
         if rate is not None and rate >= th["nic_err_crit"]:
             lv, why = "bad", f"接收錯誤每分鐘 {rate:.0f} 筆"
         elif rate is not None and rate >= th["nic_err_warn"] and lv == "ok":
             lv, why = "warn", f"接收錯誤增加（每分鐘 {rate:.1f} 筆，CRC / rx_errors）"
-        out.append(item(f"nic:{n}", "網路", f"網卡 {n}", f"{speed:g} Mb/s" if speed else "UP", "", lv, why))
+        out.append(item(f"nic:{n}", "網路", f"網卡 {n}", f"{speed:g} Mb/s" if speed and speed > 0 else "UP", "", lv, why))
     return out
 
 

@@ -133,6 +133,14 @@ public static partial class SelfTest
 
             Console.WriteLine("[6] Control 本機");
             var ctl = hs.Find("control")!;
+            hs.HostProbe = null;     // 本機實際硬體不納入判定（結果要固定）；下面另外測 WindowsHostProbe
+            if (OperatingSystem.IsWindows())
+            {
+                var hp = new WindowsHostProbe().Items(t0);
+                Check(hp.Exists(i => i.Id == "ctl_mem" && i.Value.EndsWith("%")) && hp.Exists(i => i.Id == "ctl_cpu")
+                      && hp.Exists(i => i.Id == "ctl_temp" && i.NotAvailable),
+                      "本機硬體：記憶體有值、CPU 有項、讀不到的溫度明列 na");
+            }
             hs.ApplyControl(new HealthService.ControlSnapshot(true, true, false, tmp, 0, false), t0);
             Check(ctl.Level == HealthLevel.Warn, "上位機未連、非生產中 → 黃");
             hs.ApplyControl(new HealthService.ControlSnapshot(false, true, true, tmp, 0, true), t0.AddSeconds(15));
