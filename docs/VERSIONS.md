@@ -16,7 +16,7 @@
 
 | 元件 | 版號 | 版號寫在哪 | 在哪裡看得到 |
 |---|---|---|---|
-| Control（上位機 Windows） | V.Control.2026.12.03 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
+| Control（上位機 Windows） | V.Control.2026.12.04 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
 | Grab（上下Grab） | V.Grab.2026.12.01 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
 | IP（上下ip） | V.IP.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8200 `GET_STATUS` / `CHECK_HEALTH` 的 `version` |
 | 節點代理（四台 Linux） | V.Agent.2026.12.01 | `tools/node_agent/cfaoi_agent.py` 的 `RELEASE` | 8300 `STATUS` 的 `release`；Control 系統狀態頁每台代理版本 |
@@ -32,6 +32,12 @@
 4. 部署後到 Control 系統狀態頁確認每台版號。
 
 ## 版本紀錄
+
+### V.Control.2026.12.04（2026-12-08）
+
+- 張數交叉比對：結果檢查時，除了 IP 幀標頭的總張數（total_slice），再拿 Control 設定的每片張數 `Grab.FramesPerPanel`（＝CF_GRAB_START 傳給 Grab 的 frames_per_panel）比一次。收到的比設定少 → 列待確認 P05，說明寫出標頭張數和設定張數。收到的比設定多只記 log（提醒設定可能沒跟著片型更新），不判不可信。設定為 0（連續模式）時不比。
+- 原因：送端把標頭總張數寫錯時（12-08 實驗室 R3a：標頭寫 15，實際該 31），IP 會自己判完整，Control 原本抓不到。
+- 配方（RecipeInfo.xml）裡沒有每片張數欄位，所以用 Control 設定的張數當基準。
 
 ### V.Control.2026.12.03（2026-12-08）
 

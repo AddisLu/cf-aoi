@@ -14,7 +14,8 @@ public sealed record UnreliableCam(int Cam, string Code, string What);
 /// <summary>
 /// 每片結果可信度檢查（CF_GET_RESULT 時；2026-12-05）。結果不可信的台 → 併入 CF_GET_RESULT 第 3 參數（未檢清單）回報上位機
 /// （＝「待確認」，不可當乾淨 PASS），並開異常卡：
-///   IP GET_STATUS panel_report：received &lt; total_slice（缺張）、lost_frames &gt; 0（收圖遺失）→ P05
+///   IP GET_STATUS panel_report：received &lt; total_slice（缺張）、lost_frames &gt; 0（收圖遺失）→ P05；
+///     received &lt; Grab.FramesPerPanel（幀標頭總張數寫錯時的交叉比對）→ P05
 ///   IP GET_STATUS cam_align：該台這片對位失敗，或有對位設定但 Mark 那張沒到 → P04
 ///   Grab CHECK_HEALTH data.panel_report：faulted（取像中斷線）→ P03；sent &lt; 每片張數、拼接作廢 → P05
 /// 欄位不存在（舊版 IP / Grab）→ 該項略過（不誤判），只記一次 log。
@@ -49,6 +50,8 @@ public static class PanelHealth
         uint? curHash = svc.LastLoad is { } ll0
             ? IpClient.PanelHash(string.IsNullOrEmpty(ll0.PanelId) ? ll0.Recipe : ll0.PanelId) : null;
         bool ThisPanel(JsonNode? v) => curHash is null || (long?)v?["panel"] is not long p || (uint)p == curHash.Value;
+        int expected = svc.Config.Grab.FramesPerPanel;   // 0 = 連續模式（legacy）→ 不比
+        bool warnedOver = false;
         var deadline = DateTime.UtcNow.AddMilliseconds(waitMs);
         foreach (var (name, ip) in svc.Connection.AllIps())
         {
@@ -63,7 +66,8 @@ public static class PanelHealth
                 var pr = data?["panel_report"] as JsonObject;
                 if (pr is null) break;
                 int sum = pr.Where(kv => ThisPanel(kv.Value)).Sum(kv => (int?)kv.Value?["received"] ?? 0);
-                bool short_ = pr.Any(kv => ThisPanel(kv.Value) && ((int?)kv.Value?["received"] ?? 0) < ((int?)kv.Value?["total_slice"] ?? 0));
+                bool short_ = pr.Any(kv => ThisPanel(kv.Value) &&
+                    ((int?)kv.Value?["received"] ?? 0) < Math.Max((int?)kv.Value?["total_slice"] ?? 0, expected));
                 if (!short_ || DateTime.UtcNow > deadline || sum == lastSum) break;   // 張數不再增加 = 不會再來了
                 lastSum = sum;
                 await Task.Delay(400);
@@ -91,6 +95,17 @@ public static class PanelHealth
                     if ((long?)v["cand_max"] is long cm && cm > 0) candMax[cam] = Math.Max(cm, candMax.GetValueOrDefault(cam));
                     if (total > 1 && got < total)
                         Add(cam, "P05", $"CCD{cam:00} 這片只收到 {got} / {total} 張（{name}）。");
+                    // 張數交叉比對（2026-12-08）：幀標頭的總張數由送端寫，寫錯時（實驗室 R3a：標頭寫 15、實際該 31）
+                    // IP 自己會判完整。拿 Control 設定的每片張數（＝CF_GRAB_START 傳給 Grab 的 frames_per_panel）再比一次；
+                    // 收到的比設定少 → 待確認。收到的比設定多只記 log（設定可能沒跟著換片型改），不判不可信。
+                    else if (expected > 0 && got < expected)
+                        Add(cam, "P05", $"CCD{cam:00} 這片只收到 {got} 張，設定每片 {expected} 張" +
+                                        (total != expected ? $"（幀標頭寫 {total} 張，和設定不符）" : "") + $"（{name}）。");
+                    else if (expected > 0 && total > expected && !warnedOver)
+                    {
+                        warnedOver = true;
+                        svc.Log.Warn($"結果檢查：CCD{cam:00} 幀標頭每片 {total} 張，多於設定 Grab.FramesPerPanel={expected}——請確認設定是否跟著片型更新");
+                    }
                     else if (lost > 0)
                         Add(cam, "P05", $"CCD{cam:00} 這片傳輸中遺失 {lost} 張（{name}）。");
                 }

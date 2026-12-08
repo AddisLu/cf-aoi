@@ -8,5 +8,5 @@ namespace CfAoiControl;
 /// </summary>
 public static class AppVersion
 {
-    public const string Release = "V.Control.2026.12.03";
+    public const string Release = "V.Control.2026.12.04";
 }

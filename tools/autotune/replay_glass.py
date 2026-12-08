@@ -10,6 +10,11 @@ IP 端走跟相機一樣的逐片邏輯（每台配方、每台對位、存原�
   --cams 1=IP01,2=IP02,…,25=IP01      camId=來源台（可重複用同一台影像湊台數；camId 決定 IP 用哪台配方）
   --slices-per-cam 63                 每台送幾張（來源張數不夠就循環；slice 編號 0..N-1、total = N）
   --preload                           先全部解碼進記憶體再送（送圖速度不受讀檔限制；24 台 × 31 張約 30 GB）
+
+缺張測試（模擬取像中斷）：
+  --send-limit 15                     標頭 total 照整片張數（例 31），每台只送前 15 張就斷線
+                                      → IP received 15 < total_slice 31 → Control 列待確認 P05。
+                                      ⚠ 不要用 --slices 15 測缺張：那會連 total 一起改成 15 = 告訴 IP「這片就 15 張」（2026-12-08）。
 """
 import argparse
 import glob
@@ -32,6 +37,8 @@ def main():
     ap.add_argument('--panel', default='0xA1B2C3D4', help='panelId（hex）；每次重播換一個 = 新的一片')
     ap.add_argument('--slices', type=int, default=0, help='只送前 N 張（0 = 全部；與 --slices-per-cam 擇一）')
     ap.add_argument('--slices-per-cam', type=int, default=0, help='每台送幾張（來源不夠就循環）')
+    ap.add_argument('--send-limit', type=int, default=0,
+                    help='缺張測試：標頭 total 不變，每台只送前 K 張（0 = 全送；不可與 --slices 混用來測缺張）')
     ap.add_argument('--preload', action='store_true', help='先全部解碼進記憶體')
     ap.add_argument('--sender', default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                      '../../grab/build/image_replay_sender'))
@@ -45,6 +52,7 @@ def main():
     paths = {c: sorted(glob.glob(os.path.join(glass, c, f'{c}_Origin*.tif'))) for c in srcs}
     nsrc = min(len(p) for p in paths.values())
     n = a.slices_per_cam or (min(nsrc, a.slices) if a.slices else nsrc)
+    k = n if a.send_limit <= 0 else min(a.send_limit, n)       # 實際送出張數（標頭 total 仍是 n）
     first = cv2.imread(paths[srcs[0]][0], cv2.IMREAD_GRAYSCALE)
     h, w = first.shape
     cache = {}
@@ -71,11 +79,12 @@ def main():
 
     host, port = a.dest.split(':')
     panel = int(a.panel, 16)
-    print(f'[replay_glass] {len(cams)} 台 × {n} 張 {w}×{h} → {a.dest} panel={panel:08X}', flush=True)
+    only = f'（只送前 {k} 張，標頭 total={n}）' if k < n else ''
+    print(f'[replay_glass] {len(cams)} 台 × {n} 張{only} {w}×{h} → {a.dest} panel={panel:08X}', flush=True)
     p = subprocess.Popen([a.sender, host, port, str(w), str(h)], stdin=subprocess.PIPE, bufsize=0)
     t0, seq = time.time(), 0
     try:
-        for i in range(n):
+        for i in range(k):
             for cam, src in cams:
                 b, crc = frame(src, i)
                 p.stdin.write(f'{cam} {seq} {i} {n} {panel:x} {crc:x}\n'.encode())

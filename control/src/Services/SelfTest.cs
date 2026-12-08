@@ -1139,6 +1139,21 @@ public static partial class SelfTest
             svc.Issues.Resolve("P05:7");
         }
 
+        {   // 張數交叉比對（2026-12-08）：幀標頭總張數寫錯（實驗室 R3a：標頭 15、實際該 31）時，IP 自己會判完整
+            svc.Config.Grab.FramesPerPanel = 8;
+            var rx = await up.OnGetResult!();
+            var w1 = svc.Issues.Active.FirstOrDefault(i => i.Key == "P05:1")?.What ?? "";
+            Check(rx.NotInspected.Split(',').Contains("CCD01") && w1.Contains("設定每片 8 張") && w1.Contains("幀標頭寫 6"),
+                  $"設定每片 8 張、CCD01 標頭寫 6 且收 6 → 待確認 P05（{w1}）");
+            svc.Config.Grab.FramesPerPanel = 4;
+            rx = await up.OnGetResult!();
+            Check(!rx.NotInspected.Split(',').Contains("CCD01") && !svc.Issues.Has("P05:1")
+                  && rx.NotInspected.Split(',').Contains("CCD02"),
+                  $"設定 4 張、實收 6 張 → 只記 log 不判；CCD02 照標頭 4 / 6 仍待確認（{rx.NotInspected}）");
+            svc.Config.Grab.FramesPerPanel = 0;
+            svc.Issues.Resolve("P05:6");
+        }
+
         Console.WriteLine("issues：結果檔讀不到（P12，盤點 F1）不可當 0 缺陷");
         Check(!svc.Issues.Has("P12:1"), "結果檔讀得到 → 沒有 P12");
         ccd1Unreadable = true;
