@@ -96,6 +96,8 @@ class State:
         self.prev = {}          # key -> (t, value)
         self.seen_up = set()    # 曾經 carrier=1 / ACTIVE 的介面（之後掉了才算異常；從沒接的埠不列）
         self.max_speed = {}     # iface -> 看過的最高速率
+        self.mod_seen = set()   # 交換機：看過有模組的埠（之後變空 = 被拔 / 脫落）
+        self.mod_gone = {}      # 交換機：埠 -> 模組消失的時間（非預期埠 1 小時後不再列）
 
     def rate_per_min(self, key, value, now):
         """計數器每分鐘增量；第一次 / 計數器歸零（重開機、驅動重載）→ None。"""
@@ -536,7 +538,10 @@ def parse_transceiver_diag(txt):
         if not m:
             continue
         port = short_port(m.group(1))
-        if re.search(r"(?i)does not support|not support|no transceiver|absent|not present", b):
+        if re.search(r"(?i)\babsent\b|not present|no transceiver", b):
+            out[port] = {"absent": True}        # 空籠（不是「不回報溫度」）
+            continue
+        if re.search(r"(?i)does not support|not support|fail", b):
             out[port] = {"nodiag": True}
             continue
         sec, d = None, {"cur": {}, "alarm": {"hi": {}, "lo": {}}, "warn": {"hi": {}, "lo": {}}}
@@ -578,10 +583,194 @@ def _dom_level(d):
     return worst_lv, "；".join(whys)
 
 
-def switch_items(sw_data, th, st, now, uplinks=("HGE1/0/25", "HGE1/0/27")):
-    """sw_data：{'environment': txt, 'fan': txt, 'power': txt, 'ports': {port:{link,...,desc}},
-    'diag': txt, 'crc': {port: crc}}。"""
+# ── 光電轉換模組：在位 / 讀得到 / 交換機告警 / OPTMOD 紀錄（2026-12-08）──────────────────────────
+# 12-07 36 埠副廠模組燒毀前，交換機報了 UNKNOWN_SFP_PLUS（模組讀不到）+ CFG_ERR（型號與埠設定不符）；
+# 11-04 55 埠：「No connector」= 空籠、「UNKNOWN_SFP_PLUS」= 有插但讀不到 —— display interface brief 兩者都只是 DOWN。
+_PORT_LINE = re.compile(r"^([A-Za-z-]+(?:GigE|Ethernet)\d+/\d+/\d+)\b")
+
+
+def parse_port_hwtype(txt):
+    """display interface | include GigE[0-9]|hardware type → {short_port: 'port hardware type' 值}。
+    每埠兩行：埠名一行，接著「Media type is ..., port hardware type is UNKNOWN_SFP_PLUS」。"""
+    out, cur = {}, None
+    for line in txt.splitlines():
+        s = line.strip()
+        m = _PORT_LINE.match(s)
+        if m and "hardware type" not in s.lower():
+            cur = short_port(m.group(1))
+            continue
+        m = re.search(r"(?i)port hardware type is\s+(.+?)\.?\s*$", s)
+        if m and cur:
+            out[cur] = m.group(1).strip()
+            cur = None
+    return out
+
+
+def module_state(hw):
+    """'empty'（空籠）/ 'unreadable'（有插但讀不到）/ 'ok'（認得型號）/ None（沒資料）。"""
+    if not hw:
+        return None
+    h = hw.lower()
+    if "no connector" in h or "absent" in h or "not present" in h:
+        return "empty"
+    if "unknown" in h or "fail" in h or "unreadable" in h:
+        return "unreadable"
+    return "ok"
+
+
+def parse_transceiver_alarm(txt):
+    """display transceiver alarm interface → {short_port: [告警文字]}（空籠 / 無告警的埠不列）。"""
+    out = {}
+    blocks = re.split(r"(?m)^\s*(?=[A-Za-z-]+(?:GigE|Ethernet)\d+/\d+/\d+\s+transceiver)", txt)
+    for b in blocks:
+        m = re.match(r"\s*(\S+)\s+transceiver", b)
+        if not m:
+            continue
+        alarms = []
+        for line in b.splitlines()[1:]:
+            s = line.strip().strip(".")
+            if not s or re.search(r"(?i)^(none|no alarm|no current alarm)|absent|not present|does not support|^error:?$|^<|^\[", s):
+                continue
+            alarms.append(re.sub(r"^\s*(?:Error:\s*)?", "", s))
+        if alarms:
+            out[short_port(m.group(1))] = alarms
+    return out
+
+
+_ALM_BAD = re.compile(r"(?i)tx fault|module fault|\bfault\b|mismatch|not supported|unsupported|checksum|i2c|eeprom|"
+                      r"temp(?:erature)?\s*(?:is\s*)?high|over-?heat|vcc\s*high|bias\s*high|tx power high")
+_ALM_LINKISH = re.compile(r"(?i)rx loss|loss of signal|\blos\b|rx power low|link down|no signal")
+
+_MONTHS = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
+
+
+def _log_ts(s):
+    """Comware log 時間「%Dec  7 16:40:12:345 2026」→ epoch（交換機本地時間，只拿來算相對時差）。"""
+    m = re.search(r"([A-Z][a-z]{2})\s+(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})(?::\d+)?\s+(\d{4})", s)
+    if not m or m.group(1) not in _MONTHS:
+        return None
+    import calendar
+    return calendar.timegm((int(m.group(6)), _MONTHS[m.group(1)], int(m.group(2)),
+                            int(m.group(3)), int(m.group(4)), int(m.group(5)), 0, 0, 0))
+
+
+def parse_switch_clock(txt):
+    """display clock →（交換機本地時間）epoch。Comware 7：「08:52:10.316 UTC Tue 12/08/2026」。"""
+    m = re.search(r"(\d{1,2}):(\d{2}):(\d{2})\S*\s+\S+\s+[A-Z][a-z]{2}\s+(\d{1,2})/(\d{1,2})/(\d{4})", txt)
+    if not m:
+        return None
+    import calendar
+    return calendar.timegm((int(m.group(6)), int(m.group(4)), int(m.group(5)),
+                            int(m.group(1)), int(m.group(2)), int(m.group(3)), 0, 0, 0))
+
+
+def parse_optmod_log(txt):
+    """display logbuffer reverse | include OPTMOD → [{ts, sev, code, port, msg}]（新到舊）。
+    例：%Dec  7 16:40:12:345 2026 CFAOI-SW1 OPTMOD/3/CFG_ERR: Twenty-FiveGigE1/0/36: Transceiver type and port configuration mismatched."""
+    out = []
+    for line in txt.splitlines():
+        m = re.search(r"OPTMOD/(\d)/([A-Z0-9_]+):\s*(?:([A-Za-z-]+(?:GigE|Ethernet)\d+/\d+/\d+):?\s*)?(.*)$", line)
+        if m:
+            out.append({"ts": _log_ts(line), "sev": int(m.group(1)), "code": m.group(2),
+                        "port": short_port(m.group(3)) if m.group(3) else "", "msg": m.group(4).strip()})
+    return out
+
+
+_LOG_INFO_CODES = ("PHONY_MODULE", "MODULE_IN", "MODULE_OUT", "MOD_ALM_OFF")
+
+
+def module_items(sw_data, st, now, expected, uplinks):
+    """模組在位 / 讀得到 / 告警 / 近 24 小時 OPTMOD 錯誤紀錄 → items。expected：應該要有模組的埠。"""
     items = []
+    ports = sw_data.get("ports") or {}
+    hw = parse_port_hwtype(sw_data.get("hwtype", ""))
+    if hw:
+        present, unreadable = [], []
+        for p, h in sorted(hw.items()):
+            s = module_state(h)
+            if s in ("ok", "unreadable"):
+                present.append(p)
+                st.mod_seen.add(p)
+                st.mod_gone.pop(p, None)
+            if s == "unreadable":
+                unreadable.append(p)
+                items.append(item(f"sw_mod:{p}", "交換機", f"模組 {p}", h, "", "bad",
+                                  "有插模組但交換機讀不到（故障 / 不相容）。12-07 36 埠燒毀前就是這個狀態 → 拔下檢查外觀、換一顆"))
+            elif s == "empty":
+                exp = p in expected or p in uplinks or (ports.get(p, {}).get("desc") or "").strip()
+                if p in st.mod_seen and p not in st.mod_gone:
+                    st.mod_gone[p] = now
+                gone_at = st.mod_gone.get(p)
+                if exp:
+                    items.append(item(f"sw_mod:{p}", "交換機", f"模組 {p}", "沒插", "",
+                                      "bad" if p in uplinks else "warn",
+                                      "這個埠應該要有模組（上行 / 有描述 / 列在 SWITCH_MODULE_PORTS）但現在是空的"))
+                elif gone_at is not None and now - gone_at < 3600:
+                    items.append(item(f"sw_mod:{p}", "交換機", f"模組 {p}", "被拔出", "", "warn",
+                                      "原本有模組、現在空了（人員拔除 / 脫落？）；1 小時後不再列"))
+        items.append(item("sw_mods", "交換機", "光電轉換模組在位", f"{len(present)} 顆", "",
+                          "ok" if not unreadable else "bad",
+                          "" if not unreadable else f"{len(unreadable)} 顆讀不到：{', '.join(unreadable)}"))
+    else:
+        items.append(item("sw_mods", "交換機", "光電轉換模組在位", None, "", "na", "display interface（hardware type）沒讀到"))
+
+    alarms = parse_transceiver_alarm(sw_data.get("alarm", ""))
+    for p, al in sorted(alarms.items()):
+        bad = [a for a in al if _ALM_BAD.search(a)]
+        linkish = [a for a in al if _ALM_LINKISH.search(a) and a not in bad]
+        other = [a for a in al if a not in bad and a not in linkish]
+        exp = p in expected or p in uplinks or "sw:" + p in st.seen_up or (ports.get(p, {}).get("desc") or "").strip()
+        if bad:
+            lv, show = "bad", bad
+        elif other or (linkish and exp):
+            lv, show = "warn", other + (linkish if exp else [])
+        else:
+            continue        # 只有「沒收到光 / 沒線」且這埠本來就沒接 → 正常，不列
+        items.append(item(f"sw_alm:{p}", "交換機", f"模組告警 {p}", "；".join(show)[:80], "", lv,
+                          "交換機回報的模組告警（display transceiver alarm）"))
+
+    log = parse_optmod_log(sw_data.get("log", ""))
+    if log:
+        sw_now = parse_switch_clock(sw_data.get("clock", "")) or max((e["ts"] for e in log if e["ts"]), default=None)
+        recent = [e for e in log if e["ts"] is not None and sw_now is not None and sw_now - e["ts"] <= 86400]
+        errs = [e for e in recent if e["code"] not in _LOG_INFO_CODES and e["sev"] <= 4]
+        phony = len({e["port"] for e in log if e["code"] == "PHONY_MODULE"})
+        moves = [e for e in recent if e["code"] in ("MODULE_IN", "MODULE_OUT")]
+        if errs:
+            # 錯誤之後這埠沒再插拔過、模組還在 → 同一顆有問題的模組還插著 → 紅（36 埠 CFG_ERR 就是這樣）
+            present_now = {p for p, h in hw.items() if module_state(h) in ("ok", "unreadable")}
+            still = []
+            for i, e in enumerate(log):
+                if e not in errs or not e["port"] or e["port"] not in present_now:
+                    continue
+                newer = log[:i]
+                if not any(x["port"] == e["port"] and x["code"] in ("MODULE_IN", "MODULE_OUT") for x in newer):
+                    still.append(e["port"])
+            seen, txt = set(), []
+            for e in errs:
+                k = (e["port"], e["code"])
+                if k not in seen:
+                    seen.add(k)
+                    txt.append(f"{e['port'] or '?'} {e['code']}")
+            lv = "bad" if still else "warn"
+            why = ("交換機 log 記錄到模組錯誤（" + errs[0]["msg"][:60] + "）；"
+                   + (f"出錯的模組還插著（{', '.join(sorted(set(still)))}）→ 拔下檢查、換原廠或相容模組"
+                      if still else "模組已換過 / 拔除，24 小時後自動消"))
+            items.append(item("sw_optlog", "交換機", "模組錯誤紀錄（24 小時）", "、".join(txt)[:80], "", lv, why))
+        info = []
+        if moves:
+            info.append(f"24 小時內插拔 {len(moves)} 次")
+        if phony:
+            info.append(f"非原廠模組 {phony} 顆（交換機提醒，不影響運作）")
+        if info:
+            items.append(item("sw_optinfo", "交換機", "模組紀錄", "；".join(info), "", "na", "只提醒，不影響燈號"))
+    return items
+
+
+def switch_items(sw_data, th, st, now, uplinks=("HGE1/0/25", "HGE1/0/27"), expected=()):
+    """sw_data：{'environment': txt, 'fan': txt, 'power': txt, 'ports': {port:{link,...,desc}},
+    'diag': txt, 'crc': {port: crc}, 'hwtype': txt, 'alarm': txt, 'log': txt, 'clock': txt}。"""
+    items = module_items(sw_data, st, now, set(expected), set(uplinks))
     env = parse_environment(sw_data.get("environment", ""))
     if env:
         hot = max(env, key=lambda e: e["temp"])
@@ -635,9 +824,10 @@ def switch_items(sw_data, th, st, now, uplinks=("HGE1/0/25", "HGE1/0/27")):
             items.append(item(f"sw_crc:{p}", "交換機", f"埠 {p} 輸入錯誤", round(rate, 1), "/分", "warn",
                               "輸入錯誤（含 CRC）增加（線材 / 模組 / 接頭）"))
     diag = parse_transceiver_diag(sw_data.get("diag", ""))
-    nodiag = sorted(p for p, d in diag.items() if d.get("nodiag"))
+    unreadable = {p for p, h in parse_port_hwtype(sw_data.get("hwtype", "")).items() if module_state(h) == "unreadable"}
+    nodiag = sorted(p for p, d in diag.items() if d.get("nodiag") and p not in unreadable)
     for p, d in sorted(diag.items()):
-        if d.get("nodiag"):
+        if d.get("nodiag") or d.get("absent"):
             continue
         lv, why = _dom_level(d)
         items.append(item(f"sw_dom:{p}", "交換機", f"光模組 {p}", d["cur"].get("temp"), "°C", lv, why))
@@ -667,4 +857,9 @@ def read_switch(sw):
             "power": sw.cmd("display power", 3),
             "ports": sw.ports(),
             "crc": parse_inbound_errors(sw.cmd("display counters inbound interface", 6)),
+            # 模組在位 / 讀得到（只傳埠名與 hardware type 兩種行，交換機端過濾，console 流量小）
+            "hwtype": sw.cmd("display interface | include GigE[0-9]|hardware type", 8),
+            "alarm": sw.cmd("display transceiver alarm interface", 8),
+            "clock": sw.cmd("display clock", 2),
+            "log": sw.cmd("display logbuffer reverse | include OPTMOD", 6),
             "diag": sw.cmd("display transceiver diagnosis interface", 15)}

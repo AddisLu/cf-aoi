@@ -27,7 +27,8 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
   LOOP_KB_VERSION_FILE=<知識庫版本檔>  LOOP_BACKUP_DIR=<知識庫備份資料夾>（選填；STATUS loop.kb 回報，Control 健康監看用）
   硬體健康（HEALTH；2026-12-08，cfaoi_health.py）：HEALTH_INTERVAL_S=15（主機取樣間隔）；
   SWITCH_CONSOLE=/dev/ttyUSB0（只在接交換機 console 的那台設；每 SWITCH_INTERVAL_S=60 秒唯讀讀一次）、
-  SWITCH_NAME=<顯示名稱>、SWITCH_UPLINKS=HGE1/0/25,HGE1/0/27（斷線 = 紅）。
+  SWITCH_NAME=<顯示名稱>、SWITCH_UPLINKS=HGE1/0/25,HGE1/0/27（斷線 = 紅）、
+  SWITCH_MODULE_PORTS=<應插模組的埠，逗號分隔>（空籠 = 黃；有插但讀不到 / CFG_ERR 一律紅）。
   NVMe SMART 要 scripts/deploy/install_health_sudoers.sh 的唯讀 sudo 規則（沒裝 → 該項顯示「讀不到」，不影響燈號）。
   LOOP_PROXY_LISTEN=192.168.3.1:4711  Loop 只聽 127.0.0.1 → 代理在 RDMA 網段開轉送口給 Windows（只放行 ALLOW；
                                       不改 Loop 本身的設定，Tailscale 存取照舊）
@@ -789,6 +790,8 @@ SWITCH_CONSOLE = os.environ.get("SWITCH_CONSOLE", "")           # 例 /dev/ttyUS
 SWITCH_NAME = os.environ.get("SWITCH_NAME", "交換機")
 SWITCH_INTERVAL_S = float(os.environ.get("SWITCH_INTERVAL_S", "60"))
 SWITCH_UPLINKS = tuple(p.strip() for p in os.environ.get("SWITCH_UPLINKS", "HGE1/0/25,HGE1/0/27").split(",") if p.strip())
+# 應該要插模組的埠（空的就亮黃；上行埠、有描述的埠本來就算）。例 WGE1/0/33,WGE1/0/34
+SWITCH_MODULE_PORTS = tuple(p.strip() for p in os.environ.get("SWITCH_MODULE_PORTS", "").split(",") if p.strip())
 _HEALTH = {"host": None, "switch": None, "thresholds": {}, "host_state": H.State(), "sw_state": H.State(),
            "sw_last_ok": None, "sw_error": ""}
 _HEALTH_LOCK = threading.Lock()
@@ -823,7 +826,7 @@ def health_sample_switch():
             name = getattr(sw, "name", "") or SWITCH_NAME
         with _HEALTH_LOCK:
             th = dict(H.DEFAULTS, **_HEALTH["thresholds"])
-        items = H.switch_items(data, th, _HEALTH["sw_state"], time.time(), SWITCH_UPLINKS)
+        items = H.switch_items(data, th, _HEALTH["sw_state"], time.time(), SWITCH_UPLINKS, SWITCH_MODULE_PORTS)
         now = time.time()
         r = {"at": now, "name": name, "level": H.worst(i["level"] for i in items), "items": items, "error": ""}
         with _HEALTH_LOCK:

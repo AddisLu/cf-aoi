@@ -289,6 +289,88 @@ check("最差一項排第一", si[0]["level"] == "bad")
 si = H.switch_items({"environment": "", "fan": "", "power": "", "ports": {}, "diag": "", "crc": {}}, TH, H.State(), 0)
 check("console 全空 → 各項 na，不誤判紅", all(i["level"] == "na" for i in si), si)
 
+# ── 光電轉換模組：在位 / 讀不到 / 告警 / OPTMOD log（12-07 36 埠情境）──
+HW = """<HPE>display interface | include GigE[0-9]|hardware type
+HundredGigE1/0/25
+ Media type is optical fiber, port hardware type is 100G_QSFP28_SR4
+HundredGigE1/0/27
+ Media type is not sure, port hardware type is No connector
+Twenty-FiveGigE1/0/33
+ Media type is twisted pair, port hardware type is 1000_BASE_T_AN_SFP
+Twenty-FiveGigE1/0/36
+ Media type is not sure, port hardware type is UNKNOWN_SFP_PLUS
+Twenty-FiveGigE1/0/40
+ Media type is not sure, port hardware type is No connector
+Twenty-FiveGigE1/0/41
+ Media type is twisted pair, port hardware type is 1000_BASE_T_AN_SFP
+"""
+hw = H.parse_port_hwtype(HW)
+check("hardware type 解析 6 埠", len(hw) == 6 and hw["WGE1/0/36"] == "UNKNOWN_SFP_PLUS", hw)
+check("No connector → empty、UNKNOWN → unreadable、型號 → ok",
+      [H.module_state(hw[p]) for p in ("HGE1/0/27", "WGE1/0/36", "WGE1/0/33")] == ["empty", "unreadable", "ok"])
+ALM = """<HPE>display transceiver alarm interface
+HundredGigE1/0/25 transceiver current alarm information:
+  None
+Twenty-FiveGigE1/0/33 transceiver current alarm information:
+  The transceiver does not support this function.
+Twenty-FiveGigE1/0/36 transceiver current alarm information:
+  TX fault
+  RX loss of signal
+Twenty-FiveGigE1/0/41 transceiver current alarm information:
+  RX loss of signal
+"""
+al = H.parse_transceiver_alarm(ALM)
+check("告警解析：只列有告警的埠", set(al) == {"WGE1/0/36", "WGE1/0/41"} and "TX fault" in al["WGE1/0/36"], al)
+LOG = """<HPE>display logbuffer reverse | include OPTMOD
+%Dec  7 16:40:12:345 2026 CFAOI-SW1 OPTMOD/3/CFG_ERR: Twenty-FiveGigE1/0/36: Transceiver type and port configuration mismatched.
+%Dec  7 16:40:10:100 2026 CFAOI-SW1 OPTMOD/4/PHONY_MODULE: Twenty-FiveGigE1/0/33: This transceiver is NOT sold by H3C.
+%Dec  7 16:40:09:000 2026 CFAOI-SW1 OPTMOD/5/MODULE_IN: Twenty-FiveGigE1/0/36: The transceiver is 1000_BASE_T_AN_SFP.
+%Dec  1 08:00:00:000 2026 CFAOI-SW1 OPTMOD/3/CHKSUM_ERR: Twenty-FiveGigE1/0/40: Transceiver information checksum error.
+"""
+lg = H.parse_optmod_log(LOG)
+check("OPTMOD log 4 筆、第一筆 CFG_ERR 36 埠", len(lg) == 4 and lg[0]["code"] == "CFG_ERR" and lg[0]["port"] == "WGE1/0/36", lg)
+check("display clock 解析", H.parse_switch_clock("08:52:10.316 UTC Tue 12/08/2026") is not None)
+dg2 = H.parse_transceiver_diag("""Twenty-FiveGigE1/0/40 transceiver diagnostic information:
+  The transceiver is absent.
+""")
+check("空籠 → absent（不是「不回報溫度」）", dg2.get("WGE1/0/40") == {"absent": True}, dg2)
+
+st = H.State()
+ports = {"HGE1/0/25": {"link": "UP", "desc": "UpGrab"}, "HGE1/0/27": {"link": "DOWN", "desc": ""},
+         "WGE1/0/33": {"link": "UP", "desc": "CCD00"}, "WGE1/0/36": {"link": "DOWN", "desc": ""},
+         "WGE1/0/40": {"link": "DOWN", "desc": ""}, "WGE1/0/41": {"link": "DOWN", "desc": ""}}
+data = {"environment": ENV, "fan": FAN, "power": PWR, "ports": ports, "diag": DIAG, "crc": {},
+        "hwtype": HW, "alarm": ALM, "log": LOG, "clock": "17:00:00.000 UTC Mon 12/07/2026"}
+si = H.switch_items(data, TH, st, 0.0)
+lv = {i["id"]: i["level"] for i in si}
+check("36 埠有插但讀不到 → bad", lv.get("sw_mod:WGE1/0/36") == "bad", si)
+check("模組總數項 bad（1 顆讀不到）", lv.get("sw_mods") == "bad")
+check("上行 HGE1/0/27 沒插模組 → bad", lv.get("sw_mod:HGE1/0/27") == "bad")
+check("沒描述、沒看過的空籠 40 → 不列", "sw_mod:WGE1/0/40" not in lv)
+check("36 埠 TX fault → bad", lv.get("sw_alm:WGE1/0/36") == "bad")
+check("41 埠沒接線只有 RX LOS → 不列", "sw_alm:WGE1/0/41" not in lv)
+check("CFG_ERR 後模組沒換、還插著 → log 項 bad", lv.get("sw_optlog") == "bad", [i for i in si if i["id"] == "sw_optlog"])
+check("12-01 的舊 CHKSUM_ERR 超過 24 小時不算", "WGE1/0/40" not in next(i["value"] for i in si if i["id"] == "sw_optlog"))
+check("非原廠提醒只列 na", lv.get("sw_optinfo") == "na")
+check("36 埠讀不到不重複列在「需人工巡檢」", "WGE1/0/36" not in str([i for i in si if i["id"] == "sw_dom_nodiag"]))
+# 換了模組（MODULE_IN 在 CFG_ERR 之後）→ log 降黃
+data["log"] = "%Dec  7 18:00:00:000 2026 CFAOI-SW1 OPTMOD/5/MODULE_IN: Twenty-FiveGigE1/0/36: The transceiver is 1000_BASE_T_AN_SFP.\n" + LOG
+data["hwtype"] = HW.replace("UNKNOWN_SFP_PLUS", "1000_BASE_T_AN_SFP")
+data["alarm"] = ""
+si = H.switch_items(data, TH, st, 60.0)
+lv = {i["id"]: i["level"] for i in si}
+check("換模組後 36 埠不再紅、log 項降黃", "sw_mod:WGE1/0/36" not in lv and lv.get("sw_optlog") == "warn", si)
+# 33 埠模組被拔
+data["hwtype"] = HW.replace("1000_BASE_T_AN_SFP\nTwenty-FiveGigE1/0/36", "No connector\nTwenty-FiveGigE1/0/36", 1)
+ports["WGE1/0/33"]["desc"] = ""
+si = H.switch_items(data, TH, st, 120.0)
+lv = {i["id"]: i["level"] for i in si}
+check("原本有模組的 33 埠被拔 → warn", lv.get("sw_mod:WGE1/0/33") == "warn", [i for i in si if "33" in i["id"]])
+si = H.switch_items(data, TH, st, 120.0 + 3700)
+check("被拔 1 小時後不再列（非預期埠）", "sw_mod:WGE1/0/33" not in {i["id"] for i in si})
+si = H.switch_items(data, TH, st, 120.0 + 3700, expected=("WGE1/0/33",))
+check("列在 SWITCH_MODULE_PORTS 的空籠 → 一直 warn", {i["id"]: i["level"] for i in si}.get("sw_mod:WGE1/0/33") == "warn")
+
 shutil.rmtree(TMP, ignore_errors=True)
 print()
 if FAIL:
