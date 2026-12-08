@@ -300,6 +300,19 @@ public static class UpstreamWiring
             }
             else svc.Issues.Resolve("P06");
 
+            // P12 結果檔讀不到（盤點 F1）：IP 讀不到 ResultInfo.json 回 defect_count = -1 → 原本 Math.Max(0, -1) 當 0 缺陷 = 假 PASS。
+            // 有任何一張讀不到的台 → 列入第 3 參數（待確認）+ 開 P12；這片讀得到的台 → 解除它的 P12。
+            var unreadable = UnreadableCams(folders);
+            foreach (var (cam, n) in unreadable)
+            {
+                svc.Issues.Raise(Issues.P12(cam, n));
+                unreliable.Add(new UnreliableCam(cam, "P12", $"{n} 張結果檔讀不到"));
+            }
+            if (unreadable.Count > 0)
+                svc.Log.Warn($"CF_GET_RESULT：結果檔讀不到 {string.Join("、", unreadable.Select(u => $"CCD{u.Key:00}（{u.Value} 張）"))} → 列待確認");
+            foreach (var cam in CamsIn(folders).Where(c => !unreadable.ContainsKey(c)))
+                svc.Issues.Resolve($"P12:{cam}");
+
             var notInspected = NotInspected(svc, unreliable.Select(u => u.Cam));
             if (folders.Count == 0)
             {
@@ -390,12 +403,40 @@ public static class UpstreamWiring
             var name = "";
             try { name = f?["folder_name"]?.GetValue<string>() ?? ""; } catch { }
             var cam = name.Split('_')[0];
-            long cnt = 0;
-            try { cnt = f?["defect_count"]?.GetValue<long>() ?? 0; }
-            catch { try { cnt = f?["defect_count"]?.GetValue<int>() ?? 0; } catch { } }   // 程式內建的 JsonValue<int>（selftest）
+            // 讀不到（-1）的張不計入加總；那一台已由 UnreadableCams 列入第 3 參數待確認 + P12（不會當成 0 缺陷 PASS）
+            long cnt = FolderCount(f);
             sums[cam] = (sums.TryGetValue(cam, out var s) ? s : 0) + Math.Max(0, cnt);
         }
         return (string.Join(",", sums.Keys), string.Join(",", sums.Values));
+    }
+
+    private static long FolderCount(JsonNode? f)
+    {
+        try { return f?["defect_count"]?.GetValue<long>() ?? 0; }
+        catch { try { return f?["defect_count"]?.GetValue<int>() ?? 0; } catch { return -1; } }   // 型別看不懂 = 讀不到
+    }
+
+    private static int CamOf(JsonNode? f)
+    {
+        string name = "";
+        try { name = f?["folder_name"]?.GetValue<string>() ?? ""; } catch { }
+        var head = name.Split('_')[0];
+        return head.StartsWith("CCD") && int.TryParse(head.AsSpan(3), out var c) ? c : -1;
+    }
+
+    private static IEnumerable<int> CamsIn(JsonArray folders) => folders.Select(CamOf).Where(c => c >= 0).Distinct();
+
+    /// <summary>結果檔讀不到的台（defect_count &lt; 0）→ 台號 → 張數。</summary>
+    internal static SortedDictionary<int, int> UnreadableCams(JsonArray folders)
+    {
+        var d = new SortedDictionary<int, int>();
+        foreach (var f in folders)
+        {
+            var cam = CamOf(f);
+            if (cam < 0 || FolderCount(f) >= 0) continue;
+            d[cam] = d.TryGetValue(cam, out var n) ? n + 1 : 1;
+        }
+        return d;
     }
 
     // 未檢 CCD 清單（CF_GET_RESULT 第 3 參數）：例 "CCD05,CCD12"；沒有略過 = ""。

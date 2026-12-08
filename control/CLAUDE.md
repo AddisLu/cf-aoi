@@ -306,6 +306,8 @@ dotnet publish -r linux-x64 --self-contained \
     （S/T/P 代碼、每張卡 = 發生什麼 / 這片會怎樣 / 你要做的 1-2-3（可帶按鈕）/ 即時紀錄）、主控台橫幅 + 清單 + 卡片。
     - CF_GET_RESULT：主 / 額外 IP 查不到 → **回 ERR `result unavailable: …`**（不可回 OK|空|0）；`PanelHealth` 讀 IP `panel_report` + `cam_align`、
       Grab `panel_report` → 缺張 / 遺失 / 對位失敗 / 取像中斷線的台**併入第 3 參數（未檢 = 待確認）**並開 P03/P04/P05 卡；缺陷達上限 → P06。
+    - 結果檔讀不到（IP `defect_count = -1`：ResultInfo.json 缺 / 損毀 / 還沒寫完）→ **該台併入第 3 參數 + P12 卡，不可當 0 缺陷**
+      （2026-12-08 盤點 F1；`UpstreamWiring.UnreadableCams`），下一片讀得到自動解除。
     - CF_LOAD_RECIPE / GRAB_START / STOP 失敗：ERR 訊息附人話原因（`UpstreamServer.LastError`，不含 `|`）；Grab ARM 失敗 = 回失敗（不再照回 OK）。
     - 驗證：`--selftest issues`（假節點）、`--selftest issues-live <grab> <ip> <recipes> [張數]`（實機）。
 17. **多 Grab / 離線即時處理 / 降級運轉（2026-12-05；設計稿「主機與網路設定」「主機離線」「降級運轉」）**：

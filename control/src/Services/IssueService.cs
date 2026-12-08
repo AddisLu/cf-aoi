@@ -282,6 +282,23 @@ public static class Issues
         },
     };
 
+    /// <summary>P12 結果檔讀不到（2026-12-08 盤點 F1）：IP 讀不到 &lt;夾&gt;_ResultInfo.json（斷電寫一半 / 硬碟壞 / 還沒寫完）
+    /// 回 defect_count = -1。原本 Control 當 0 缺陷 → 假 PASS；現在這台列待確認。</summary>
+    public static Issue P12(int cam, int frames) => new()
+    {
+        Key = $"P12:{cam}", Code = "P12", Owner = IssueOwner.Engineer,
+        Title = $"CCD{cam:00} 結果檔讀不到",
+        What = $"CCD{cam:00} 這片有 {frames} 張的結果檔（ResultInfo.json）在 Spark 上讀不到或內容損毀——" +
+               "可能是寫檔途中斷電、硬碟有問題，或結果還沒寫完上位機就來取。",
+        Impact = "這台的缺陷數不可信，已回報上位機「待確認」（不會當成 0 缺陷 PASS）。下一片正常就自動解除。",
+        Steps = new()
+        {
+            S("偶爾一次：請上位機重送這片或人工判定"),
+            S("每片都發生 → 查這台 Spark 的硬碟（使用率、SMART）與 IP 服務 log", "nav:settings", "開系統狀態"),
+            S("收診斷包叫工程師", Diag, "收診斷包"),
+        },
+    };
+
     public static Issue P06(string cams, int frames) => new()
     {
         Key = "P06", Code = "P06", Owner = IssueOwner.Operator,
