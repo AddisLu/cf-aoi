@@ -645,7 +645,8 @@ public sealed partial class AutotuneViewModel : ObservableObject
             foreach (var d in Directory.GetDirectories(src))
             {
                 if (!RecipeService.IsCamDir(Path.GetFileName(d), out _)) continue;
-                var files = Directory.GetFiles(d).Where(f => !f.EndsWith(".tmp")).ToList();   // RecipeInfo.xml + 對位樣板等
+                // RecipeInfo.xml + 對位樣板等；不含寫入暫存 .tmp、安全寫入的 .bak / 損毀留證 .corrupt-*（AtomicFile）
+                var files = Directory.GetFiles(d).Where(f => !f.EndsWith(".tmp") && !f.EndsWith(".bak") && !f.Contains(".corrupt-")).ToList();
                 if (files.Count == 0) continue;
                 Directory.CreateDirectory(Path.Combine(dst, Path.GetFileName(d)));
                 foreach (var f in files) File.Copy(f, Path.Combine(dst, Path.GetFileName(d), Path.GetFileName(f)), true);
@@ -690,10 +691,12 @@ public sealed partial class AutotuneViewModel : ObservableObject
             if (Directory.Exists(cur))
                 foreach (var d in Directory.GetDirectories(cur).Where(d => RecipeService.IsCamDir(Path.GetFileName(d), out _)))
                 {
-                    // 只拿掉自動調整寫的檔（RecipeInfo.xml、對位樣板 mark_IPnn.png），資料夾內其他東西不動
-                    foreach (var f in Directory.GetFiles(d).Where(f => Path.GetFileName(f) == "RecipeInfo.xml" ||
-                                                                       Path.GetFileName(f) == RecipeService.DetectFile ||
-                                                                       Path.GetFileName(f).StartsWith("mark_IP")))
+                    // 只拿掉自動調整寫的檔（RecipeInfo.xml、對位樣板 mark_IPnn.png），資料夾內其他東西不動。
+                    // 連同它們的 .bak 一起刪：刻意拿掉的配方不可被「讀不到 → 用備份還原」救回來（AtomicFile）
+                    static string Base(string f) { var n = Path.GetFileName(f); return n.EndsWith(".bak") ? n[..^4] : n; }
+                    foreach (var f in Directory.GetFiles(d).Where(f => Base(f) == "RecipeInfo.xml" ||
+                                                                       Base(f) == RecipeService.DetectFile ||
+                                                                       Base(f).StartsWith("mark_IP")))
                         File.Delete(f);
                 }
             foreach (var (cam, files) in camFiles)

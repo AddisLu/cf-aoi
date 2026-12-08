@@ -64,6 +64,7 @@ public static partial class SelfTest
                 case "hosts":     return await HostsTest();
                 case "agentver":  return await AgentVersionTest();
                 case "logging":   return await LoggingTest();      // W3 紀錄落地（SelfTest.Logging.cs）
+                case "storage":   return await StorageTest();      // 配方 / 設定安全寫入（SelfTest.Storage.cs，盤點 F2/F5）
                 case "timeouts":  return await TimeoutsTest();     // W4 逾時（SelfTest.Timeouts.cs）
                 case "netcheck":  return await NetCheckTest();     // 網路健檢（SelfTest.NetCheck.cs）
                 case "assistant": return await AssistantTest();    // 維運小助手（SelfTest.Assistant.cs）

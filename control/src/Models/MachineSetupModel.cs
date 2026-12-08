@@ -161,25 +161,30 @@ public sealed class MachineSetupModel
         path ??= DefaultPath();
         try
         {
-            if (File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject o)
+            // 壞檔 → 用 .bak 並還原（AtomicFile，盤點 F2/F5）
+            if (Services.AtomicFile.ExistsOrBackup(path))
             {
+                var o = Services.AtomicFile.ReadWithFallback(path, ParseObj).Value;
                 var m = FromJson(o);
                 m.EnsureSlots();
                 return m;
             }
         }
-        catch { /* 壞檔 → 預設（UI 會顯示「未設定」，人員重做一次即可；舊檔仍在磁碟） */ }
+        catch { /* 正式檔與備份都壞 → 預設（UI 會顯示「未設定」，人員重做一次即可；壞檔仍在磁碟） */ }
         return Default(cfg);
     }
+
+    private static JsonObject ParseObj(byte[] b)
+        => JsonNode.Parse(System.Text.Encoding.UTF8.GetString(b).TrimStart('﻿')) as JsonObject
+           ?? throw new InvalidDataException("最外層不是 JSON 物件");
 
     public void Save(string? path = null)
     {
         path ??= DefaultPath();
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        if (File.Exists(path)) File.Copy(path, path + ".bak", true);
         using var ms = new MemoryStream();
         using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true })) ToJson().WriteTo(w);
-        File.WriteAllBytes(path, ms.ToArray());
+        // tmp → 落盤 → rename；舊的好檔留 .bak（原本先 Copy .bak 再直接覆寫正式檔，寫一半斷電 = 壞檔）
+        Services.AtomicFile.WriteAllBytes(path, ms.ToArray(), b => { try { ParseObj(b); return true; } catch { return false; } });
     }
 
     public JsonObject ToJson()

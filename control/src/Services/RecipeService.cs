@@ -45,10 +45,49 @@ public sealed class RecipeService
     public string RecipeXmlPath(string recipeName, string ipName = "IP0") =>
         Path.Combine(ExpandPath(_cfg.Paths.RecipeDir), recipeName, ipName, "RecipeInfo.xml");
 
-    public RecipeModel Load(string xmlPath)
+    // ── 安全讀寫（2026-12-08 盤點 F2：跑貨中配方消失）──────────────────────────────
+    // 寫一律 AtomicFile（tmp → 落盤 → rename，舊的好檔留 .bak）；讀到壞檔 / 正式檔不見 → 用 .bak 並還原，log 警告。
+    // 先解碼成文字再解析：ToXmlString（StringWriter）產生的 XML 宣告是 encoding="utf-16"，但檔案以 UTF-8 存；
+    // 直接從 bytes 解析會失敗（"There is no Unicode byte order mark"）。原本讀檔也是 ReadAllText → 字串解析。
+    private static RecipeModel ParseRecipe(byte[] b)
     {
-        using var fs = File.OpenRead(xmlPath);
-        return (RecipeModel)(_ser.Deserialize(fs) ?? new RecipeModel());
+        using var sr = new StringReader(DecodeText(b));
+        return (RecipeModel)(_ser.Deserialize(sr) ?? throw new InvalidDataException("配方 XML 是空的"));
+    }
+    private static bool IsRecipeXml(byte[] b) { try { ParseRecipe(b); return true; } catch { return false; } }
+    private static RecipeSavingModel ParseSetting(byte[] b)
+    {
+        using var sr = new StringReader(DecodeText(b));
+        return (RecipeSavingModel)(_setSer.Deserialize(sr) ?? throw new InvalidDataException("RecipeSetting 是空的"));
+    }
+    private static bool IsSettingXml(byte[] b) { try { ParseSetting(b); return true; } catch { return false; } }
+
+    private static byte[] ToBytes(XmlSerializer ser, object o)
+    {
+        using var ms = new MemoryStream();
+        var ns = new XmlSerializerNamespaces();
+        ns.Add("", "");                 // 不寫 namespace，貼近 legacy 輸出
+        ser.Serialize(ms, o, ns);
+        return ms.ToArray();
+    }
+
+    /// <summary>讀配方；損毀 → 用 .bak 並還原；兩者都壞 → 丟例外（不可默默回預設參數）。</summary>
+    public RecipeModel Load(string xmlPath)
+        => AtomicFile.ReadWithFallback(xmlPath, ParseRecipe, m => _log.Warn($"配方：{m}")).Value;
+
+    /// <summary>讀配方 XML 原文（先驗證解析得了）；沒有 → null；壞了 → .bak；都壞 → 丟例外。</summary>
+    private string? ReadRecipeXmlChecked(string path)
+    {
+        if (!AtomicFile.ExistsOrBackup(path)) return null;
+        return AtomicFile.ReadWithFallback(path, b => { ParseRecipe(b); return DecodeText(b); },
+                                           m => _log.Warn($"配方：{m}")).Value;
+    }
+
+    /// <summary>同 File.ReadAllText（依 BOM 判斷編碼、去掉 BOM）。</summary>
+    private static string DecodeText(byte[] b)
+    {
+        using var sr = new StreamReader(new MemoryStream(b), System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return sr.ReadToEnd();
     }
 
     /// <summary>序列化為 XML 字串（跨機器：經 TCP 把配方內容送給 IP）。</summary>
@@ -83,8 +122,9 @@ public sealed class RecipeService
         foreach (var d in Directory.GetDirectories(root))
         {
             if (!IsCamDir(Path.GetFileName(d), out var cam)) continue;
+            // 壞檔 → .bak；都壞 → 丟例外 → CF_LOAD_RECIPE 回 ERR（原本把壞 XML 原封送 IP / 或那台默默用預設配方）
             var f = Path.Combine(d, "RecipeInfo.xml");
-            if (File.Exists(f)) map[cam] = File.ReadAllText(f);
+            if (ReadRecipeXmlChecked(f) is { } x) map[cam] = x;
         }
         return map;
     }
@@ -147,8 +187,14 @@ public sealed class RecipeService
         foreach (var cam in LoadCamRecipeXmls(recipeName).Keys)
         {
             var f = Path.Combine(Path.GetDirectoryName(RecipeXmlPath(recipeName, $"IP{cam:00}"))!, DetectFile);
-            if (!File.Exists(f)) continue;
-            try { if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(f)) is System.Text.Json.Nodes.JsonObject o) map[cam] = o; }
+            if (!AtomicFile.ExistsOrBackup(f)) continue;
+            try
+            {
+                var o = AtomicFile.ReadWithFallback(f, b => System.Text.Json.Nodes.JsonNode.Parse(DecodeText(b)) as System.Text.Json.Nodes.JsonObject
+                                                         ?? throw new InvalidDataException("不是 JSON 物件"),
+                                                    w => _log.Warn($"IP{cam:00} {DetectFile}：{w}")).Value;
+                map[cam] = o;
+            }
             catch (Exception ex) { _log.Warn($"IP{cam:00} {DetectFile} 讀取失敗：{ex.Message} → 這台用 IP 端 CLI 偵測參數"); }
         }
         return map;
@@ -159,9 +205,7 @@ public sealed class RecipeService
     {
         using (var sr = new StringReader(xml)) _ser.Deserialize(sr);     // 解析不了 → 丟例外，不落地
         var path = RecipeXmlPath(recipeName, $"IP{camId:00}");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path + ".tmp", xml);
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteAllText(path, xml, IsRecipeXml);
     }
 
     /// <summary>
@@ -184,8 +228,7 @@ public sealed class RecipeService
     /// <summary>讀一台 CCD 目前的配方 XML 原文（沒有 → null）。</summary>
     public string? ReadCamRecipeXml(string recipeName, int camId)
     {
-        var path = RecipeXmlPath(recipeName, $"IP{camId:00}");
-        return File.Exists(path) ? File.ReadAllText(path) : null;
+        return ReadRecipeXmlChecked(RecipeXmlPath(recipeName, $"IP{camId:00}"));
     }
 
     /// <summary>該台配方資料夾內的附檔（對位樣板 mark_IPnn.png 等）。</summary>
@@ -194,18 +237,14 @@ public sealed class RecipeService
         var dir = Path.GetDirectoryName(RecipeXmlPath(recipeName, $"IP{camId:00}"))!;
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, Path.GetFileName(fileName));
-        File.WriteAllBytes(path + ".tmp", bytes);
-        File.Move(path + ".tmp", path, overwrite: true);
+        AtomicFile.WriteAllBytes(path, bytes);
     }
 
     public void Save(string recipeName, RecipeModel recipe, string ipName = "IP0")
     {
         var path = RecipeXmlPath(recipeName, ipName);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var fs = File.Create(path);
-        var ns = new XmlSerializerNamespaces();
-        ns.Add("", "");                 // 不寫 namespace，貼近 legacy 輸出
-        _ser.Serialize(fs, recipe, ns);
+        // 原本 File.Create 直接截斷正式檔再寫 → 寫到一半斷電 = 配方變空檔 / 半個檔（跑貨中配方消失）
+        AtomicFile.WriteAllBytes(path, ToBytes(_ser, recipe), IsRecipeXml);
         _log.Info($"配方已存：{path}");
     }
 
@@ -279,20 +318,24 @@ public sealed class RecipeService
     public string RecipeSettingXmlPath(string recipeName) =>
         Path.Combine(ExpandPath(_cfg.Paths.RecipeDir), recipeName, "RecipeSetting.xml");
 
-    /// <summary>讀 per-recipe RecipeSetting.xml；不存在則回預設（並帶入 RecipeName）。</summary>
-    public RecipeSavingModel LoadRecipeSetting(string recipeName)
+    /// <summary>讀 per-recipe RecipeSetting.xml；不存在則回預設（並帶入 RecipeName）。
+    /// 損毀 → 用 .bak 並還原。都壞：strict（上位機 / 離線檢測路徑）→ 丟例外；非 strict（畫面）→ log 錯誤、回預設。</summary>
+    public RecipeSavingModel LoadRecipeSetting(string recipeName, bool strict = false)
     {
         var path = RecipeSettingXmlPath(recipeName);
-        if (File.Exists(path))
+        if (AtomicFile.ExistsOrBackup(path))
         {
             try
             {
-                using var fs = File.OpenRead(path);
-                var m = (RecipeSavingModel)(_setSer.Deserialize(fs) ?? new RecipeSavingModel());
+                var m = AtomicFile.ReadWithFallback(path, ParseSetting, w => _log.Warn($"RecipeSetting：{w}")).Value;
                 if (string.IsNullOrEmpty(m.RecipeName)) m.RecipeName = recipeName;
                 return m;
             }
-            catch (Exception ex) { _log.Error($"讀 RecipeSetting 失敗（{path}）：{ex.Message}"); }
+            catch (Exception ex)
+            {
+                _log.Error($"讀 RecipeSetting 失敗（{path}）：{ex.Message}");
+                if (strict) throw;
+            }
         }
         return new RecipeSavingModel { RecipeName = recipeName };
     }
@@ -301,11 +344,7 @@ public sealed class RecipeService
     {
         model.RecipeName = recipeName;
         var path = RecipeSettingXmlPath(recipeName);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        using var fs = File.Create(path);
-        var ns = new XmlSerializerNamespaces();
-        ns.Add("", "");
-        _setSer.Serialize(fs, model, ns);
+        AtomicFile.WriteAllBytes(path, ToBytes(_setSer, model), IsSettingXml);
         _log.Info($"RecipeSetting 已存：{path}");
     }
 
@@ -316,7 +355,8 @@ public sealed class RecipeService
     public RecipeEnsureResult EnsureRecipeExists(string recipeName, string ipName = "IP0")
     {
         var path = RecipeXmlPath(recipeName, ipName);
-        if (File.Exists(path))
+        // 正式檔損毀 / 不見但有 .bak → Load 會用備份並還原；不可走下面的自動生成（會用預設參數蓋掉、掩蓋配方消失）
+        if (AtomicFile.ExistsOrBackup(path))
             return new RecipeEnsureResult(Load(path), path, IsAutoGenerated: false);
 
         // 自動生成預設 DIV 配方（單一全幅 zone）

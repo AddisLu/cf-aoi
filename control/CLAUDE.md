@@ -346,3 +346,11 @@ dotnet publish -r linux-x64 --self-contained \
       問答 / OCR 經代理 `LOOP chat/ocr`（先 spark-03 再 spark-02）；兩台都斷 → 問答停用，其餘照常；**幫我修只執行 FixAction、一律先確認，
       大模型回答只顯示不執行**；修完自動重跑健檢＋自我測試，全綠才「問題解決了」；一鍵停用；健康監看每分鐘（S01–S03 卡）。
     - 驗證：`--selftest netcheck`、`--selftest assistant`；截圖 `--snapshot <資料夾> --snapshot-only assistant`（示範資料，不連主機）。
+22. **配方 / 設定一律安全寫入（2026-12-08 盤點 F2/F5：跑貨中配方消失、設定被洗掉）**：寫 RecipeInfo.xml、RecipeSetting.xml、
+    DetectOptions.json、對位樣板、appsettings.json、machine_setup.json **只能經 `Services/AtomicFile`**（tmp → 落盤 → rename，舊的好檔留 `.bak`），
+    不可 `File.Create` / `File.WriteAllText` 直接覆寫正式檔。
+    - 讀到壞檔 / 正式檔不見 → 用 `.bak` 並還原（壞檔留 `.corrupt-時間`、log 警告）；**都壞 → 丟例外**，不可默默回預設參數
+      （上位機路徑 = CF_LOAD_RECIPE 回 ERR；`LoadRecipeSetting(strict:true)`）。正式檔不見但有 `.bak` 時**不可走自動生成配方**。
+    - appsettings 壞：啟動改用 `.bak` + C01 卡；都壞 → 以預設啟動 + C01（不能生產）；只改一個鍵的寫入在壞檔且無備份時**拒絕寫回**（原本會洗掉其他設定）。
+    - 刻意刪除配方檔（自動調整還原版本）要連 `.bak` 一起刪，否則會被還原回來。
+    - 驗證：`--selftest storage`。
