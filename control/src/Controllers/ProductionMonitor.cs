@@ -149,7 +149,10 @@ public sealed class ProductionMonitor
                     _svc.PendingReload[name] = DateTime.Now;
                     var (ok, err) = await ReloadAsync(name);
                     _svc.PendingReload.TryRemove(name, out _);
-                    _svc.Issues.Note($"P10:{Label(name)}", ok ? "已自動重送配方" : $"自動重送配方失敗：{err}");
+                    _svc.Issues.Note($"P10:{Label(name)}",
+                        !ok ? $"自動重送配方失敗：{err}"
+                        : _svc.LastLoad is null ? "Control 這次啟動後還沒載過配方（上位機未送 CF_LOAD_RECIPE），沒有配方可重送"
+                        : "已自動重送配方");
                 }
                 _startedAt[name] = started.Value;
             }

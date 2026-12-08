@@ -46,7 +46,8 @@ public sealed partial class SetupViewModel
     }
 
     /// <summary>節點名 ↔ 人話 / 代理名（異常卡、離線診斷用）。裝機設定載入與每次存檔後呼叫。</summary>
-    public void PublishNodeMaps() => Model.FillNodeMaps(_svc.NodeLabels, _svc.NodeAgents, _svc.GrabCams);
+    public void PublishNodeMaps() => Model.FillNodeMaps(_svc.NodeLabels, _svc.NodeAgents, _svc.GrabCams,
+        _svc.Config.Agents.Where(a => a.Label.Length > 0).GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.First().Label));
 
     // ══ ⓪ 主機與網路 ════════════════════════════════════════
     public ObservableCollection<HostCardItem> HostCards { get; } = new();

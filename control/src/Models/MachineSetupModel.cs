@@ -93,9 +93,14 @@ public sealed class MachineSetupModel
     public string RuleIp(int cam) => IsUpper(cam) ? $"192.168.5.{cam}" : $"192.168.4.{cam}";
 
     /// <summary>節點名 → 人話標籤（GrabA → 上排 Grab；IpSpark → 上排 IP（spark-01））、節點名 → 代理名。</summary>
+    /// agentLabels：代理名 → 現場顯示名（appsettings Agents[].Label，例 Spark → 下ip）。有值就優先用，
+    /// 不再依 Sparks 清單順序猜上下排（2026-12-08：下ip 的 P10 卡被標成「上排 IP（Spark）」）。
     public void FillNodeMaps(IDictionary<string, string> labels, IDictionary<string, string> agents,
-                             IDictionary<string, int[]>? grabCams = null)
+                             IDictionary<string, int[]>? grabCams = null,
+                             IReadOnlyDictionary<string, string>? agentLabels = null)
     {
+        string? Site(string agent) =>
+            agentLabels is not null && agent.Length > 0 && agentLabels.TryGetValue(agent, out var l) && l.Length > 0 ? l : null;
         if (grabCams is not null)
             foreach (var g in Grabs.Where(g => g.Node.Length > 0))
                 grabCams[g.Node] = Cameras.Where(c => c.Bound && c.Camera <= Total &&
@@ -103,14 +108,14 @@ public sealed class MachineSetupModel
                                           .Select(c => c.Camera).ToArray();
         foreach (var g in Grabs.Where(g => g.Node.Length > 0))
         {
-            labels[g.Node] = g.Row == "down" ? "下排 Grab" : "上排 Grab";
+            labels[g.Node] = Site(g.Agent) ?? (g.Row == "down" ? "下排 Grab" : "上排 Grab");
             if (g.Agent.Length > 0) agents[g.Node] = g.Agent;
         }
         for (int i = 0; i < Sparks.Count; i++)
         {
             var sp = Sparks[i];
             if (sp.Node.Length == 0) continue;
-            labels[sp.Node] = $"{(i == 0 ? "上排" : i == 1 ? "下排" : $"第 {i + 1} 台")} IP（{sp.Id}）";
+            labels[sp.Node] = Site(sp.Agent) ?? $"{(i == 0 ? "上排" : i == 1 ? "下排" : $"第 {i + 1} 台")} IP（{sp.Id}）";
             if (sp.Agent.Length > 0) agents[sp.Node] = sp.Agent;
         }
     }
