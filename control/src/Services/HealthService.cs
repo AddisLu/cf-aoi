@@ -423,15 +423,17 @@ public sealed class HealthService
 
     private static Issue BuildIssue(HealthNode n, string why)
     {
+        // 2026-12-09 精簡：最多 2 步、每步一句；收診斷包改由異常卡固定的「還是不行」按鈕
         var steps = new List<IssueStep>
         {
-            new("按頂端燈列的這台，看是哪一項紅、原因與門檻", "nav:health", "看機台狀況"),
+            new("看是哪一項紅", "nav:health", "看機台狀況"),
+            n.Kind switch
+            {
+                "agent" => new("服務沒在跑 → 到系統狀態重啟", "nav:settings", "開系統狀態"),
+                "switch" => new IssueStep("到現場看交換機風扇、電源燈、溫度"),
+                _ => new IssueStep("硬體問題（溫度、硬碟、風扇、電源）要排停機更換"),
+            },
         };
-        if (n.Kind == "agent")
-            steps.Add(new("服務沒在跑或代理連不上 → 到系統狀態重啟 / 看 log", "nav:settings", "開系統狀態"));
-        if (n.Kind == "switch")
-            steps.Add(new("到交換機現場：看風扇 / 電源燈、摸模組溫度、聞有沒有焦味（副廠電口模組不回報溫度）"));
-        steps.Add(new("硬體類（溫度、硬碟、風扇、電源）→ 排停機更換；收診斷包交給工程師", "diag", "收診斷包"));
         return new Issue
         {
             Key = IssueKey(n),
@@ -440,8 +442,8 @@ public sealed class HealthService
             Node = n.Key,
             Title = $"{n.Name} 機台狀況紅燈",
             What = why,
-            Impact = n.Kind == "control" ? "Control 本身有問題，可能無法回應上位機或寫入 log / 配方。"
-                   : "這台硬體或服務有立即風險；繼續跑貨可能中斷或結果不可信。",
+            Impact = n.Kind == "control" ? "Control 可能無法回應上位機或存配方。"
+                   : "繼續跑貨可能中斷或結果不可信。",
             Steps = steps,
         };
     }

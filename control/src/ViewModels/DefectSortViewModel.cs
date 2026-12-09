@@ -73,6 +73,18 @@ public partial class DefectSortViewModel : ViewModelBase
     // Parse 後改了 DatePicker 再操作既有列表，送出的 date 會與列表內容不同批。
     private string DateStr => (SelectedDate ?? DateTimeOffset.Now).ToString("yyyyMMdd");
 
+    /// <summary>自動化（2026-12-09）：改日期就自動重新列出（LIST_DEFECT_FOLDERS 只讀），不用再按 Parse；也避免 K15 列表與日期不同批。</summary>
+    partial void OnSelectedDateChanged(DateTimeOffset? value)
+    {
+        if (_svc.Connection.Ip.IsConnected) ParseCommand.Execute(null);
+    }
+
+    /// <summary>進到缺陷分類頁時還沒列過 → 自動列出（MainWindowViewModel.Navigate 呼叫）。</summary>
+    public void AutoParseIfEmpty()
+    {
+        if (Folders.Count == 0 && !CanSort && _svc.Connection.Ip.IsConnected) ParseCommand.Execute(null);
+    }
+
     [RelayCommand]
     private async Task Parse()
     {

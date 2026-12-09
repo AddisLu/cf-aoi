@@ -7,7 +7,7 @@
     <!-- 標題列 -->
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
       <TextBlock Grid.Column="0" Classes="h1" Text="配方編輯 · Zone 參數" VerticalAlignment="Center"/>
-      <TextBlock Grid.Column="1" Classes="mono dim" FontSize="12" VerticalAlignment="Center" Text="frmIpParamEditor · DetectRoi 32 欄"/>
+      <TextBlock Grid.Column="1" Classes="mono dim" FontSize="12" VerticalAlignment="Center" Text="工程用"/>
     </Grid>
 
     <!-- 頂列：配方 / IP / 儲存 / 確認模式 -->
@@ -84,7 +84,7 @@
           <StackPanel Spacing="6">
             <TextBlock Classes="cardHead" Text="對位 Mark (M_AlignRoi)"
                        ToolTip.Tip="每台 CCD 自己的對位樣板,吸收各相機起始點差異;切 IP 各自編輯,儲存配方寫回該 IP 的 RecipeInfo.xml"/>
-            <CheckBox Content="AlignEnable（此 CCD 啟用對位）" IsChecked="{Binding AlignRoi.AlignEnable}"/>
+            <CheckBox Content="啟用對位" IsChecked="{Binding AlignRoi.AlignEnable}"/>
             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto">
               <TextBlock Grid.Row="0" Text="ReferX" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource Txt2}"/>
               <NumericUpDown Grid.Row="0" Grid.Column="1" Value="{Binding AlignRoi.ReferX}" Increment="1" Minimum="-1"/>
@@ -108,7 +108,7 @@
       <!-- ===== 中：27 列參數 ===== -->
       <Border Grid.Column="1" Classes="card" Margin="0,0,12,0" Padding="0">
         <DockPanel Margin="14">
-          <TextBlock DockPanel.Dock="Top" Classes="cardHead" Text="參數（勾選欲套用者 → Update）" Margin="0,0,0,8"/>
+          <TextBlock DockPanel.Dock="Top" Classes="cardHead" Text="參數（勾選要套用的 → Update）" Margin="0,0,0,8"/>
           <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="6" Margin="0,8,0,0">
             <Button Classes="pink" Content="Clear" Command="{Binding ClearAllChkCommand}"/>
             <Button Classes="green" Content="Select All" Command="{Binding SelectAllChkCommand}"/>
