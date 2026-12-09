@@ -22,8 +22,10 @@ public partial class SystemSettingsViewModel : ViewModelBase
     public NodeAgentsViewModel Agents { get; }
     public BackupRestoreViewModel Backup { get; }
 
-    /// <summary>目前分頁（0 系統狀態、1 連線設定）：截圖與「跳到某分頁」用。</summary>
+    /// <summary>目前分頁（0 系統狀態、1 備份還原、2 連線設定）：截圖與「跳到某分頁」用。</summary>
     [ObservableProperty] private int tabIndex;
+    // 打開「備份還原」分頁 → 自動讀一次各機台狀態（MAINT info 只讀；2026-12-09）
+    partial void OnTabIndexChanged(int value) { if (value == 1) Backup.AutoRefreshOnce(); }
 
     public SystemSettingsViewModel(AppServices svc)
     {

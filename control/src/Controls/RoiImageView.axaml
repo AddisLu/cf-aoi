@@ -31,13 +31,13 @@
           <StackPanel Orientation="Horizontal" Spacing="8">
             <Button Name="BtnFit" Classes="ghost" Content="Fit"/>
             <Button Name="BtnRefresh" Classes="ghost" Content="刷新標示"
-                    ToolTip.Tip="從目前缺陷清單重畫大圖圓圈（不需重跑 Test）"/>
+                    ToolTip.Tip="重畫缺陷圓圈（不用重測）"/>
             <Button Name="BtnRoi" Classes="ghost" Content="框 ROI"
-                    ToolTip.Tip="開啟後在影像上拖矩形框出 ROI;放大後可拖四角/四邊把手精修,或用下方數值微調;再按一次關閉"/>
+                    ToolTip.Tip="在影像上拖框選 ROI；再按一次關閉"/>
             <Button Name="BtnRoiClear" Classes="ghost" Content="ROI 全幅(-1)"
-                    ToolTip.Tip="清除 ROI → -1 = 全幅檢測"/>
+                    ToolTip.Tip="清除 ROI = 全幅檢測"/>
             <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Txt3}"
-                       Text="左鍵拖平移 · 點缺陷選取 · 滾輪/雙指縮放 · 框 ROI 後拖角把手或下方數值精修 · 按 M 量 Pitch"/>
+                       Text="拖曳平移 · 滾輪縮放 · 點缺陷選取" ToolTip.Tip="左鍵拖平移 · 點缺陷選取 · 滾輪/雙指縮放 · 框 ROI 後拖角把手或下方數值精修 · 按 M 量 Pitch"/>
           </StackPanel>
           <!-- ROI 數值微調（雙向綁 EditZone，±1 微調精確到像素；-1=全幅）-->
           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">

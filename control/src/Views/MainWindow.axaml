@@ -47,7 +47,7 @@
 
         <!-- 維運小助手（右側面板開關 + 未讀數）-->
         <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Classes="ghost" Padding="10,5"
-                Command="{Binding Assistant.ToggleCommand}" ToolTip.Tip="維運小助手：網路健檢、自我測試、問問題">
+                Command="{Binding Assistant.ToggleCommand}" ToolTip.Tip="網路健檢、自我測試、問問題">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <Path Classes="ico" Data="{StaticResource IcoBot}" Stroke="{DynamicResource Accent}"/>
             <TextBlock Text="小助手" FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -175,19 +175,19 @@
                  其內含 Step1 檢測鏈 + ZoneParamEditor 27 欄進階表），不再獨立成頁。 -->
             <Button Classes="nav" Classes.active="{Binding IsSetup}"
                     Command="{Binding NavigateCommand}" CommandParameter="setup"
-                    ToolTip.Tip="新機台 / 換相機：① 相機 IP 與綁定 → ② 運算分配（預估負載）→ ③ 自動調整" Content="裝機設定"/>
+                    ToolTip.Tip="新機台、換相機或主機後用" Content="裝機設定"/>
             <Button Classes="nav" Classes.active="{Binding IsWorkbench}"
                     Command="{Binding NavigateCommand}" CommandParameter="workbench"
-                    ToolTip.Tip="架設動線：綁定→取像→對位→調參→套用" Content="相機工作台"/>
+                    ToolTip.Tip="單台相機取像、對位、調參" Content="相機工作台"/>
             <Button Classes="nav" Classes.active="{Binding IsAutotune}"
                     Command="{Binding NavigateCommand}" CommandParameter="autotune"
-                    ToolTip.Tip="線上換型號：開存原圖 → 自動調整（ROI + 門檻）→ 檢查修正 → 套用" Content="自動調整"/>
+                    ToolTip.Tip="換型號時用：軟體自動調參數" Content="自動調整"/>
             <Button Classes="nav" Classes.active="{Binding IsStep1}"
                     Command="{Binding NavigateCommand}" CommandParameter="step1"
-                    ToolTip.Tip="線上 Run 貨異常時：Load 存圖（本機/從 IP）→ Test → 看檢出，確認參數/誤判原因" Content="檢測複判"/>
+                    ToolTip.Tip="生產有誤判時，載入存圖重測" Content="檢測複判"/>
             <Button Classes="nav" Classes.active="{Binding IsSort}"
                     Command="{Binding NavigateCommand}" CommandParameter="sort"
-                    ToolTip.Tip="缺陷小圖人工分類（T/P 標註 = AI Retrain 資料）" Content="缺陷分類"/>
+                    ToolTip.Tip="缺陷小圖人工分類" Content="缺陷分類"/>
 
             <Border Height="1" Background="{DynamicResource Line}" Margin="6,10"/>
             <TextBlock Text="系統" FontFamily="{DynamicResource HeadFont}" FontSize="11" FontWeight="SemiBold"
@@ -207,8 +207,6 @@
         <Grid IsVisible="{Binding IsDashboard}" Margin="18" RowDefinitions="Auto,Auto,Auto,*" >
           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
             <TextBlock Grid.Column="0" Classes="h1" Text="主控台" VerticalAlignment="Center"/>
-            <TextBlock Grid.Column="1" Classes="mono dim" FontSize="12" VerticalAlignment="Center"
-                       Text="frmCfAoi · 上位機介面"/>
           </Grid>
 
           <!-- 狀態磚 -->
@@ -248,7 +246,7 @@
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Margin="16,12" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
                          Foreground="{DynamicResource WarnTx}" Text="{Binding IssueBanner}"/>
-              <Grid ColumnDefinitions="340,*" Margin="12,0,12,12" MaxHeight="420">
+              <Grid ColumnDefinitions="300,*" Margin="12,0,12,12" MaxHeight="420">
                 <ListBox ItemsSource="{Binding ActiveIssues}" SelectedItem="{Binding SelectedIssue}" Background="Transparent">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:IssueItem">
@@ -275,20 +273,15 @@
                         </Border>
                         <TextBlock FontSize="20" FontWeight="Bold" Text="{Binding SelectedIssue.Title, FallbackValue=''}"/>
                       </StackPanel>
-                      <Grid ColumnDefinitions="*,12,*">
-                        <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12">
-                          <StackPanel Spacing="4">
-                            <TextBlock Classes="dim" FontSize="12" Text="發生什麼"/>
-                            <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding SelectedIssue.What, FallbackValue=''}"/>
-                          </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12">
-                          <StackPanel Spacing="4">
-                            <TextBlock Classes="dim" FontSize="12" Text="這片會怎樣"/>
-                            <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding SelectedIssue.Impact, FallbackValue=''}"/>
-                          </StackPanel>
-                        </Border>
-                      </Grid>
+                      <!-- 2026-12-09：發生什麼 / 這片會怎樣 改上下排（左右並排時欄太窄，一行只剩幾個字） -->
+                      <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="12,10">
+                        <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,6,Auto">
+                          <TextBlock Classes="dim" FontSize="12" Text="發生什麼" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                          <TextBlock Grid.Column="2" FontSize="14" TextWrapping="Wrap" Text="{Binding SelectedIssue.What, FallbackValue=''}"/>
+                          <TextBlock Grid.Row="2" Classes="dim" FontSize="12" Text="這片會怎樣" VerticalAlignment="Top" Margin="0,2,0,0"/>
+                          <TextBlock Grid.Row="2" Grid.Column="2" FontSize="14" TextWrapping="Wrap" Text="{Binding SelectedIssue.Impact, FallbackValue=''}"/>
+                        </Grid>
+                      </Border>
                       <TextBlock Classes="dim" FontSize="12" Text="你要做的"/>
                       <ItemsControl ItemsSource="{Binding SelectedIssue.Steps, FallbackValue={x:Null}}">
                         <ItemsControl.ItemTemplate>
@@ -317,7 +310,12 @@
                           </ItemsControl.ItemTemplate>
                         </ItemsControl>
                       </StackPanel>
-                      <Button Classes="ghost" HorizontalAlignment="Right" Content="我已處理，關閉這張" Command="{Binding CloseIssueCommand}"/>
+                      <Grid ColumnDefinitions="Auto,8,Auto,*,Auto">
+                        <TextBlock Classes="dim" FontSize="13" VerticalAlignment="Center" Text="還是不行？"/>
+                        <Button Grid.Column="2" Classes="ghost" Content="收診斷包給工程師"
+                                Command="{Binding RunIssueActionCommand}" CommandParameter="{Binding SelectedIssue.DiagStep, FallbackValue={x:Null}}"/>
+                        <Button Grid.Column="4" Classes="ghost" Content="已處理，關閉" Command="{Binding CloseIssueCommand}"/>
+                      </Grid>
                     </StackPanel>
                   </ScrollViewer>
                 </Border>

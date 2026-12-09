@@ -17,12 +17,12 @@
         <TextBlock Classes="mono dim" FontSize="11.5" VerticalAlignment="Center" Text="{Binding LastUpdateText}"/>
         <Button Classes="ghost" Content="立即更新" Command="{Binding RefreshNowCommand}"
                 IsEnabled="{Binding !IsRefreshing}"/>
-        <Button Classes="ghost" Content="到系統狀態操作" Command="{Binding OpenAgentsCommand}"
+        <Button Classes="ghost" Content="系統狀態" Command="{Binding OpenAgentsCommand}"
                 ToolTip.Tip="重啟服務、看 log、收診斷包、重開機（系統設定 → 系統狀態）"/>
       </StackPanel>
     </Grid>
 
-    <Grid ColumnDefinitions="280,*">
+    <Grid ColumnDefinitions="230,*">
       <!-- 左：各機台 -->
       <ScrollViewer Grid.Column="0" Margin="0,0,14,0" VerticalScrollBarVisibility="Auto">
         <ItemsControl ItemsSource="{Binding Nodes}">
@@ -76,26 +76,29 @@
           <Border Classes="card">
             <StackPanel Spacing="6">
               <TextBlock Classes="cardHead" Text="監控項目"/>
-              <Grid ColumnDefinitions="22,60,3*,120,100,3*" Margin="0,2,0,4">
+              <!-- 2026-12-09：說明併到項目下面一行（六欄時項目欄被擠到一行一兩個字） -->
+              <Grid ColumnDefinitions="20,52,*,96,96" Margin="0,2,0,4">
                 <TextBlock Grid.Column="1" Classes="dim" FontSize="11" Text="類別"/>
                 <TextBlock Grid.Column="2" Classes="dim" FontSize="11" Text="項目"/>
                 <TextBlock Grid.Column="3" Classes="dim" FontSize="11" Text="目前值"/>
-                <TextBlock Grid.Column="4" Classes="dim" FontSize="11" Text="注意 / 異常"/>
-                <TextBlock Grid.Column="5" Classes="dim" FontSize="11" Text="說明"/>
+                <TextBlock Grid.Column="4" Classes="dim" FontSize="11" Text="門檻"/>
               </Grid>
               <ItemsControl ItemsSource="{Binding Items}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="vm:HealthItemRow">
                     <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,6">
-                      <Grid ColumnDefinitions="22,60,3*,120,100,3*">
+                      <Grid ColumnDefinitions="20,52,*,96,96">
                         <Ellipse Width="9" Height="9" VerticalAlignment="Center" HorizontalAlignment="Left"
                                  Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
                         <TextBlock Grid.Column="1" Classes="dim" FontSize="12" VerticalAlignment="Center" Text="{Binding Cat}"/>
-                        <TextBlock Grid.Column="2" FontSize="12.5" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}"/>
-                        <TextBlock Grid.Column="3" Classes="mono" FontSize="12" VerticalAlignment="Center" Text="{Binding Value}"/>
-                        <TextBlock Grid.Column="4" Classes="mono dim" FontSize="11.5" VerticalAlignment="Center" Text="{Binding Threshold}"/>
-                        <TextBlock Grid.Column="5" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Why}"
-                                   Foreground="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,8,0">
+                          <TextBlock FontSize="12.5" TextWrapping="Wrap" Text="{Binding Label}"/>
+                          <TextBlock FontSize="12" TextWrapping="Wrap" Text="{Binding Why}"
+                                     IsVisible="{Binding Why, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                     Foreground="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                        </StackPanel>
+                        <TextBlock Grid.Column="3" Classes="mono" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Value}"/>
+                        <TextBlock Grid.Column="4" Classes="mono dim" FontSize="11.5" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Threshold}"/>
                       </Grid>
                     </Border>
                   </DataTemplate>

@@ -9,7 +9,6 @@
   <DockPanel Margin="18" Background="{DynamicResource Bg}" TextElement.Foreground="{DynamicResource Txt}">
     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
       <TextBlock Grid.Column="0" Classes="h1" Text="系統設定" VerticalAlignment="Center"/>
-      <TextBlock Grid.Column="1" Classes="mono dim" FontSize="12" VerticalAlignment="Center" Text="appsettings.json · GrabClient"/>
     </Grid>
 
     <TabControl Background="Transparent" SelectedIndex="{Binding TabIndex}">
@@ -57,19 +56,16 @@
 
           <Border Grid.Column="1" Classes="card" Margin="7,0,0,0" VerticalAlignment="Top">
             <StackPanel Spacing="12">
-              <TextBlock Classes="cardHead" Text="節點狀態"/>
+              <TextBlock Classes="cardHead" Text="連線狀態" ToolTip.Tip="值來自 appsettings.json"/>
               <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="{DynamicResource Rad}" Padding="11">
                 <StackPanel Orientation="Horizontal" Spacing="11">
                   <Ellipse Width="10" Height="10" VerticalAlignment="Center"
                            Fill="{Binding IsGrabConnected, Converter={StaticResource BoolToGreenRed}}"/>
                   <StackPanel>
                     <TextBlock Text="Grab" Foreground="{DynamicResource Txt}"/>
-                    <TextBlock Classes="mono dim" FontSize="11" Text="LIST_CAMERAS / SET_CAM_PARAMS"/>
                   </StackPanel>
                 </StackPanel>
               </Border>
-              <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap"
-                         Text="（值來自 appsettings.json，無 hardcode；連線健康燈見頂列）"/>
             </StackPanel>
           </Border>
         </Grid>

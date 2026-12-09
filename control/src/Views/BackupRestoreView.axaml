@@ -5,7 +5,9 @@
              x:Class="CfAoiControl.Views.BackupRestoreView"
              x:DataType="vm:BackupRestoreViewModel">
   <!-- 系統設定 →「備份還原」（2026-12-09）：機台備份 / 還原 / 軟體更新 / 映像檔 / 換新機台 / Control 本身。一律手動、可指定位置。 -->
-  <DockPanel Margin="0,12,0,0">
+  <!-- 2026-12-09：外面包 ScrollViewer + MinHeight：視窗矮時分頁內容會被上下兩塊擠到 0 高 -->
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+  <DockPanel Margin="0,12,0,0" MinHeight="780">
 
     <!-- 底部：確認列 + 狀態 + 紀錄 -->
     <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,10,0,0">
@@ -21,7 +23,7 @@
         <TextBlock Grid.Column="1" Text="{Binding Status}" TextWrapping="Wrap" Foreground="{DynamicResource Txt2}"/>
       </Grid>
       <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-              CornerRadius="{DynamicResource Rad}" Padding="10,8" Height="150">
+              CornerRadius="{DynamicResource Rad}" Padding="10,8" Height="120">
         <ScrollViewer><SelectableTextBlock Classes="mono" FontSize="11.5" Text="{Binding LogText}" TextWrapping="Wrap"/></ScrollViewer>
       </Border>
     </StackPanel>
@@ -30,8 +32,8 @@
     <Border DockPanel.Dock="Top" Classes="card" Margin="0,0,0,10">
       <StackPanel Spacing="8">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Classes="cardHead" Text="機台（勾選 = 這次要處理的）"/>
-          <Button Grid.Column="1" Content="讀取各機台狀態" Command="{Binding RefreshNodesCommand}"/>
+          <TextBlock Classes="cardHead" Text="機台（勾選要處理的）"/>
+          <Button Grid.Column="1" Content="讀取狀態" Command="{Binding RefreshNodesCommand}"/>
         </Grid>
         <ItemsControl ItemsSource="{Binding Nodes}">
           <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -59,9 +61,9 @@
         <Grid ColumnDefinitions="380,*" Margin="0,10,0,0">
           <Border Classes="card" Margin="0,0,10,0" VerticalAlignment="Top">
             <StackPanel Spacing="10">
-              <TextBlock Classes="cardHead" Text="備份勾選的機台（手動）"/>
-              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                         Text="收：服務設定、網路設定（netplan）、相機設定 / Recipe / ini、正在跑的程式本體。存到下面的位置，每台一個資料夾。跑貨中也可以備份（只讀檔，不影響取像）。"/>
+              <TextBlock Classes="cardHead" Text="備份勾選的機台"/>
+              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="跑貨中也可備份，不影響取像"
+                         ToolTip.Tip="收：服務設定、網路設定（netplan）、相機設定 / Recipe / ini、程式本體；每台一個資料夾。"/>
               <TextBlock Text="存放位置" Foreground="{DynamicResource Txt2}"/>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBox Text="{Binding BackupFolder}"/>
@@ -78,7 +80,7 @@
           <Border Grid.Column="1" Classes="card">
             <DockPanel>
               <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
-                <TextBlock Classes="cardHead" Text="已有的備份（含 Control 本身）"/>
+                <TextBlock Classes="cardHead" Text="已有的備份"/>
                 <Button Grid.Column="1" Content="重新整理" Command="{Binding RefreshBackupListCommand}"/>
               </Grid>
               <ListBox ItemsSource="{Binding Backups}" SelectedItem="{Binding SelectedBackup}">
@@ -107,16 +109,16 @@
           <Border Classes="card" Margin="0,0,10,0" VerticalAlignment="Top">
             <StackPanel Spacing="10">
               <TextBlock Classes="cardHead" Text="還原機台設定"/>
-              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                         Text="1. 在「機台備份」清單選一份備份　2. 選要還原到哪一台（換新機時可以是別台）　3. 比對差異　4. 確認勾選後還原。會先自動備份目前狀態，寫完重啟主程式並確認 Control 連回來。"/>
+              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="選備份 → 選機台 → 比對 → 還原"
+                         ToolTip.Tip="備份在「機台備份」清單選。還原前會自動備份目前狀態，寫完重啟主程式並確認 Control 連回來。"/>
               <TextBlock Text="選的備份" Foreground="{DynamicResource Txt2}"/>
               <TextBlock Classes="mono" FontSize="12" TextWrapping="Wrap" Text="{Binding SelectedBackup.Path, FallbackValue='（還沒選）'}"/>
               <TextBlock Text="還原到" Foreground="{DynamicResource Txt2}"/>
               <ComboBox ItemsSource="{Binding Nodes}" SelectedItem="{Binding RestoreTarget}" HorizontalAlignment="Stretch"/>
-              <CheckBox IsChecked="{Binding RestoreBinaries}" Content="連程式本體一起換回備份當時的版本"/>
+              <CheckBox IsChecked="{Binding RestoreBinaries}" Content="程式也換回當時版本"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="比對差異" Command="{Binding PreviewRestoreCommand}"/>
-                <Button Classes="primary" Content="還原勾選的檔" Command="{Binding ApplyRestoreCommand}"/>
+                <Button Classes="primary" Content="還原" Command="{Binding ApplyRestoreCommand}"/>
               </StackPanel>
               <TextBlock Text="{Binding RestoreSummary}" TextWrapping="Wrap" FontSize="12"/>
             </StackPanel>
@@ -149,20 +151,20 @@
       <TabItem Header="軟體更新">
         <Border Classes="card" Margin="0,10,0,0" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Classes="cardHead" Text="換版（更新包 = USB 帶進來的 cf-aoi.bundle，scripts/deploy/make_update_package.sh 產生）"/>
+            <TextBlock Classes="cardHead" Text="軟體換版" ToolTip.Tip="更新包 = USB 帶進來的 cf-aoi.bundle（scripts/deploy/make_update_package.sh 產生）"/>
             <Grid ColumnDefinitions="*,Auto">
-              <TextBox Text="{Binding BundlePath}" Watermark="cf-aoi.bundle 的位置"/>
+              <TextBox Text="{Binding BundlePath}" Watermark="選更新包（cf-aoi.bundle）"/>
               <Button Grid.Column="1" Content="選…" Margin="6,0,0,0" Command="{Binding ChooseBundleCommand}"/>
             </Grid>
-            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                       Text="步驟一「上傳並編譯」：勾選的機台同時編譯新版，放在旁邊，不影響正在跑的程式（跑貨中也可以做）。&#10;步驟二「換版」：確認每台都閒置 → 逐台（先 ip 再 Grab）備份 → 換上新版 → 重啟（中斷幾秒）→ 確認 Control 連回來；任一台失敗就自動換回舊版並停止。&#10;換完有問題：「換回上一版」。"/>
+            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="① 跑貨中可做　② 要閒置，失敗會自動換回"
+                       ToolTip.Tip="① 上傳並編譯：勾選的機台同時編譯新版，不影響正在跑的程式。&#10;② 換版：確認閒置 → 逐台（先 ip 再 Grab）備份 → 換新版 → 重啟（中斷幾秒）→ 確認連回；任一台失敗自動換回舊版並停止。"/>
             <StackPanel Orientation="Horizontal" Spacing="8">
               <Button Content="① 上傳並編譯" Command="{Binding PrepareUpdateCommand}"/>
               <Button Classes="primary" Content="② 換版" Command="{Binding SwitchUpdateCommand}"/>
               <Button Content="換回上一版" Command="{Binding RollbackUpdateCommand}"/>
             </StackPanel>
-            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                       Text="Control 本身換版：關閉 Control → 執行更新包裡的 Install.cmd（保留設定）→ 重開 Control，再按「讀取各機台狀態」確認版本。"/>
+            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="Control 換版：關 Control → 執行 Install.cmd → 重開"
+                       ToolTip.Tip="Install.cmd 在更新包裡，會保留設定；重開後按「讀取狀態」確認版本。"/>
           </StackPanel>
         </Border>
       </TabItem>
@@ -172,28 +174,27 @@
         <Grid ColumnDefinitions="*,*" Margin="0,10,0,0">
           <Border Classes="card" Margin="0,0,10,0">
             <StackPanel Spacing="10">
-              <TextBlock Classes="cardHead" Text="整顆硬碟映像（Clonezilla，手動）"/>
-              <TextBlock Text="映像存放位置（建議外接硬碟或大容量磁碟，每台 50–150 GB）" Foreground="{DynamicResource Txt2}" TextWrapping="Wrap"/>
+              <TextBlock Classes="cardHead" Text="整顆硬碟映像"/>
+              <TextBlock Text="存放位置（每台 50–150 GB）" Foreground="{DynamicResource Txt2}" TextWrapping="Wrap"/>
               <Grid ColumnDefinitions="*,Auto">
                 <TextBox Text="{Binding ImageFolder}"/>
                 <Button Grid.Column="1" Content="選…" Margin="6,0,0,0" Command="{Binding ChooseImageFolderCommand}"/>
               </Grid>
-              <TextBlock Text="要做映像的機台" Foreground="{DynamicResource Txt2}"/>
+              <TextBlock Text="機台" Foreground="{DynamicResource Txt2}"/>
               <ComboBox ItemsSource="{Binding Nodes}" SelectedItem="{Binding ImageNode}" HorizontalAlignment="Stretch"/>
-              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" xml:space="preserve">步驟（要停線，約 20–40 分鐘）：
-1. 第一次用：把上面的資料夾開成分享資料夾 → 按「複製分享指令」，用系統管理員 PowerShell 貼上執行。
-2. 先到「機台備份」備份這台（映像以外多一份設定）。
-3. 按「關閉這台」。
-4. 在那台插 Clonezilla 隨身碟開機 → device-image → samba_server → 伺服器 192.168.10.1、分享 CFAOI-IMAGES、帳號 = 這台 Windows 帳號。
-5. savedisk → 映像名稱用「機台名_日期」（例 DownGrab_20261209）→ 選整顆系統碟 → 開始。
-6. 做完拔隨身碟、開機 → 回這裡按「重新整理」，選那份映像按「標記為這台」。</TextBlock>
+              <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" xml:space="preserve"
+                         ToolTip.Tip="Clonezilla：device-image → samba_server → 伺服器 192.168.10.1、分享 CFAOI-IMAGES、帳號 = Control 的 Windows 帳號 → savedisk → 名稱「機台名_日期」（例 DownGrab_20261209）→ 選整顆系統碟 → 開始。">要停線，約 20–40 分鐘：
+1. 第一次用：按「複製分享指令」，用管理員 PowerShell 執行
+2. 先備份這台，再按「關閉這台」
+3. 插 Clonezilla 隨身碟開機，存到 192.168.10.1（細節看提示）
+4. 做完開機 → 重新整理 → 選映像按「標記為這台」</TextBlock>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Content="複製分享指令" Command="{Binding CopyShareCommandCommand}"/>
                 <Button Classes="primary" Content="關閉這台" Command="{Binding ShutdownForImageCommand}"/>
               </StackPanel>
               <TextBlock Classes="mono dim" FontSize="11" Text="{Binding ShareCommand}" TextWrapping="Wrap"/>
               <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap"
-                         Text="⚠ 上ip / 下ip 是 ARM（DGX Spark）：Clonezilla 要用 arm64 版，第一次請先在下ip 試；不能開機就改用「換新機台」的重灌＋還原設定方式。"/>
+                         Text="⚠ 上ip / 下ip 要用 arm64 版 Clonezilla" ToolTip.Tip="上ip / 下ip 是 ARM（DGX Spark）：第一次請先在下ip 試；不能開機就改用「換新機台」的重灌＋還原設定。"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="1" Classes="card">
@@ -224,25 +225,23 @@
       <TabItem Header="換新機台">
         <Border Classes="card" Margin="0,10,0,0" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Classes="cardHead" Text="PC 壞了，換一台新的（照順序做）"/>
+            <TextBlock Classes="cardHead" Text="PC 壞了換新機（照順序）"/>
             <Grid ColumnDefinitions="Auto,240,Auto">
               <TextBlock Text="壞掉的是" VerticalAlignment="Center" Margin="0,0,10,0"/>
               <ComboBox Grid.Column="1" ItemsSource="{Binding Nodes}" SelectedItem="{Binding ReplaceNode}" HorizontalAlignment="Stretch"/>
-              <Button Grid.Column="2" Content="① 查這台有什麼可以用" Margin="10,0,0,0" Command="{Binding ReplaceCheckCommand}"/>
+              <Button Grid.Column="2" Content="① 查這台" Margin="10,0,0,0" Command="{Binding ReplaceCheckCommand}"/>
             </Grid>
             <Border Background="{DynamicResource Bg3}" Padding="10,8" CornerRadius="{DynamicResource Rad}">
               <TextBlock Classes="mono" FontSize="12" Text="{Binding ReplaceState}" TextWrapping="Wrap"/>
             </Border>
-            <TextBlock FontSize="13" TextWrapping="Wrap" xml:space="preserve">② 裝系統（二選一）
-   A. 有映像檔：新機插 Clonezilla 隨身碟開機 → samba_server（192.168.10.1 / CFAOI-IMAGES）→ restoredisk → 選這台最近的映像 → 還原整顆硬碟。
-   B. 沒有映像：裝 Ubuntu 24.04（Grab）或 DGX OS（ip）→ 插離線安裝包隨身碟 → sudo bash bootstrap_offline.sh &lt;grab|ip&gt;
-      （安裝包用 scripts/deploy/make_node_kit.sh 產生：含程式、代理、相機 SDK 與相依套件；會裝好服務、代理、cfaoi-apply，控制網設成原本的位址）
-③ 接控制網那條線（交換機原本的孔），開機 → 按上面的「① 查」確認「代理在線」。
-④ 推回設定：按「④ 用最近的備份還原」→ 在「一鍵還原」比對差異 → 全部勾選 → 還原（網路設定重開機後生效）。
-⑤ 換到目前版本：按「⑤ 換到目前版本」→ 在「軟體更新」只勾這台 → 上傳並編譯 → 換版。（用映像還原的通常已是當時版本）
-⑥ 重開這台 → 到「系統設定 → 系統狀態」看全部綠燈、主控台連線正常 → 可以生產。</TextBlock>
+            <TextBlock FontSize="13" TextWrapping="Wrap" xml:space="preserve"
+                       ToolTip.Tip="A. 有映像：Clonezilla → samba_server（192.168.10.1 / CFAOI-IMAGES）→ restoredisk → 選這台最近的映像。&#10;B. 沒映像：裝 Ubuntu 24.04（Grab）或 DGX OS（ip）→ 插離線安裝包 → sudo bash bootstrap_offline.sh &lt;grab|ip&gt;（安裝包由 scripts/deploy/make_node_kit.sh 產生，控制網會設回原本位址）。&#10;④ 網路設定重開機後生效。用映像還原的通常已是當時版本，⑤ 可跳過。">② 裝系統：用映像還原，或重灌後跑離線安裝包（細節看提示）
+③ 接回交換機原本的孔、開機 → 按「① 查這台」看到代理在線
+④ 按「④ 還原設定」→ 在「一鍵還原」全部勾選 → 還原
+⑤ 按「⑤ 換到目前版本」→ 上傳並編譯 → 換版
+⑥ 重開這台 → 系統狀態全綠就可以生產</TextBlock>
             <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Content="④ 用最近的備份還原" Command="{Binding ReplaceUseLatestBackupCommand}"/>
+              <Button Content="④ 還原設定" Command="{Binding ReplaceUseLatestBackupCommand}"/>
               <Button Content="⑤ 換到目前版本" Command="{Binding ReplaceGoUpdateCommand}"/>
             </StackPanel>
           </StackPanel>
@@ -253,9 +252,9 @@
       <TabItem Header="Control 本身">
         <Border Classes="card" Margin="0,10,0,0" VerticalAlignment="Top">
           <StackPanel Spacing="10">
-            <TextBlock Classes="cardHead" Text="Control 自己的設定與 Recipe（手動）"/>
-            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                       Text="備份：appsettings.json、config 資料夾、整個 Recipe 資料夾 → ControlBackup_電腦名_時間.zip。建議放隨身碟或另一台電腦的分享資料夾，Control 壞了才救得回來。"/>
+            <TextBlock Classes="cardHead" Text="Control 設定與 Recipe"/>
+            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="建議存到隨身碟或別台電腦"
+                       ToolTip.Tip="收 appsettings.json、config 資料夾、整個 Recipe 資料夾 → ControlBackup_電腦名_時間.zip"/>
             <TextBlock Text="存放位置" Foreground="{DynamicResource Txt2}"/>
             <Grid ColumnDefinitions="*,Auto">
               <TextBox Text="{Binding ControlFolder}"/>
@@ -265,10 +264,10 @@
               <Button Classes="primary" Content="備份 Control" Command="{Binding BackupControlCommand}"/>
             </StackPanel>
             <Border Height="1" Background="{DynamicResource Line}" Margin="0,6"/>
-            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap"
-                       Text="還原：在「機台備份」清單選一份 Control 備份（或按還原時再選檔）→ 勾要還原的部分 → 還原 → 重開 Control。換新 Control 電腦：先裝 Control（Install.cmd），再用這裡還原。"/>
+            <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="還原：勾要還原的部分 → 還原 → 重開 Control"
+                       ToolTip.Tip="可先在「機台備份」清單選一份 Control 備份，或按還原時再選檔。換新 Control 電腦：先執行 Install.cmd 再用這裡還原。"/>
             <StackPanel Orientation="Horizontal" Spacing="14">
-              <CheckBox IsChecked="{Binding RestoreControlConfig}" Content="設定（appsettings、config）"/>
+              <CheckBox IsChecked="{Binding RestoreControlConfig}" Content="設定"/>
               <CheckBox IsChecked="{Binding RestoreControlRecipes}" Content="Recipe"/>
               <Button Content="還原 Control…" Command="{Binding RestoreControlCommand}"/>
             </StackPanel>
@@ -277,4 +276,5 @@
       </TabItem>
     </TabControl>
   </DockPanel>
+  </ScrollViewer>
 </UserControl>

@@ -162,7 +162,9 @@ public sealed class IssueService
     }
 }
 
-/// <summary>異常卡內容（人話、步驟）。文字與設計稿 ⑤ 手冊一致；改這裡 = 改操作員看到的話。</summary>
+/// <summary>異常卡內容（人話、步驟）。改這裡 = 改操作員看到的話。
+/// 2026-12-09 精簡（Addis：字太多）：每段一句；「你要做的」最多 2 步、每步一句；
+/// 「收診斷包」改成每張卡固定的「還是不行」按鈕（IssueItem.DiagStep），不再佔步驟。工程細節進 log。</summary>
 public static class Issues
 {
     private static IssueStep S(string t, string a = "", string l = "") => new(t, a, l);
@@ -172,51 +174,30 @@ public static class Issues
     /// <summary>主機 / 程式離線。diag = 三項自動檢查結果（null = 檢查中）；步驟依離線種類不同。</summary>
     public static Issue P01(string node, string label, string addr, bool isGrab, Controllers.OfflineDiagnosis? diag = null)
     {
-        var restartLabel = isGrab ? "重新啟動取像服務" : "重新啟動檢測服務";
-        var degrade = isGrab ? S("等不及修好 → 改用一台 Grab 繼續生產（降級，看可行性）", $"degrade:grab:{node}", "降級運轉")
-                             : S("等不及修好 → 改由另一台 ip 計算（降級，看可行性）", $"degrade:spark:{node}", "降級運轉");
-        var steps = diag?.Kind switch
+        var restartLabel = isGrab ? "重啟取像" : "重啟檢測";
+        var degrade = isGrab ? S("等不及修好 → 先改用一台 Grab 生產", $"degrade:grab:{node}", "降級運轉")
+                             : S("等不及修好 → 先改由另一台 ip 計算", $"degrade:spark:{node}", "降級運轉");
+        var first = diag?.Kind switch
         {
-            Controllers.OfflineKind.HostDown => new List<IssueStep>
-            {
-                S("看這台主機的電源燈；沒亮 → 開機"),
-                S("看控制網路線兩端的燈號 → 重插或換線；主機當機就長按電源重開"),
-                degrade,
-            },
-            Controllers.OfflineKind.HostHung => new List<IssueStep>
-            {
-                S("主機網路有通但系統沒反應：等 1 分鐘"),
-                S("仍不行 → 重新開機這台（系統狀態），系統狀態也不行就按主機電源", "nav:settings", "開系統狀態"),
-                degrade,
-            },
-            Controllers.OfflineKind.ServiceDown => new List<IssueStep>
-            {
-                S("主機和網路都正常，是程式停了；系統會自動重啟，等 30 秒"),
-                S($"30 秒沒恢復 → {restartLabel}", $"restart:{node}", restartLabel),
-                S("一天停兩次以上 → 收診斷包交給工程師", Diag, "收診斷包"),
-                degrade,
-            },
-            _ => new List<IssueStep>
-            {
-                S("系統正在自動檢查原因（主機 ping / 節點代理 / 程式），幾秒後這裡會更新"),
-                S("到系統狀態看這台是否綠燈", "nav:settings", "開系統狀態"),
-                degrade,
-            },
+            Controllers.OfflineKind.HostDown => S("看電源燈和網路線燈號，沒亮就開機或重插線"),
+            Controllers.OfflineKind.HostHung => S("等 1 分鐘；還不行就重新開機這台", "nav:settings", "開系統狀態"),
+            Controllers.OfflineKind.ServiceDown => S("系統會自動重啟；30 秒沒好就按右邊", $"restart:{node}", restartLabel),
+            _ => S("系統正在檢查原因，幾秒後更新"),
         };
         return new Issue
         {
             Key = $"P01:{node}", Code = "P01", Owner = IssueOwner.Operator, Node = node,
             Title = $"{label} 離線",
-            What = diag is null ? $"{label}（{addr}）連續 2 次心跳沒回應。正在自動檢查原因…"
-                                : $"{label}（{addr}）：{diag.Summary}。" + diag.Kind switch
+            What = diag is null ? $"{label} 沒有回應，正在檢查原因…"
+                                : $"{label}：{diag.Summary}。" + diag.Kind switch
                                   {
-                                      Controllers.OfflineKind.HostDown => "判斷：主機關機或網路線斷。",
-                                      Controllers.OfflineKind.HostHung => "判斷：主機卡住（網路通、系統沒反應）。",
-                                      Controllers.OfflineKind.ServiceDown => "判斷：主機與網路正常，程式停了。",
-                                      _ => "判斷不出來（可能剛恢復或網路抖動）。",
+                                      Controllers.OfflineKind.HostDown => "判斷：關機或網路線斷。",
+                                      Controllers.OfflineKind.HostHung => "判斷：主機卡住。",
+                                      Controllers.OfflineKind.ServiceDown => "判斷：程式停了。",
+                                      _ => "判斷不出來（可能剛恢復）。",
                                   },
-            Impact = "上位機問「就緒」會回未就緒（附原因），不會送新片；正在跑的片它負責的台結果會標「待確認」或取不到。",
-            Steps = steps,
+            Impact = "上位機不會送新片；這台負責的結果標「待確認」。",
+            Steps = new() { first, degrade },
         };
     }
 
@@ -225,17 +206,15 @@ public static class Issues
         Key = "P02", Code = "P02", Owner = IssueOwner.Operator, Node = grabNode,
         Title = busy ? "相機被其他程式佔用" : "相機開不起來",
         What = string.IsNullOrEmpty(detail) ? reason : $"{reason}（{detail}）",
-        Impact = "這片不取像，已回報上位機失敗原因。",
+        Impact = "這片不取像，已回報上位機。",
         Steps = busy ? new()
         {
-            S("關掉正在用相機的程式：一鍵取像、pylon Viewer、eBUS Player 或調機網頁工具"),
-            S("關掉後等 5 秒，請上位機重新送這片（或按主控台 LOAD_RECIPE）"),
-            S("找不到是哪個程式 → 重新開機該台 Grab 主機，或收診斷包叫工程師", Diag, "收診斷包"),
+            S("關掉一鍵取像、pylon Viewer、eBUS 等用相機的程式"),
+            S("等 5 秒，請上位機重送這片"),
         } : new()
         {
-            S("到裝機設定 ① 按「掃描相機」，看少了哪幾台", "nav:setup", "開裝機設定"),
-            S("少的那幾台：查相機電源燈、網路線兩端燈號，換線或換 port"),
-            S("都正常仍開不起來 → 收診斷包叫工程師", Diag, "收診斷包"),
+            S("按「掃描相機」看少了哪台", "nav:setup", "開裝機設定"),
+            S("少的那台：查相機電源燈和網路線"),
         },
     };
 
@@ -243,13 +222,12 @@ public static class Issues
     {
         Key = $"P03:{cam}", Code = "P03", Owner = IssueOwner.Operator,
         Title = $"CCD{cam:00} 取像中斷線",
-        What = string.IsNullOrEmpty(err) ? $"CCD{cam:00} 在取像途中停止送圖。" : $"CCD{cam:00} 在取像途中停止送圖：{err}",
-        Impact = "其他相機照常；這片 CCD 結果不完整，已回報上位機「待確認」。",
+        What = string.IsNullOrEmpty(err) ? $"CCD{cam:00} 取像途中停止送圖。" : $"CCD{cam:00} 取像途中停止送圖：{err}",
+        Impact = "其他相機照常；這片已回報「待確認」。",
         Steps = new()
         {
-            S("查這台相機的電源與網路線（線鬆最常見）"),
-            S("下一片開始前系統會重新預熱；若仍斷 → 到裝機設定掃描確認它還在", "nav:setup", "開裝機設定"),
-            S("反覆斷線 → 收診斷包叫工程師", Diag, "收診斷包"),
+            S("查這台相機的電源和網路線（最常是線鬆）"),
+            S("反覆斷線 → 掃描確認相機還在", "nav:setup", "開裝機設定"),
         },
     };
 
@@ -258,13 +236,11 @@ public static class Issues
         Key = $"P04:{cam}", Code = "P04", Owner = IssueOwner.Operator,
         Title = $"CCD{cam:00} 對位找不到 Mark",
         What = what,
-        Impact = $"CCD{cam:00} 用「沒平移」的位置照常檢測，可能多檢或漏檢；這片已回報上位機「待確認」。" +
-                 (times > 1 ? $"（已連續 {times} 片）" : ""),
+        Impact = "照常檢測，可能多檢或漏檢；已回報「待確認」。" + (times > 1 ? $"（已連續 {times} 片）" : ""),
         Steps = new()
         {
-            S("偶爾一片：多半是玻璃放偏或 Mark 附近有髒污 → 請機台重新定位或清潔後重跑這片"),
-            S("每片都失敗：Mark 不好認 → 到自動調整重新選這台的 Mark", "nav:autotune", "開自動調整"),
-            S("很多台同時失敗 → 先確認配方是否正確，收診斷包叫工程師", Diag, "收診斷包"),
+            S("偶爾一片：重新定位或清潔玻璃後重跑"),
+            S("每片都失敗 → 到自動調整重選 Mark", "nav:autotune", "開自動調整"),
         },
     };
 
@@ -273,12 +249,11 @@ public static class Issues
         Key = $"P05:{cam}", Code = "P05", Owner = IssueOwner.Auto,
         Title = $"CCD{cam:00} 這片有缺張",
         What = what,
-        Impact = "缺的那段影像沒有檢測；這片已回報上位機「待確認」。下一片正常就自動解除。",
+        Impact = "缺的那段沒檢，已回報「待確認」；下一片正常就自動解除。",
         Steps = new()
         {
             S("偶爾一次不用處理"),
-            S("每片都缺同一台 → 查這台相機的網路線與交換機 port"),
-            S("很多台一起缺 → Grab 到 ip 的連線有問題，收診斷包叫工程師", Diag, "收診斷包"),
+            S("每片都缺同一台 → 查它的網路線和交換機孔"),
         },
     };
 
@@ -288,14 +263,12 @@ public static class Issues
     {
         Key = $"P12:{cam}", Code = "P12", Owner = IssueOwner.Engineer,
         Title = $"CCD{cam:00} 結果檔讀不到",
-        What = $"CCD{cam:00} 這片有 {frames} 張的結果檔（ResultInfo.json）在 ip 上讀不到或內容損毀——" +
-               "可能是寫檔途中斷電、硬碟有問題，或結果還沒寫完上位機就來取。",
-        Impact = "這台的缺陷數不可信，已回報上位機「待確認」（不會當成 0 缺陷 PASS）。下一片正常就自動解除。",
+        What = $"CCD{cam:00} 這片有 {frames} 張結果檔讀不到或損毀。",
+        Impact = "已回報「待確認」，不會當成 PASS；下一片正常就自動解除。",
         Steps = new()
         {
-            S("偶爾一次：請上位機重送這片或人工判定"),
-            S("每片都發生 → 查這台 ip 的硬碟（使用率、SMART）與 IP 服務 log", "nav:settings", "開系統狀態"),
-            S("收診斷包叫工程師", Diag, "收診斷包"),
+            S("偶爾一次：請上位機重送或人工判定"),
+            S("每片都發生 → 看這台 ip 的硬碟", "nav:settings", "開系統狀態"),
         },
     };
 
@@ -303,13 +276,12 @@ public static class Issues
     {
         Key = "P06", Code = "P06", Owner = IssueOwner.Operator,
         Title = $"缺陷爆量：{cams}",
-        What = $"{cams} 這片有 {frames} 張缺陷數達上限（10000）——多半不是真的缺陷，而是影像或參數不對。",
-        Impact = "這片已判 NG 回報上位機（不會當成 PASS）。",
+        What = $"{cams} 這片有 {frames} 張缺陷數爆量，多半是影像或參數不對。",
+        Impact = "這片已判 NG 回報上位機。",
         Steps = new()
         {
-            S("剛換型號 → 到自動調整重新調參", "nav:autotune", "開自動調整"),
-            S("沒換型號 → 查這台鏡頭髒污、光源是否有亮 / 閃爍、玻璃是否放好"),
-            S("連續多片都爆量 → 收診斷包叫工程師", Diag, "收診斷包"),
+            S("剛換型號 → 重新自動調整", "nav:autotune", "開自動調整"),
+            S("沒換型號 → 查鏡頭髒污、光源、玻璃放置"),
         },
     };
 
@@ -319,13 +291,12 @@ public static class Issues
     {
         Key = "P11", Code = "P11", Owner = IssueOwner.Operator,
         Title = $"候選點異常多（提醒）：{cams}",
-        What = $"{cams} 這片在過濾前的候選點最多 {maxCand} 顆（提醒門檻 {threshold}，配方 CandWarnCount），過濾後缺陷不多。",
-        Impact = "只是提醒：這片結果照常回報上位機，沒有改判。小雜訊本來就該濾掉，但數量多到這樣通常代表影像條件變了。",
+        What = $"{cams} 這片過濾前候選點最多 {maxCand} 顆（提醒門檻 {threshold}）。",
+        Impact = "只是提醒：結果照常回報，沒有改判。",
         Steps = new()
         {
-            S("剛換型號 → 確認 Pitch 與對位（自動調整重新調參）", "nav:autotune", "開自動調整"),
-            S("沒換型號 → 查這台鏡頭髒污、光源亮度 / 閃爍、玻璃放置"),
-            S("連續多片都出現 → 收診斷包叫工程師", Diag, "收診斷包"),
+            S("剛換型號 → 重新自動調整", "nav:autotune", "開自動調整"),
+            S("沒換型號 → 查鏡頭髒污、光源、玻璃放置"),
         },
     };
 
@@ -334,12 +305,11 @@ public static class Issues
         Key = "P07", Code = "P07", Owner = IssueOwner.Engineer,
         Title = $"配方 {recipe} 被拒載",
         What = err,
-        Impact = "ip 保留上一個配方，這片不跑；已回報上位機。",
+        Impact = "ip 保留上一個配方，這片不跑。",
         Steps = new()
         {
-            S("確認上位機要的型號 / 配方名稱正確"),
-            S("剛做完自動調整 → 到自動調整重新「套用」一次", "nav:autotune", "開自動調整"),
-            S("仍被拒 → 收診斷包叫工程師（訊息已記錄）", Diag, "收診斷包"),
+            S("確認上位機要的型號正確"),
+            S("剛做完自動調整 → 再「套用」一次", "nav:autotune", "開自動調整"),
         },
     };
 
@@ -348,12 +318,11 @@ public static class Issues
         Key = "P08", Code = "P08", Owner = IssueOwner.Engineer,
         Title = "取不到檢測結果",
         What = err,
-        Impact = "這片沒有結果，已回報上位機「結果取得失敗」（不會當成 0 缺陷）。",
+        Impact = "這片沒結果，已回報上位機（不會當成 PASS）。",
         Steps = new()
         {
-            S("看 ip 是否斷線（主控台上方燈號 / 系統狀態）", "nav:settings", "開系統狀態"),
-            S("ip 恢復後請上位機重送這片，或人工判定"),
-            S("收診斷包叫工程師", Diag, "收診斷包"),
+            S("看 ip 是否斷線", "nav:settings", "開系統狀態"),
+            S("ip 恢復後請上位機重送或人工判定"),
         },
     };
 
@@ -365,8 +334,8 @@ public static class Issues
         Impact = "上位機不會送料，直到原因排除。",
         Steps = new()
         {
-            S("照原因處理：「未連線」→ 系統狀態看那台；「診斷模式中」→ 系統狀態按「結束並回生產」", "nav:settings", "開系統狀態"),
-            S("排除後上位機下次詢問就會變成就緒，不用重開 Control"),
+            S("照原因到系統狀態處理", "nav:settings", "開系統狀態"),
+            S("排除後自動變就緒，不用重開 Control"),
         },
     };
 
@@ -374,12 +343,9 @@ public static class Issues
     {
         Key = $"P10:{node}", Code = "P10", Owner = IssueOwner.Auto,
         Title = $"{node} 重新啟動過",
-        What = $"{node} 的檢測程式重新啟動（當機自動重啟或被重啟），重啟後回到預設配方。",
-        Impact = "Control 已自動重送目前配方；重啟當下正在跑的片可能沒有結果。",
-        Steps = new()
-        {
-            S("不用處理；一天重啟多次 → 收診斷包叫工程師", Diag, "收診斷包"),
-        },
+        What = $"{node} 的檢測程式重新啟動過。",
+        Impact = "已自動重送配方；當下那片可能沒結果。",
+        Steps = new() { S("不用處理；一天多次才需收診斷包") },
     };
 
     // ── 換型號（自動調整）───────────────────────────────────
@@ -387,27 +353,27 @@ public static class Issues
     {
         Key = $"T08:{node}", Code = "T08", Owner = IssueOwner.Auto,
         Title = $"自動調整：{node} 中途斷線",
-        What = $"{node} 連續查詢沒有回應，它負責的台這輪標「沒結果」，本輪已結束。",
+        What = $"{node} 沒回應，它負責的台這輪沒結果。",
         Impact = "其他 ip 的結果照常可用。",
         Steps = new()
         {
-            S("到系統狀態看這台 ip 是否恢復", "nav:settings", "開系統狀態"),
-            S("恢復後到自動調整按「重調未完成的台」", "nav:autotune", "開自動調整"),
+            S("看這台 ip 是否恢復", "nav:settings", "開系統狀態"),
+            S("恢復後按「重調未完成的台」", "nav:autotune", "開自動調整"),
         },
     };
 
     // ── 設定檔（2026-12-08 盤點 F5）──────────────────────────────
-    /// <summary>C01：appsettings.json 損毀。failed = 連備份都不能用（以預設設定啟動，所有位址未設定 → 不能生產）。</summary>
+    /// <summary>C01：appsettings.json 損毀。failed = 連備份都不能用（以預設設定啟動，所有位址未設定 → 不能生產）。
+    /// 已用備份時：損毀檔留成 .corrupt-時間 供查。</summary>
     public static Issue C01(string why, bool failed) => new()
     {
         Key = "C01", Code = "C01", Owner = IssueOwner.Engineer,
         Title = failed ? "設定檔損毀，無法還原" : "設定檔損毀，已用備份還原",
         What = why,
-        Impact = failed ? "Control 用預設設定啟動，連不到任何主機 → 不能生產。"
-                        : "已自動改用上一份好的設定（appsettings.json.bak），可以照常生產；損毀的檔案留成 .corrupt-時間 供查。",
+        Impact = failed ? "連不到任何主機，不能生產。" : "已自動改用備份設定，可以照常生產。",
         Steps = failed
-            ? new() { S("從備份或其他上位機複製一份 appsettings.json 回程式資料夾，重開 Control"), S("收診斷包叫工程師", Diag, "收診斷包") }
-            : new() { S("確認系統狀態各主機連線正常", "nav:settings", "開系統狀態"), S("近期改過的設定可能要重設一次；常發生 → 查這台電腦的硬碟 / 斷電紀錄") },
+            ? new() { S("到系統設定 → 備份還原，還原 Control 設定", "nav:settings", "開系統設定"), S("重開 Control") }
+            : new() { S("確認各主機都綠燈", "nav:settings", "開系統狀態"), S("近期改過的設定可能要重設") },
     };
 
     // ── 系統（小助手健康監看，2026-12-06）──────────────────────
@@ -416,12 +382,11 @@ public static class Issues
         Key = "S01", Code = "S01", Owner = IssueOwner.Operator,
         Title = "小助手不能用",
         What = why,
-        Impact = "不影響生產。問答暫停；網路健檢、幫我修、自我測試照常可用。",
+        Impact = "不影響生產；只有問答暫停。",
         Steps = new()
         {
-            S("先跑網路健檢，看是不是網路問題", "nav:netcheck", "網路健檢"),
-            S("到系統狀態看兩台 ip 是否綠燈", "nav:settings", "開系統狀態"),
-            S("仍不行 → 收診斷包交給工程師", Diag, "收診斷包"),
+            S("先跑網路健檢", "nav:netcheck", "網路健檢"),
+            S("看兩台 ip 是否綠燈", "nav:settings", "開系統狀態"),
         },
     };
 
@@ -430,7 +395,7 @@ public static class Issues
         Key = "S02", Code = "S02", Owner = IssueOwner.Engineer,
         Title = "小助手知識庫版本不對",
         What = why,
-        Impact = "不影響生產。小助手的回答可能是舊資料。",
+        Impact = "不影響生產；回答可能是舊資料。",
         Steps = new() { S("請工程師更新 ip 上的知識庫") },
     };
 
@@ -439,7 +404,7 @@ public static class Issues
         Key = "S03", Code = "S03", Owner = IssueOwner.Engineer,
         Title = "小助手知識庫備份太舊",
         What = $"最新備份是 {ageH:0} 小時前（上限 {maxH:0} 小時）。",
-        Impact = "不影響生產。ip 壞掉時知識庫可能救不回來。",
+        Impact = "不影響生產；ip 壞掉時知識庫可能救不回來。",
         Steps = new() { S("請工程師檢查知識庫自動備份") },
     };
 }

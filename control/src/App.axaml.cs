@@ -193,6 +193,19 @@ public partial class App : Application
                     await Shot("autotune_overview");
                     vm.NavigateCommand.Execute("settings");
                     await Shot("settings_status");
+                    // 系統設定 → 備份還原（2026-12-09）：機台備份 / 軟體更新 / 映像檔 / 換新機台 四個子分頁
+                    vm.SysSettings.TabIndex = 1;
+                    foreach (var (sub, name) in new[] { (0, "settings_backup"), (2, "settings_backup_update"), (3, "settings_backup_image"), (4, "settings_backup_replace") })
+                    {
+                        vm.SysSettings.Backup.SubTab = sub;
+                        await Shot(name);
+                        // 視窗矮時下半部（步驟說明）在捲軸下面 → 捲到底再拍一張
+                        var sv = Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(win)
+                            .OfType<Views.BackupRestoreView>().FirstOrDefault()?.Content as Avalonia.Controls.ScrollViewer;
+                        if (sv is not null) { sv.ScrollToEnd(); await Shot(name + "_end"); sv.ScrollToHome(); }
+                    }
+                    vm.SysSettings.Backup.SubTab = 0;
+                    vm.SysSettings.TabIndex = 0;
                     vm.NavigateCommand.Execute("autotune");
                     vm.Autotune.ShowApplyCommand.Execute(null);
                     await Shot("autotune_apply");

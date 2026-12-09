@@ -31,6 +31,8 @@ public sealed class IssueItem
     public List<IssueStepItem> Steps { get; }
     public List<string> Timeline { get; }
     public bool HasTimeline => Timeline.Count > 0;
+    /// <summary>每張卡固定的「還是不行 → 收診斷包」（2026-12-09：不再佔「你要做的」步驟）。</summary>
+    public IssueStepItem DiagStep { get; } = new(0, "", "diag", "收診斷包");
     public IBrush CodeBrush { get; }
     public IBrush RingBrush { get; }
 }

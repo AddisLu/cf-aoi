@@ -49,7 +49,7 @@ public partial class MainWindowViewModel : ViewModelBase
         HasIssues = ActiveIssues.Count > 0;
         var pending = ActiveIssues.Where(i => i.Code is "P03" or "P04" or "P05").Select(i => i.Title).ToList();
         IssueBanner = !HasIssues ? "" : $"{ActiveIssues.Count} 項異常需要處理" +
-                      (pending.Count > 0 ? $" ・ 最近一片已回報上位機「待確認」：{string.Join("、", pending.Take(3))}" : "");
+                      (pending.Count > 0 ? $" ・ 已回報「待確認」：{string.Join("、", pending.Take(3))}" : "");
         SelectedIssue = ActiveIssues.FirstOrDefault(i => i.Key == keep) ?? ActiveIssues.FirstOrDefault();
     }
 
@@ -159,7 +159,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [RelayCommand]
     private void Navigate(string? screen)
-    { if (!string.IsNullOrEmpty(screen)) CurrentScreen = screen!; }
+    {
+        if (string.IsNullOrEmpty(screen)) return;
+        CurrentScreen = screen!;
+        if (screen == "sort") DefectSort.AutoParseIfEmpty();   // 缺陷分類：進頁自動列出當日資料夾（不用先按 Parse）
+    }
 
     // 系統 log 分頁（系統 / 錯誤 / 警告）— 純 UI 狀態
     [ObservableProperty]

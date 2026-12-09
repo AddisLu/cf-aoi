@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -60,15 +60,14 @@ public sealed partial class AutotuneViewModel : ObservableObject
     [ObservableProperty] private int countOk;
     [ObservableProperty] private int countAttention;
     [ObservableProperty] private int countBypass;
-    [ObservableProperty] private string statusMessage = "按「開始自動調整」。每輪上限 4 分鐘，點位過多的台先跳出、下一輪再調。";
+    [ObservableProperty] private string statusMessage = "開存原圖、跑一片玻璃後，按「開始自動調整」。";
     [ObservableProperty] private bool hasResult;
     public string BudgetText => $"/ {_svc.Config.Autotune.BudgetSec / 60}:{_svc.Config.Autotune.BudgetSec % 60:00}";
     public string Subtitle =>
-        $"配方 {(_svc.RecipeStore.SelectedRecipe is { Length: > 0 } r ? r : "（未選）")} ・ {Ccds.Count} 台 CCD ・ " +
-        $"{_nodes.Count} 台運算單元（{string.Join(" / ", _nodes.Select(n => n.Name))}）";
+        $"配方 {(_svc.RecipeStore.SelectedRecipe is { Length: > 0 } r ? r : "（未選）")} ・ {Ccds.Count} 台 CCD ・ {_nodes.Count} 台 ip";
     public bool SaveSourceOn => _svc.Config.ShareSetting.SaveSourceImage;
     public string SaveSourceText => SaveSourceOn ? "1 存原圖 ✓" : "1 存原圖（未開）";
-    public string SaveSourceButtonText => SaveSourceOn ? "存原圖：開（按一下關閉）" : "存原圖：關（按一下開啟）";
+    public string SaveSourceButtonText => SaveSourceOn ? "存原圖：開" : "存原圖：關";
 
     /// <summary>步驟 1：開 / 關存原圖（ShareSetting.SaveSourceImage，寫回 appsettings；下一次 CF_LOAD_RECIPE 生效）。</summary>
     [RelayCommand]
@@ -77,17 +76,23 @@ public sealed partial class AutotuneViewModel : ObservableObject
         _svc.Config.ShareSetting.SaveSourceImage = !_svc.Config.ShareSetting.SaveSourceImage;
         try { ConfigLoader.SaveShareSetting(_svc.Config.ShareSetting, ConfigBasePath); }
         catch (Exception ex) { StatusMessage = $"存原圖設定寫檔失敗：{ex.Message}"; }
-        StatusMessage = SaveSourceOn ? "存原圖已開：下一片進來（CF_LOAD_RECIPE 之後）IP 會存每台原圖；取完一片後按「使用最新原圖」。"
+        StatusMessage = SaveSourceOn ? "存原圖已開：跑一片玻璃後按「開始自動調整」。"
                                      : "存原圖已關。";
+        if (SaveSourceOn) _ingestedSinceSaveOn = false;   // 開存原圖 → 下次開始前要先抓新原圖
         _svc.Log.Info($"自動調整：存原圖 {(SaveSourceOn ? "開" : "關")}");
         RefreshCounts();
     }
 
     /// <summary>步驟 1→2：叫每台 Spark 把最新一片原圖轉檔，玻璃資料夾自動填好。</summary>
     [RelayCommand]
-    public async Task UseLatestSourceAsync()
+    public async Task UseLatestSourceAsync() => await IngestLatestAsync();
+
+    /// <summary>開存原圖後還沒轉檔過最新原圖（開始時要自動先轉檔）。</summary>
+    private bool _ingestedSinceSaveOn = true;
+
+    private async Task<bool> IngestLatestAsync()
     {
-        StatusMessage = "轉檔中（每台 ip 把最新一片原圖轉成調參輸入）…";
+        StatusMessage = "抓最新原圖中…";
         var dirs = new List<string>(); var errs = new List<string>(); var info = new List<string>();
         foreach (var n in _nodes)
         {
@@ -107,12 +112,14 @@ public sealed partial class AutotuneViewModel : ObservableObject
             }
             catch (Exception ex) { errs.Add($"{n.Name}：{ex.Message}"); }
         }
-        if (dirs.Count == 0) { StatusMessage = "轉檔失敗：" + string.Join("；", errs); return; }
+        if (dirs.Count == 0) { StatusMessage = "抓不到原圖：" + string.Join("；", errs); return false; }
         GlassDir = dirs[0];
         StatusMessage = $"已轉檔：{string.Join("、", info)}" +
                         (dirs.Distinct().Count() > 1 ? $"。⚠ 各台 ip 的玻璃資料夾不同（{string.Join(" / ", dirs.Distinct())}），請確認是同一片" : "") +
                         (errs.Count > 0 ? $"。失敗：{string.Join("；", errs)}" : "。按「開始自動調整」。");
         _svc.Log.Info("自動調整：" + StatusMessage);
+        _ingestedSinceSaveOn = true;
+        return true;
     }
     public string RetryText => $"重調未完成的 {Ccds.Count(c => c.State is AtState.Retry or AtState.Review or AtState.Failed)} 台";
 
@@ -215,7 +222,16 @@ public sealed partial class AutotuneViewModel : ObservableObject
     private bool CanStart() => !Running && _nodes.Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanStart))]
-    private Task StartAsync() => StartRoundAsync(null);
+    private async Task StartAsync()
+    {
+        // 自動化（2026-12-09）：原本要先按「使用最新原圖」再按「開始」→ 玻璃資料夾沒填、或開存原圖後還沒抓過，
+        // 開始前自動先抓（送出順序與手動相同：AUTOTUNE ingest → start）
+        if (string.IsNullOrWhiteSpace(GlassDir) || (SaveSourceOn && !_ingestedSinceSaveOn))
+        {
+            if (!await IngestLatestAsync()) return;
+        }
+        await StartRoundAsync(null);
+    }
 
     private bool CanRetry() => !Running && Ccds.Any(c => c.State is AtState.Retry or AtState.Review or AtState.Failed);
     [RelayCommand(CanExecute = nameof(CanRetry))]
@@ -317,7 +333,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
             Running = false;
             _timer?.Stop();
             HasResult = true;
-            StatusMessage = "這一輪完成。點台號檢查修正，或直接「下一步：套用」。";
+            StatusMessage = "完成。可直接「下一步：套用」。";
             // 展示模式（截圖用）：總覽完成留 8 s → 檢查修正（Mark 載入）留 30 s → 套用頁（只顯示，不按套用）
             if (AutoReviewWhenDone)
                 _ = Task.Delay(8000).ContinueWith(_ => Dispatcher.UIThread.Post(() => _ = GoReviewAsync()))
@@ -754,7 +770,7 @@ public sealed partial class AtCcdItem : ObservableObject
     /// <summary>套用時寫這台的新配方：可用、或人工修正過（且沒設略過、有結果）。</summary>
     public bool WillApply => !WillBypass && NChips > 0 && (State == AtState.Ok || (HasEdits && State is AtState.Retry or AtState.Review));
     public bool WillBypass => Edits.ForceBypass || (State == AtState.Bypass && !HasEdits);
-    public string ApplyText => WillBypass ? "不檢" : WillApply ? "✓" : "沿用舊配方";
+    public string ApplyText => WillBypass ? "不檢" : WillApply ? "✓" : "用舊的";
     public string StateText => Edits.ForceBypass ? "略過（人員）" : HasEdits && State != AtState.Bypass ? $"{Label}・已修正" : Label;
 
     public string Label => State switch

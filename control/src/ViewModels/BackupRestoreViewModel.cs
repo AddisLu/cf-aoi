@@ -156,6 +156,15 @@ public sealed partial class BackupRestoreViewModel : ObservableObject
     private async Task<string?> Pick(string title) => PickFolder is null ? null : await PickFolder(title);
 
     // ── 機台狀態 ───────────────────────────────────────────────────────
+    /// <summary>自動化（2026-12-09）：第一次打開「備份還原」分頁就自動讀各機台狀態（MAINT info 只讀），不用先按「讀取狀態」。</summary>
+    private bool _autoRefreshed;
+    public void AutoRefreshOnce()
+    {
+        if (_autoRefreshed || IsBusy) return;
+        _autoRefreshed = true;
+        RefreshNodesCommand.Execute(null);
+    }
+
     [RelayCommand] private Task RefreshNodes() => RunAsync("讀取各機台狀態", async () =>
     {
         await Task.WhenAll(Nodes.Select(async n =>
@@ -165,7 +174,7 @@ public sealed partial class BackupRestoreViewModel : ObservableObject
                 var d = await MaintService.Client(n.Config).MaintAsync("info", null, TimeSpan.FromSeconds(20)) as JsonObject;
                 Dispatcher.UIThread.Post(() => n.Apply(d));
             }
-            catch (Exception ex) { Dispatcher.UIThread.Post(() => n.SetError(ex.Message)); }
+            catch (Exception ex) { Log($"{n.Label}：{ex.Message}（代理是舊版沒有 MAINT 的話，要先更新代理）"); Dispatcher.UIThread.Post(() => n.SetError("連不上")); }
         }));
     });
 
@@ -289,7 +298,7 @@ public sealed partial class BackupRestoreViewModel : ObservableObject
         if (sel.Count == 0) { Status = "勾選的機台沒有編譯好的新版（先按「上傳並編譯」）"; return; }
         // 順序：先 ip 再 Grab（Grab 換完重連時 ip 已是新版）
         var order = sel.OrderBy(n => n.IsGrab ? 1 : 0).ToList();
-        Ask($"依序換版：{string.Join(" → ", order.Select(n => n.Label))}。每台會先備份、換上新版、重啟（中斷幾秒）、驗證，失敗自動換回舊版。機台不能在跑貨。",
+        Ask($"依序換版：{string.Join(" → ", order.Select(n => n.Label))}。每台先備份再換新版（中斷幾秒），失敗自動換回。機台要閒置。",
             () => RunAsync("換版", async () =>
             {
                 // 先確認全部閒置
@@ -371,11 +380,11 @@ public sealed partial class BackupRestoreViewModel : ObservableObject
     [RelayCommand] private void ShutdownForImage()
     {
         if (ImageNode is not { } n) return;
-        Ask($"關閉 {n.Label}（要做映像檔；整條線會停）？關機後照右邊步驟用 Clonezilla 隨身碟開機。",
+        Ask($"關閉 {n.Label} 做映像（整條線會停）？",
             () => RunAsync($"關閉 {n.Label}", async () =>
             {
                 using (_m.Hold(n.Config, "關機做映像")) { await Task.Delay(3000); await MaintService.Client(n.Config).PowerAsync("poweroff"); }
-                Log($"{n.Label} 關機中。做完映像、重新開機後，到「機台備份」按「讀取各機台狀態」確認。");
+                Log($"{n.Label} 關機中。做完映像、開機後按「讀取狀態」確認。");
             }));
     }
 
@@ -457,7 +466,7 @@ public sealed partial class MaintNode : ObservableObject
     public string Label => MaintService.LabelOf(Config);
     public bool IsGrab => Config.Name.Contains("Grab", StringComparison.OrdinalIgnoreCase) || Config.Label.Contains("Grab", StringComparison.OrdinalIgnoreCase);
     [ObservableProperty] private bool selected = true;
-    [ObservableProperty] private string infoText = "（按「讀取各機台狀態」）";
+    [ObservableProperty] private string infoText = "（讀取中…）";
     [ObservableProperty] private bool busy;
     [ObservableProperty] private string updateState = "";
     [ObservableProperty] private string stagedSha = "";
@@ -476,7 +485,7 @@ public sealed partial class MaintNode : ObservableObject
                  + $"{((bool?)d["repo_dirty"] == true ? "（有未提交修改）" : "")}  剩 {d["free_gb"]} GB"
                  + $"\n{(Busy ? "⚠ 跑貨中：" + busyText : "閒置")}  ·  /etc 設定還原：{((bool?)d["apply_installed"] == true ? "可以" : "還沒裝（sudo bash scripts/deploy/install_maint.sh）")}";
     }
-    public void SetError(string msg) { InfoText = "✗ " + msg + "\n（代理是舊版沒有 MAINT 的話，要先更新代理）"; }
+    public void SetError(string msg) { InfoText = "✗ " + msg; }   // 詳細原因寫在下方紀錄（2026-12-09 精簡）
 }
 
 /// <summary>還原比對的一列。</summary>
