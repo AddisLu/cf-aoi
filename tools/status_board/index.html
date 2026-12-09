@@ -187,7 +187,7 @@ function machineHtml(m) {
     : `<div class="nums" style="grid-template-columns:repeat(auto-fill,minmax(200px,1fr))">${m.items.map(cell).join("")}</div>`;
   return `<section class="role machine">
     <div class="band c-${lv}"><span class="name">機台狀況（${m.count} 項監控）</span><span class="state">${esc(head)}</span></div>
-    <div class="body">${body}<div class="foot">F11 離開全螢幕（之後可以縮小）｜每 15 秒更新</div></div></section>`;
+    <div class="body">${body}<div class="foot">右上角「－」可縮小，點工作列圖示叫回｜每 15 秒更新</div></div></section>`;
 }
 
 let failCount = 0;
