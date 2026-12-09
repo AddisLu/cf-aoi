@@ -17,7 +17,8 @@ IP 切生產/調參、看 log、收診斷包、重開機。主程式（cfaoi_gra
 
 設定（/etc/default/cfaoi-agent，systemd EnvironmentFile）：
   ROLE=grab|ip   REPO=<repo 路徑>   OUTPUT_DIR=<結果/日誌目錄>   PORT=8300
-  ALLOW=127.0.0.0/8,192.168.10.0/24,192.168.3.0/24,100.64.0.0/10
+  ALLOW=127.0.0.0/8,192.168.10.0/24,192.168.3.0/24          （2026-12-09 拿掉 Tailscale：FAB 沒有外網）
+  MAINT_ALLOW=127.0.0.0/8,192.168.10.1/32               MAINT 會改東西的動作（上傳、還原、換版、重啟代理）只收 Control
   機況助手（只在跑 LoopEngineering 的那台 Spark 設；scripts/deploy/setup_loop_mode.sh 寫入）：
   LOOP_ENABLED=1  LOOP_UNIT=loop-engineering（使用者層服務）  LOOP_URL=http://127.0.0.1:4711
   LOOP_MODEL=<Loop 本地模型 id>  LOOP_PUBLIC_URL=http://192.168.3.1:4711（Windows 開的網址）
@@ -74,7 +75,7 @@ PORT = int(os.environ.get("PORT", "8300"))
 # ⚠ 預設 ALLOW 沒有下排 RDMA 192.168.17.0/24（2026-12-06 記錄，刻意不改預設）：下排經 RDMA 直連來的連線會被拒
 #   → 代理直接斷線、Control 只看到「代理未回應即斷線」；Control 網路健檢會把這種情況判讀成「可能是 ALLOW 沒放行」。
 ALLOW = [ipaddress.ip_network(n.strip()) for n in
-         os.environ.get("ALLOW", "127.0.0.0/8,192.168.10.0/24,192.168.3.0/24,100.64.0.0/10").split(",")
+         os.environ.get("ALLOW", "127.0.0.0/8,192.168.10.0/24,192.168.3.0/24").split(",")
          if n.strip()]
 
 # 各角色可管理的服務（顯示順序 = 這裡的順序）
@@ -358,6 +359,12 @@ def loop_status():
             # Loop 服務本身很輕（實驗室開發時常駐），只有它在跑不算。
             # 讀不到狀態但 Loop 服務在跑 → 保守視為診斷模式（不讓上位機在可能佔著記憶體時送料）
             "active": model["status"] in ("starting", "ready") or (model["status"] == "unknown" and service == "active")}
+
+
+# MAINT 只讀動作（info / fetch / update_status / backup）照 ALLOW；其餘（上傳、還原、換版、重啟）只收 Control 本身（2026-12-09 DownGrab 審查）
+MAINT_ALLOW = [ipaddress.ip_network(n.strip()) for n in
+               os.environ.get("MAINT_ALLOW", "127.0.0.0/8,192.168.10.1/32").split(",") if n.strip()]
+MAINT_READONLY = {"info", "fetch", "update_status", "backup"}
 
 
 def _allowed(addr):
@@ -2646,6 +2653,9 @@ class Handler(socketserver.StreamRequestHandler):
                 if cmd not in COMMANDS:
                     raise ValueError(f"不支援的命令：{cmd}")
                 params = req.get("params") or {}
+                if (cmd == "MAINT" and isinstance(params, dict) and params.get("action") not in MAINT_READONLY
+                        and not any(peer in n for n in MAINT_ALLOW)):
+                    raise ValueError(f"MAINT {params.get('action')} 只接受 Control（MAINT_ALLOW），來源 {peer} 不行")
                 if cmd == "NETSET" and isinstance(params, dict):
                     params["_peer"] = str(peer)        # 判斷「會不會切斷 Control」用；一律以真正來源覆蓋
                 data = COMMANDS[cmd](params)

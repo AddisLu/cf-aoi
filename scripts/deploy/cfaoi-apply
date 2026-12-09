@@ -3,6 +3,9 @@
 # 由 scripts/deploy/install_maint.sh 安裝。代理以一般帳號執行，/etc 的檔只能經這支讀 / 寫，而且只限白名單：
 #   /etc/default/cfaoi-*  /etc/systemd/system/cfaoi-*  /etc/sysctl.d/*cfaoi*  /etc/netplan/*.yaml
 #   /etc/polkit-1/rules.d/50-cfaoi.rules  /etc/NetworkManager/system-connections/*
+# 寫回（write）只限下面 3 類（2026-12-09 縮小：寫得進 systemd unit / polkit / sysctl.d 就等於拿到 root，例如 kernel.core_pattern=|程式）：
+#   /etc/default/cfaoi-*（只給 User= 一般帳號的 cfaoi 服務讀）  /etc/netplan/*.yaml  /etc/NetworkManager/system-connections/*
+# systemd unit、polkit、sysctl 只備份（read / sha256 / diff），要還原請工程師在現場用 sudo 手動處理。
 # sudoers 不在白名單（不准經這支改權限）。
 #
 # 用法（都由代理呼叫）：
@@ -16,7 +19,15 @@
 set -euo pipefail
 umask 077
 
-allowed() {
+allowed_write() {  # write 只限這 3 類
+  case "$1" in
+    *..*) return 1 ;;
+    /etc/default/cfaoi-*|/etc/netplan/*.yaml|/etc/NetworkManager/system-connections/*) return 0 ;;
+  esac
+  return 1
+}
+
+allowed() {  # 讀（read / sha256 / diff）
   case "$1" in
     *..*) return 1 ;;
     /etc/default/cfaoi-*|/etc/systemd/system/cfaoi-*|/etc/sysctl.d/*cfaoi*|/etc/netplan/*.yaml) return 0 ;;
@@ -69,7 +80,7 @@ case "$cmd" in
     np=0; sc=0; nm=0; n=0
     while IFS= read -r -d '' src; do
       dst="/${src#"$root"/}"
-      if ! allowed "$dst"; then echo "✗ 略過（不在白名單）：$dst"; continue; fi
+      if ! allowed_write "$dst"; then echo "✗ 略過（只能備份、不能遠端寫回，請在現場用 sudo 處理）：$dst"; continue; fi
       [ -L "$src" ] && { echo "✗ 略過（連結）：$dst"; continue; }
       if [ -e "$dst" ]; then mkdir -p "$bak$(dirname "$dst")"; cp -a -- "$dst" "$bak$dst"; fi
       mode=644
