@@ -349,6 +349,9 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     private void RestartAll() =>
         Ask("全部重新啟動（先 ip、再 Grab）？進行中的取像/檢測會中斷，約 10–30 秒後恢復。", async () =>
         {
+            // 一台失敗（逾時 / 代理沒回）不要讓後面的機台都沒做：每台各自 try，最後一起報（2026-12-09）
+            var failed = new System.Collections.Generic.List<string>();
+            var skipped = Nodes.Where(x => !x.Online).Select(x => x.Title).ToList();
             foreach (var role in new[] { "ip", "grab" })
             foreach (var n in Nodes.Where(x => x.Role == role && x.Online))
             {
@@ -357,11 +360,15 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
                 foreach (var s in targets)
                 {
                     ActionStatus = $"重新啟動 {n.Title} {s.Label}…";
-                    await n.Client.ServiceAsync(s.Unit, "restart");
+                    try { await n.Client.ServiceAsync(s.Unit, "restart"); }
+                    catch (Exception ex) { failed.Add($"{n.Title} {s.Label}（{ex.Message}）"); }
                 }
             }
-            ActionStatus = "✓ 全部重新啟動完成；Control 會在幾秒內自動重連（看上方燈號）";
-            _svc.Log.Info("系統狀態：全部重新啟動");
+            var tail = skipped.Count > 0 ? $"；連不上沒做：{string.Join("、", skipped)}" : "";
+            ActionStatus = failed.Count == 0
+                ? $"✓ 全部重新啟動完成；Control 會在幾秒內自動重連（看上方燈號）{tail}"
+                : $"⚠ 有 {failed.Count} 項沒確認成功：{string.Join("、", failed)}（服務可能仍在重啟，看上方燈號）{tail}";
+            _svc.Log.Info($"系統狀態：全部重新啟動（失敗 {failed.Count}、略過 {skipped.Count}）");
         });
 
     /// <summary>一鍵健檢：在 Grab 上跑 cfaoi_triage.py（相機/取像/交換機/RDMA/GPU），結論顯示在下方檢視區；

@@ -44,6 +44,9 @@ public sealed class AgentConfig
     public string Host { get; set; } = "127.0.0.1";
     public int Port { get; set; } = 8300;
     public string Label { get; set; } = "";      // 機台狀況燈列顯示名稱（空 = Name；例 Name=Grab、Label=DownGrab）
+    // 開 Control 自動把這台的主程式帶起來（2026-12-09 Addis：開 Control 就要自動連好，不要全部紅燈再一台台去開）
+    public bool AutoStart { get; set; } = true;
+    public string MainUnit { get; set; } = "";   // 主程式服務名（空 = grab：cfaoi-grab；ip：cfaoi-ip-production）；spark-03 現場用 cfaoi-ip-manual
 }
 
 /// <summary>機台健康總覽（頂端燈列 + 機台狀況頁；HealthService，2026-12-08）。</summary>

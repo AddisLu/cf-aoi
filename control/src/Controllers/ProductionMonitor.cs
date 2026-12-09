@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using CfAoiControl.Models;
 using CfAoiControl.Services;
 
 namespace CfAoiControl.Controllers;
@@ -63,6 +64,8 @@ public sealed class ProductionMonitor
         issue.Timeline.Add(why.Length > 0 ? $"{Now}  {why}" : $"{Now}  連續 2 次沒回應 → 判離線：主控台通知、上位機問就緒改回未就緒");
         _svc.Issues.Raise(issue);
         _svc.PendingReload.TryRemove(node, out _);
+        try { await AutoRecoverAsync(node); }
+        catch (Exception ex) { _svc.Issues.Note($"P01:{node}", $"自動啟動失敗：{ex.Message}"); }
         try
         {
             var d = await OfflineDiagnoser.RunAsync(_svc, node);
@@ -98,6 +101,61 @@ public sealed class ProductionMonitor
         }
     }
 
+    // ── 自動啟動 / 重開（2026-12-09）────────────────────────────────────────
+    private readonly ConcurrentDictionary<string, DateTime> _autoTried = new();
+    public static TimeSpan AutoCooldown { get; set; } = TimeSpan.FromMinutes(5);
+    public static TimeSpan AutoRestartWindow { get; set; } = TimeSpan.FromMinutes(5);   // Control 剛開的這段時間才會自動重開「在跑但連不上」的服務
+    private const int AutoStartWaitS = 45;                                               // 送出啟動後多久內不開離線卡（等服務起來）
+
+    private AgentConfig? AgentFor(string node)
+    {
+        var cfg = _svc.Config;
+        var agentName = _svc.NodeAgents.TryGetValue(node, out var an) ? an : "";
+        var host = cfg.Nodes.TryGetValue(node, out var nc) ? nc.Host : "";
+        return cfg.Agents.FirstOrDefault(x => x.Name == agentName && agentName.Length > 0) ?? cfg.Agents.FirstOrDefault(x => x.Host == host);
+    }
+
+    /// <summary>
+    /// 連不上的節點：問該台節點代理 → 主程式沒在跑 → 啟動；在跑但連不上（且代理和程式同一個位址 = 網路是通的）→
+    /// Control 剛開 5 分鐘內重開一次。代理也連不上 / 代理走別條網路才連得到 → 不動程式（是網路或沒開機），交給離線卡。
+    /// 每台 5 分鐘最多試一次，不會一直重開。回傳是否有送出動作。
+    /// </summary>
+    public async Task<bool> AutoRecoverAsync(string node)
+    {
+        if (AgentFor(node) is not { } a || !a.AutoStart) return false;
+        if (_autoTried.TryGetValue(node, out var last) && DateTime.Now - last < AutoCooldown) return false;
+        _autoTried[node] = DateTime.Now;
+        var key = $"P01:{node}";
+        void Note(string t) { _svc.Issues.Note(key, t); _svc.Log.Info($"[自動啟動] {Label(node)}：{t}"); }
+        var client = new AgentClient(a.Host, a.Port);
+        JsonNode? st;
+        try { st = await client.StatusAsync(); }   // CallAsync 已經取出 data
+        catch (Exception ex) { Note($"連不上 {a.Name} 的節點代理（{a.Host}:{a.Port}，{ex.Message}）→ 主機可能沒開機或網路不通，不自動處理"); return false; }
+        if (st?["services"] is not JsonArray svcArr)
+        { Note($"{a.Name} 的節點代理沒回服務清單 → 不自動處理"); return false; }
+        var svcs = svcArr.OfType<JsonObject>()
+            .Select(o => (Unit: (string?)o["unit"] ?? "", Active: (string?)o["active"] ?? "")).ToList();
+        bool grab = IsGrab(node);
+        var unit = a.MainUnit.Length > 0 ? a.MainUnit : grab ? "cfaoi-grab" : "cfaoi-ip-production";
+        // ip：生產 / 手動 / 調參三個服務互斥，任一個在跑就算主程式有開（不另起一個）
+        var running = svcs.Where(s => s.Active == "active" && (grab ? s.Unit == unit : s.Unit.StartsWith("cfaoi-ip-"))).Select(s => s.Unit).ToList();
+        if (running.Count == 0)
+        {
+            Note($"{a.Name} 的 {unit} 沒在跑 → 經節點代理自動啟動");
+            await client.ServiceAsync(unit, "start");
+            Note($"已啟動 {unit}，等它連回來");
+            return true;
+        }
+        var nodeHost = _svc.Config.Nodes.TryGetValue(node, out var nc) ? nc.Host : "";
+        if (!string.Equals(nodeHost, a.Host, StringComparison.OrdinalIgnoreCase))
+        { Note($"{running[0]} 在跑，但 {Addr(node)} 連不上（代理走 {a.Host} 才連得到）→ 是網路 / 網路線問題，不重開程式"); return false; }
+        if (DateTime.Now - _started > AutoRestartWindow)
+        { Note($"{running[0]} 在跑但 {Addr(node)} 沒回應 → 生產中不自動重開，請按「重新啟動服務」"); return false; }
+        Note($"{running[0]} 在跑但 {Addr(node)} 沒回應 → Control 剛開，自動重開一次");
+        await client.ServiceAsync(running[0], "restart");
+        return true;
+    }
+
     /// <summary>恢復後重送：IP → 配方（只送這台）；Grab → LOAD_RECIPE + 重新預熱（帶停用相機）。沒載過配方 → 不用重送。</summary>
     public async Task<(bool Ok, string Error)> ReloadAsync(string node)
     {
@@ -131,10 +189,17 @@ public sealed class ProductionMonitor
         {
             var c = _svc.Connection;
             // ── 啟動時就連不上的節點（沒有翻轉事件）→ 寬限期過後開離線卡 ──
+            // ── 開 Control 後連不上的節點：先自動把那台的程式帶起來（不先亮紅燈），等 45 秒還是連不上才開離線卡 ──
+            if (DateTime.Now - _started > TimeSpan.FromSeconds(4))
+                foreach (var n in AllNodeNames())
+                    if (!c.IsNodeConnected(n) && !c.Suspended.ContainsKey(n) && !_autoTried.ContainsKey(n))
+                        try { await AutoRecoverAsync(n); } catch (Exception ex) { _svc.Log.Warn($"[自動啟動] {Label(n)}：{ex.Message}"); }
             if (DateTime.Now - _started > _grace)
                 foreach (var n in AllNodeNames())
-                    if (!c.IsNodeConnected(n) && !c.Suspended.ContainsKey(n) && !_svc.Issues.Has($"P01:{n}") && _startupReported.Add(n))
-                        await OnDownAsync(n, $"Control 啟動 {_grace.TotalSeconds:0} 秒後仍連不上 → 判離線");
+                    if (!c.IsNodeConnected(n) && !c.Suspended.ContainsKey(n) && !_svc.Issues.Has($"P01:{n}")
+                        && !(_autoTried.TryGetValue(n, out var t0) && DateTime.Now - t0 < TimeSpan.FromSeconds(AutoStartWaitS))
+                        && _startupReported.Add(n))
+                        await OnDownAsync(n, $"Control 啟動後仍連不上（已先試過自動啟動）→ 判離線");
             // ── P10 Spark 重啟過 ──
             foreach (var (name, ip) in c.AllIps())
             {
