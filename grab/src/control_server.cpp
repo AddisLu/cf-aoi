@@ -2,14 +2,19 @@
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
 #include <algorithm>
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <functional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -21,15 +26,18 @@ using json = nlohmann::json;
 // ---- 連線讀輔助（與 IP 端 control_server.cpp 相同模式）----
 // 阻塞式 recv 累積進緩衝、以 '\n' 切行（尾端 '\r' 相容 CRLF）。
 // ⚠️ 已知限制（docs/code_review_20260802.md B16）：buf 無上限——客戶端持續送不含 '\n' 的資料會無限累積。
-// ⚠️ 已知限制（B10）：recv 為永久阻塞；stop() 只關 listen fd，解除不了已連線 client 的 recv（溫和退出會卡）。
+// B10 已修（2026-12-09）：收資料前先 wait（poll，每秒醒來看 stop / 新連線），stop() 也會 shutdown 目前的
+// client fd → systemctl stop 不再卡 90 秒等 systemd 強殺。
 namespace {
 
 struct ConnReader {
     int fd;
     std::vector<uint8_t> buf;
+    std::function<bool()> wait;   // 回 false = 不要再讀（stop / 被新連線取代）
     explicit ConnReader(int f) : fd(f) {}
 
     bool fill() {
+        if (wait && !wait()) return false;
         uint8_t tmp[4096];
         ssize_t n = ::recv(fd, tmp, sizeof(tmp), 0);
         if (n <= 0) return false;
@@ -62,6 +70,27 @@ bool send_line(int fd, const std::string& s) {
     }
     return true;
 }
+
+// 死連線偵測（2026-12-09 換控制網交換機時，Control 端消失但 FIN/RST 沒送到 → 8100 一直被半開連線佔住，
+// 新連線全卡在 backlog）：keepalive 閒置 10s 起每 5s 探一次、3 次沒回 → 核心關掉連線，約 25s 偵測到；
+// TCP_USER_TIMEOUT 30s：送出的資料 30s 沒被確認也算斷。
+void tune_client_socket(int fd) {
+    int on = 1, idle = 10, intvl = 5, cnt = 3;
+    unsigned int user_timeout_ms = 30000;
+    ::setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &user_timeout_ms, sizeof(user_timeout_ms));
+}
+
+int64_t mono_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// 目前的 client 閒置超過這麼久、又有新連線在排隊 → 讓新連線接手（Control 心跳每幾秒一次，活著的不會閒置這麼久）
+constexpr int64_t kReplaceIdleMs = 20000;
 
 } // namespace
 
@@ -103,6 +132,9 @@ void ControlServer::stop() {
     live_.stopping = true;   // watchdog：正常結束，不是卡死
     running_ = false;
     if (listen_fd_ >= 0) { ::shutdown(listen_fd_, SHUT_RDWR); ::close(listen_fd_); listen_fd_ = -1; }
+    // 連著的 client 也要解開，否則命令 thread 停在 recv、join 不回來（B10）
+    const int cfd = client_fd_.load();
+    if (cfd >= 0) ::shutdown(cfd, SHUT_RDWR);
     if (thread_.joinable()) thread_.join();
 }
 
@@ -112,19 +144,30 @@ void ControlServer::run() {
         socklen_t plen = sizeof(peer);
         int fd = ::accept(listen_fd_, (sockaddr*)&peer, &plen);
         if (fd < 0) {
-            if (running_) perror("[ctrl] accept");
-            // ⚠️ 已知限制（docs/code_review_20260802.md B11）：暫時性錯誤（EINTR/ECONNABORTED/EMFILE）
-            // 也會走到這裡永久退出 accept 迴圈 → 8100 靜默死亡而行程續活（取像照跑、命令連不上）。
+            if (!running_) break;
+            // B11 已修：暫時性錯誤不再永久退出 accept 迴圈（舊版 8100 會靜默死亡而行程續活）
+            if (errno == EINTR || errno == ECONNABORTED || errno == EPROTO) continue;
+            if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM) {
+                perror("[ctrl] accept（資源暫時不足，1 秒後重試）");
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+                continue;
+            }
+            perror("[ctrl] accept");
             break;
         }
+        tune_client_socket(fd);
         char ip[INET_ADDRSTRLEN];
         ::inet_ntop(AF_INET, &peer.sin_addr, ip, sizeof(ip));
         printf("[ctrl] Control 連入：%s\n", ip);
+        fflush(stdout);
         { std::lock_guard<std::mutex> lk(client_mtx_); client_ip_ = ip; }
-        handle_client(fd);
+        client_fd_ = fd;
+        const char* why = handle_client(fd);
+        client_fd_ = -1;
         { std::lock_guard<std::mutex> lk(client_mtx_); client_ip_.clear(); }
         ::close(fd);
-        printf("[ctrl] Control 斷線\n");
+        printf("[ctrl] Control 斷線（%s）\n", why);
+        fflush(stdout);
     }
     live_.loop_alive = false;
 }
@@ -139,9 +182,29 @@ void ControlServer::run() {
 //   - cam_id 邊界：這層只擋明顯非法（<0）；「該 cam_id 是否存在」由 main.cpp handler 對照
 //     實際相機清單判定（★5 修法：不可在這層寫死 cam_id==0，否則第二台起全被擋死）。
 // ---------------------------------------------------------------------------
-void ControlServer::handle_client(int fd) {
+const char* ControlServer::handle_client(int fd) {
     ConnReader reader(fd);
     std::string line;
+    int64_t last_activity = mono_ms();
+    const char* why = "對方關閉或連線中斷";
+    // 收下一筆前：每秒醒來一次。stop → 結束；閒置 20s 又有新連線排隊 → 讓新的接手（舊的多半是死連線）
+    reader.wait = [&]() -> bool {
+        while (true) {
+            if (!running_) { why = "Grab 停止中"; return false; }
+            pollfd p[2] = {{fd, POLLIN, 0}, {listen_fd_, POLLIN, 0}};
+            const int lfd = listen_fd_;
+            const nfds_t n = lfd >= 0 ? 2 : 1;
+            if (lfd < 0) p[1].fd = -1;
+            int r = ::poll(p, n, 1000);
+            if (r < 0) { if (errno == EINTR) continue; why = "poll 失敗"; return false; }
+            if (!running_) { why = "Grab 停止中"; return false; }   // stop() shutdown client fd 也會喚醒 poll
+            if (p[0].revents) return true;   // 有資料 / 對方關閉 / 錯誤 → 交給 recv 判斷
+            if (n == 2 && (p[1].revents & POLLIN) && mono_ms() - last_activity >= kReplaceIdleMs) {
+                why = "閒置 20 秒以上且有新連線，由新連線接手";
+                return false;
+            }
+        }
+    };
 
     while (running_ && reader.read_line(line)) {
         if (line.empty()) continue;
@@ -413,5 +476,7 @@ void ControlServer::handle_client(int fd) {
         }
 
         send_line(fd, resp.dump());
+        last_activity = mono_ms();   // 從命令「做完」起算閒置：長命令（ARM 數十秒）不會被誤判成死連線
     }
+    return why;
 }

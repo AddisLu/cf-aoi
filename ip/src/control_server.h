@@ -54,6 +54,8 @@
  * 未知 cmd → 回 ERR（不靜默忽略）。收到的影像進共用 FrameQueue，由 TcpImageSource 消費 → 與 pipeline 解耦。
  * ⚠️ 單客戶端序列處理：accept 後在同一 thread 跑 handle_client 直到斷線 → Control 佔住連線時，
  *    第二個工具（診斷腳本）只會排隊等待而非收到錯誤（已知限制，非阻斷）。
+ *    2026-12-09：client 開 TCP keepalive（約 25 秒偵測死連線）；目前的 client 閒置 20 秒以上又有新連線排隊
+ *    → 由新連線接手（Control 換網路 / 被強制結束留下的半開連線不再永久佔住 8200）；stop() 也會解開連著的 client。
  * ============================================================================
  */
 
@@ -211,12 +213,13 @@ public:
 
 private:
     void run();     // accept loop
-    void handle_client(int fd);
+    const char* handle_client(int fd);   // 回斷線原因（log 用）
+    std::atomic<int> client_fd_{-1};     // 目前連著的 client（stop() 用來解開卡住的 recv）
     sdwd::ServerLiveness live_;
 
     int port_;
     FrameQueue& queue_;
-    int listen_fd_ = -1;
+    std::atomic<int> listen_fd_{-1};   // handle_client thread 也會讀（poll 新連線）→ atomic
     std::thread thread_;
     std::atomic<bool> running_{false};
     bool ai_enabled_ = false;

@@ -25,8 +25,12 @@
 #include <vector>
 
 #include <arpa/inet.h>
+#include <functional>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
 #include <sys/socket.h>
+#include <thread>
 #include <unistd.h>
 
 #include <nlohmann/json.hpp>
@@ -93,11 +97,13 @@ std::string validate_frame_header(const FrameHeader& h, const uint8_t* payload, 
 struct ConnReader {
     int fd;
     std::vector<uint8_t> buf;  // 已收但未消費的位元組
+    std::function<bool()> wait;   // 收之前先等（stop / 被新連線取代 → false）；2026-12-09
 
     explicit ConnReader(int f) : fd(f) {}
 
     // 從 socket 補資料進 buf；回傳 false 代表連線關閉/錯誤。
     bool fill() {
+        if (wait && !wait()) return false;
         uint8_t tmp[8192];
         ssize_t n = ::recv(fd, tmp, sizeof(tmp), 0);
         if (n <= 0) return false;
@@ -130,6 +136,26 @@ struct ConnReader {
         return true;
     }
 };
+
+// 死連線偵測（2026-12-09 換控制網交換機時，Control 消失但 FIN/RST 沒送到 → 8200 被半開連線佔住、
+// 新連線卡在 backlog）：keepalive 閒置 10s 起每 5s 探一次、3 次沒回就關，約 25s；送出資料 30s 沒確認也算斷。
+void tune_client_socket(int fd) {
+    int on = 1, idle = 10, intvl = 5, cnt = 3;
+    unsigned int user_timeout_ms = 30000;
+    ::setsockopt(fd, SOL_SOCKET, SO_KEEPALIVE, &on, sizeof(on));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_KEEPIDLE, &idle, sizeof(idle));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_KEEPINTVL, &intvl, sizeof(intvl));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_KEEPCNT, &cnt, sizeof(cnt));
+    ::setsockopt(fd, IPPROTO_TCP, TCP_USER_TIMEOUT, &user_timeout_ms, sizeof(user_timeout_ms));
+}
+
+int64_t mono_ms() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// 目前的 client 閒置超過這麼久、又有新連線在排隊 → 讓新連線接手（Control 心跳每幾秒一次，活著的不會閒置這麼久）
+constexpr int64_t kReplaceIdleMs = 20000;
 
 bool send_all(int fd, const std::string& s) {
     size_t off = 0;
@@ -402,6 +428,9 @@ void ControlServer::stop() {
         ::close(listen_fd_);
         listen_fd_ = -1;
     }
+    // 連著的 client 也要解開，否則命令 thread 停在 recv、join 不回來（systemctl stop 卡到被強殺）
+    const int cfd = client_fd_.load();
+    if (cfd >= 0) ::shutdown(cfd, SHUT_RDWR);
     if (thread_.joinable()) thread_.join();
     queue_.close();  // 喚醒 TcpImageSource::next_frame → 結束
 }
@@ -421,20 +450,49 @@ void ControlServer::run() {
         int fd = ::accept(listen_fd_, (sockaddr*)&cli, &len);
         if (fd < 0) {
             if (!running_) break;
+            if (errno == EMFILE || errno == ENFILE || errno == ENOBUFS || errno == ENOMEM)
+                std::this_thread::sleep_for(std::chrono::seconds(1));   // 資源暫時不足 → 不要空轉
             continue;
         }
-        std::cout << "[ControlServer] client connected\n";
-        handle_client(fd);
+        tune_client_socket(fd);
+        char ip[INET_ADDRSTRLEN] = "?";
+        ::inet_ntop(AF_INET, &cli.sin_addr, ip, sizeof(ip));
+        std::cout << "[ControlServer] client connected：" << ip << std::endl;   // endl：導到檔案時也立刻寫出
+        client_fd_ = fd;
+        const char* why = handle_client(fd);
+        client_fd_ = -1;
         ::close(fd);
-        std::cout << "[ControlServer] client disconnected\n";
+        std::cout << "[ControlServer] client disconnected（" << why << "）" << std::endl;
     }
     live_.loop_alive = false;
 }
 
-void ControlServer::handle_client(int fd) {
+const char* ControlServer::handle_client(int fd) {
     ConnReader rd(fd);
     std::string line;
+    int64_t last_activity = mono_ms();
+    const char* why = "對方關閉或連線中斷";
+    // 收下一筆前：每秒醒來一次。stop → 結束；閒置 20s 又有新連線排隊 → 讓新的接手（舊的多半是死連線）
+    rd.wait = [&]() -> bool {
+        while (true) {
+            if (!running_) { why = "IP 停止中"; return false; }
+            const int lfd = listen_fd_;
+            pollfd p[2] = {{fd, POLLIN, 0}, {lfd, POLLIN, 0}};
+            const nfds_t n = lfd >= 0 ? 2 : 1;
+            int r = ::poll(p, n, 1000);
+            if (r < 0) { if (errno == EINTR) continue; why = "poll 失敗"; return false; }
+            if (!running_) { why = "IP 停止中"; return false; }   // stop() shutdown client fd 也會喚醒 poll
+            if (p[0].revents) return true;   // 有資料 / 對方關閉 / 錯誤 → 交給 recv 判斷
+            if (n == 2 && (p[1].revents & POLLIN) && mono_ms() - last_activity >= kReplaceIdleMs) {
+                why = "閒置 20 秒以上且有新連線，由新連線接手";
+                return false;
+            }
+        }
+    };
+    // 每處理完一筆就更新閒置起點（reply 之後到下一次 wait 之間）
+    struct ActivityMark { int64_t& t; ~ActivityMark() { t = mono_ms(); } };
     while (running_ && rd.read_line(line)) {
+        ActivityMark mark{last_activity};
         if (line.empty()) continue;
         sdwd::BusyGuard busy(live_.busy_since_ms);   // watchdog：單一命令卡超過上限 → systemd 重啟
 
@@ -1262,6 +1320,7 @@ void ControlServer::handle_client(int fd) {
             reply(fd, resp);
         }
     }
+    return why;
 }
 
 void ControlServer::note_panel_folder(uint32_t panel_hash, const std::string& panel_dir) {

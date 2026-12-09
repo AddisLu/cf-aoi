@@ -107,13 +107,14 @@ public:
 
 private:
     void run();
-    void handle_client(int fd);
+    const char* handle_client(int fd);   // 回斷線原因（log 用）
+    std::atomic<int>  client_fd_{-1};    // 目前連著的 client（stop() 用來解開卡住的 recv）
     sdwd::ServerLiveness live_;
     mutable std::mutex client_mtx_;
     std::string        client_ip_;
 
     int  port_;
-    int  listen_fd_ = -1;
+    std::atomic<int> listen_fd_{-1};   // handle_client thread 也會讀（poll 新連線）→ atomic
     std::thread       thread_;
     std::atomic<bool> running_{false};
 

@@ -3,5 +3,5 @@
 // 每個元件各自跳號：只改到 Grab 就只改 CFAOI_GRAB_VERSION（同步改 docs/VERSIONS.md 的表）。
 #pragma once
 
-#define CFAOI_GRAB_VERSION "V.Grab.2026.12.02"
-#define CFAOI_IP_VERSION   "V.IP.2026.12.02"
+#define CFAOI_GRAB_VERSION "V.Grab.2026.12.03"   // 12.03：8100 死連線偵測 / 新連線接手、systemctl stop 不再卡 90 秒
+#define CFAOI_IP_VERSION   "V.IP.2026.12.03"     // 12.03：8200 死連線偵測 / 新連線接手、stop 不卡、連線 log 立刻寫出
