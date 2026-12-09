@@ -89,6 +89,8 @@ function grabView(r, st, now) {
   const chips = [
     chip("程式", r.running ? "ok" : "bad", r.running ? "PID " + r.pids.join(",") : "未執行"),
     chip("Control", st.control_client ? "ok" : "warn", st.control_client || "未連線"),
+    chip("IP 主機", r.ip_link && r.ip_link.ok ? "ok" : (r.ip_link && r.ip_link.ok === false ? "bad" : ""),
+         r.ip_link ? `${r.ip_link.host} ${r.ip_link.msg}` : "–"),
     chip("RDMA → IP", st.rdma_connected ? "ok" : (st.armed ? "bad" : ""), st.rdma_connected ? st.rdma_dest : "未連線（預熱後才連）"),
     chip("相機", st.cams ? (st.faulted ? "bad" : "ok") : "", st.cams ? `${st.cams} 台已開` : "未開啟"),
   ];
@@ -164,14 +166,30 @@ function roleHtml(r, now) {
     </div></section>`;
 }
 
+// 機台狀況（節點代理 HEALTH）：全部正常只顯示一行綠；有注意 / 異常就逐項列出
+function machineHtml(m) {
+  if (!m) return "";
+  const lv = m.level === "bad" ? "error" : m.level === "warn" ? "warn" : "run";
+  const head = m.error ? "讀不到機台狀況"
+    : m.level === "bad" ? `異常 ${m.items.filter(i => i.level === "bad").length} 項`
+    : m.level === "warn" ? `注意 ${m.items.length} 項` : `全部正常（${m.count} 項監控）`;
+  const rows = m.error ? `<div class="alarm"><div class="msg">${esc(m.error)}</div></div>`
+    : m.items.map(i => `<div class="alarm ${i.level === "warn" ? "warn" : ""}">
+        <div class="head">${esc(i.label)}　<span class="code">${esc(i.value ?? "")}${esc(i.unit || "")}</span></div>
+        ${i.why ? `<div class="msg">${esc(i.why)}</div>` : ""}</div>`).join("");
+  return `<section class="role machine">
+    <div class="band c-${lv}"><span class="name">機台狀況</span><span class="state">${esc(head)}</span></div>
+    ${rows ? `<div class="body">${rows}</div>` : ""}</section>`;
+}
+
 let failCount = 0;
 async function tick() {
   try {
     const d = await (await fetch("/api/status", { cache: "no-store" })).json();
     failCount = 0;
     window.__host = d.host; window.__ver = d.version;
-    document.getElementById("app").innerHTML = d.roles.map(r => roleHtml(r, d.now_ms)).join("");
-    const worst = d.roles.some(r => r.color === "error") ? "■ 故障" : "";
+    document.getElementById("app").innerHTML = d.roles.map(r => roleHtml(r, d.now_ms)).join("") + machineHtml(d.machine);
+    const worst = d.roles.some(r => r.color === "error") || (d.machine && d.machine.level === "bad") ? "■ 故障" : "";
     document.title = (worst ? worst + " ｜ " : "") + "CF-AOI 狀態 " + d.host;
   } catch (e) {
     if (++failCount >= 3)

@@ -13,8 +13,13 @@ pgrep / systemctl / shared/error_codes.json ──────────┘
 所以改成程式自己寫狀態檔（tmpfs，先寫暫存檔再 rename）。
 
 ## 使用
-- 桌面圖示「CF-AOI 狀態」或 `scripts/launchers/Status-Linux.sh`；登入自動開：把
-  `tools/status_board/cfaoi-status.desktop` 複製到 `~/.config/autostart/`。
+- 桌面圖示「CF-AOI 狀態」或 `scripts/launchers/Status-Linux.sh`（視窗最大化）。
+- **Grab 登入後自動全螢幕常駐**（2026-12-09）：把 `tools/status_board/cfaoi-status-autostart.desktop`
+  複製到 `~/.config/autostart/cfaoi-status.desktop`（取代舊的）。它用 `CFAOI_STATUS_KIOSK=1` 開全螢幕；Alt+F4 關閉，
+  桌面圖示可再開。
+- 畫面內容：程式狀態、**Control 連線**、**IP 主機**（問 IP 那台的節點代理 8300，看 IP 程式在不在跑）、
+  RDMA → IP、相機、異常，以及**機台狀況**（本機節點代理 HEALTH：溫度、記憶體、硬碟、網卡、RDMA、時間同步…，
+  全部正常只顯示一行綠，有注意 / 異常逐項列出）。
 - Control 那台也能看：瀏覽器開 `http://<Grab 或 Spark 的位址>:8310/`。
 - 除錯：`python3 tools/status_board/cfaoi_status.py --once`（印一次 JSON）。
 

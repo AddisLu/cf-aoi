@@ -17,11 +17,14 @@ fi
 [ -n "$CFAOI_STATUS_NO_BROWSER" ] && exit 0
 
 URL="http://127.0.0.1:$PORT/"
+# CFAOI_STATUS_KIOSK=1（登入自動啟動用）：全螢幕常駐，Alt+F4 才關；桌面圖示「CF-AOI 狀態」可再開
+WIN="--start-maximized"; [ -n "$CFAOI_STATUS_KIOSK" ] && WIN="--kiosk"
 for b in google-chrome chromium chromium-browser; do
   if command -v "$b" >/dev/null 2>&1; then
     # 獨立設定檔：不跟使用者平常的瀏覽器混在一起，也不會跳「還原分頁」
     exec "$b" --app="$URL" --user-data-dir="$HOME/.config/cfaoi-status-browser" \
-         --no-first-run --no-default-browser-check --start-maximized >/dev/null 2>&1
+         --no-first-run --no-default-browser-check "$WIN" >/dev/null 2>&1
   fi
 done
+command -v firefox >/dev/null 2>&1 && [ -n "$CFAOI_STATUS_KIOSK" ] && exec firefox --kiosk "$URL"
 exec xdg-open "$URL"

@@ -164,10 +164,87 @@ def build_role(role, status_dir):
     }
 
 
+AGENT_ADDR = ("127.0.0.1", int(os.environ.get("CFAOI_AGENT_PORT", "8300")))
+LEVEL_RANK = {"ok": 0, "na": 0, "warn": 1, "bad": 2}
+
+
+def agent_call(cmd, params=None, addr=AGENT_ADDR, timeout=3.0):
+    """問節點代理（8300，可同時多連線，不會跟 Control 搶）。失敗丟例外。"""
+    with socket.create_connection(addr, timeout=timeout) as s:
+        s.settimeout(timeout)
+        s.sendall((json.dumps({"cmd": cmd, "seq": 1, "params": params or {}}) + "\n").encode("utf-8"))
+        buf = b""
+        while not buf.endswith(b"\n"):
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+    resp = json.loads(buf.decode("utf-8"))
+    if resp.get("status") != "OK":
+        raise RuntimeError(resp.get("error") or "代理回 ERR")
+    return resp.get("data") or {}
+
+
+def machine_health():
+    """機台狀況（代理 HEALTH 的主機項目）：溫度、記憶體、硬碟、網卡、RDMA、時間同步…。5 秒快取。"""
+    def q():
+        try:
+            host = (agent_call("HEALTH") or {}).get("host") or {}
+        except Exception as e:  # noqa: BLE001
+            return {"level": "bad", "error": "節點代理（8300）沒回應：%s" % e, "items": [], "count": 0}
+        items = host.get("items") or []
+        bad = [i for i in items if i.get("level") in ("warn", "bad")]
+        bad.sort(key=lambda i: -LEVEL_RANK.get(i.get("level"), 0))
+        return {"level": host.get("level") or "ok", "error": host.get("error") or "",
+                "items": bad, "count": len(items), "at": host.get("at")}
+    return _cached("health", 5.0, q)
+
+
+def rdma_dest_host(st):
+    """這台 Grab 送圖的目標 IP 主機：狀態檔的 rdma_dest，沒有就讀 /etc/default/cfaoi-grab。"""
+    dest = (st or {}).get("rdma_dest") or ""
+    if not dest:
+        def read():
+            try:
+                with open("/etc/default/cfaoi-grab", encoding="utf-8") as f:
+                    for line in f:
+                        if "RDMA" in line.upper() and "=" in line and not line.lstrip().startswith("#"):
+                            v = line.split("=", 1)[1].strip().strip('"').strip("'").split(",")[0].split()[0:1]
+                            if v and v[0][:1].isdigit():
+                                return v[0]
+            except Exception:
+                pass
+            return ""
+        dest = _cached("rdma_env", 30, read)
+    return dest.split(":")[0] if dest else ""
+
+
+def ip_host_link(host):
+    """IP 主機在不在線：問它的節點代理（8300）。不碰 8200（一次只服務 Control 一條連線）。5 秒快取。"""
+    if not host:
+        return {"host": "", "ok": None, "msg": "不知道 IP 主機位址"}
+    def q():
+        t0 = time.time()
+        try:
+            d = agent_call("STATUS", addr=(host, 8300), timeout=2.0)
+            ip_units = [s for s in d.get("services") or [] if str(s.get("unit", "")).startswith("cfaoi-ip")]
+            running = [s["unit"] for s in ip_units if s.get("active") == "active"]
+            return {"host": host, "ok": bool(running), "ms": round((time.time() - t0) * 1000),
+                    "name": d.get("hostname", ""), "msg": ("IP 程式執行中（%s）" % ", ".join(running)) if running
+                    else "主機在線，但 IP 程式沒在跑"}
+        except Exception as e:  # noqa: BLE001
+            return {"host": host, "ok": False, "msg": "連不上 IP 主機（%s）" % e.__class__.__name__}
+    return _cached("iplink:" + host, 5.0, q)
+
+
 def build(status_dir, want):
+    roles = [build_role(r, status_dir) for r in detect_roles(status_dir, want)]
+    for r in roles:
+        if r["role"] == "grab":
+            r["ip_link"] = ip_host_link(rdma_dest_host(r.get("status")))
     return {
         "host": socket.gethostname(), "now_ms": int(time.time() * 1000), "version": git_version(),
-        "roles": [build_role(r, status_dir) for r in detect_roles(status_dir, want)],
+        "roles": roles, "machine": machine_health(),
     }
 
 
