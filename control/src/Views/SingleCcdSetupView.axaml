@@ -112,7 +112,7 @@
                   <Border Background="#11151c" CornerRadius="6" Height="70">
                     <Image Source="{Binding Image}" Stretch="Uniform" Margin="2"/>
                   </Border>
-                  <TextBlock Text="{Binding Label}" FontSize="9" Classes="mono dim2"
+                  <TextBlock Text="{Binding Label}" FontSize="11" Classes="mono dim2"
                              HorizontalAlignment="Center" Margin="0,1,0,0"/>
                 </StackPanel>
               </DataTemplate>
@@ -131,13 +131,13 @@
                   <DataTemplate>
                     <Grid ColumnDefinitions="Auto,124,*,Auto" Margin="0,2" Height="30">
                       <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center"/>
-                      <TextBlock Grid.Column="1" Classes="mono" FontSize="10" Text="{Binding Display}" VerticalAlignment="Center"
+                      <TextBlock Grid.Column="1" Classes="mono" FontSize="11" Text="{Binding Display}" VerticalAlignment="Center"
                                  Foreground="{DynamicResource Txt}" ToolTip.Tip="{Binding IpTag}"/>
                       <TextBox Grid.Column="2" Margin="2,0" Text="{Binding TextValue}" IsVisible="{Binding IsText}" HorizontalContentAlignment="Center"/>
                       <CheckBox Grid.Column="2" Margin="2,0" IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBool}"/>
                       <ComboBox Grid.Column="2" Margin="2,0" HorizontalAlignment="Stretch"
                                 ItemsSource="{Binding Options}" SelectedItem="{Binding EnumValue}" IsVisible="{Binding IsCombo}"/>
-                      <Button Grid.Column="3" Classes="ghost" Content="Upd" Margin="2,0" Padding="6,2" FontSize="10"
+                      <Button Grid.Column="3" Classes="ghost" Content="Upd" Margin="2,0" Padding="6,2" FontSize="11"
                               Command="{Binding #Root.DataContext.ZoneEditor.UpdateParamCommand}" CommandParameter="{Binding}"/>
                     </Grid>
                   </DataTemplate>

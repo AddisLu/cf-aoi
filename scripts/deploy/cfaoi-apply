@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# cfaoi-apply — 節點代理「備份還原」用的 root 小程式（安裝到 /usr/local/sbin/cfaoi-apply，sudoers 只放行這一支）。
+# 由 scripts/deploy/install_maint.sh 安裝。代理以一般帳號執行，/etc 的檔只能經這支讀 / 寫，而且只限白名單：
+#   /etc/default/cfaoi-*  /etc/systemd/system/cfaoi-*  /etc/sysctl.d/*cfaoi*  /etc/netplan/*.yaml
+#   /etc/polkit-1/rules.d/50-cfaoi.rules  /etc/NetworkManager/system-connections/*
+# sudoers 不在白名單（不准經這支改權限）。
+#
+# 用法（都由代理呼叫）：
+#   cfaoi-apply check                      → 印 ok（確認 sudoers 有放行）
+#   cfaoi-apply read                       → stdout 輸出白名單內 root 檔的 tar
+#   cfaoi-apply sha256 <路徑>              → 白名單內檔案的 sha256
+#   cfaoi-apply diff <路徑> <暫存檔>       → diff -u（暫存檔必須在呼叫者的 ~/cf-aoi/maint/staging 底下）
+#   cfaoi-apply write <暫存根目錄>         → 把 <暫存根目錄>/etc/... 寫回 /etc/...（先備份到 /var/backups/cfaoi-apply/<時間>/）
+#                                            之後 daemon-reload；動到 netplan → netplan generate（不 apply，避免控制網斷線）；
+#                                            動到 sysctl → sysctl --system；動到 NM → nmcli connection reload
+set -euo pipefail
+umask 077
+
+allowed() {
+  case "$1" in
+    *..*) return 1 ;;
+    /etc/default/cfaoi-*|/etc/systemd/system/cfaoi-*|/etc/sysctl.d/*cfaoi*|/etc/netplan/*.yaml) return 0 ;;
+    /etc/polkit-1/rules.d/50-cfaoi.rules|/etc/NetworkManager/system-connections/*) return 0 ;;
+  esac
+  return 1
+}
+
+caller_home() {
+  local u="${SUDO_USER:-}"
+  [ -n "$u" ] && [ "$u" != root ] || { echo "要經 sudo 由一般帳號呼叫" >&2; exit 2; }
+  getent passwd "$u" | cut -d: -f6
+}
+
+in_staging() {  # in_staging <路徑>：realpath 必須在呼叫者的 staging 底下，且檔案屬於呼叫者
+  local h p
+  h="$(caller_home)"
+  p="$(realpath -e -- "$1" 2>/dev/null)" || return 1
+  case "$p" in "$h"/cf-aoi/maint/staging/*) ;; *) return 1 ;; esac
+  [ "$(stat -c %U -- "$p")" = "${SUDO_USER}" ]
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  check) echo ok ;;
+  read)
+    cd /
+    list=()
+    for p in etc/default/cfaoi-* etc/systemd/system/cfaoi-* etc/sysctl.d/*cfaoi* etc/netplan/*.yaml \
+             etc/polkit-1/rules.d/50-cfaoi.rules etc/NetworkManager/system-connections/*; do
+      [ -f "$p" ] && list+=("$p")
+    done
+    [ ${#list[@]} -gt 0 ] && exec tar -cf - -- "${list[@]}"
+    exit 0 ;;
+  sha256)
+    f="${2:-}"; allowed "$f" || { echo "不在白名單：$f" >&2; exit 3; }
+    [ -f "$f" ] || exit 4
+    sha256sum -- "$f" | cut -d' ' -f1 ;;
+  diff)
+    f="${2:-}"; s="${3:-}"
+    allowed "$f" || { echo "不在白名單：$f" >&2; exit 3; }
+    in_staging "$s" || { echo "暫存檔不合法" >&2; exit 3; }
+    diff -u -- "$f" "$s" || true ;;
+  write)
+    root="${2:-}"
+    in_staging "$root" || { echo "暫存目錄不合法" >&2; exit 3; }
+    root="$(realpath -e -- "$root")"
+    bak="/var/backups/cfaoi-apply/$(date +%Y%m%d_%H%M%S)"
+    mkdir -p "$bak"
+    np=0; sc=0; nm=0; n=0
+    while IFS= read -r -d '' src; do
+      dst="/${src#"$root"/}"
+      if ! allowed "$dst"; then echo "✗ 略過（不在白名單）：$dst"; continue; fi
+      [ -L "$src" ] && { echo "✗ 略過（連結）：$dst"; continue; }
+      if [ -e "$dst" ]; then mkdir -p "$bak$(dirname "$dst")"; cp -a -- "$dst" "$bak$dst"; fi
+      mode=644
+      case "$dst" in /etc/netplan/*|/etc/NetworkManager/system-connections/*) mode=600 ;; esac
+      install -D -m "$mode" -o root -g root -- "$src" "$dst.cfaoi-new"
+      mv -f -- "$dst.cfaoi-new" "$dst"
+      echo "✓ $dst"; n=$((n+1))
+      case "$dst" in /etc/netplan/*) np=1 ;; /etc/sysctl.d/*) sc=1 ;; /etc/NetworkManager/*) nm=1 ;; esac
+    done < <(find "$root" -type f -print0)
+    echo "（寫回前的檔案備份在 $bak）"
+    systemctl daemon-reload
+    if [ "$np" = 1 ]; then
+      if netplan generate; then echo "✓ netplan generate（重開機或 sudo netplan apply 才生效；apply 時控制網可能斷一下）"
+      else echo "✗ netplan generate 失敗"; exit 5; fi
+    fi
+    [ "$sc" = 1 ] && sysctl --system >/dev/null && echo "✓ sysctl --system"
+    [ "$nm" = 1 ] && nmcli connection reload && echo "✓ nmcli connection reload"
+    echo "共寫回 $n 個檔" ;;
+  *) sed -n '2,20p' "$0" >&2; exit 1 ;;
+esac

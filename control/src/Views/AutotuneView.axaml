@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CfAoiControl.ViewModels"
              xmlns:ctl="using:CfAoiControl.Controls"
@@ -300,7 +300,7 @@
                           <StackPanel>
                             <Image Source="{Binding Thumb}" Height="64" Stretch="Uniform"/>
                             <TextBlock Text="{Binding Label}" FontSize="11" Margin="4,2,4,0" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Sub}" FontSize="10" Classes="dim2" Margin="4,0,4,4" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Sub}" FontSize="11" Classes="dim2" Margin="4,0,4,4" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
                         </Border>
                       </Button>

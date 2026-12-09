@@ -11,12 +11,19 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         Title = $"CF-AOI Control {AppVersion.Release}";
+        if (this.FindControl<LayoutTransformControl>("UiScaleHost") is { } host)
+            host.LayoutTransform = new Avalonia.Media.ScaleTransform(UiScale, UiScale);
 
         // A/B 外觀切換：抽換 Application.Resources 第一個 MergedDictionary（ThemeConsole/ThemeLab）。
         // 所有 View 以 DynamicResource 取 token → 即時換膚。
         if (this.FindControl<Button>("BtnVariantA") is { } a) a.Click += (_, _) => SetVariant(console: true);
         if (this.FindControl<Button>("BtnVariantB") is { } b) b.Click += (_, _) => SetVariant(console: false);
     }
+
+    /// <summary>整體放大倍率（2026-12-09 Addis：字太小）。CFAOI_UI_SCALE=1.0~1.6 可改。</summary>
+    public static double UiScale { get; } =
+        double.TryParse(Environment.GetEnvironmentVariable("CFAOI_UI_SCALE"), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var s) && s >= 1.0 && s <= 1.6 ? s : 1.2;
 
     public void SetVariant(bool console)
     {

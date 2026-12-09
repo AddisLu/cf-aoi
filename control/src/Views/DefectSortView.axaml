@@ -24,11 +24,11 @@
         <Border DockPanel.Dock="Top" Classes="card" Padding="12,10" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <StackPanel Spacing="4">
-              <TextBlock Classes="dim" FontSize="10.5" Text="日期"/>
+              <TextBlock Classes="dim" FontSize="11" Text="日期"/>
               <DatePicker SelectedDate="{Binding SelectedDate}"/>
             </StackPanel>
             <StackPanel Spacing="4">
-              <TextBlock Classes="dim" FontSize="10.5" Text="輸出夾 (output/)"/>
+              <TextBlock Classes="dim" FontSize="11" Text="輸出夾 (output/)"/>
               <TextBox Width="150" Text="{Binding OutputFolder}" Watermark="sorted"/>
             </StackPanel>
             <CheckBox Content="By ID 分組" IsChecked="{Binding ByIdFolder}" VerticalAlignment="Bottom"/>
@@ -150,12 +150,12 @@
                       <Image Source="{Binding Thumb}" Width="88" Height="88" Stretch="Uniform"
                              RenderOptions.BitmapInterpolationMode="None"/>
                     </Border>
-                    <TextBlock Text="{Binding Caption}" Classes="mono" FontSize="9" Foreground="{DynamicResource Txt2}"
+                    <TextBlock Text="{Binding Caption}" Classes="mono" FontSize="11" Foreground="{DynamicResource Txt2}"
                                HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,5,0,4"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="4">
-                      <Button Classes="bad" Content="T" FontSize="10" Padding="10,1"
+                      <Button Classes="bad" Content="T" FontSize="11" Padding="10,1"
                               Command="{Binding $parent[ListBox].DataContext.MarkTrueCommand}" CommandParameter="{Binding}"/>
-                      <Button Classes="green" Content="P" FontSize="10" Padding="10,1"
+                      <Button Classes="green" Content="P" FontSize="11" Padding="10,1"
                               Command="{Binding $parent[ListBox].DataContext.MarkParticleCommand}" CommandParameter="{Binding}"/>
                     </StackPanel>
                   </StackPanel>

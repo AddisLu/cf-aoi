@@ -1,4 +1,4 @@
-﻿<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CfAoiControl.ViewModels"
              xmlns:sys="using:System"
@@ -68,7 +68,7 @@
                             Command="{ReflectionBinding #Root.DataContext.PickSlotCommand}" CommandParameter="{Binding}">
                       <StackPanel HorizontalAlignment="Center">
                         <TextBlock HorizontalAlignment="Center" Text="{Binding Camera}" FontWeight="Bold" Foreground="{Binding Ink}"/>
-                        <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" FontSize="10" Foreground="{Binding Ink}" IsVisible="{Binding HasName}"/>
+                        <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" FontSize="11" Foreground="{Binding Ink}" IsVisible="{Binding HasName}"/>
                       </StackPanel>
                     </Button>
                   </DataTemplate>
@@ -329,7 +329,7 @@
                         Command="{ReflectionBinding #Root.DataContext.PickSlotCommand}" CommandParameter="{Binding}">
                   <StackPanel HorizontalAlignment="Center">
                     <TextBlock HorizontalAlignment="Center" Text="{Binding Camera}" FontWeight="Bold" Foreground="{Binding Ink}"/>
-                    <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" FontSize="10" Foreground="{Binding Ink}" IsVisible="{Binding HasName}"/>
+                    <TextBlock HorizontalAlignment="Center" Text="{Binding Name}" FontSize="11" Foreground="{Binding Ink}" IsVisible="{Binding HasName}"/>
                   </StackPanel>
                 </Button>
               </DataTemplate>
@@ -527,7 +527,7 @@
                           Command="{ReflectionBinding #Root.DataContext.CycleChipCommand}" CommandParameter="{Binding}">
                     <StackPanel HorizontalAlignment="Center">
                       <TextBlock HorizontalAlignment="Center" FontSize="12" FontWeight="Bold" Text="{Binding Camera}"/>
-                      <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{Binding MsBrush}" Text="{Binding MsText}"/>
+                      <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{Binding MsBrush}" Text="{Binding MsText}"/>
                     </StackPanel>
                   </Button>
                 </DataTemplate>
@@ -543,7 +543,7 @@
                           Command="{ReflectionBinding #Root.DataContext.CycleChipCommand}" CommandParameter="{Binding}">
                     <StackPanel HorizontalAlignment="Center">
                       <TextBlock HorizontalAlignment="Center" FontSize="12" FontWeight="Bold" Text="{Binding Camera}"/>
-                      <TextBlock HorizontalAlignment="Center" FontSize="10" Foreground="{Binding MsBrush}" Text="{Binding MsText}"/>
+                      <TextBlock HorizontalAlignment="Center" FontSize="11" Foreground="{Binding MsBrush}" Text="{Binding MsText}"/>
                     </StackPanel>
                   </Button>
                 </DataTemplate>

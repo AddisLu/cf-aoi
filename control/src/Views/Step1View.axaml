@@ -121,7 +121,7 @@
               <DataTemplate x:DataType="vm:DefectThumb">
                 <StackPanel Width="74" Margin="2">
                   <Image Source="{Binding Image}" Width="64" Height="64"/>
-                  <TextBlock Text="{Binding Label}" Classes="mono" FontSize="10" HorizontalAlignment="Center"
+                  <TextBlock Text="{Binding Label}" Classes="mono" FontSize="11" HorizontalAlignment="Center"
                              Foreground="{DynamicResource Txt2}"/>
                 </StackPanel>
               </DataTemplate>

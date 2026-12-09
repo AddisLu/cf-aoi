@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CfAoiControl.ViewModels"
         xmlns:svc="using:CfAoiControl.Services"
@@ -7,13 +7,15 @@
         x:Class="CfAoiControl.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         x:Name="Root"
-        Width="1280" Height="800" MinWidth="1100" MinHeight="700"
+        Width="1600" Height="960" MinWidth="1100" MinHeight="700" WindowState="Maximized"
         Background="{DynamicResource Bg}"
         TransparencyLevelHint="None"
         Title="CF-AOI Control">
 
   <Design.DataContext><vm:MainWindowViewModel/></Design.DataContext>
 
+  <!-- 整體放大（Addis 12-09：字太小）：所有字、間距、按鈕一起按比例放大；倍率在 MainWindow.UiScale（預設 1.2，環境變數 CFAOI_UI_SCALE 可改） -->
+  <LayoutTransformControl x:Name="UiScaleHost">
   <DockPanel LastChildFill="True">
 
     <!-- ===================== 頂列 ===================== -->
@@ -80,7 +82,7 @@
 
         <!-- A / B 外觀切換 -->
         <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <TextBlock Text="外觀" Classes="mono" FontSize="10" Foreground="{DynamicResource Txt3}" VerticalAlignment="Center"/>
+          <TextBlock Text="外觀" Classes="mono" FontSize="11" Foreground="{DynamicResource Txt3}" VerticalAlignment="Center"/>
           <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                   CornerRadius="{DynamicResource Rad}" Padding="2">
             <StackPanel Orientation="Horizontal" Spacing="2">
@@ -96,7 +98,7 @@
     <Border DockPanel.Dock="Top" Height="34" Background="{DynamicResource Bg2}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
       <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto">
-        <TextBlock Grid.Column="0" Text="機台狀況" Classes="mono" FontSize="10.5" Foreground="{DynamicResource Txt3}"
+        <TextBlock Grid.Column="0" Text="機台狀況" Classes="mono" FontSize="11" Foreground="{DynamicResource Txt3}"
                    VerticalAlignment="Center" Margin="0,0,12,0"/>
         <ItemsControl Grid.Column="1" ItemsSource="{Binding Health.Nodes}" VerticalAlignment="Center">
           <ItemsControl.ItemsPanel>
@@ -125,7 +127,7 @@
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
           <TextBlock Text="{Binding Health.OverallText}" FontSize="11.5" VerticalAlignment="Center"
                      Foreground="{Binding Health.Overall, Converter={StaticResource HealthLevelToBrush}}"/>
-          <TextBlock Text="{Binding Health.LastUpdateText}" Classes="mono" FontSize="10.5" VerticalAlignment="Center"
+          <TextBlock Text="{Binding Health.LastUpdateText}" Classes="mono" FontSize="11" VerticalAlignment="Center"
                      Foreground="{DynamicResource Txt3}"/>
         </StackPanel>
       </Grid>
@@ -152,7 +154,7 @@
           <!-- 底部：作用中配方 -->
           <Border DockPanel.Dock="Bottom" Classes="card" Padding="10" Margin="0,10,0,0">
             <StackPanel>
-              <TextBlock Text="作用中配方" FontSize="10" Foreground="{DynamicResource Txt3}" Margin="0,0,0,5"/>
+              <TextBlock Text="作用中配方" FontSize="11" Foreground="{DynamicResource Txt3}" Margin="0,0,0,5"/>
               <TextBlock Text="{Binding Store.SelectedRecipe}" Classes="mono" FontSize="13" FontWeight="SemiBold"
                          Foreground="{DynamicResource Accent}"/>
             </StackPanel>
@@ -166,7 +168,7 @@
                     Command="{Binding NavigateCommand}" CommandParameter="dashboard" Content="主控台"/>
 
             <Border Height="1" Background="{DynamicResource Line}" Margin="6,10"/>
-            <TextBlock Text="配方 / 檢測" FontFamily="{DynamicResource HeadFont}" FontSize="10" FontWeight="SemiBold"
+            <TextBlock Text="配方 / 檢測" FontFamily="{DynamicResource HeadFont}" FontSize="11" FontWeight="SemiBold"
                        Foreground="{DynamicResource Txt3}" Margin="10,2,0,4"/>
             <!-- 導覽收斂為 4 頁（2026-07-31 操作員動線改版）：
                  配方編輯/演算法驗證/單 CCD 設定 已整併進「相機工作台」Step 4（嵌 SingleCcdSetup，
@@ -188,7 +190,7 @@
                     ToolTip.Tip="缺陷小圖人工分類（T/P 標註 = AI Retrain 資料）" Content="缺陷分類"/>
 
             <Border Height="1" Background="{DynamicResource Line}" Margin="6,10"/>
-            <TextBlock Text="系統" FontFamily="{DynamicResource HeadFont}" FontSize="10" FontWeight="SemiBold"
+            <TextBlock Text="系統" FontFamily="{DynamicResource HeadFont}" FontSize="11" FontWeight="SemiBold"
                        Foreground="{DynamicResource Txt3}" Margin="10,2,0,4"/>
             <Button Classes="nav" Classes.active="{Binding IsSettings}"
                     Command="{Binding NavigateCommand}" CommandParameter="settings" Content="系統設定"/>
@@ -212,30 +214,30 @@
           <!-- 狀態磚 -->
           <UniformGrid Grid.Row="1" Columns="6" Margin="0,0,0,14">
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="目前命令" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="目前命令" Margin="0,0,0,6"/>
                 <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Text="{Binding CurCommand}"/></StackPanel>
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="ip 連線" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="ip 連線" Margin="0,0,0,6"/>
                 <Panel>
                   <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ok}" Text="{Binding CurCamStatus}" IsVisible="{Binding CamStatusOk}"/>
                   <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Bad}" Text="{Binding CurCamStatus}" IsVisible="{Binding !CamStatusOk}"/>
                 </Panel></StackPanel>
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="目前配方" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="目前配方" Margin="0,0,0,6"/>
                 <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Txt}" Text="{Binding Store.SelectedRecipe}"/></StackPanel>
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="Panel ID" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="Panel ID" Margin="0,0,0,6"/>
                 <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Txt}" Text="{Binding CurPanelId}"/></StackPanel>
             </Border>
             <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="檢測模式" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="檢測模式" Margin="0,0,0,6"/>
                 <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Warn}" Text="{Binding CurDetectMode}"/></StackPanel>
             </Border>
             <Border Classes="card" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="10.5" Text="AI 模型" Margin="0,0,0,6"/>
+              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="AI 模型" Margin="0,0,0,6"/>
                 <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Txt2}" Text="{Binding AiModel}"/></StackPanel>
             </Border>
           </UniformGrid>
@@ -352,22 +354,22 @@
                     <UniformGrid Columns="2">
                       <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                               CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="0,0,4,8">
-                        <StackPanel><TextBlock Classes="dim" FontSize="10" Text="BTH" Margin="0,0,0,3"/>
+                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="BTH" Margin="0,0,0,3"/>
                           <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.BrightThreshold}"/></StackPanel>
                       </Border>
                       <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                               CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="4,0,0,8">
-                        <StackPanel><TextBlock Classes="dim" FontSize="10" Text="DTH" Margin="0,0,0,3"/>
+                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="DTH" Margin="0,0,0,3"/>
                           <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.DarkThreshold}"/></StackPanel>
                       </Border>
                       <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                               CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="0,0,4,0">
-                        <StackPanel><TextBlock Classes="dim" FontSize="10" Text="PitchX" Margin="0,0,0,3"/>
+                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="PitchX" Margin="0,0,0,3"/>
                           <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.PitchX}"/></StackPanel>
                       </Border>
                       <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                               CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="4,0,0,0">
-                        <StackPanel><TextBlock Classes="dim" FontSize="10" Text="PitchY" Margin="0,0,0,3"/>
+                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="PitchY" Margin="0,0,0,3"/>
                           <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.PitchY}"/></StackPanel>
                       </Border>
                     </UniformGrid>
@@ -464,4 +466,5 @@
       <views:AssistantPanel Grid.Column="2" Width="400" IsVisible="{Binding IsOpen}" DataContext="{Binding Assistant}"/>
     </Grid>
   </DockPanel>
+  </LayoutTransformControl>
 </Window>

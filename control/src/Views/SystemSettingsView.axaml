@@ -18,6 +18,10 @@
       <TabItem Header="系統狀態">
         <views:NodeAgentsView DataContext="{Binding Agents}"/>
       </TabItem>
+      <!-- ── 備份還原（備份 / 還原 / 換版 / 映像檔 / 換新機台 / Control 本身；2026-12-09）─── -->
+      <TabItem Header="備份還原">
+        <views:BackupRestoreView DataContext="{Binding Backup}"/>
+      </TabItem>
       <!-- ── 連線設定 ─── -->
       <TabItem Header="連線設定">
         <Grid ColumnDefinitions="*,*" Margin="0,12,0,0">

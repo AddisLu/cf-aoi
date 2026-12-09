@@ -102,7 +102,7 @@ LOOP_BACKUP_DIR = os.path.expanduser(os.environ.get("LOOP_BACKUP_DIR", ""))
 SMALL_LINE = 64 * 1024              # 一般命令上限（UpGrab 審查 12-06：不讓每條連線都能緩衝 8 MB）
 MAX_LINE = 8 * 1024 * 1024          # 一行命令上限：LOOP ocr 圖片 base64（≤ 5 MB 圖 ≈ 6.7 MB）、chat 20×8000 字
 DIAG_CAP = 30 * 1024 * 1024          # 診斷包上限（壓縮後）
-RELEASE = "V.Agent.2026.12.02"       # 發行版號（docs/VERSIONS.md；改代理就跳號）
+RELEASE = "V.Agent.2026.12.03"       # 發行版號（docs/VERSIONS.md；改代理就跳號）
 VERSION = "1"                        # 協定版本（STATUS 的 agent_protocol）；代理程式版本看 AGENT_HASH
 
 
@@ -2597,6 +2597,14 @@ COMMANDS = {
     "ROUTES": cmd_routes,
 }
 
+# 備份還原 / 換版（Control「系統設定 → 備份還原」；2026-12-09，cfaoi_maint.py）
+import types as _types                                           # noqa: E402
+import cfaoi_maint as M                                          # noqa: E402  （與 cfaoi_health 同資料夾，已在 sys.path）
+M.init(_types.SimpleNamespace(run=run, ROLE=ROLE, REPO=REPO, OUTPUT_DIR=OUTPUT_DIR, UNITS=UNITS, RELEASE=RELEASE,
+                              unit_is_user=unit_is_user, user_systemctl=_user_systemctl, service_info=service_info))
+COMMANDS["MAINT"] = M.cmd_maint
+BIG_CMDS = (b"LOOP", b"MAINT")                                   # 可以超過 64 KB 的命令（圖片 / 上傳分段）
+
 
 def _log_params(cmd, params):
     """journal 用的參數摘要：LOOP chat / ocr 不印內容（問答全文、圖片 base64 可達數 MB）。"""
@@ -2619,7 +2627,7 @@ class Handler(socketserver.StreamRequestHandler):
                 return
             if len(line) > SMALL_LINE and not line.endswith(b"\n"):
                 # 只有 LOOP（chat / ocr 帶長文字或圖片）可以超過 64 KB，其餘命令過長直接拒絕
-                if re.search(rb'"cmd"\s*:\s*"LOOP"', line[:4096]):
+                if re.search(rb'"cmd"\s*:\s*"(LOOP|MAINT)"', line[:4096]):
                     line += self.rfile.readline(MAX_LINE + 1 - len(line))
                 else:
                     self._send({"seq": 0, "status": "ERR", "error": "命令過長"})
@@ -2632,7 +2640,8 @@ class Handler(socketserver.StreamRequestHandler):
                 req = json.loads(line)
                 seq = req.get("seq", 0)
                 cmd = req.get("cmd", "")
-                if len(line) > SMALL_LINE + 1 and cmd != "LOOP":    # 重複鍵等手法騙過前面的 regex → 解析後再確認（覆核 D）
+                if len(line) > SMALL_LINE + 1 and not (cmd == "LOOP" or (cmd == "MAINT" and (req.get("params") or {})
+                                                                         .get("action") == "put_chunk")):    # 重複鍵等手法騙過前面的 regex → 解析後再確認（覆核 D）
                     raise ValueError("命令過長")
                 if cmd not in COMMANDS:
                     raise ValueError(f"不支援的命令：{cmd}")
@@ -2640,7 +2649,8 @@ class Handler(socketserver.StreamRequestHandler):
                 if cmd == "NETSET" and isinstance(params, dict):
                     params["_peer"] = str(peer)        # 判斷「會不會切斷 Control」用；一律以真正來源覆蓋
                 data = COMMANDS[cmd](params)
-                if cmd not in ("CHECK_HEALTH", "STATUS", "HEALTH"):
+                quiet = cmd == "MAINT" and params.get("action") in ("fetch", "put_chunk", "update_status", "info")
+                if cmd not in ("CHECK_HEALTH", "STATUS", "HEALTH") and not quiet:
                     print(f"[agent] {peer} {cmd} {_log_params(cmd, req.get('params') or {})} → OK", flush=True)
                 self._send({"seq": seq, "status": "OK", "data": data})
             except Exception as e:  # noqa: BLE001 — 任何錯誤都回 ERR，不讓代理死掉

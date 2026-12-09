@@ -51,6 +51,9 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     /// <summary>降級運轉中暫停使用的節點（不送命令、不算就緒；心跳照跑以便偵測恢復）。</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, bool> Suspended { get; } = new();
 
+    /// <summary>維護中（備份還原 / 換版；節點名 → 原因）：主動斷開、不重連、不觸發離線卡與自動啟動。移除後自動重連。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, string> Maintenance { get; } = new();
+
     /// <summary>所有 Grab（主 GrabA + 額外；略過暫停的），CF 取像命令用。</summary>
     public System.Collections.Generic.IEnumerable<(string Name, GrabClient Client)> AllGrabs()
     {
@@ -105,9 +108,13 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     public void SetUpstreamConnected(bool v) => IsUpstreamConnected = v;
 
     /// <summary>啟動背景心跳/重連迴圈（不 await；啟動不被連線狀態阻塞）。</summary>
+    /// <summary>--assistant-demo（小助手示範錄影）設 true：不連 Grab / IP（不送心跳、不自動重送配方）。</summary>
+    public static bool DisableForDemo;
+
     public void Start(SystemConfigModel cfg, LogService? log = null)
     {
         _cfg = cfg; _log = log;
+        if (DisableForDemo) return;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
         // IP（必接）
@@ -160,6 +167,20 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
         if (busyCap is { } c) _busyCap = c;
     }
 
+    /// <summary>探一下埠：連線被拒（主機在、程式沒在聽）→ true。逾時 / 連得上 → false（不確定，交給連續失敗門檻）。</summary>
+    internal static async Task<bool> PortRefusedAsync(string host, int port)
+    {
+        try
+        {
+            using var tcp = new System.Net.Sockets.TcpClient();
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(1500));
+            await tcp.ConnectAsync(host, port, cts.Token);
+            return false;
+        }
+        catch (System.Net.Sockets.SocketException ex) { return ex.SocketErrorCode == System.Net.Sockets.SocketError.ConnectionRefused; }
+        catch { return false; }
+    }
+
     private async Task HeartbeatLoop(string name, IHeartbeatClient client,
                                      Func<NodeConfig?> nodeOf, Action<bool> setStatus, CancellationToken ct,
                                      string nodeKey = "")
@@ -170,6 +191,15 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
         if (client is ICommandBusyInfo named && !string.IsNullOrEmpty(nodeKey)) named.Node = nodeKey;
         while (!ct.IsCancellationRequested)
         {
+            // 維護中（換版重啟 / 還原）：主動斷開，不重連、不翻離線卡（舊版 Grab / IP 有 Control 連著時 stop 會卡 90 秒）
+            if (!string.IsNullOrEmpty(nodeKey) && Maintenance.TryGetValue(nodeKey, out var why))
+            {
+                if (client.IsConnected) client.Disconnect();
+                if (prev) { _log?.Info($"{name} 維護中，暫停連線（{why}）"); prev = false; setStatus(false); }
+                consecutiveFails = 0;
+                try { await Task.Delay(_beatIntervalMs, ct); } catch { break; }
+                continue;
+            }
             bool ok = false;
             var node = nodeOf();
             if (node is not null)
@@ -230,6 +260,9 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
                     else
                     {
                         ++consecutiveFails;
+                        // 對方「明確」不在（程式關了 → 連線被拒）：不必等第 2 次，立刻判斷線。逾時（網路抖 / 主機沒回）照舊等第 2 次。
+                        if (consecutiveFails < _maxConsecutiveFails && await PortRefusedAsync(node.Host, node.Port))
+                            consecutiveFails = _maxConsecutiveFails;
                         if (prev) try { HeartbeatMissed?.Invoke(nodeKey, consecutiveFails); } catch { }
                         if (consecutiveFails >= _maxConsecutiveFails)
                         {

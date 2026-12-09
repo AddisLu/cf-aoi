@@ -123,6 +123,7 @@ public sealed class ProductionMonitor
     public async Task<bool> AutoRecoverAsync(string node)
     {
         if (AgentFor(node) is not { } a || !a.AutoStart) return false;
+        if (_svc.Connection.Maintenance.ContainsKey(node)) return false;          // 備份還原 / 換版中：不插手
         if (_autoTried.TryGetValue(node, out var last) && DateTime.Now - last < AutoCooldown) return false;
         _autoTried[node] = DateTime.Now;
         var key = $"P01:{node}";
@@ -141,7 +142,16 @@ public sealed class ProductionMonitor
         var running = svcs.Where(s => s.Active == "active" && (grab ? s.Unit == unit : s.Unit.StartsWith("cfaoi-ip-"))).Select(s => s.Unit).ToList();
         if (running.Count == 0)
         {
-            Note($"{a.Name} 的 {unit} 沒在跑 → 經節點代理自動啟動");
+            // 2026-12-09 Addis：在機台上按「CF-AOI 關閉」後 10 秒又被 Control 開回來 → 有人正常關掉的（inactive）不自動開；
+            // 只有當掉（failed）或 Control 剛開的這段時間（開機後帶起全部）才自動啟動
+            var mainActive = svcs.FirstOrDefault(s => s.Unit == unit).Active ?? "";
+            bool crashed = mainActive == "failed";
+            if (!crashed && DateTime.Now - _started > AutoRestartWindow)
+            {
+                Note($"{a.Name} 的 {unit} 已正常關閉（可能是有人在機台上按了關閉）→ 不自動開；要開請到「系統設定 → 系統狀態」按啟動");
+                return false;
+            }
+            Note($"{a.Name} 的 {unit} {(crashed ? "異常結束" : "沒在跑（Control 剛開）")} → 經節點代理自動啟動");
             await client.ServiceAsync(unit, "start");
             Note($"已啟動 {unit}，等它連回來");
             return true;
@@ -151,6 +161,10 @@ public sealed class ProductionMonitor
         { Note($"{running[0]} 在跑，但 {Addr(node)} 連不上（代理走 {a.Host} 才連得到）→ 是網路 / 網路線問題，不重開程式"); return false; }
         if (DateTime.Now - _started > AutoRestartWindow)
         { Note($"{running[0]} 在跑但 {Addr(node)} 沒回應 → 生產中不自動重開，請按「重新啟動服務」"); return false; }
+        // 2026-12-09 事故：同時開了兩個 Control，互相搶連線 → 雙方都以為「在跑但沒回應」→ 輪流把四台重開好幾次。
+        // 程式埠還收得到連線（沒被拒絕）= 程式活著，多半是另一個 Control 佔著 → 不重開，只提示
+        if (!await ConnectionManager.PortRefusedAsync(nodeHost, _svc.Config.Nodes[node].Port))
+        { Note($"{running[0]} 在跑、{Addr(node)} 也連得上，只是不回這台 Control → 可能另一台電腦 / 另一個 Control 正連著它；不自動重開，請確認只開了一個 Control"); return false; }
         Note($"{running[0]} 在跑但 {Addr(node)} 沒回應 → Control 剛開，自動重開一次");
         await client.ServiceAsync(running[0], "restart");
         return true;

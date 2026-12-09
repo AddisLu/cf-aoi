@@ -132,6 +132,14 @@ public sealed class AgentClient
     public Task<JsonNode?> TriageAsync(bool gpu, CancellationToken ct = default)
         => CallAsync("TRIAGE", new JsonObject { ["gpu"] = gpu }, TimeSpan.FromSeconds(gpu ? 900 : 420), ct);
 
+    /// <summary>備份還原 / 換版（代理 MAINT，cfaoi_maint.py）：info / backup / fetch / put_* / restore_* / update_* / self_restart。</summary>
+    public Task<JsonNode?> MaintAsync(string action, JsonObject? prms = null, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        var p = prms ?? new JsonObject();
+        p["action"] = action;
+        return CallAsync("MAINT", p, timeout ?? TimeSpan.FromSeconds(60), ct);
+    }
+
     public Task<JsonNode?> PowerAsync(string action, CancellationToken ct = default)
         => CallAsync("POWER", new JsonObject { ["action"] = action, ["confirm"] = true }, TimeSpan.FromSeconds(10), ct);
 
