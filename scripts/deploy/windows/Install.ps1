@@ -87,7 +87,10 @@ else {
 if ($NoShortcut) { Say "（測試：不建捷徑）"; exit 0 }
 $w = New-Object -ComObject WScript.Shell
 $lnk = Join-Path ([Environment]::GetFolderPath("Desktop")) "CF-AOI Control.lnk"
+# 圖示 = exe 內嵌的 CF-AOI 圖示（csproj ApplicationIcon = Assets\cfaoi.ico）；每次重建捷徑，換版後桌面圖示才會跟著換
+if (Test-Path $lnk) { Remove-Item $lnk -Force }
 $s = $w.CreateShortcut($lnk); $s.TargetPath = $exeT; $s.WorkingDirectory = $ctlT; $s.IconLocation = "$exeT,0"; $s.Save()
+try { & "$env:SystemRoot\System32\ie4uinit.exe" -show 2>$null } catch {}   # 叫 Explorer 重新整理圖示快取（失敗不影響）
 Say "✓ 桌面圖示：CF-AOI Control" "Green"
 $auto = Join-Path ([Environment]::GetFolderPath("Startup")) "CF-AOI Control.lnk"
 if (Test-Path $auto) { $s = $w.CreateShortcut($auto); $s.TargetPath = $exeT; $s.WorkingDirectory = $ctlT; $s.Save(); Say "✓ 開機自動啟動：已更新" "Green" }

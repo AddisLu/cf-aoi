@@ -5,7 +5,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 DESK=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" "$DESK"
 install -m 755 "$HERE/cfaoi-remote" "$HOME/.local/bin/cfaoi-remote"
-ICON=rustdesk
+ICON="$(cd "$HERE/../.." && pwd)/assets/brand/png/icon-remote-256.png"   # CF-AOI 圖示（repo 內絕對路徑）
+[ -f "$ICON" ] || ICON=rustdesk
 for x in "spark-02|上排 IP|Spark 上排（37 台相機的 IP）遠端桌面" "spark-03|下排 IP|Spark 下排（18 台相機的 IP）遠端桌面"; do
   n=${x%%|*}; r=${x#*|}; role=${r%%|*}; cm=${r#*|}
   f="cfaoi-remote-$n.desktop"

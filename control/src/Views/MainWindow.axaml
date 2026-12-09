@@ -10,6 +10,7 @@
         Width="1600" Height="960" MinWidth="1100" MinHeight="700" WindowState="Maximized"
         Background="{DynamicResource Bg}"
         TransparencyLevelHint="None"
+        Icon="/Assets/cfaoi.ico"
         Title="CF-AOI Control">
 
   <Design.DataContext><vm:MainWindowViewModel/></Design.DataContext>
