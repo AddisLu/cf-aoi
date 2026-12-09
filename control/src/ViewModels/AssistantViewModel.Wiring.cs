@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using Avalonia;
@@ -173,7 +173,7 @@ public sealed partial class AssistantViewModel
     {
         if (Disabled) { WiringMessage = "小助手已停用：不執行設定"; return; }
         // 生產中擋住（與設定頁一致），不是只加字（UpGrab 審查 12-06）
-        if (_svc.InProduction) { WiringMessage = "生產中：先停線再自動設定（可先按「教我把線改回」看步驟）"; return; }
+        if (_svc.InProduction) { WiringMessage = "生產中：先停線再設定"; return; }
         WiringConfirmText = text;
         _wiringPending = act;
         WiringAwaitingConfirm = true;
@@ -191,14 +191,14 @@ public sealed partial class AssistantViewModel
 
     /// <summary>自動設定好：不動線，軟體配合現在的接法（PLANT apply --fix wiring，人員確認後才送）。</summary>
     [RelayCommand]
-    private void AutoFixWiring() => AskWiring("不動線，讓系統配合現在的接法？失敗會自動復原。", () => ApplyWiringAsync("wiring", null));
+    private void AutoFixWiring() => AskWiring("不動線，讓系統配合現在的接法？", () => ApplyWiringAsync("wiring", null));
 
     [RelayCommand]
     private void SetupNewCamera()
     {
         var ccd = Wiring?.Changes.FirstOrDefault()?.Ccd;
         if (string.IsNullOrEmpty(ccd)) return;
-        AskWiring($"設定新相機 {ccd}？IP、名稱、參數會自動寫回。", () => ApplyWiringAsync("new_camera", ccd));
+        AskWiring($"設定新相機 {ccd}？", () => ApplyWiringAsync("new_camera", ccd));
     }
 
     private async Task ApplyWiringAsync(string fix, string? ccd)
@@ -206,7 +206,7 @@ public sealed partial class AssistantViewModel
         var a = WiringAgent();
         if (a is null || Disabled) { WiringMessage = "沒有可用的 Grab 代理"; return; }
         // 送出當下再判斷一次：確認框可能開著很久，期間開始生產（UpGrab 覆核 12-06 A）
-        if (_svc.InProduction) { WiringMessage = "生產中：先停線再自動設定（可先按「教我把線改回」看步驟）"; return; }
+        if (_svc.InProduction) { WiringMessage = "生產中：先停線再設定"; return; }
         WiringBusy = true;
         WiringMessage = "設定中…（最多 5 分鐘）";
         try
@@ -216,7 +216,7 @@ public sealed partial class AssistantViewModel
             // 驗證目前是 link / ping / MTU / RDMA / 相機列舉（尚未取像）→ 不宣稱「已取影像」（12-06 審查）
             var needStop = !r.Ok && (r.Message.Contains("allow-production") || r.Message.Contains("影響生產"));
             WiringMessage = r.Ok ? "設定好了" + (r.VerifyNote != "" ? $"：{r.VerifyNote}" : r.VerifyOk ? "，連線驗證通過" : "")
-                         : needStop ? "這一步要暫停取像：請停線後，由工程師在 Grab 上執行（plantctl apply --allow-production）"
+                         : needStop ? "要先停線，請工程師處理"
                          : r.RolledBack ? $"設定失敗，已自動復原（{r.Message}）" : $"設定失敗：{r.Message}";
         }
         catch (Exception ex) { WiringMessage = $"設定失敗：{ex.Message}"; }

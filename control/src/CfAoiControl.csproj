@@ -23,6 +23,8 @@
     <None Update="config\array_topology.json" CopyToOutputDirectory="PreserveNewest" Condition="Exists('config\array_topology.json')" />
     <!-- 相機安裝對照（名稱 M4_6 ↔ 位置 ↔ CCDnn；tools/cam_names/gen_layout.py 產生）：內嵌進 exe，FAB 離線機不用另外帶檔 -->
     <EmbeddedResource Include="..\..\shared\camera_layout.json" LogicalName="camera_layout.json" Condition="Exists('..\..\shared\camera_layout.json')" />
+    <!-- 整廠網路宣告檔（每台主機每張網卡應有的位址 / MTU）：裝機設定「主機網路」自動帶值用；config/plant.json 存在時優先 -->
+    <EmbeddedResource Include="..\..\tools\plant\plant.json" LogicalName="plant.json" Condition="Exists('..\..\tools\plant\plant.json')" />
   </ItemGroup>
 
   <!-- WebView2（裝機設定 3D 圖）：WebView2Loader.dll 放在 exe 旁邊，不包進單檔（單檔自解壓到暫存資料夾時，

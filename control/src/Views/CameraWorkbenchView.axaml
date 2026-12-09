@@ -46,7 +46,7 @@
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="muted" Text="槽位" VerticalAlignment="Center"/>
             <Button Grid.Column="1" Classes="ghost" FontSize="12" Padding="10,4"
-                    Content="↻ 重新列舉" Command="{Binding RefreshCamerasCommand}"/>
+                    Content="↻ 重新整理" Command="{Binding RefreshCamerasCommand}"/>
           </Grid>
           <ListBox ItemsSource="{Binding Rail}" SelectedItem="{Binding SelectedSlot}"
                    Background="Transparent" BorderThickness="0" Padding="0">
@@ -73,7 +73,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Classes="muted" Text="未指派的相機" Margin="0,8,0,0"
+          <TextBlock Classes="muted" Text="未綁定的相機" Margin="0,8,0,0"
                      IsVisible="{Binding Unassigned.Count}"/>
           <ItemsControl ItemsSource="{Binding Unassigned}">
             <ItemsControl.ItemTemplate>
@@ -90,6 +90,11 @@
         </StackPanel>
       </ScrollViewer>
     </Border>
+
+    <!-- 還沒選槽位 / 沒有槽位：一句話告訴人要做什麼 -->
+    <TextBlock Grid.Column="1" IsVisible="{Binding !HasSlot}" Classes="muted" FontSize="15"
+               HorizontalAlignment="Center" VerticalAlignment="Center"
+               Text="從左邊選一台相機；沒有就接好線按「重新整理」"/>
 
     <!-- ═══ 右側：五步驟 ═══ -->
     <ScrollViewer Grid.Column="1" IsVisible="{Binding HasSlot}">
@@ -135,7 +140,7 @@
                   </DataTemplate>
                 </ListBox.ItemTemplate>
               </ListBox>
-              <TextBlock Classes="muted" Text="（沒有候選：確認相機接線與供電後按左上「重新列舉」）"
+              <TextBlock Classes="muted" Text="沒有相機：確認接線與電源後按「重新整理」"
                          IsVisible="{Binding !Engine.UnboundCameras.Count}"/>
               <Button Classes="pri" Content="綁定" Command="{Binding BindCandidateCommand}"/>
             </StackPanel>
@@ -162,7 +167,7 @@
               <TextBlock Text="{Binding MismatchText}"/>
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <Button Classes="ghost" Content="去檢查接線" Command="{Binding CheckWiringCommand}"/>
-                <Button Classes="pri" Content="確認換機：改綁這台" Command="{Binding RebindActualCommand}"/>
+                <Button Classes="pri" Content="改綁這台" Command="{Binding RebindActualCommand}"/>
               </StackPanel>
               <TextBlock TextWrapping="Wrap" Text="{Binding WiringHelp}" IsVisible="{Binding WiringHelp, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
             </StackPanel>
@@ -174,7 +179,7 @@
         <Border Classes="panel" IsVisible="{Binding IsStep2}">
           <Grid ColumnDefinitions="*,1.1*">
             <StackPanel Spacing="8">
-              <TextBlock Classes="muted" Text="mean_gray"
+              <TextBlock Classes="muted" Text="平均亮度"
                          ToolTip.Tip="&lt;3＝暗場（沒開光源），非相機故障。工作點 ≈90。"/>
               <TextBlock Classes="big" Text="{Binding MeanText}"/>
               <TextBlock Foreground="{DynamicResource Ok}" FontWeight="SemiBold" Text="{Binding MeanJudgment}"/>
@@ -184,7 +189,7 @@
               </Grid>
               <Slider Minimum="70" Maximum="10000" Value="{Binding ExposureUs}"/>
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Classes="muted" Text="增益 raw"/>
+                <TextBlock Classes="muted" Text="增益"/>
                 <TextBlock Grid.Column="1" FontWeight="Bold" Text="{Binding GainRaw}"/>
               </Grid>
               <Slider Minimum="256" Maximum="2047" Value="{Binding GainRaw}"/>
@@ -197,7 +202,7 @@
             <Border Grid.Column="1" Background="#0f1115" CornerRadius="10" MinHeight="230">
               <TextBlock Foreground="#8b949e" FontSize="12" HorizontalAlignment="Center"
                          VerticalAlignment="Center" TextAlignment="Center"
-                         Text="縮圖預覽&#10;（待 grab GET_FRAME_PREVIEW 命令）"/>
+                         Text="縮圖預覽（尚未提供）" ToolTip.Tip="待 grab GET_FRAME_PREVIEW 命令"/>
             </Border>
           </Grid>
         </Border>
@@ -226,7 +231,7 @@
             </StackPanel>
             <TextBlock Classes="muted" Text="{Binding AlignStatus}"/>
             <TextBlock Classes="muted" FontSize="11"
-                       Text="每台 CCD 各教各的 Mark；視覺框選教學（在影像上拖框）為下一版，現以數值設定。"/>
+                       Text="每台相機各設各的 Mark"/>
           </StackPanel>
         </Border>
 
@@ -234,8 +239,8 @@
         <StackPanel IsVisible="{Binding IsStep4}" Spacing="8">
           <Grid ColumnDefinitions="*,Auto">
             <TextBlock Classes="muted" VerticalAlignment="Center"
-                       Text="完整檢測鏈（載圖/框 ROI/參數/Test/缺陷）；調完按右側標記完成"/>
-            <Button Grid.Column="1" Classes="ghost" Content="✓ 此相機調參完成"
+                       Text="調好按右邊「完成」" ToolTip.Tip="載圖 / 框 ROI / 參數 / Test / 缺陷"/>
+            <Button Grid.Column="1" Classes="ghost" Content="✓ 完成"
                     Command="{Binding MarkTunedCommand}"/>
           </Grid>
           <Border Classes="panel" Padding="6" MinHeight="680">

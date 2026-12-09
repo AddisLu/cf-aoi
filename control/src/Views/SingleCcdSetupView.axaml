@@ -75,7 +75,7 @@
             <TextBlock Classes="dim" FontSize="11" TextWrapping="Wrap" Text="{Binding Step1.FftResultText}"
                        IsVisible="{Binding Step1.HasFftResult}"/>
             <Border Height="1" Background="{DynamicResource Line}"/>
-            <TextBlock Classes="cardHead" Text="ROI 清單（選中 → 影像上框/拖）"/>
+            <TextBlock Classes="cardHead" Text="ROI 清單" ToolTip.Tip="選中後在影像上框 / 拖"/>
             <ItemsControl ItemsSource="{Binding ZoneEditor.Rois}">
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:RoiCheckItem">
@@ -99,7 +99,7 @@
             <TextBlock Classes="mono" FontSize="16" FontWeight="Bold" Text="{Binding Step1.DefectCntText}"
                        Foreground="{Binding Step1.DefectCntAtCap, Converter={StaticResource AtCapToBrush}}"/>
             <TextBlock Classes="dim" FontSize="11" VerticalAlignment="Center"
-                       Text="（點縮圖 → 大圖定位；改參數 → 再按 Test 對比）"/>
+                       Text="點縮圖定位" ToolTip.Tip="點縮圖 → 大圖定位；改參數 → 再按 Test 對比"/>
           </StackPanel>
           <ListBox ItemsSource="{Binding Step1.Thumbs}" SelectedItem="{Binding Step1.SelectedThumb}"
                    Background="Transparent" BorderThickness="0">
@@ -124,7 +124,7 @@
       <!-- 進階（預設摺疊）：27 參數 + 對位 Mark -->
       <ScrollViewer Grid.Column="2">
         <StackPanel Spacing="8">
-          <Expander Header="進階參數（27 欄全表）" IsExpanded="False">
+          <Expander Header="進階參數" IsExpanded="False">
             <StackPanel Spacing="6" Margin="0,6,0,0">
               <ItemsControl ItemsSource="{Binding ZoneEditor.ParamRows}">
                 <ItemsControl.ItemTemplate>

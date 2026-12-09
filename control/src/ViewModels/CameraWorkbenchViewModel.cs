@@ -180,9 +180,7 @@ public partial class CameraWorkbenchViewModel : ViewModelBase
     [ObservableProperty] private string wiringHelp = "";
     [RelayCommand]
     private void CheckWiring() => WiringHelp =
-        "請依序檢查：① 這個槽位的網路線是不是接到預期那台相機（看相機背面貼的序號）" +
-        "② 交換機 / Grab 網卡的 port 有沒有插錯 ③ 查完按左上「重新列舉」。" +
-        "確定是換了新相機 → 按「確認換機：改綁這台」。";
+        "看相機背面序號、網路線有沒有插錯，查完按「重新整理」；確定換了新相機 → 按「改綁這台」";
 
     [RelayCommand]
     private async Task ConfirmUnbind()
@@ -378,7 +376,7 @@ public partial class CameraWorkbenchViewModel : ViewModelBase
         SelectedSlot.RefreshDots();
         CopyStatus = $"✓ 參數 {okRecipes} 分區 · 曝光/增益 {okCams} 台"
                      + (fail > 0 ? $" · 失敗 {fail}（見各列）" : "")
-                     + " — 建議每台回 Step 4 各 Test 一次";
+                     + " — 每台回 ④ 調參各 Test 一次";
     }
 }
 

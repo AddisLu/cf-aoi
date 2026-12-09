@@ -49,7 +49,8 @@
       <StackPanel Grid.ColumnSpan="3" Spacing="2" Margin="0,0,0,12">
         <TextBlock Classes="h1" Text="裝機設定：機台對照"/>
         <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                   Text="照左邊的圖把線接好 → 按右邊「檢查整台機台」→ 照卡片做（每張卡只要按一個按鈕）。IP、名字、對照表都由系統自動設定。"/>
+                   ToolTip.Tip="IP、名字、對照表都由系統自動設定"
+                   Text="照圖接好線 → 按「檢查整台機台」→ 照卡片按"/>
       </StackPanel>
 
       <Border Grid.Row="1" Classes="card" Padding="0" ClipToBounds="True">
@@ -58,8 +59,8 @@
           <!-- 2D 替代：正視圖格子（沒有 WebView2 / 截圖模式） -->
           <ScrollViewer IsVisible="{Binding !Use3D}">
             <StackPanel Margin="14" Spacing="8">
-              <TextBlock FontWeight="Bold" FontSize="16" TextWrapping="Wrap" Text="站在機台正面看（點格子看是哪一台；問位置時點空的格子）"/>
-              <TextBlock Classes="dim" FontSize="12" Text="上排 Camera 1–37（格子下面是相機上的名字，例 M4_6 = Camera 20）"/>
+              <TextBlock FontWeight="Bold" FontSize="16" TextWrapping="Wrap" Text="機台正面看"/>
+              <TextBlock Classes="dim" FontSize="12" Text="上排 Camera 1–37" ToolTip.Tip="格子下面是相機上的名字，例 M4_6 = Camera 20"/>
               <ItemsControl ItemsSource="{Binding UpperSlots}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -87,9 +88,9 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <StackPanel Orientation="Horizontal" Spacing="14">
-                <TextBlock Classes="dim2" FontSize="12" Text="■ 綠：正常"/>
-                <TextBlock Classes="dim2" FontSize="12" Text="■ 灰：沒看到"/>
-                <TextBlock Classes="dim2" FontSize="12" Text="■ 紅：有問題"/>
+                <TextBlock Classes="dim2" FontSize="12" Text="■ 綠 正常"/>
+                <TextBlock Classes="dim2" FontSize="12" Text="■ 灰 沒看到"/>
+                <TextBlock Classes="dim2" FontSize="12" Text="■ 紅 有問題"/>
                 <TextBlock Classes="dim2" FontSize="12" Text="□ 還沒接"/>
               </StackPanel>
               <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap" x:Name="Why2D"/>
@@ -104,7 +105,7 @@
                   Content="🔍 檢查整台機台" Command="{Binding CheckMachineCommand}" IsEnabled="{Binding !Busy}"/>
           <TextBlock FontSize="14" Text="{Binding CheckSummary}" IsVisible="{Binding HasChecked}"/>
           <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding !HasChecked}"
-                     Text="新機台、換過相機或主機、搬機台、停電之後：按一下，系統會找出哪裡不對、能自動修的就自動修。"/>
+                     Text="換機、搬機、停電後按一下，能修的自動修"/>
           <ProgressBar IsIndeterminate="True" Height="4" IsVisible="{Binding Busy}"/>
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,10" FontSize="16"
                   Background="{DynamicResource Warn}" Content="{Binding FixAllText}" Command="{Binding FixAllCommand}"
@@ -117,7 +118,7 @@
           </Border>
           <Border Classes="card" Padding="14" BorderBrush="{DynamicResource Ok}" BorderThickness="2" IsVisible="{Binding AllGood}">
             <TextBlock FontSize="17" FontWeight="Bold" Foreground="{DynamicResource Ok}" TextWrapping="Wrap"
-                       Text="✓ 全部正常：相機、主機、對照表都對。"/>
+                       Text="✓ 全部正常"/>
           </Border>
         </StackPanel>
         <StackPanel DockPanel.Dock="Bottom" Spacing="6" Margin="0,10,0,0">
@@ -127,7 +128,7 @@
             </ItemsControl.ItemTemplate>
           </ItemsControl>
           <TextBlock Classes="dim" FontSize="13" Text="{Binding Message}" TextWrapping="Wrap"/>
-          <Button Classes="ghost" HorizontalAlignment="Left" Content="進階設定（維修工程師）→" Command="{Binding GoCommand}" CommandParameter="overview"/>
+          <Button Classes="ghost" HorizontalAlignment="Left" Content="進階設定 →" ToolTip.Tip="維修工程師用" Command="{Binding GoCommand}" CommandParameter="overview"/>
         </StackPanel>
         <ScrollViewer Margin="0,10,0,0">
           <ItemsControl ItemsSource="{Binding Cards}">
@@ -157,21 +158,21 @@
         <StackPanel Spacing="4">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Classes="ghost" Content="← 機台對照" Command="{Binding GoCommand}" CommandParameter="home"/>
-            <TextBlock Classes="h1" VerticalAlignment="Center" Text="進階設定（維修工程師）"/>
+            <TextBlock Classes="h1" VerticalAlignment="Center" Text="進階設定"/>
           </StackPanel>
           <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap"
-                     Text="一般裝機與復原用「機台對照」就夠了。這裡是細項：主機網路、相機逐台設定、運算分配、降級運轉。設定存在 Control（config/machine_setup.json），套用時推到 Grab 與 ip。"/>
+                     ToolTip.Tip="設定存在 Control 的 config/machine_setup.json，套用時推到 Grab 與 ip"
+                     Text="維修工程師用；一般用「機台對照」即可"/>
         </StackPanel>
 
         <Grid ColumnDefinitions="*,16,*">
           <Border Classes="card" Padding="18">
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="6">
-                <TextBlock FontSize="18" FontWeight="Bold" Text="⓪ 主機與網路"/>
-                <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                           Text="上下排 Grab、上下排 IP：網口 IP、連線測試、指定角色。裝機或換主機時做一次。"/>
+                <TextBlock FontSize="18" FontWeight="Bold" Text="⓪ 主機網路"/>
+                <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap" Text="網卡位址自動比對與設定"/>
               </StackPanel>
-              <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center" Content="檢視 / 修改"
+              <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center" Content="開啟"
                       Command="{Binding GoCommand}" CommandParameter="hosts"/>
             </Grid>
           </Border>
@@ -179,8 +180,7 @@
             <Grid ColumnDefinitions="*,Auto">
               <StackPanel Spacing="6">
                 <TextBlock FontSize="18" FontWeight="Bold" Text="降級運轉"/>
-                <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                           Text="缺相機 / Grab / ip 時，在負載允許內用剩下的設備先生產，修好後一鍵恢復。"/>
+                <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap" Text="缺設備時用剩下的先生產"/>
               </StackPanel>
               <Button Grid.Column="1" Classes="ghost" VerticalAlignment="Center" Content="開啟"
                       Command="{Binding GoCommand}" CommandParameter="degrade"/>
@@ -191,37 +191,34 @@
         <Grid ColumnDefinitions="*,16,*,16,*">
           <Border Classes="card" Padding="18" BorderBrush="{DynamicResource Ok}">
             <StackPanel Spacing="10">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock FontSize="18" FontWeight="Bold" Text="① 相機 IP 與綁定"/>
-                <TextBlock Grid.Column="1" FontSize="13" Foreground="{DynamicResource Ok}" Text="{Binding Step1State}"/>
-              </Grid>
-              <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                         Text="掃描所有相機（交換機或 Grab 上都抓得到）→ 設定 IP → 綁到 Camera 1–55。"/>
+              <WrapPanel>
+                <TextBlock FontSize="18" FontWeight="Bold" Text="① 相機綁定" Margin="0,0,10,0"/>
+                <TextBlock FontSize="13" Foreground="{DynamicResource Ok}" VerticalAlignment="Center" Text="{Binding Step1State}"/>
+              </WrapPanel>
+              <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap" Text="掃描相機、設 IP、綁編號"/>
               <ProgressBar Minimum="0" Maximum="100" Value="{Binding Step1Progress}" Height="8" Foreground="{DynamicResource Ok}"/>
-              <Button Classes="ghost" HorizontalAlignment="Left" Content="檢視 / 修改"
+              <Button Classes="ghost" HorizontalAlignment="Left" Content="開啟"
                       Command="{Binding GoCommand}" CommandParameter="cameras"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="2" Classes="card" Padding="18" BorderBrush="{DynamicResource Accent}">
             <StackPanel Spacing="10">
-              <Grid ColumnDefinitions="*,Auto">
-                <TextBlock FontSize="18" FontWeight="Bold" Text="② 運算分配"/>
-                <TextBlock Grid.Column="1" FontSize="13" Foreground="{DynamicResource Accent}" Text="{Binding Step2State}"/>
-              </Grid>
-              <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                         Text="選每台相機由哪台 DGX Spark 計算，即時看預估負載；套用時產生 Grab 送圖路由。"/>
+              <WrapPanel>
+                <TextBlock FontSize="18" FontWeight="Bold" Text="② 運算分配" Margin="0,0,10,0"/>
+                <TextBlock FontSize="13" Foreground="{DynamicResource Accent}" VerticalAlignment="Center" Text="{Binding Step2State}"/>
+              </WrapPanel>
+              <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap" Text="選相機由哪台 ip 計算"/>
               <Border Height="8"/>
-              <Button Classes="primary" HorizontalAlignment="Left" Content="前往"
+              <Button Classes="primary" HorizontalAlignment="Left" Content="開啟"
                       Command="{Binding GoCommand}" CommandParameter="compute"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="4" Classes="card" Padding="18">
             <StackPanel Spacing="10">
-              <TextBlock FontSize="18" FontWeight="Bold" Text="③ 自動調整參數"/>
-              <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                         Text="開存原圖取一片 → 自動調整 ROI、門檻、對位 Mark → 檢查修正 → 套用。"/>
+              <TextBlock FontSize="18" FontWeight="Bold" Text="③ 自動調整"/>
+              <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap" Text="取一片，自動調 ROI 與門檻"/>
               <Border Height="8"/>
-              <Button Classes="ghost" HorizontalAlignment="Left" Content="前往自動調整"
+              <Button Classes="ghost" HorizontalAlignment="Left" Content="開啟"
                       Command="{Binding GoCommand}" CommandParameter="autotune"/>
             </StackPanel>
           </Border>
@@ -242,28 +239,28 @@
             <StackPanel Spacing="6">
               <TextBlock Classes="dim" FontSize="13" Text="Grab"/>
               <TextBlock Classes="big" Text="{Binding GrabCount}"/>
-              <TextBlock Classes="dim2" FontSize="13" Text="{Binding GrabNames}"/>
+              <TextBlock Classes="dim2" FontSize="13" TextWrapping="Wrap" Text="{Binding GrabNames}"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="4" Classes="card" Padding="16">
             <StackPanel Spacing="6">
               <TextBlock Classes="dim" FontSize="13" Text="DGX Spark"/>
               <TextBlock Classes="big" Text="{Binding SparkCount}"/>
-              <TextBlock Classes="dim2" FontSize="13" Text="{Binding SparkNames}"/>
+              <TextBlock Classes="dim2" FontSize="13" TextWrapping="Wrap" Text="{Binding SparkNames}"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="6" Classes="card" Padding="16">
             <StackPanel Spacing="6">
               <TextBlock Classes="dim" FontSize="13" Text="預估最高負載"/>
               <TextBlock Classes="big" Foreground="{Binding MaxLoadBrush}" Text="{Binding MaxLoadText}"/>
-              <TextBlock Classes="dim2" FontSize="13" Text="{Binding MaxLoadDetail}"/>
+              <TextBlock Classes="dim2" FontSize="13" TextWrapping="Wrap" Text="{Binding MaxLoadDetail}"/>
             </StackPanel>
           </Border>
         </Grid>
 
         <Border Classes="card" Padding="18">
           <StackPanel Spacing="12">
-            <TextBlock FontSize="17" FontWeight="Bold" Text="機台參數（負載估算依據）"/>
+            <TextBlock FontSize="17" FontWeight="Bold" Text="機台參數" ToolTip.Tip="負載估算依據"/>
             <Grid ColumnDefinitions="*,12,*,12,*,12,*,12,*,12,Auto">
               <StackPanel Spacing="6"><TextBlock Classes="dim" Text="平台速度（mm/s）"/><TextBox Classes="num" Text="{Binding SpeedMmS}"/></StackPanel>
               <StackPanel Grid.Column="2" Spacing="6"><TextBlock Classes="dim" Text="解析度（µm/px）"/><TextBox Classes="num" Text="{Binding UmPerPx}"/></StackPanel>
@@ -284,7 +281,7 @@
       <Grid DockPanel.Dock="Top" ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,12">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
-          <TextBlock Classes="h1" VerticalAlignment="Center" Text="① 相機 IP 設定與綁定"/>
+          <TextBlock Classes="h1" VerticalAlignment="Center" Text="① 相機綁定"/>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
           <Border Classes="pill on"><TextBlock Text="① 相機" FontSize="13"/></Border>
@@ -296,11 +293,10 @@
       <!-- 掃描列 -->
       <Border DockPanel.Dock="Top" Classes="card" Padding="12" Margin="0,0,0,12">
         <Grid ColumnDefinitions="Auto,12,*,12,Auto">
-          <Button Classes="primary" Content="🔍 掃描相機" Command="{Binding ScanCommand}" IsEnabled="{Binding !Busy}"/>
+          <Button Classes="primary" Content="🔍 掃描相機" Command="{Binding ScanCommand}" IsEnabled="{Binding !Busy}"
+                  ToolTip.Tip="經每台 Grab 的節點代理掃所有網卡（GigE Vision 廣播：Basler + iPORT），交換機或直插 Grab 都抓得到；同一台依 MAC 合併"/>
           <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
             <TextBlock FontSize="14" Text="{Binding ScanSummary}"/>
-            <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap"
-                       Text="經每台 Grab 的節點代理掃所有網卡（GigE Vision 廣播：Basler + iPORT），交換機 HPE 5945 / SN2201 或直插 Grab 都抓得到；同一台依 MAC 合併。"/>
             <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource WarnTx}" IsVisible="{Binding HasScanHelp}"
                        Text="{Binding ScanHelp}"/>
           </StackPanel>
@@ -312,15 +308,15 @@
       <Border DockPanel.Dock="Bottom" Classes="card" Padding="12" Margin="0,12,0,0">
         <StackPanel Spacing="6">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock FontWeight="Bold" Text="Camera 1–55（點格子：有相機 → 選它；空槽 → 帶入編號）"/>
+            <TextBlock FontWeight="Bold" Text="Camera 1–55（點格子選）" ToolTip.Tip="有相機 → 選它；空槽 → 帶入編號"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="14">
-              <TextBlock Classes="dim2" FontSize="12" Text="■ 綠：在線且相符"/>
-              <TextBlock Classes="dim2" FontSize="12" Text="■ 灰：已綁定但沒掃到"/>
-              <TextBlock Classes="dim2" FontSize="12" Text="■ 紅：衝突"/>
+              <TextBlock Classes="dim2" FontSize="12" Text="■ 綠 正常"/>
+              <TextBlock Classes="dim2" FontSize="12" Text="■ 灰 沒掃到"/>
+              <TextBlock Classes="dim2" FontSize="12" Text="■ 紅 衝突"/>
               <TextBlock Classes="dim2" FontSize="12" Text="□ 未綁定"/>
             </StackPanel>
           </Grid>
-          <TextBlock Classes="dim" FontSize="12" Text="上排（站在機台正面看，由左到右 1–37；格子下面是相機上的名字，例 M4_6 = Camera 20）"/>
+          <TextBlock Classes="dim" FontSize="12" Text="上排 1–37（正面由左到右）" ToolTip.Tip="格子下面是相機上的名字，例 M4_6 = Camera 20"/>
           <ItemsControl ItemsSource="{Binding UpperSlots}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="19"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -335,7 +331,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Classes="dim" FontSize="12" Text="下排（L803K 經 iPORT → 192.168.4.nn）"/>
+          <TextBlock Classes="dim" FontSize="12" Text="下排 38–55" ToolTip.Tip="L803K 經 iPORT → 192.168.4.nn"/>
           <ItemsControl ItemsSource="{Binding LowerSlots}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="19"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
@@ -354,29 +350,28 @@
         <!-- 相機表 -->
         <Border Classes="card" Padding="0">
           <DockPanel>
-            <Grid DockPanel.Dock="Top" ColumnDefinitions="100,130,190,110,150,130,*" Margin="12,10">
+            <Grid DockPanel.Dock="Top" ColumnDefinitions="90,100,*" Margin="12,10">
               <TextBlock Classes="dim" Text="狀態"/>
               <TextBlock Grid.Column="1" Classes="dim" Text="綁定"/>
-              <TextBlock Grid.Column="2" Classes="dim" Text="型號"/>
-              <TextBlock Grid.Column="3" Classes="dim" Text="序號"/>
-              <TextBlock Grid.Column="4" Classes="dim" Text="MAC"/>
-              <TextBlock Grid.Column="5" Classes="dim" Text="目前 IP"/>
-              <TextBlock Grid.Column="6" Classes="dim" Text="在哪裡看到"/>
+              <TextBlock Grid.Column="2" Classes="dim" Text="IP"/>
             </Grid>
             <TextBlock DockPanel.Dock="Bottom" Classes="dim2" FontSize="12" Margin="12,6" TextWrapping="Wrap"
                        Text="{Binding Message}"/>
             <ListBox ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" Background="Transparent">
               <ListBox.ItemTemplate>
                 <DataTemplate x:DataType="vm:SetupDevice">
-                  <Grid ColumnDefinitions="100,130,190,110,150,130,*">
-                    <TextBlock Foreground="{Binding StatusBrush}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
-                               ToolTip.Tip="{Binding StatusText}"/>
-                    <TextBlock Grid.Column="1" FontWeight="Bold" Text="{Binding BindText}"/>
-                    <TextBlock Grid.Column="2" Text="{Binding Model}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Grid.Column="3" Classes="mono" Text="{Binding Serial}"/>
-                    <TextBlock Grid.Column="4" Classes="mono" FontSize="12" Text="{Binding Mac}"/>
-                    <TextBlock Grid.Column="5" Classes="mono" Text="{Binding Ip}"/>
-                    <TextBlock Grid.Column="6" Classes="dim2" Text="{Binding WhereText}" TextTrimming="CharacterEllipsis"/>
+                  <Grid ColumnDefinitions="90,100,*">
+                    <ToolTip.Tip>
+                      <StackPanel>
+                        <TextBlock Text="{Binding Model}"/>
+                        <TextBlock Text="{Binding Serial, StringFormat='序號 {0}'}"/>
+                        <TextBlock Text="{Binding Mac, StringFormat='MAC {0}'}"/>
+                        <TextBlock Text="{Binding WhereText}"/>
+                      </StackPanel>
+                    </ToolTip.Tip>
+                    <TextBlock Foreground="{Binding StatusBrush}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="1" FontWeight="Bold" Text="{Binding BindText}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Grid.Column="2" Classes="mono" Text="{Binding Ip}" TextTrimming="CharacterEllipsis"/>
                   </Grid>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -389,7 +384,7 @@
           <Panel>
             <TextBlock IsVisible="{Binding !HasSelection}" Classes="dim" TextWrapping="Wrap" VerticalAlignment="Center"
                        HorizontalAlignment="Center" TextAlignment="Center"
-                       Text="先按「掃描相機」，再從左邊選一台（或點下方的 Camera 格子）"/>
+                       Text="先掃描，再選一台相機"/>
             <ScrollViewer IsVisible="{Binding HasSelection}">
               <StackPanel Spacing="12">
                 <StackPanel Spacing="2">
@@ -399,26 +394,24 @@
                   <TextBlock Classes="dim2" FontSize="12" Text="{Binding SelectedDevice.WhereText, FallbackValue=''}"/>
                 </StackPanel>
                 <StackPanel Spacing="6">
-                  <TextBlock Classes="dim" Text="綁到 Camera（1–55；上排 1–37、下排 38–55）"/>
+                  <TextBlock Classes="dim" Text="綁到 Camera" ToolTip.Tip="1–55；上排 1–37、下排 38–55"/>
                   <TextBox Classes="mono" Text="{Binding BindCamera}"/>
                 </StackPanel>
                 <StackPanel Spacing="6">
-                  <TextBlock Classes="dim" Text="IP（依規則自動帶入，可改）"/>
-                  <TextBox Classes="mono" Text="{Binding BindIp}"/>
-                  <TextBlock Classes="dim2" FontSize="12" Text="遮罩 255.255.255.0 ・ 無閘道 ・ Persistent IP（斷電保留）"/>
+                  <TextBlock Classes="dim" Text="IP（自動帶入）"/>
+                  <TextBox Classes="mono" Text="{Binding BindIp}" ToolTip.Tip="遮罩 255.255.255.0 ・ 無閘道 ・ Persistent IP（斷電保留）"/>
                 </StackPanel>
                 <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="10">
                   <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding BindCheck}"/>
                 </Border>
                 <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Content="套用：寫名稱 + IP 並讀回驗證" Command="{Binding ApplyBindCommand}" IsEnabled="{Binding BindOk}"/>
+                        Content="套用" Command="{Binding ApplyBindCommand}" IsEnabled="{Binding BindOk}"
+                        ToolTip.Tip="ForceIP → 取控制權 → 寫名稱與 Persistent IP → 讀回比對。撞名 / 撞 IP / 取像中會拒絕"/>
                 <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        IsVisible="{Binding CanPauseGrab}" Content="暫停這台 Grab 並設定（設完自動恢復）"
+                        IsVisible="{Binding CanPauseGrab}" Content="暫停 Grab 並套用" ToolTip.Tip="設完自動恢復取像"
                         Command="{Binding PauseGrabAndApplyCommand}"/>
                 <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
-                        Content="解除這個 Camera 的綁定" Command="{Binding UnbindSlotCommand}"/>
-                <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap"
-                           Text="套用時：ForceIP → 取控制權 → 寫 DeviceUserID（CCDnn）與 Persistent IP → 讀回比對。名稱或 IP 撞到別台會拒絕；取像中的相機會拒絕（先停該台 Grab）。"/>
+                        Content="解除綁定" Command="{Binding UnbindSlotCommand}"/>
                 <ItemsControl ItemsSource="{Binding ProvisionLog}">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="sys:String">
@@ -446,7 +439,7 @@
         <Grid ColumnDefinitions="Auto,*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
-            <TextBlock Classes="h1" VerticalAlignment="Center" Text="② 運算分配與預估負載"/>
+            <TextBlock Classes="h1" VerticalAlignment="Center" Text="② 運算分配"/>
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
             <Border Classes="pill"><TextBlock Text="① 相機 ✓" FontSize="13" Foreground="{DynamicResource Ok}"/></Border>
@@ -461,8 +454,8 @@
             <Button Grid.Column="2" Classes="ghost" Content="上排 / 下排" Command="{Binding PresetRowCommand}"/>
             <Button Grid.Column="4" Classes="ghost" Content="平分 27 / 28" Command="{Binding PresetHalfCommand}"/>
             <Button Grid.Column="6" Classes="ghost" Content="依負載自動平衡" Command="{Binding PresetBalanceCommand}"/>
-            <TextBlock Grid.Column="7" Classes="dim2" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center"
-                       Text="{Binding MachineLine}"/>
+            <TextBlock Grid.Column="7" Classes="dim2" FontSize="13" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding MachineLine}" Text="{Binding MachineLine}"/>
           </Grid>
         </Border>
 
@@ -480,7 +473,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <TextBlock FontSize="34" FontWeight="Bold" Foreground="{Binding LoadBrush}" Text="{Binding LoadText}"/>
                     <TextBlock Classes="dim" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="320"
-                               Text="預估負載（每批處理時間 ÷ 每張週期）"/>
+                               Text="預估負載" ToolTip.Tip="每批處理時間 ÷ 每張週期"/>
                   </StackPanel>
                   <ProgressBar Minimum="0" Maximum="1" Value="{Binding LoadWidth}" Height="10" Foreground="{Binding LoadBrush}"/>
                   <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto,8,Auto,Auto">
@@ -501,7 +494,7 @@
                   <TextBlock FontSize="13" Foreground="{DynamicResource Warn}" Text="{Binding SlowText}"/>
                   <Grid ColumnDefinitions="Auto,8,*,8,Auto">
                     <TextBlock Classes="dim" FontSize="12" VerticalAlignment="Center" Text="Grab 送圖位址"/>
-                    <TextBox Grid.Column="2" Classes="mono" Text="{Binding RdmaDest}" Watermark="IP:PORT（例 192.168.177.12:18515）"/>
+                    <TextBox Grid.Column="2" Classes="mono" Text="{Binding RdmaDest}" Watermark="IP:PORT"/>
                     <Button Grid.Column="4" Classes="ghost" Content="更新" Command="{Binding SaveDestCommand}"/>
                   </Grid>
                 </StackPanel>
@@ -513,9 +506,10 @@
         <Border Classes="card" Padding="14">
           <StackPanel Spacing="8">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBlock FontWeight="Bold" FontSize="16" Text="每台相機的運算單元（點一下切換）"/>
+              <TextBlock FontWeight="Bold" FontSize="16" Text="點相機切換運算單元"/>
               <TextBlock Grid.Column="1" Classes="dim2" FontSize="12"
-                         Text="框色 = 運算單元 ・ 數字 = 每張預估 ms（自動調整實測；未調過用預設）・ 黃 = 較慢"/>
+                         ToolTip.Tip="框色 = 運算單元；數字 = 自動調整實測，未調過用預設"
+                         Text="數字 = 每張 ms ・ 黃 = 較慢"/>
             </Grid>
             <TextBlock Classes="dim" FontSize="12" Text="上排（UpGrab）"/>
             <ItemsControl ItemsSource="{Binding UpperChips}">
@@ -564,13 +558,15 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
               <TextBlock FontSize="13" Foreground="{DynamicResource WarnTx}" TextWrapping="Wrap"
-                         Text="負載 ≥ 85% 標黃、> 100%（掃描結束後還要追）標紅；之後加外圍線路區檢查會再增加負載。"/>
+                         ToolTip.Tip="超過 100% = 掃描結束後還要追；之後加外圍線路區檢查會再增加負載"
+                         Text="負載 ≥ 85% 黃、&gt; 100% 紅"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="2" Classes="card" Padding="16">
             <StackPanel Spacing="10">
               <TextBlock Classes="dim" FontSize="14" TextWrapping="Wrap"
-                         Text="套用會寫入每台 Grab 的送圖路由（每台相機送哪台 ip）、更新 Control 的運算節點；Grab 重啟後、下一片生效。"/>
+                         ToolTip.Tip="寫入每台 Grab 的送圖路由、更新 Control 的運算節點"
+                         Text="Grab 重啟後、下一片生效"/>
               <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                       Content="套用分配" Command="{Binding ApplyComputeCommand}" IsEnabled="{Binding !Busy}"/>
               <ItemsControl ItemsSource="{Binding ApplyLog}">
@@ -593,71 +589,87 @@
         <Grid ColumnDefinitions="Auto,*,Auto">
           <StackPanel Orientation="Horizontal" Spacing="12">
             <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
-            <TextBlock Classes="h1" VerticalAlignment="Center" Text="⓪ 主機與網路設定"/>
+            <TextBlock Classes="h1" VerticalAlignment="Center" Text="主機網路"/>
           </StackPanel>
           <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
             <Button Classes="ghost" Content="重新讀取" Command="{Binding RefreshHostsCommand}" IsEnabled="{Binding !HostsBusy}"/>
-            <Button Classes="primary" Content="全部連線測試" Command="{Binding TestLinksCommand}"/>
+            <Button Classes="ghost" Content="測試連線" Command="{Binding TestLinksCommand}"/>
           </StackPanel>
         </Grid>
-        <TextBlock Classes="dim" FontSize="13" Text="{Binding HostsMessage}"/>
+        <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" ToolTip.Tip="{Binding PlantSource}"
+                   Text="位址由系統依機台設定帶出；不對的按「自動設定」"/>
+        <TextBlock FontSize="13" Text="{Binding HostsMessage}"/>
         <TextBlock FontSize="13" Foreground="{DynamicResource WarnTx}" Text="{Binding NetLockText}" IsVisible="{Binding NetLocked}"/>
 
-        <Border Classes="card" Padding="14">
-          <StackPanel Spacing="6">
-            <TextBlock FontWeight="Bold" Text="連線拓樸"/>
-            <ItemsControl ItemsSource="{Binding HostLinks}">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:HostLinkItem">
-                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3">
-                    <TextBlock Foreground="{Binding Ink}" Text="{Binding Mark}"/>
-                    <TextBlock Text="{Binding Name}"/>
-                    <TextBlock Classes="dim2" Text="{Binding Note}" TextTrimming="CharacterEllipsis"/>
-                  </StackPanel>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+        <!-- 自動設定 / 手動修改：放最上面，按了卡片上的按鈕馬上看得到結果 -->
+        <Border Classes="card" Padding="16" IsVisible="{Binding HasNetEdit}" BorderBrush="{DynamicResource Accent}" BorderThickness="2">
+          <StackPanel Spacing="10">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock FontSize="17" FontWeight="Bold" VerticalAlignment="Center">
+                <Run Text="{Binding NetEdit.Card.Role, FallbackValue=''}"/>
+                <Run Text=" "/>
+                <Run Text="{Binding NetEdit.Name, FallbackValue=''}"/>
+              </TextBlock>
+              <Button Grid.Column="1" Classes="ghost" Content="關閉" Command="{Binding CloseNetEditCommand}"/>
+            </Grid>
+            <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="10">
+              <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding NetEditCheck}"/>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding NetEditPending}">
+              <Button Classes="primary" Content="保留" Command="{Binding ConfirmNetEditCommand}" CommandParameter="keep"/>
+              <Button Classes="ghost" Content="還原" Command="{Binding ConfirmNetEditCommand}" CommandParameter="rollback"/>
+            </StackPanel>
+            <Expander Header="手動修改" IsExpanded="{Binding NetEditManual}" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="8">
+                <Grid ColumnDefinitions="*,12,160">
+                  <StackPanel Spacing="4"><TextBlock Classes="dim" Text="IP / 遮罩（多個用逗號分開）"/><TextBox Classes="mono" Text="{Binding NetEditIp}"/></StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="dim" Text="MTU"/><TextBox Classes="mono" Text="{Binding NetEditMtu}"/></StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Button Classes="ghost" Content="先檢查" Command="{Binding ValidateNetEditCommand}"/>
+                  <Button Classes="primary" Content="試套用" Command="{Binding ApplyNetEditCommand}" IsEnabled="{Binding NetEditCanApply}"
+                          ToolTip.Tip="套用後 120 秒內沒按「保留」或連不回來，主機自動還原舊設定；生產中不能改"/>
+                </StackPanel>
+              </StackPanel>
+            </Expander>
           </StackPanel>
         </Border>
 
         <ItemsControl ItemsSource="{Binding HostCards}">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:HostCardItem">
-              <Border Classes="card" Padding="14" Margin="0,0,14,14">
+              <Border Classes="card" Padding="14" Margin="0,0,0,12">
                 <StackPanel Spacing="8">
                   <Grid ColumnDefinitions="Auto,8,Auto,10,*,Auto">
                     <Border Width="12" Height="12" CornerRadius="3" Background="{Binding Tint}" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="2" FontSize="17" FontWeight="Bold" Text="{Binding Role}"/>
                     <TextBlock Grid.Column="4" Classes="dim2 mono" FontSize="12" VerticalAlignment="Center" Text="{Binding Hostname}"/>
-                    <TextBlock Grid.Column="5" FontSize="13" Foreground="{Binding StateBrush}" Text="{Binding StateText}"/>
+                    <TextBlock Grid.Column="5" FontSize="13" Foreground="{Binding StateBrush}" Text="{Binding StateText}" ToolTip.Tip="{Binding StateTip}"/>
                   </Grid>
-                  <Grid ColumnDefinitions="120,140,170,100,*,Auto">
-                    <TextBlock Classes="dim" FontSize="12" Text="網口"/>
-                    <TextBlock Grid.Column="1" Classes="dim" FontSize="12" Text="用途"/>
-                    <TextBlock Grid.Column="2" Classes="dim" FontSize="12" Text="IP"/>
-                    <TextBlock Grid.Column="3" Classes="dim" FontSize="12" Text="速度 / MTU"/>
-                    <TextBlock Grid.Column="4" Classes="dim" FontSize="12" Text="檢查"/>
+                  <!-- 預設：應該 vs 現在 -->
+                  <TextBlock Classes="dim" FontSize="13" Text="{Binding PlanName}" IsVisible="{Binding !HasPlan}"/>
+                  <Grid ColumnDefinitions="110,140,140,80,*,Auto" IsVisible="{Binding HasPlan}">
+                    <TextBlock Classes="dim" FontSize="12" Text="網卡"/>
+                    <TextBlock Grid.Column="1" Classes="dim" FontSize="12" Text="應該"/>
+                    <TextBlock Grid.Column="2" Classes="dim" FontSize="12" Text="現在"/>
+                    <TextBlock Grid.Column="3" Classes="dim" FontSize="12" Text="MTU"/>
                   </Grid>
-                  <ItemsControl ItemsSource="{Binding Nics}">
+                  <ItemsControl ItemsSource="{Binding PlanRows}">
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:HostNicItem">
-                        <Grid ColumnDefinitions="120,140,170,100,*,Auto" Margin="0,2">
-                          <TextBlock Classes="mono" FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Use}"/>
-                          <TextBlock Grid.Column="2" Classes="mono" FontSize="12" Text="{Binding Ip}" TextTrimming="CharacterEllipsis"/>
-                          <TextBlock Grid.Column="3" Classes="mono" FontSize="12" Text="{Binding SpeedMtu}"/>
-                          <TextBlock Grid.Column="4" FontSize="12" Foreground="{Binding CheckBrush}" Text="{Binding Check}"/>
-                          <Button Grid.Column="5" Classes="ghost" FontSize="11" Padding="8,2" Content="設定"
-                                  Command="{Binding EditCommand}"/>
+                      <DataTemplate x:DataType="vm:HostPlanRow">
+                        <Grid ColumnDefinitions="110,140,140,80,*,Auto" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                          <StackPanel VerticalAlignment="Center">
+                            <TextBlock FontSize="13" Text="{Binding UseText}"/>
+                            <TextBlock Classes="mono dim2" FontSize="11" Text="{Binding Iface}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Classes="mono" FontSize="12" Text="{Binding Want}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="2" Classes="mono" FontSize="12" Text="{Binding Have}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Classes="mono" FontSize="12" Text="{Binding MtuText}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" FontSize="12" Foreground="{Binding StateBrush}" Text="{Binding State}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                          <Button Grid.Column="5" Classes="primary" FontSize="12" Padding="10,3" Content="自動設定"
+                                  Command="{Binding AutoCommand}" IsVisible="{Binding CanAuto}"/>
                         </Grid>
                       </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="dim2" FontSize="12" Text="{Binding ResourceText}"/>
-                  <ItemsControl ItemsSource="{Binding Services}">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="sys:String"><TextBlock FontSize="12" Text="{Binding}"/></DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
                   <ItemsControl ItemsSource="{Binding Warnings}">
@@ -665,33 +677,59 @@
                       <DataTemplate x:DataType="sys:String"><TextBlock FontSize="12" Foreground="{DynamicResource Warn}" TextWrapping="Wrap" Text="{Binding}"/></DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>
+                  <!-- 進階：所有網卡（含設定檔沒列的）、手動設定、服務與資源 -->
+                  <Expander Header="進階" HorizontalAlignment="Stretch" IsExpanded="{Binding !HasPlan, Mode=OneTime}">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="140,140,200,100,*,Auto">
+                        <TextBlock Classes="dim" FontSize="12" Text="網卡"/>
+                        <TextBlock Grid.Column="1" Classes="dim" FontSize="12" Text="用途"/>
+                        <TextBlock Grid.Column="2" Classes="dim" FontSize="12" Text="IP"/>
+                        <TextBlock Grid.Column="3" Classes="dim" FontSize="12" Text="速度 / MTU"/>
+                        <TextBlock Grid.Column="4" Classes="dim" FontSize="12" Text="檢查"/>
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Nics}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:HostNicItem">
+                            <Grid ColumnDefinitions="140,140,200,100,*,Auto" Margin="0,2">
+                              <TextBlock Classes="mono" FontSize="12" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Grid.Column="1" FontSize="12" Text="{Binding Use}"/>
+                              <TextBlock Grid.Column="2" Classes="mono" FontSize="12" Text="{Binding Ip}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Ip}"/>
+                              <TextBlock Grid.Column="3" Classes="mono" FontSize="12" Text="{Binding SpeedMtu}"/>
+                              <TextBlock Grid.Column="4" FontSize="12" Foreground="{Binding CheckBrush}" Text="{Binding Check}"/>
+                              <Button Grid.Column="5" Classes="ghost" FontSize="11" Padding="8,2" Content="手動"
+                                      Command="{Binding EditCommand}"/>
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="dim2" FontSize="12" Text="{Binding ResourceText}"/>
+                      <ItemsControl ItemsSource="{Binding Services}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="sys:String"><TextBlock FontSize="12" Text="{Binding}"/></DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </Expander>
                 </StackPanel>
               </Border>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <Border Classes="card" Padding="16" IsVisible="{Binding HasNetEdit}" BorderBrush="{DynamicResource Accent}">
-          <StackPanel Spacing="10">
-            <TextBlock FontSize="17" FontWeight="Bold"
-                       Text="{Binding NetEdit.Name, StringFormat='設定網口 IP：{0}', FallbackValue=''}"/>
-            <TextBlock Classes="dim2" FontSize="12" Text="{Binding NetEdit.Card.Role, FallbackValue=''}"/>
-            <Grid ColumnDefinitions="*,12,160">
-              <StackPanel Spacing="4"><TextBlock Classes="dim" Text="IP / 遮罩（例 192.168.17.2/24）"/><TextBox Classes="mono" Text="{Binding NetEditIp}"/></StackPanel>
-              <StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="dim" Text="MTU"/><TextBox Classes="mono" Text="{Binding NetEditMtu}"/></StackPanel>
-            </Grid>
-            <Border Background="{DynamicResource Bg3}" CornerRadius="8" Padding="10">
-              <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding NetEditCheck}"/>
-            </Border>
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <Button Classes="ghost" Content="先檢查" Command="{Binding ValidateNetEditCommand}"/>
-              <Button Classes="primary" Content="試套用（120 秒內確認）" Command="{Binding ApplyNetEditCommand}" IsEnabled="{Binding NetEditCanApply}"/>
-              <Button Classes="primary" Content="確認保留" Command="{Binding ConfirmNetEditCommand}" CommandParameter="keep" IsVisible="{Binding NetEditPending}"/>
-              <Button Classes="ghost" Content="立刻還原" Command="{Binding ConfirmNetEditCommand}" CommandParameter="rollback" IsVisible="{Binding NetEditPending}"/>
-              <Button Classes="ghost" Content="關閉" Command="{Binding CloseNetEditCommand}"/>
-            </StackPanel>
-            <TextBlock Classes="dim2" FontSize="12" TextWrapping="Wrap"
-                       Text="套用後自動測連線；120 秒內沒按「確認保留」或連不回來 → 主機自動還原舊設定。生產中（60 秒內有取像）不能改。"/>
+        <Border Classes="card" Padding="14">
+          <StackPanel Spacing="6">
+            <TextBlock FontWeight="Bold" Text="連線"/>
+            <ItemsControl ItemsSource="{Binding HostLinks}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:HostLinkItem">
+                  <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3" ToolTip.Tip="{Binding Tip}">
+                    <TextBlock Foreground="{Binding Ink}" Text="{Binding Mark}"/>
+                    <TextBlock Text="{Binding Name}"/>
+                    <TextBlock Classes="dim2" Text="{Binding Note}" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </StackPanel>
         </Border>
       </StackPanel>
@@ -702,7 +740,7 @@
       <StackPanel Margin="18" Spacing="14">
         <StackPanel Orientation="Horizontal" Spacing="12">
           <Button Classes="ghost" Content="← 進階設定" Command="{Binding GoCommand}" CommandParameter="overview"/>
-          <TextBlock Classes="h1" VerticalAlignment="Center" Text="降級運轉：先讓機台跑起來"/>
+          <TextBlock Classes="h1" VerticalAlignment="Center" Text="降級運轉"/>
         </StackPanel>
         <Border CornerRadius="12" Padding="14" Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}" BorderThickness="1"
                 IsVisible="{Binding DegradeActive}">
@@ -711,7 +749,7 @@
               <TextBlock FontWeight="Bold" FontSize="16" Foreground="{DynamicResource WarnTx}" Text="降級運轉中"/>
               <TextBlock FontSize="14" Foreground="{DynamicResource WarnTx}" TextWrapping="Wrap" Text="{Binding DegradeState}"/>
             </StackPanel>
-            <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" Content="恢復正常配置（下一片起）"
+            <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center" Content="恢復正常" ToolTip.Tip="下一片起生效"
                     Command="{Binding RestoreNormalCommand}"/>
           </Grid>
         </Border>
@@ -720,8 +758,8 @@
         <Grid ColumnDefinitions="*,14,*,14,*">
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock FontSize="17" FontWeight="Bold" Text="A 相機找不到 → 先停用"/>
-              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="停用後其他相機照常；停用的台每片在「未檢 CCD」回報上位機。"/>
+              <TextBlock FontSize="17" FontWeight="Bold" Text="A 缺相機 → 停用" TextWrapping="Wrap"/>
+              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="其他照常；停用的回報未檢"/>
               <Button Classes="primary" Content="找出缺的相機" Command="{Binding PlanDegradeCommand}" CommandParameter="cams"/>
               <TextBlock Classes="dim" FontSize="12" Text="已停用（按一下恢復）："/>
               <ItemsControl ItemsSource="{Binding DisabledCams}">
@@ -739,22 +777,24 @@
           </Border>
           <Border Grid.Column="2" Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock FontSize="17" FontWeight="Bold" Text="B Grab 找不到 → 改用一台 Grab"/>
-              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="活著的 Grab 另開接替程式取另一排；要先看得到那一排的相機。"/>
-              <Button Classes="ghost" Content="檢查：下排 Grab 離線時" Command="{Binding PlanDegradeCommand}" CommandParameter="grab:GrabB"/>
-              <Button Classes="ghost" Content="檢查：上排 Grab 離線時" Command="{Binding PlanDegradeCommand}" CommandParameter="grab:GrabA"/>
+              <TextBlock FontSize="17" FontWeight="Bold" Text="B 缺 Grab → 用一台" TextWrapping="Wrap"/>
+              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="另一台 Grab 接手取像"
+                         ToolTip.Tip="活著的 Grab 另開接替程式取另一排；要先看得到那一排的相機"/>
+              <Button Classes="ghost" Content="下Grab 離線" Command="{Binding PlanDegradeCommand}" CommandParameter="grab:GrabB"/>
+              <Button Classes="ghost" Content="上Grab 離線" Command="{Binding PlanDegradeCommand}" CommandParameter="grab:GrabA"/>
             </StackPanel>
           </Border>
           <Border Grid.Column="4" Classes="card" Padding="16">
             <StackPanel Spacing="8">
-              <TextBlock FontSize="17" FontWeight="Bold" Text="C ip 找不到 → 改由一台算"/>
-              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="全部相機改送活著的 ip；超過 100% 會變慢但不漏檢。"/>
+              <TextBlock FontSize="17" FontWeight="Bold" Text="C 缺 ip → 用一台" TextWrapping="Wrap"/>
+              <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="會變慢，但不漏檢"
+                         ToolTip.Tip="全部相機改送活著的 ip；負載超過 100% 會變慢"/>
               <ItemsControl ItemsSource="{Binding Model.Sparks}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="m:SparkUnit">
                     <Button Classes="ghost" Margin="0,0,0,6"
                             Command="{ReflectionBinding #Root.DataContext.PlanDegradeCommand}" CommandParameter="{Binding DegradeKey}">
-                      <TextBlock Text="{Binding Id, StringFormat='檢查：{0} 離線時'}"/>
+                      <TextBlock Text="{Binding Id, StringFormat='{}{0} 離線'}"/>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -779,20 +819,13 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <Button Classes="primary" HorizontalAlignment="Left" Content="確認切換（下一片起生效）"
+            <Button Classes="primary" HorizontalAlignment="Left" Content="確認切換" ToolTip.Tip="下一片起生效"
                     Command="{Binding RunDegradeCommand}" IsEnabled="{Binding DegradeCanRun}"/>
           </StackPanel>
         </Border>
         <TextBlock FontSize="14" TextWrapping="Wrap" Text="{Binding DegradeMessage}"/>
-        <Border Classes="card" Padding="14">
-          <StackPanel Spacing="4">
-            <TextBlock FontWeight="Bold" Text="切換規則（安全優先）"/>
-            <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="・只在兩片之間切換：正在跑的片照原配置跑完，下一片才用新配置。"/>
-            <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="・先檢查再切換：每項都通過才能按；會變慢、會漏檢的範圍先講清楚。"/>
-            <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="・上位機知道：停用的相機每片在「未檢 CCD」回報；降級中「就緒」照常回 OK。"/>
-            <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="・恢復要人按：原設備回來不會自動切回（避免來回跳）；全部寫進 log。"/>
-          </StackPanel>
-        </Border>
+        <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" Text="下一片起生效；設備修好後按「恢復正常」"
+                   ToolTip.Tip="只在兩片之間切換；每項檢查都通過才能按；停用的相機每片在「未檢 CCD」回報上位機；原設備回來不會自動切回；全部寫進 log"/>
       </StackPanel>
     </ScrollViewer>
   </Panel>

@@ -197,7 +197,7 @@ public sealed partial class SetupViewModel
     {
         ShowUnboundOnly = false;
         SelectedDevice = Devices.FirstOrDefault(x => x.Mac == d.Mac);
-        if (SelectedDevice is null) { FixLog.Add("✗ 找不到這台相機（按「檢查整台機台」重新找）"); return false; }
+        if (SelectedDevice is null) { FixLog.Add("✗ 找不到這台相機，請重新檢查"); return false; }
         BindCamera = cam;
         BindIp = ip;
         CheckBind();
@@ -218,7 +218,7 @@ public sealed partial class SetupViewModel
         var entries = SetupPlanner.Active(Model).Where(c => c.Bound && SetupPlanner.GrabOf(Model, c) == agent).Select(c => c.MapEntry).ToList();
         if (CamMapSender is not null) { await CamMapSender(agent, entries); FixLog.Add($"✓ {agent}：對照表更新（{entries.Count} 台）"); return true; }
         var client = _svc.Connection.AllGrabs().FirstOrDefault(x => x.Name == gh.Node).Client;
-        if (client is null || !_svc.Connection.IsNodeConnected(gh.Node)) { FixLog.Add($"✗ {agent}：Control 沒連上它的取像程式，對照表沒送"); return false; }
+        if (client is null || !_svc.Connection.IsNodeConnected(gh.Node)) { FixLog.Add($"✗ {agent} 沒連上，對照表沒送"); return false; }
         try
         {
             var r = await client.SetCamMapAsync(entries);
@@ -248,8 +248,8 @@ public sealed partial class SetupViewModel
         if (Asking is null) return;
         var free = FreeSlotsFor(Asking);
         var d = _allDevices.FirstOrDefault(x => x.Mac == Asking.Mac);
-        AskText = $"這台新相機（{d?.Model} {d?.Serial}）裝在哪？" + (Use3D ? "在左邊的圖點閃綠燈的位置。" : "點下面亮的格子。")
-                  + (free.Count == 0 ? "（這排沒有空位：先拔掉換下來的舊相機，再按「檢查整台機台」）" : "");
+        AskText = $"新相機（{d?.Serial}）裝在哪？" + (Use3D ? "點左圖閃綠燈的位置" : "點亮的格子")
+                  + (free.Count == 0 ? "（沒空位：先拔掉舊相機再檢查）" : "");
         RebuildSlots();
         Post3D?.Invoke(new JsonObject { ["type"] = "ask", ["free"] = new JsonArray(free.Select(n => (JsonNode)n).ToArray()), ["text"] = AskText }.ToJsonString());
     }
@@ -268,14 +268,14 @@ public sealed partial class SetupViewModel
     {
         var c = Asking;
         if (c is null) return;
-        if (!FreeSlotsFor(c).Contains(cam)) { AskText = $"Camera {cam} 已經有相機了，請點空的位置。"; return; }
+        if (!FreeSlotsFor(c).Contains(cam)) { AskText = $"Camera {cam} 已經有相機了，請點空的位置"; return; }
         Asking = null; AskText = "";
         var d = _allDevices.FirstOrDefault(x => x.Mac == c.Mac);
         FixLog.Clear();
-        if (d is null) { FixLog.Add("✗ 找不到這台相機（按「檢查整台機台」重新找）"); return; }
+        if (d is null) { FixLog.Add("✗ 找不到這台相機，請重新檢查"); return; }
         FixLog.Add($"新相機 {d.Model} {d.Serial} → Camera {cam}（名字 {CameraLayoutModel.NameFor(cam)}、IP {Model.RuleIp(cam)}）");
         var ok = await ProvisionAsync(d, cam, Model.RuleIp(cam));
-        Message = ok ? $"✓ Camera {cam}（{CameraLayoutModel.NameFor(cam)}）設定完成" : $"Camera {cam} 沒設成功（看右邊紀錄）";
+        Message = ok ? $"✓ Camera {cam}（{CameraLayoutModel.NameFor(cam)}）設定完成" : $"Camera {cam} 沒設成功";
         await CheckMachineAsync();
     }
 
