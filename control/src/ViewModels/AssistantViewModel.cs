@@ -272,7 +272,7 @@ public sealed partial class AssistantViewModel : ObservableObject
         Report = rep;
         NetNodes.Clear();
         NetNodes.Add(new NetNodeCard("Control", rep.ControlAddr + (rep.ControlState == NetState.Err ? " ✕" : ""), rep.ControlState));
-        NetNodes.Add(new NetNodeCard("網路線", "", rep.SwitchState));
+        NetNodes.Add(new NetNodeCard("控制網交換機", "", rep.SwitchState));
         NetTargetsCards.Clear();
         foreach (var t in targets)
         {
@@ -287,7 +287,7 @@ public sealed partial class AssistantViewModel : ObservableObject
 
     public ObservableCollection<NetNodeCard> NetTargetsCards { get; } = new();
     [ObservableProperty] private NetNodeCard controlCard = new("Control", "", NetState.Skip);
-    [ObservableProperty] private NetNodeCard switchCard = new("網路線", "", NetState.Skip);
+    [ObservableProperty] private NetNodeCard switchCard = new("控制網交換機", "", NetState.Skip);
 
     [RelayCommand] private Task RecheckAsync() => RunNetCheckAsync();
     [RelayCommand] private void FixFromNetPage() { if (Report?.Primary is { } p) BeginFix(CardFrom(p, Report)); IsOpen = true; }

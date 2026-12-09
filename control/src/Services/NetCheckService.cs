@@ -21,7 +21,8 @@ namespace CfAoiControl.Services;
 //   5 本機 8787（上位機連線埠）有沒有在聽
 //   6 經節點代理：ALLOW、相機網段、送圖路由、MTU、RDMA 網段（代理連不到 → skip）
 // 每項：ok / warn / err / skip、實際值、應為值、一句怎麼修、（可自動修的）FixAction。最後一句「最可能原因」。
-// 網段（docs/CLAUDE.md §2、tools/plant/plant.json）：控制網 192.168.10.0/24（Control = .1）；相機網上排 5.x、
+// 網段（docs/CLAUDE.md §2、tools/plant/plant.json）：控制網 192.168.10.0/24（Control = .1、上ip .11、下ip .12、
+// 上Grab .21、下Grab .22，全部接控制網 1G 非管理型交換機 SW-CTRL，2026-12-09）；相機網上排 5.x、
 // 下排 4.x，相機網卡另有 169.254.0.200/16；RDMA 上排 192.168.3.x、下排 192.168.17.x（6.x 是舊值）；Spark↔Spark 177 / 178。
 // ============================================================================
 
@@ -305,7 +306,7 @@ public sealed class NetCheckService
         // ── 最可能原因 ────────────────────────────
         if (allDown)
         {
-            rep.Verdict = "全部主機都不通 → 看 Control 加裝網卡到兩台 Grab 的細網路線（沒有交換器），或 Control 網卡";
+            rep.Verdict = "全部主機都不通 → 控制網交換機沒電，或 Control 到控制網交換機的網路線、Control 網卡";
             rep.Primary = rep.Items.FirstOrDefault(i => i.Layer == 3 && i.State == NetState.Err);
         }
         else

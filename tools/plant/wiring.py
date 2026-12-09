@@ -341,6 +341,13 @@ class _Ctx:
         for sid, s in obs.get('switches', {}).items():
             for m, p in (s.get('macs') or {}).items():
                 self.sw_loc[norm_mac(m)] = (sid, p)
+        # 非管理型交換機（控制網 SW-CTRL）：沒有 MAC 表 → 宣告接在它上面的網卡 = 成員；
+        # 一張網卡的鄰居裡有成員 → 這張卡就是插在那台交換機上（埠號未知）
+        self.unmanaged_member = {}   # (host, iface) → 交換機 id
+        for s in plant.unmanaged_switches:
+            for (h, i), n in self.decl_nic.items():
+                if (n.get('uplink') or {}).get('switch') == s['id']:
+                    self.unmanaged_member[(h, i)] = s['id']
 
     # ── 單張網卡 ──
     def iface(self, ep):
@@ -392,7 +399,12 @@ class _Ctx:
                 for e in rec.get('neigh', []):
                     if e['mac'] == m and e['state'] not in BAD_NEIGH:
                         nics.add((hn, e['iface']))
-        return {'nic': nics, 'switch': self.sw_loc.get(m) if m else None, 'cams': cams}
+        sw = self.sw_loc.get(m) if m else None
+        if sw is None:
+            hit = sorted({self.unmanaged_member[x] for x in nics if x in self.unmanaged_member and x != ep})
+            if hit:
+                sw = (hit[0], None)
+        return {'nic': nics, 'switch': sw, 'cams': cams}
 
 
 def _ep(ep):
@@ -415,7 +427,7 @@ def _match_far(fe, af):
 def _far_label(af):
     # 交換機優先：線接到交換機時，鄰居表會看到同一台交換機上的所有東西（相機、另一台 Grab）
     if af['switch']:
-        return f'交換機 {af["switch"][0]} {af["switch"][1]}'
+        return f'交換機 {af["switch"][0]}' + (f' {af["switch"][1]}' if af['switch'][1] else '')
     if af['cams']:
         return '相機網（看得到相機）'
     if af['nic']:
@@ -579,7 +591,7 @@ def analyze(plant, obs):
         carrier = cx.carrier(ep)
         if fe[0] == 'switch' and af['switch'] and af['switch'][0] != fe[1]:
             add('uplink_wrong_switch', [f'{ep[0]}/{ep[1]}'],
-                f'{_ep(ep)} 插在 {af["switch"][0]} {af["switch"][1]}（應在 {fe[1]} {fe[2] or ""}）',
+                f'{_ep(ep)} 插在 {_far_label(af)[4:]}（應在 {_label_fe(fe)[4:]}）',
                 host=ep[0], iface=ep[1])
             link_rec(ep, 'moved', af)
             continue

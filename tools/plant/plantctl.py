@@ -194,7 +194,10 @@ def cmd_lint(args, plant):
         print(table([[w, m] for w, m in plant.problems], ['位置', '問題']))
         return 1
     print(f'宣告檔沒問題。profile：{plant.profile}（可選：{", ".join(plant.profiles)}）')
-    print(f'  交換器 {len(plant.switches)} 台、主機 {len(plant.hosts)} 台、'
+    um = plant.unmanaged_switches
+    print(f'  交換器 {len(plant.switches)} 台'
+          + (f'（另有非管理型 {len(um)} 台：{"、".join(s["id"] for s in um)}，不讀 console）' if um else '')
+          + f'、主機 {len(plant.hosts)} 台、'
           f'相機 {len(plant.cameras)} 台')
     return 0
 

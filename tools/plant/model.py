@@ -17,6 +17,12 @@ MAC_RE = re.compile(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$')
 NIC_USES = ('camera', 'rdma', 'control', 'p2p', 'office', 'other')
 KINDS = ('basler', 'iport')
 ZONE_USES = ('camera', 'uplink100g', 'spare')   # switch.port_groups[].use：相機區 / 100G 上行 / 備用（不該插相機）
+UNMANAGED_DRIVERS = ('none', 'unmanaged')        # 非管理型交換機（插上就通、沒有 console / MAC 表）：例 控制網 1G 交換機 SW-CTRL
+
+
+def is_unmanaged(sw):
+    """非管理型交換機：沒有 console 可讀，不參與 MAC 表對帳 / 換機偵測 / 埠況。"""
+    return (sw or {}).get('driver') in UNMANAGED_DRIVERS or (sw or {}).get('managed') is False
 
 
 def expand_ports(spec):
@@ -83,9 +89,16 @@ class Plant:
 
     @property
     def switches(self):
-        """只回目前階段在線的交換器；沒寫 phase 的視為一直都在。"""
+        """只回目前階段在線、可管理（有 console / MAC 表）的交換器；沒寫 phase 的視為一直都在。
+        非管理型（driver none，例 控制網 SW-CTRL）不在這裡 → collect / 埠況 / 換機偵測都不會去連它；見 unmanaged_switches。"""
         return [s for s in self.all_switches
-                if s.get('phase') in (None, self.phase)]
+                if s.get('phase') in (None, self.phase) and not is_unmanaged(s)]
+
+    @property
+    def unmanaged_switches(self):
+        """目前階段在線的非管理型交換機（接線對帳靠「鄰居表看得到同一台交換機上的其他主機」判斷）。"""
+        return [s for s in self.all_switches
+                if s.get('phase') in (None, self.phase) and is_unmanaged(s)]
 
     @property
     def hosts(self):
@@ -201,7 +214,9 @@ class Plant:
                 self._add(f'switch {sid}', 'id 重複')
             seen.add(sid)
             if not s.get('driver'):
-                self._add(f'switch {sid}', '沒有 driver（comware / sn2201）')
+                self._add(f'switch {sid}', '沒有 driver（comware / sn2201；非管理型寫 none）')
+            if is_unmanaged(s) and (s.get('ports') or s.get('port_groups')):
+                self._add(f'switch {sid}', '非管理型交換機不能宣告 ports / port_groups（讀不到埠，沒辦法對帳）')
             self._check_zones(s)
 
     def _check_zones(self, s):
@@ -286,6 +301,10 @@ class Plant:
                 up = n.get('uplink')
                 if up and up.get('switch') and not self.switch(up['switch']):
                     self._add(f'{name}/{iface}', f'uplink 指向不存在的交換器 {up["switch"]}')
+                elif up and up.get('port') and is_unmanaged(self.switch(up.get('switch'))):
+                    self._add(f'{name}/{iface}', f'{up["switch"]} 是非管理型交換機，uplink 不要寫 port（讀不到埠）')
+                if up and n.get('peer'):
+                    self._add(f'{name}/{iface}', 'peer（直連）和 uplink（接交換機）只能寫一個')
 
                 mac = norm_mac(n.get('mac', ''))
                 if mac and not MAC_RE.match(mac):

@@ -202,11 +202,11 @@ public static partial class SelfTest
         rep = await svc.RunAsync(targets);
         Check(rep.Verdict.Contains("下 Spark") && rep.Verdict.Contains("回程路由"), $"結論「{rep.Verdict}」");
 
-        Console.WriteLine("netcheck：全部不通 → Control↔Grab 網路線 / 網卡");
+        Console.WriteLine("netcheck：全部不通 → 控制網交換機 / Control 網路線 / 網卡");
         Reset();
         foreach (var t in targets) { pingOk[t.Host] = false; portRes[$"{t.AgentHost}:8300"] = PortResult.Timeout; }
         rep = await svc.RunAsync(targets);
-        Check(rep.Verdict.Contains("網路線") && !rep.Verdict.Contains("交換機") && rep.SwitchState == NetState.Err, $"結論「{rep.Verdict}」");
+        Check(rep.Verdict.Contains("控制網交換機") && rep.Verdict.Contains("網路線") && rep.SwitchState == NetState.Err, $"結論「{rep.Verdict}」");
 
         Console.WriteLine("netcheck：refused 與逾時分開判讀");
         Reset();

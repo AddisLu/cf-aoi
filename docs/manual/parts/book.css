@@ -62,3 +62,6 @@ a.xref::after { content: " ↗"; font-weight: 400; }
   .aud { border: 1px solid currentColor; }
   a.xref::after { content: " ↗"; }
 }
+
+/* 網路與 IP 一覽（2026-12-09，build_manual.py net_ip_html）：plant.json 沒寫的欄位標「未定」 */
+.tbd { display: inline-block; padding: 0 8px; border-radius: 6px; background: var(--warn-soft); color: var(--ink); font-weight: 800; }

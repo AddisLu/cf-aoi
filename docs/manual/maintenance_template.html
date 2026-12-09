@@ -64,14 +64,15 @@
       <tr><th>畫面名稱</th><th>舊名 / 設定檔名稱</th><th>角色</th><th>節點代理（appsettings Agents：Name / Label / Host）</th><th>控制網 / 直連設計位址</th></tr>
       <tr><td><b>上Grab</b></td><td class="mono">UpGrab</td><td>取像主機（上排 37 台）；交換機 console；時間主機</td><td class="mono">UpGrab / 上Grab / 192.168.10.21:8300</td><td class="mono">192.168.10.21；直連 192.168.3.2</td></tr>
       <tr><td><b>下Grab</b></td><td class="mono">DownGrab</td><td>取像主機（下排 18 台）</td><td class="mono">DownGrab / 下Grab / 192.168.10.22:8300</td><td class="mono">192.168.10.22；直連 192.168.17.2</td></tr>
-      <tr><td><b>上ip</b></td><td class="mono">spark-02</td><td>檢測主機（上排）；小助手備援</td><td class="mono">spark-02 / 上ip / 192.168.3.1:8300</td><td class="mono">直連 192.168.3.1（經上Grab 轉送）</td></tr>
-      <tr><td><b>下ip</b></td><td class="mono">spark-03</td><td>檢測主機（下排）；小助手主機</td><td class="mono">spark-03 / 下ip / 192.168.17.1:8300</td><td class="mono">192.168.17.1（經下Grab 轉送；RJ45 沒接）</td></tr>
+      <tr><td><b>上ip</b></td><td class="mono">spark-02</td><td>檢測主機（上排）；小助手備援</td><td class="mono">spark-02 / 上ip / 192.168.3.1:8300</td><td class="mono">192.168.10.11；直連 192.168.3.1</td></tr>
+      <tr><td><b>下ip</b></td><td class="mono">spark-03</td><td>檢測主機（下排）；小助手主機</td><td class="mono">spark-03 / 下ip / 192.168.17.1:8300</td><td class="mono">192.168.10.12；直連 192.168.17.1</td></tr>
       <tr><td><b>Control</b>（主控台）</td><td>操作電腦</td><td>操作畫面、判燈、異常卡</td><td>—</td><td class="mono">192.168.10.1</td></tr>
       <tr><td><b>交換機</b></td><td class="mono">SW1（HPE 5945 借用機）</td><td>相機網；正式機 SN2201 未到貨</td><td>經上Grab <span class="mono">/dev/ttyUSB0</span> 唯讀</td><td>—</td></tr>
+      <tr><td><b>控制網交換機</b></td><td class="mono">SW-CTRL</td><td>控制網 1G 非管理型（2026-12-09 加裝）：五台的細網路線都插這台</td><td>沒有管理介面（不讀、不設定）</td><td class="mono">192.168.10.0/24</td></tr>
     </table></div>
     <div class="cols top" style="margin-top:14px">
       <div class="card small"><b>服務埠</b>：上位機 → Control <span class="mono">8787</span>；Grab <span class="mono">8100</span>；IP <span class="mono">8200</span>；節點代理 <span class="mono">8300</span>；RDMA <span class="mono">18515</span>（RDMA CM，<span class="mono">ss -ltn</span> 看不到）。</div>
-      <div class="warn small"><b>四台都要填進 Agents</b>（Name / Label / Host / Port 8300），Label 就是燈列與卡片上的名稱。下ip 也可填直連 <span class="mono">192.168.17.1</span>，但 Control 要有路由 <span class="mono">192.168.17.0/24 via 192.168.10.22</span>。repo 內附的 appsettings.json 是實驗室 2 台範例（Grab、Spark，沒有 Label）：<b>不能直接拿到產線用</b>，完整寫法見 {{CHREF:sub-spec-cfg}}。100.x.x.x（Tailscale）產線沒有這個網段。</div>
+      <div class="warn small"><b>四台都要填進 Agents</b>（Name / Label / Host / Port 8300），Label 就是燈列與卡片上的名稱。上ip / 下ip 現在填直連 <span class="mono">192.168.3.1</span> / <span class="mono">192.168.17.1</span>（Control 要有路由 <span class="mono">192.168.3.0/24 via 192.168.10.21</span>、<span class="mono">192.168.17.0/24 via 192.168.10.22</span>）；兩台 ip 的控制網 <span class="mono">192.168.10.11 / .12</span> 在現場確認通了以後也可以改填。repo 內附的 appsettings.json 是實驗室 2 台範例（Grab、Spark，沒有 Label）：<b>不能直接拿到產線用</b>，完整寫法見 {{CHREF:sub-spec-cfg}}。100.x.x.x（Tailscale）產線沒有這個網段。</div>
     </div>
     <p class="small" style="margin:12px 0 0">英文縮寫白話說明在下一頁 {{CHREF:sub-glossary|名詞小卡}}。</p>
   </div>
@@ -90,7 +91,7 @@
       <div><b>服務埠</b><span>程式在網路上的門號：8100 Grab、8200 檢測程式、8300 代理</span></div>
       <div><b>Tailscale（100.x）</b><span>實驗室遠端用的虛擬網路；產線沒有</span></div>
       <div><b>上位機命令（CF_）</b><span>CF_READY 問就緒、CF_LOAD_RECIPE 送配方、CF_GRAB_START 開始取像、CF_GET_RESULT 要結果</span></div>
-      <div><b>控制網 / 相機交換機</b><span>控制網：Control 指揮各主機的細網路線（沒有交換器，兩台 Grab 直接插 Control 的網卡）；相機交換機：HPE 5945，接相機</span></div>
+      <div><b>控制網交換機 / 相機交換機</b><span>控制網交換機：1G 非管理型，Control、上下Grab、上下ip 的細網路線都插這台（插上就通）；相機交換機：HPE 5945，接相機</span></div>
       <div><b>KVM 切換器</b><span>ATEN CS784H：埠 1 Control、2 上Grab、3 下Grab、4 未用</span></div>
       <div><b>RustDesk</b><span>遠端桌面程式：從 Grab 桌面連上ip / 下ip（ip 沒有螢幕）</span></div>
       <div><b>SMART / NVMe</b><span>硬碟自我檢查資料 / 插主機板的固態硬碟</span></div>
@@ -187,16 +188,38 @@
   </div>
 </section>
 
+<section class="page" id="sub-net-ip" data-ch="3" data-title="三段網路" data-sub="網路與 IP 一覽：三段網路、交換機、控制網五台">
+  <div class="body">
+    {{NETIP:nets}}
+    <p class="src">資料來源：<span class="mono">tools/plant/plant.json</span>（build 手冊時自動產生，改網路只改這個檔）。標「未定」= plant.json 還沒寫、待現場確認。每台每張網卡見下兩頁。</p>
+  </div>
+</section>
+
+<section class="page" id="sub-net-ip-hosts" data-ch="3" data-title="三段網路" data-sub="網路與 IP 一覽：上Grab、上ip、下ip、Control 每張網卡">
+  <div class="body">
+    {{NETIP:hosts:UpGrab,spark-02,spark-03,Control}}
+    <p class="src">上Grab 相機網卡另有 <span class="mono">169.254.0.200/16</span>（新相機出廠位址）。ip 背面左 QSFP 在 Linux 是兩個名稱（<span class="mono">enp1s0f0np0 / enP2p1s0f0np0</span>），右 QSFP 同理；表上只列有設位址的那個。資料來源 <span class="mono">tools/plant/plant.json</span>。</p>
+  </div>
+</section>
+
+<section class="page" id="sub-net-ip-down" data-ch="3" data-title="三段網路" data-sub="網路與 IP 一覽：下Grab 每張網卡（含調機用 PoE 網卡）">
+  <div class="body">
+    {{NETIP:hosts:DownGrab}}
+    <p class="src">槽 1–8 是調機站：模組相機直插下Grab（每槽一個網段 192.168.6–16.x）；生產相機走網卡 ② → 相機交換機。資料來源 <span class="mono">tools/plant/plant.json</span>。</p>
+  </div>
+</section>
+
 <section class="page" id="sub-net-ctrl" data-ch="3" data-title="三段網路" data-sub="控制網：Control 指揮各主機（細網路線）">
   <div class="body">
     <figure class="diagram">{{SVG:net_ctrl}}</figure>
     <details class="eng"><summary>給工程師：控制網系統名稱</summary><div class="eng-body"><table>
       <tr><th>設備</th><th>介面</th><th>位址</th></tr>
-      <tr><td>Control</td><td>加裝網卡（直插兩台 Grab；孔數、兩孔是否同一網段：待確認）</td><td class="mono">192.168.10.1/24；route 192.168.3.0/24 via 192.168.10.21；route 192.168.17.0/24 via 192.168.10.22</td></tr>
+      <tr><td>控制網交換機</td><td>SW-CTRL（1G 非管理型；廠牌型號、埠數未定）</td><td>不用設定；任一孔都可以</td></tr>
+      <tr><td>Control</td><td>任一網口（Windows 介面名未定）</td><td class="mono">192.168.10.1/24；route 192.168.3.0/24 via 192.168.10.21；route 192.168.17.0/24 via 192.168.10.22</td></tr>
       <tr><td>上Grab</td><td class="mono">enp3s0（I226）</td><td class="mono">192.168.10.21/24，ip_forward=1</td></tr>
-      <tr><td>下Grab</td><td class="mono">enp13s0（I226-LM）</td><td class="mono">192.168.10.22/24，轉送到下ip 192.168.17.1（下ip 2026-12-08 實查：Control 經下Grab 連進來）</td></tr>
-      <tr><td>下ip</td><td class="mono">enP7s7（RJ45 10GbE）</td><td class="mono">沒接（Control 經下Grab 連 192.168.17.1）</td></tr>
-      <tr><td>上ip</td><td>RJ45 沒接</td><td class="mono">經上Grab 轉送到 192.168.3.1</td></tr>
+      <tr><td>下Grab</td><td class="mono">enp13s0（I226-LM）</td><td class="mono">192.168.10.22/24，ip_forward=1（Control 經下Grab 連 192.168.17.1）</td></tr>
+      <tr><td>上ip</td><td class="mono">enP7s7（RJ45；介面名待實機核對）</td><td class="mono">192.168.10.11/24</td></tr>
+      <tr><td>下ip</td><td class="mono">enP7s7（RJ45 10GbE）</td><td class="mono">192.168.10.12/24</td></tr>
       <tr><td colspan="3">MTU 1500、不設閘道。服務埠：上位機→Control 8787、Grab 8100、IP 8200、節點代理 8300</td></tr>
     </table></div></details>
   </div>
@@ -286,7 +309,7 @@
   <div class="body">{{DEVCARE:sn2201}}</div>
 </section>
 
-<section class="page" id="sub-hw-control" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="Control 電腦（主控台）：加裝網卡直插兩台 Grab（示意）">
+<section class="page" id="sub-hw-control" data-type="device" data-ch="4" data-title="認識機器背面" data-sub="Control 電腦（主控台）：一個網口接控制網交換機（示意）">
   <div class="body">
     <div class="cols wide-l">
       <figure class="diagram">{{SVG:hw_control}}</figure>
@@ -295,7 +318,7 @@
         <div class="tip">這台的網路位址是 <b>192.168.10.1</b>。哪個孔有接：Windows「網路連線」顯示「已連線」那個；或跑 <a href="#sec-netcheck">網路健檢</a> 第 1 層。</div>
         <div class="warn">機型還沒盤點 → 沒有原廠圖，先用示意。拍好照片放 <span class="mono">shots/photo_control_rear.png</span> 會自動出現。本機溫度、風扇、硬碟見 {{CHREF:sub-mon-control}}。</div>
         <p class="src">來源：無（機型未盤點）→ 示意。</p>
-        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>任一 RJ45</td><td>192.168.10.1/24；<span class='mono'>route -p add 192.168.3.0/24 via 192.168.10.21</span></td><td>設定檔</td></tr></table></div></details>
+        <details class="eng"><summary>給工程師：系統名稱對照</summary><div class="eng-body"><table><tr><th>實體孔</th><th>系統名稱 / 位址</th><th>對應依據</th></tr><tr><td>任一 RJ45</td><td>192.168.10.1/24 → 控制網交換機；<span class='mono'>route -p add 192.168.3.0/24 via 192.168.10.21</span>、<span class='mono'>route -p add 192.168.17.0/24 via 192.168.10.22</span></td><td>設定檔</td></tr></table></div></details>
       </div>
     </div>
   </div>
@@ -765,7 +788,7 @@ display interface brief   ← 相機埠 UP 1G</pre><span class="src">來源：do
       <tr><td>IP 在跑但 RDMA 埠還沒在聽</td><td>等 30 秒重跑；仍沒在聽 → 重啟 IP 生產（<span class="mono">rdma resource show cm_id</span> 看 18515）</td></tr>
       <tr><td>IP 停在調參模式（IP 燈可能是綠的）</td><td>系統狀態 → ip →「IP 生產」切到此模式</td></tr>
       <tr><td>RoCE 狀態不是 ACTIVE</td><td>重開 Grab 與 ip；燈列 RDMA 項目同時會紅</td></tr>
-      <tr><td>IP 燈紅、Grab 綠、ip 有開</td><td>上Grab 轉送被關（<span class="mono">ip_forward=0</span>）或 ip 少回 Control 的路由（192.168.10.0/24 via 192.168.3.2）</td></tr>
+      <tr><td>IP 燈紅、Grab 綠、ip 有開</td><td>上Grab 轉送被關（<span class="mono">ip_forward=0</span>）；或 ip 回不了 Control：ip 背面 RJ45（控制網 192.168.10.11 / .12）沒接通，又沒有經 Grab 回 192.168.10.0/24 的備援路由（上ip：via 192.168.3.2）</td></tr>
     </table></div>
     <div class="note small">12-08 起 ip 的 RDMA 斷線後會等下一次連線，不會整個程式結束；恢復後 Control 自動重送配方（P10）。</div>
   </div>

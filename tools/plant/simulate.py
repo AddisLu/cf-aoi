@@ -65,7 +65,8 @@ class Sim:
                 if fe[0] == 'nic':
                     b = ('nic', fe[1], fe[2] or self._first_iface(fe[1]))
                 else:
-                    b = ('sw', fe[1], fe[2] or 'HGE1/0/1')
+                    # 沒寫埠（非管理型交換機 SW-CTRL）→ 每條線各給一個假埠，別擠在同一孔
+                    b = ('sw', fe[1], fe[2] or f'P-{h["name"]}-{n["iface"]}')
                 key = frozenset([a, b])
                 if key not in seen:
                     seen.add(key)

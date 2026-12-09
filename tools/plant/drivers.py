@@ -128,10 +128,21 @@ class Sn2201Driver(SwitchDriver):
                           '到貨後在 tools/plant/drivers.py 的 Sn2201Driver 補上即可，上層不用改。')
 
 
+class UnmanagedDriver(SwitchDriver):
+    """非管理型交換機（控制網 1G，插上就通）：沒有 console 可讀。
+    model.Plant.switches 已經把它濾掉，正常不會走到這裡；萬一有人直接拿 spec 來開，給一句看得懂的錯。"""
+    name = 'none'
+
+    def open(self):
+        raise DriverError(f'{self.spec.get("id", "")} 是非管理型交換機（driver none），沒有 console / MAC 表可讀')
+
+
 REGISTRY = {
     'comware': ComwareDriver,
     'comware5945': ComwareDriver,
     'sn2201': Sn2201Driver,
+    'none': UnmanagedDriver,
+    'unmanaged': UnmanagedDriver,
 }
 
 

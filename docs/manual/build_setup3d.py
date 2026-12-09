@@ -29,7 +29,9 @@ def data():
     hosts = [{k: h[k] for k in keep_host if k in h} for h in plant.get('hosts', [])]
     for h in hosts:
         h['nics'] = [{k: n[k] for k in keep_nic if k in n} for n in h.get('nics', [])]
-    switches = [{k: s[k] for k in ('id', 'phase', 'model', 'port_groups') if k in s} for s in plant.get('switches', [])]
+    # driver / managed：setup3d.js 分辨相機交換機（SW1）和控制網非管理型交換機（SW-CTRL，driver none）
+    switches = [{k: s[k] for k in ('id', 'phase', 'model', 'driver', 'managed', 'port_groups') if k in s}
+                for s in plant.get('switches', [])]
     cams = [{'n': c['pos'], 'name': c['name'], 'ccd': c['ccd_id'], 'mod': c['module'], 'row': 'up'} for c in lay['cameras']]
     n_up = len(cams)
     cams += [{'n': n, 'name': f'CCD{n:02d}', 'ccd': f'CCD{n:02d}', 'mod': '', 'row': 'down'} for n in range(n_up + 1, n_up + 19)]

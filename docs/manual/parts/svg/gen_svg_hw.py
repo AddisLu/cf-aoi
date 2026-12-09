@@ -213,11 +213,11 @@ def spark_rear(s, ox, oy, W, hl=None, name=None, tone="ink2"):
 def hw_spark():
     s = S("hs", 1240, 900, "DGX Spark 背面（依 NVIDIA DGX Spark User Guide 背板線稿重畫）：由左到右 ON/OFF 鍵、USB-C 電源、"
                           "3 個 USB-C、HDMI、RJ45 網口、2 個 QSFP 粗線孔。兩台疊放：最右邊的 QSFP 孔用一條粗線互接（小助手用）；"
-                          "左邊的 QSFP 孔用粗線接各自的 Grab 網卡；RJ45 兩台都沒接（ip 只有 100G）；電源接 USB-C Power 孔。")
+                          "左邊的 QSFP 孔用粗線接各自的 Grab 網卡；RJ45 兩台都用細網路線接控制網交換機（上ip 192.168.10.11、下ip 192.168.10.12）；電源接 USB-C Power 孔。")
     T(s, 40, 44, "從背後看（有很多孔那面）", 28, "s-txt", b=True)
     badge_doc(s, 430, 18, "依官方背板圖")
     W = 820
-    top = spark_rear(s, 40, 90, W, {"qR": "ink2", "qL": "upper"}, "上ip　上排檢測", "upper")
+    top = spark_rear(s, 40, 90, W, {"qR": "ink2", "qL": "upper", "rj45": "acc"}, "上ip　上排檢測", "upper")
     bot = spark_rear(s, 40, 440, W, {"qR": "ink2", "qL": "lower", "rj45": "acc"}, "下ip　下排檢測", "lower")
     # 兩台互接（右 QSFP ↔ 右 QSFP）
     (ax, ay), (bx, by) = top["qR"], bot["qR"]
@@ -230,15 +230,17 @@ def hw_spark():
         x0, y0 = c["qL"]
         cable(s, f"M{x0},{y0} C{x0},{yy} {x0 - 80},{yy} {x0 - 290},{yy}", tone)
         T(s, x0 - 300, yy + 9, who, 24, f"s-t-{tone}", "e", True)
-    # RJ45：兩台 ip 都沒接（Addis 2026-12-08）
+    # RJ45：兩台都接控制網交換機（Addis 2026-12-09；12-08 曾是「都沒接」）
     x0, y0 = bot["rj45"]
     cable(s, f"M{x0},{y0} L{x0},{806}", "acc", 5)
-    T(s, x0 + 14, 838, "細網路線 → 控制網", 22, "s-t-acc", "", True)
-    T(s, top["rj45"][0], 352, "空著", 22, "s-txt2", "m", True)
+    T(s, x0 + 14, 838, "細網路線 → 控制網交換機（.12）", 22, "s-t-acc", "", True)
+    x1, y1 = top["rj45"]
+    cable(s, f"M{x1},{y1} L{x1},{338}", "acc", 5)
+    T(s, x1 - 14, 352, "細網路線 → 控制網交換機（.11）", 22, "s-t-acc", "e", True)
     # 編號說明（右欄）
     callout(s, 1, ax + 30, ay - 20, 980, 200, ["右 QSFP", "兩台互接", "小助手用"], "ink2")
     callout(s, 2, top["qL"][0], top["qL"][1] - 26, 980, 380, ["左 QSFP", "粗線到 Grab", "跑貨用"], "upper")
-    callout(s, 3, bot["rj45"][0] + 30, bot["rj45"][1] - 26, 980, 560, ["RJ45", "兩台都沒接", "（ip 只有 100G）"], "acc")
+    callout(s, 3, bot["rj45"][0] + 30, bot["rj45"][1] - 26, 980, 560, ["RJ45", "細網路線", "→ 控制網交換機"], "acc")
     callout(s, 4, bot["power"][0], bot["power"][1] + 26, 980, 740, ["Power（USB-C）", "原廠電源線"], "ink2")
     T(s, 40, 880, "QSFP 粗線：拉環朝上、滑進去，不要硬推（User Guide p.25）", 24, "s-txt", b=True)
     s.save("hw_spark.svg")
@@ -510,7 +512,7 @@ def hw_switch_rear():
 # 4. 上位 PC（Control 電腦）：型號未知 → 示意
 # ════════════════════════════════════════════════════════════════════
 def hw_control():
-    s = S("hc", 1240, 760, "Control 電腦（上位 PC）背面（示意，待現場照片確認）：加裝的網卡用兩條 1G 細網路線直接接上Grab、下Grab（沒有控制網交換器），網路位址 192.168.10.1；"
+    s = S("hc", 1240, 760, "Control 電腦（上位 PC）背面（示意，待現場照片確認）：一個網口用 1G 細網路線接控制網交換機（上Grab、下Grab、上ip、下ip 也都接這台），網路位址 192.168.10.1；"
                           "要找是哪一個網口，用網路健檢第 1 層或 Windows 網路設定看「已連線」的那個。")
     T(s, 40, 44, "Control 電腦（上位 PC）背面", 28, "s-txt", b=True)
     badge_todo(s, 440, 18, "示意：機型待現場照片確認", z=20)
@@ -525,10 +527,10 @@ def hw_control():
     for j in range(4):
         s.rect(110, 480 + j * 40, 240, 24, "s-box2", 4)
     T(s, 230, 670, "擴充槽", 20, "s-ghosttxt", "m")
-    callout(s, 1, 330, 368, 480, 368, ["RJ45 網口（任一個）", "細網路線 → 控制網"], "acc")
+    callout(s, 1, 330, 368, 480, 368, ["RJ45 網口（任一個）", "細網路線 → 控制網交換機"], "acc")
     s.rect(440, 480, 760, 200, "s-s-info", 14)
     T(s, 470, 530, "這台的位址：192.168.10.1", 28, "s-txt", b=True, mono=False)
-    TL(s, 470, 580, ["接到上Grab、下Grab、下ip 的控制網", "哪個孔有接：Windows「網路連線」顯示「已連線」那個"], 23, "s-txt2", lh=40)
+    TL(s, 470, 580, ["經控制網交換機連上Grab、下Grab、上ip、下ip", "哪個孔有接：Windows「網路連線」顯示「已連線」那個"], 23, "s-txt2", lh=40)
     s.save("hw_control.svg")
 
 
@@ -621,7 +623,7 @@ def hw_cables():
     s = S("hx", 1600, 760, "三種線一眼認：粗線（QSFP 100G，頭很大、有拉環）接 Grab 網卡、ip 左右 QSFP、交換機中間大孔；"
                           "細網路線（RJ45，有卡榫）接 Grab ↔ Control 與相機；相機進交換機右區時先插「1G 轉網路線」小模組（SFP）再插網路線。")
     cards = [("粗線（100G）", "acc", "QSFP：頭很大、有拉環", ["Grab 網卡 ① ② 孔", "ip 左 / 右 QSFP", "交換機中間大孔"]),
-             ("細網路線", "info", "RJ45：水晶頭、有卡榫", ["控制網（Control、Grab、下ip）", "相機 → 交換機右區"]),
+             ("細網路線", "info", "RJ45：水晶頭、有卡榫", ["控制網（Control、Grab、ip → 控制網交換機）", "相機 → 交換機左右小孔"]),
              ("1G 小模組", "warn", "SFP：插在交換機右區", ["先插模組、再插網路線", "目前裝在 33、35…43 號孔"])]
     for i, (t, tone, sub, ls) in enumerate(cards):
         x = 40 + i * 520

@@ -1028,5 +1028,49 @@ check('camera_zone_status：沒分區 → nozones', wplant().camera_zone_status(
 from model import expand_ports as _ep
 check('expand_ports 支援 SN2201 的 swp1-24（沒有「/」）', _ep(['swp1-3']) == {'swp1', 'swp2', 'swp3'} and _ep('WGE1/0/1-2') == {'WGE1/0/1', 'WGE1/0/2'})
 
+# ── 控制網非管理型交換機 SW-CTRL（Addis 2026-12-09）──
+print('\n控制網交換機（非管理型 SW-CTRL）')
+_rp = Plant(copy.deepcopy(REAL))
+check('實際 plant.json：有 SW-CTRL、lint 沒問題', any(s['id'] == 'SW-CTRL' for s in _rp.unmanaged_switches) and _rp.problems == [],
+      str(_rp.problems))
+check('SW-CTRL 不在 plant.switches（collect / 埠況 / 換機偵測不去連它）', 'SW-CTRL' not in {s['id'] for s in _rp.switches})
+_ctrl = sorted(f'{h["name"]} {a}' for h in REAL['hosts'] for n in h.get('nics', [])
+               if n.get('use') == 'control' for a in n.get('addrs', []))
+check('控制網 5 台都接 SW-CTRL：Control .1、上ip .11、下ip .12、UpGrab .21、DownGrab .22',
+      _ctrl == ['Control 192.168.10.1/24', 'DownGrab 192.168.10.22/24', 'UpGrab 192.168.10.21/24',
+                'spark-02 192.168.10.11/24', 'spark-03 192.168.10.12/24']
+      and all((n.get('uplink') or {}).get('switch') == 'SW-CTRL' and not n.get('peer')
+              for h in REAL['hosts'] for n in h.get('nics', []) if n.get('use') == 'control'), str(_ctrl))
+try:
+    drivers.get_driver({'id': 'SW-CTRL', 'driver': 'none'}).open()
+    check('driver none 開 console → 看得懂的錯', False)
+except drivers.DriverError as e:
+    check('driver none 開 console → 看得懂的錯', '非管理型' in str(e), str(e))
+p, o, rep = run_sc('healthy')
+check('照宣告接 → 觀測裡沒有 SW-CTRL（不讀它的 MAC 表）', 'SW-CTRL' not in o['switches'], str(list(o['switches'])))
+for ep in (('UpGrab', 'enp3s0'), ('DownGrab', 'enp13s0'), ('spark-02', 'enP7s7'), ('spark-03', 'enP7s7')):
+    l = link_of(rep, *ep)
+    check(f'{ep[0]} 控制網 → ok、實際在 SW-CTRL', l and l['status'] == 'ok' and l['b_expected'] == {'switch': 'SW-CTRL', 'port': None}
+          and (l['b_actual'] or {}).get('switch') == 'SW-CTRL', str(l))
+p, o, rep = run_sc('unplug', host='spark-02', iface='enP7s7')
+check('上ip 控制網線沒插 → link_down（只報這一條）', kinds(rep) == ['link_down'] and 'spark-02 enP7s7' in rep['findings'][0]['summary'],
+      str(rep['findings']))
+_p = wplant()
+_s, _ = simulate.scenario(_p, 'healthy')
+_s.move(('nic', 'DownGrab', 'enp13s0'), ('nic', 'DownGrab', 'enp4s0'))
+rep = wiring.analyze(_p, _s.obs())
+check('下Grab 控制網線插到 enp4s0 → control_wrong_port、說得出插在哪',
+      kinds(rep) == ['control_wrong_port'] and '插在 enp4s0（應為 enp13s0）' in rep['findings'][0]['summary'], str(rep['findings']))
+_s, _ = simulate.scenario(_p, 'healthy')
+_s.plug(('nic', 'UpGrab', 'enp1s0f1np1'), ('sw', 'SW-CTRL', 'P-x'))
+rep = wiring.analyze(_p, _s.obs())
+check('上Grab 相機網 100G 插到控制網交換機 → uplink_wrong_switch（插在 SW-CTRL、應在 SW1 HGE1/0/25）',
+      'uplink_wrong_switch' in kinds(rep) and any('插在 SW-CTRL（應在 SW1 HGE1/0/25）' in f['summary'] for f in rep['findings']),
+      str(rep['findings']))
+pr = zprob(lambda d: next(s for s in d['switches'] if s['id'] == 'SW-CTRL').update(ports={'1': {}}))
+check('lint：非管理型交換機宣告 ports → 擋下', any('非管理型' in m for m in pr), str(pr))
+pr = zprob(lambda d: d['hosts'][0]['nics'][2]['uplink'].update(port='3'))
+check('lint：接 SW-CTRL 的網卡寫 port → 擋下', any('不要寫 port' in m for m in pr), str(pr))
+
 print(f'\n{PASS} 通過 / {FAIL} 失敗（原有 {BASE_PASS} 項 + 新增 {PASS - BASE_PASS} 項）')
 sys.exit(1 if FAIL else 0)

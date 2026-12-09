@@ -76,6 +76,129 @@ def cam_json_attr():
              "ip": (c.get("site") or {}).get("ip", "")} for c in cam_layout()]
     return html.escape(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), quote=True)
 
+
+# ── {{NETIP:…}} 網路與 IP 一覽（2026-12-09）：資料一律讀 tools/plant/plant.json，改網路只改 plant.json、重 build 手冊 ──
+PLANT_JSON = os.path.join(HERE, "..", "..", "tools", "plant", "plant.json")
+HOST_LABEL = {"UpGrab": "上Grab", "DownGrab": "下Grab", "spark-02": "上ip", "spark-03": "下ip", "Control": "Control"}
+HOST_EXTRA = {"spark-02": "spark-02 / spark-3961", "spark-03": "spark-03 / spark-010f"}
+USE_LABEL = {"control": "控制網", "camera": "相機網", "rdma": "取像直連（RDMA 100G）", "p2p": "兩台 ip 互連（小助手）"}
+TBD = '<span class="tbd">未定</span>'
+
+
+def plant_data():
+    with open(PLANT_JSON, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _hl(name):
+    lab = HOST_LABEL.get(name, name)
+    return f"{lab}（{HOST_EXTRA.get(name, name)}）" if lab != name else name
+
+
+def _sw_label(p, sid, port=None):
+    sw = next((s for s in p.get("switches", []) if s.get("id") == sid), {})
+    if sw.get("driver") in ("none", "unmanaged") or sw.get("managed") is False:
+        return "控制網交換機（1G 非管理型）任一孔"
+    name = "相機交換機 " + (sw.get("model") or sid).split("（")[0]
+    if not port:
+        return name
+    zone = next((g for g in sw.get("port_groups") or [] if port in _expand(g.get("ports", []))), None)
+    num = port.rpartition("/")[2]
+    return f"{name} {zone.get('label', '') if zone else ''} {num}（<span class=\"mono\">{port}</span>）".replace("  ", " ")
+
+
+def _expand(spec):
+    out = set()
+    for s in spec if isinstance(spec, list) else [spec]:
+        m = re.match(r"^(.*\D)(\d+)-(\d+)$", str(s))
+        if m:
+            out.update(f"{m.group(1)}{i}" for i in range(int(m.group(2)), int(m.group(3)) + 1))
+        else:
+            out.add(str(s))
+    return out
+
+
+def _nic_where(p, host, n):
+    """這張網卡的線接到哪（plant.json：uplink = 交換機、peer = 直連對端、相機 link = 直插相機）。"""
+    up, peer = n.get("uplink") or {}, n.get("peer")
+    if up.get("switch"):
+        return _sw_label(p, up["switch"], up.get("port"))
+    if isinstance(peer, dict) and peer.get("host"):
+        return f"{HOST_LABEL.get(peer['host'], peer['host'])} <span class=\"mono\">{peer.get('iface') or ''}</span>"
+    cams = [c["id"] for prof, cs in (p.get("cameras") or {}).items() if not prof.startswith("_") and isinstance(cs, list)
+            for c in cs if (c.get("link") or {}).get("host") == host and (c.get("link") or {}).get("iface") == n.get("iface")]
+    if n.get("slot"):
+        return f"調機用模組相機（槽 {n['slot']}，直插）" + (f"：{'、'.join(cams)}" if cams else "")
+    return "—"
+
+
+def net_ip_html(what):
+    """{{NETIP:nets}} 三段網路總表＋控制網五台；{{NETIP:hosts:A,B}} 指定主機的每張網卡。"""
+    p = plant_data()
+    hosts = {h["name"]: h for h in p.get("hosts", [])}
+    if what == "nets":
+        sw = {s["id"]: s for s in p.get("switches", [])}
+        cam_sw = [s for s in p.get("switches", []) if s.get("driver") not in ("none", "unmanaged")]
+        cn = (p.get("topology") or {}).get("control_net") or {}
+        csw = sw.get(cn.get("switch") or "", {})
+        cur = next((s for s in cam_sw if s.get("phase") in (None, (p.get("topology") or {}).get("active_phase"))), {})
+        tgt = [s["id"] for s in cam_sw if s.get("phase") == "target"]
+        rows = [
+            ("控制網", "<span class=\"mono\">192.168.10.0/24</span>",
+             f"{csw.get('model', TBD)}（<span class=\"mono\">{csw.get('id', '')}</span>）；插上就通、不用設定；廠牌型號、埠數 {TBD}",
+             str(cn.get("mtu", 1500)), "Control 指揮各主機：上位機命令、取像 / 檢測程式、節點代理、小助手"),
+            ("相機網", "上排 <span class=\"mono\">192.168.5.0/24</span>（相機 5.編號）<br>下排 <span class=\"mono\">192.168.4.0/24</span>（相機 4.編號）"
+             "<br><span class=\"mono\">169.254.0.0/16</span>（新相機出廠位址用）"
+             "<br>調機站（下Grab 槽 1–8 直插）：<span class=\"mono\">192.168.6 / 7 / 8 / 9 / 11 / 16 / 12 / 13.0/24</span>",
+             f"現在：{(cur.get('model') or TBD).split('（')[0]}（<span class=\"mono\">{cur.get('id', '')}</span>，暫用）；"
+             f"2027/1 底後：{' / '.join(tgt) or TBD}（未到貨）", "9000", "相機 → 交換機 → Grab 網卡 ②（取影像）"),
+            ("取像直連", "上 <span class=\"mono\">192.168.3.0/24</span>（上Grab .2 ↔ 上ip .1）<br>下 <span class=\"mono\">192.168.17.0/24</span>（下Grab .2 ↔ 下ip .1）",
+             "沒有交換機：100G 粗線直連（Grab 網卡 ① ↔ ip 背面左 QSFP）", "9000", "Grab 把影像用 RDMA 直接寫進 ip（埠 18515）"),
+            ("ip 互連", "<span class=\"mono\">192.168.177.0/24</span>、<span class=\"mono\">192.168.178.0/24</span>（上ip .12 ↔ 下ip .13）",
+             "沒有交換機：100G 粗線直連（兩台 ip 背面右 QSFP）", "9000", "只給小助手（大模型）用，不跑貨"),
+        ]
+        t1 = ['<div class="tbl-wrap"><table class="tbl dense"><tr><th>網路</th><th>網段</th><th>交換機</th><th>MTU</th><th>用途</th></tr>']
+        t1 += [f"<tr><td><b>{a}</b></td><td>{b}</td><td>{c}</td><td class=\"mono\">{d}</td><td>{e}</td></tr>" for a, b, c, d, e in rows]
+        t1.append("</table></div>")
+        ctl = []
+        for name in ("Control", "spark-02", "spark-03", "UpGrab", "DownGrab"):
+            h = hosts.get(name) or {}
+            for n in h.get("nics", []):
+                if n.get("use") != "control":
+                    continue
+                iface = n.get("iface")
+                iface = TBD + "（Windows 介面名）" if name == "Control" and iface == "lan" else f'<span class="mono">{iface}</span>'
+                if n.get("_verify"):
+                    iface += "（待實機核對）"
+                ctl.append(f"<tr><td><b>{_hl(name)}</b></td><td class=\"mono\">{'、'.join(n.get('addrs', []))}</td>"
+                           f"<td>{iface}</td><td>{_nic_where(p, name, n)}</td></tr>")
+        t2 = ('<div class="tbl-wrap" style="margin-top:12px"><table class="tbl dense"><tr><th>控制網（192.168.10.0/24，MTU 1500，不設閘道）</th>'
+              '<th>位址</th><th>網卡</th><th>接到</th></tr>' + "".join(ctl) + "</table></div>")
+        return "".join(t1) + t2
+    if what.startswith("hosts:"):
+        rows = ['<div class="tbl-wrap"><table class="tbl xdense"><tr><th>主機</th><th>網卡</th><th>位址</th><th>用途</th><th>接到</th><th>MTU</th></tr>']
+        for name in what[6:].split(","):
+            h = hosts.get(name)
+            if not h:
+                raise SystemExit(f"{{{{NETIP:{what}}}}}：plant.json 沒有主機 {name}")
+            nics = h.get("nics", [])
+            for i, n in enumerate(nics):
+                use = USE_LABEL.get(n.get("use"), n.get("use") or "")
+                if n.get("card"):
+                    use += f"（{n['card']}）"
+                if n.get("_todo"):
+                    use += f'<br><span class="small">{html.escape(n["_todo"])}</span>'
+                iface = n.get("iface")
+                iface = TBD if name == "Control" and iface == "lan" else f'<span class="mono">{iface}</span>'
+                if n.get("_verify"):
+                    iface += '<br><span class="small">待實機核對</span>'
+                head = f'<td rowspan="{len(nics)}"><b>{_hl(name)}</b></td>' if i == 0 else ""
+                rows.append(f"<tr>{head}<td>{iface}</td><td class=\"mono\">{'<br>'.join(n.get('addrs', []))}</td>"
+                            f"<td>{use}</td><td>{_nic_where(p, name, n)}</td><td class=\"mono\">{n.get('mtu', 1500)}</td></tr>")
+        rows.append("</table></div>")
+        return "".join(rows)
+    raise SystemExit(f"不認得的 {{{{NETIP:{what}}}}}")
+
 CODES = [
     # 代碼, 你看到, 系統會自動, 你要做的（操作手冊）, 類別(auto/op/eng)[, 你要做的（維修保養手冊；沒寫 = 同操作手冊）]
     # 2026-12-08 審稿：操作員不該做的動作（插拔線、重啟、改設定）在操作手冊一律寫「通知維修工程師」；維修手冊另寫實際步驟。
@@ -162,7 +285,7 @@ GROUPS = [("S", "S　小助手（S01–S03）・裝機設定（S04–S13）", "S
 #    模板裡寫 href="@mt#頁id"（連到維修保養手冊）/ href="@op#頁id"（連到操作手冊）→ build 時換成檔名並檢查頁 id 存在；
 #    {{XREF:mt:頁id}} → 「《維修保養手冊》第 N 章「章名」」連結（章號、章名自動從另一本模板讀）。
 SW_VER = "V.Control.2026.12.05"  # 適用軟體版號（docs/VERSIONS.md；Grab 2026.12.02、IP 2026.12.02、代理 2026.12.02）
-EDIT_DATE = "2026-12-08"       # 手冊編修日期
+EDIT_DATE = "2026-12-09"       # 手冊編修日期
 BOOKS = {
     "op": dict(file="CF-AOI_Manual.html", template="manual_template.html", title="操作手冊"),
     "mt": dict(file="CF-AOI_Maintenance.html", template="maintenance_template.html", title="維修保養手冊"),
@@ -171,6 +294,7 @@ BOOK_NAME = "CF-AOI 操作手冊"   # 頁尾書名（use_book() 切換；build_a
 BOOK_KEY = "op"
 
 CHANGES_1208 = """
+<div class="card"><b>2026-12-09</b>：控制網加一台 <b>1G 非管理型交換機</b>（插上就通），Control、上Grab、下Grab、上ip、下ip 的細網路線都插這台（取代 12-08「Grab 直插 Control、ip 不接 RJ45」）；新增 {{CHREF:sub-net-ip}}（資料由 plant.json 產生）；網路圖、3D 接線圖、Control 背面、ip 背面重畫。</div>
 <div class="card"><b>2026-12-08</b>
 <ul>
 <li><b>拆成兩本</b>：本手冊只留操作員日常要用的（開關機、畫面、跑貨、換型號、看結果、燈號、異常卡）；網路、接線、機器背面、裝機設定、系統狀態、監控門檻、更新部署、版號、定期保養、備份、故障排除樹、零件移到《維修保養手冊》，每章開頭標對象。</li>
@@ -189,6 +313,7 @@ CHANGES_1208 = """
 
 # 操作手冊的改版紀錄：只留白話重點（2026-12-08 審稿）；技術細節（程式名稱、設定檔、版號）在維修保養手冊 sec-changes / sub-changes-1206 / sub-changes-1205
 CHANGES_1208_OP = """
+<div class="card"><b>2026-12-09</b>：控制網加一台交換機，五台電腦的細網路線都插這台；新增「網路與 IP 一覽」（第 3 章）。</div>
 <div class="card"><b>2026-12-08</b>
 <ul>
 <li><b>分成兩本</b>：本手冊只留操作員每天要用的（開關機、畫面、跑貨、換型號、看結果、燈號、異常卡）；網路、接線、裝機、保養、備份等移到《維修保養手冊》。</li>
@@ -1020,6 +1145,7 @@ def render_body(template, svgs, callouts, shot_src, missing, bad=None):
         t = t.replace("{{CAMTABLE}}", cam_table_html())
     if "{{CAMJSON}}" in t:
         t = t.replace("{{CAMJSON}}", cam_json_attr())
+    t = re.sub(r"\{\{NETIP:([A-Za-z0-9_:,-]+)\}\}", lambda m: net_ip_html(m.group(1)), t)
     cut = CHANGES.index('<div class="card"><b>2026-12-05')   # 一頁放不下：12-06 一頁、12-05 一頁
     t = t.replace("{{CHANGES_1208_OP}}", CHANGES_1208_OP).replace("{{CHANGES_OP_OLD}}", CHANGES_OP_OLD)
     t = t.replace("{{CHANGES_1208}}", CHANGES_1208)

@@ -2,7 +2,8 @@
    資料 window.SETUP3D_DATA = { plant: tools/plant/plant.json 的 hosts / switches, cams: [{n, name, ccd, mod, row}] }
    （build_setup3d.py / build_manual.py 建置時帶入，離線可用）。
    場景：上排 37 台（依模組分組，寫 M 名稱）、下排 18 台 → 相機交換機右區；兩台 Grab → 交換機中間大孔；
-        Grab ↔ ip（Spark）100G 直連；兩台 ip 互連；Grab 的 1G 細網路線直插 Control PC 網卡（沒有控制網交換器）；KVM HDMI。
+        Grab ↔ ip（Spark）100G 直連；兩台 ip 互連；控制網：Control、上ip、下ip、上Grab、下Grab 的 1G 細網路線
+        都接控制網交換機（1G 非管理型，plant.json SW-CTRL，Addis 2026-12-09）；KVM HDMI。
    和 Control 對話（window.chrome.webview；手冊裡沒有就不送）：
      收 {type:'state', cams:{'20':'ok|bad|warn|off|new'}, hosts:{UpGrab:'ok|bad'}}       每台顏色
      收 {type:'highlight', ids:['cam:20','host:UpGrab','zone:SW1:right'], text:'…'}      教我接：閃紅
@@ -14,7 +15,7 @@
   'use strict';
   var API = window.CFAOI3D = window.CFAOI3D || { scenes: {} };
   var SITE = { UpGrab: '上Grab', DownGrab: '下Grab', 'spark-02': '上ip', 'spark-03': '下ip', Control: 'Control 電腦' };
-  var USE = { rdma: '取像直連 100G（粗線）', camera: '相機網', control: '控制網（1G 細網路線，直插 Control PC 網卡）', p2p: '兩台 ip 互連 100G（粗線）' };
+  var USE = { rdma: '取像直連 100G（粗線）', camera: '相機網', control: '控制網（1G 細網路線 → 控制網交換機）', p2p: '兩台 ip 互連 100G（粗線）' };
   function site(n) { return SITE[n] || n; }
   function post(o) {
     try { if (window.chrome && window.chrome.webview) window.chrome.webview.postMessage(o); } catch (e) { /* 手冊裡沒有 Control */ }
@@ -93,7 +94,9 @@
     V.label('下排相機 Camera 38–55（玻璃下方）・2027/1 底兩台 SN2201 到貨後才接線', [0, Y_LO + 1.3, 0], 'lo');
 
     // ── 相機交換機（三區：左右小孔接相機、中間大孔接 Grab；用途照 plant.json port_groups）──
-    var sw = (D.plant.switches || []).filter(function (s) { return s.phase === 'interim' || !s.phase; })[0] || { id: 'SW1', port_groups: [] };
+    function unmanaged(s) { return s.driver === 'none' || s.driver === 'unmanaged' || s.managed === false; }
+    var sw = (D.plant.switches || []).filter(function (s) { return (s.phase === 'interim' || !s.phase) && !unmanaged(s); })[0] || { id: 'SW1', port_groups: [] };
+    var swc = (D.plant.switches || []).filter(unmanaged)[0] || null;   // 控制網交換機（1G 非管理型，SW-CTRL）
     var swBody = add(API.realMesh(T, 14.5, 1.0, 3, 'black'));
     swBody.position.set(SW.x, SW.y, 0);
     reg('host:' + sw.id, swBody, { name: '相機交換機（' + (sw.model || sw.id).split('（')[0] + '）', role: '正面三區：' + (sw.port_groups || []).map(function (g) {
@@ -155,16 +158,17 @@
         btn.rotation.x = Math.PI / 2; btn.position.set(u(-0.34), yy, Z + 0.02); S.add(btn);
         [-0.29, -0.257, -0.223, -0.19].forEach(function (f) { portMesh(null, 'usbc', u(f), yy, Z); });
         portMesh(n + '.hdmi', 'hdmi', u(-0.08), yy, Z);
-        portMesh(n + '.rj45', 'rj45', u(0.06), yy, Z, { name: site(n) + ' 背面 RJ45',
-          role: '沒接（兩台 ip 只有 100G）' });
+        portMesh(n + '.rj45', 'rj45', u(0.06), yy, Z, { name: site(n) + ' 背面 RJ45（控制網）',
+          ip: ctl ? (ctl.addrs || [])[0] : '', role: '1G 細網路線 → 控制網交換機（任一孔）' });
         portMesh(n + '.qsfpL', 'qsfp', u(0.21), yy, Z, { name: site(n) + ' 背面左 QSFP（靠網路孔那個）', role: '100G 粗線 → ' + (n === 'spark-02' ? '上Grab' : '下Grab') + ' 網卡 ①' });
         portMesh(n + '.qsfpR', 'qsfp', u(0.34), yy, Z, { name: site(n) + ' 背面右 QSFP', role: '100G 粗線 → 另一台 ip 的右 QSFP（兩台互接，小助手用）' });
         V.label('QSFP 左・右', [u(0.275), Y + 0.66, Z + 0.3], 'cam num');
       } else {
         portMesh(n + '.hdmi', 'hdmi', u(-0.41), Y - 0.36, Z);
         [0, 1, 2].forEach(function (i) {
-          portMesh(i === 0 ? n + '.lan' : null, 'rj45', u(-0.36 + i * 0.06), Y + 0.32, Z, i === 0 && n !== 'Control'
-            ? { name: site(n) + ' 主機板網口（LAN3 / LAN2 / LAN1 其中一個）', role: '1G 細網路線 → 直接插 Control PC 加裝的網卡（' + (n === 'UpGrab' ? '圖上 1 號孔' : '圖上 2 號孔') + '，示意）。哪一個網口：用「閃燈」找（圖上畫在最左邊只是示意）' } : null);
+          portMesh(i === 0 ? n + '.lan' : null, 'rj45', u(-0.36 + i * 0.06), Y + 0.32, Z, i !== 0 ? null : n !== 'Control'
+            ? { name: site(n) + ' 主機板網口（LAN3 / LAN2 / LAN1 其中一個）', ip: ctl ? (ctl.addrs || [])[0] : '', role: '1G 細網路線 → 控制網交換機（任一孔）。哪一個網口：用「閃燈」找（圖上畫在最左邊只是示意）' }
+            : { name: 'Control 電腦網口（示意）', ip: ctl ? (ctl.addrs || [])[0] : '', role: '1G 細網路線 → 控制網交換機（任一孔）。哪一個網口：Windows「網路連線」顯示「已連線」那個' });
         });
         [-0.36, -0.3].forEach(function (f) { portMesh(null, 'usbc', u(f), Y - 0.12, Z); });
         if (h.role === 'grab') {
@@ -187,13 +191,24 @@
     }
     V.label('25', [swPort(25).x, SW.y + 0.78, 1.6], 'cam num');
     V.label('27', [swPort(27).x, SW.y + 0.78, 1.6], 'cam num');
-    // 沒有控制網交換器（Addis 2026-12-08）：上Grab、下Grab 的 1G 細網路線直接插 Control PC 上加裝的網卡
-    if (hosts.Control) {
-      var CP = HOSTPOS.Control, cW = 5.5;
-      var cbr = add(API.realMesh(T, 0.42, 1.55, 0.04, 'metal', { face: 'none' })); cbr.position.set(CP[0] + 0.28 * cW, CP[1], 1.52);
-      reg('host:Control.card', cbr, { name: 'Control PC 加裝的網卡（背面擋板）', role: '上Grab、下Grab 的細網路線直接插這張卡（沒有控制網交換器）。孔數、哪孔接哪台：待確認（圖上 1＝上Grab、2＝下Grab 是示意）' });
-      portMesh('Control.card1', 'rj45', CP[0] + 0.28 * cW, CP[1] + 0.36, 1.54);
-      portMesh('Control.card2', 'rj45', CP[0] + 0.28 * cW, CP[1] - 0.36, 1.54);
+    // 控制網交換機（Addis 2026-12-09）：1G 非管理型，插上就通。Control、上ip、下ip、上Grab、下Grab 的細網路線都插這台
+    //（任一孔都可以；圖上 1–5 號孔的順序只是示意，照線不交叉排）
+    var SWC = { x: 0, y: -13.6, w: 7, h: 0.7 }, CTLPORT = { Control: 1, UpGrab: 2, 'spark-02': 3, DownGrab: 4, 'spark-03': 5 };
+    if (swc) {
+      var cs = add(API.realMesh(T, SWC.w, SWC.h, 2, 'panel', { face: 'none' })); cs.position.set(SWC.x, SWC.y, 0);
+      var members = (D.plant.hosts || []).filter(function (h) {
+        return (h.nics || []).some(function (x) { return x.uplink && x.uplink.switch === swc.id; });
+      }).map(function (h) {
+        var c = (h.nics || []).filter(function (x) { return x.uplink && x.uplink.switch === swc.id; })[0];
+        return site(h.name) + ' ' + ((c.addrs || [])[0] || '').split('/')[0];
+      });
+      reg('host:' + swc.id, cs, { name: '控制網交換機（' + (swc.model || swc.id).split('（')[0] + '）', ip: '192.168.10.0/24（MTU 1500）',
+        role: '非管理型：插上就通、不用設定、沒有管理介面。接：' + members.join('、') + '。任一孔都可以',
+        lamp: '有接線的孔燈亮 = 接通；全部不亮 → 看交換機電源' });
+      for (var q = 1; q <= 8; q++) {
+        portMesh(q <= 5 ? 'swc.' + q : null, 'rj45', SWC.x + (-0.5 + (q - 0.5) / 8) * SWC.w * 0.9, SWC.y + 0.05, 1.0);
+      }
+      V.label('控制網交換機（1G，插上就通）192.168.10.x：Control .1・上ip .11・下ip .12・上Grab .21・下Grab .22', [SWC.x, SWC.y - 0.55, 1.2], 'port');
     }
     var KVM = [-22, -6.5];
     var kvm = add(API.realMesh(T, 4, 0.7, 2, 'black', { face: 'kvmRear' })); kvm.position.set(KVM[0], KVM[1], 0);
@@ -267,7 +282,9 @@
     });
 
     // 主機網卡（依 plant.json 的 nics；ip 兩台互接在系統裡有兩個名稱，實際是同一條線）
-    var CTLP = { UpGrab: 1, DownGrab: 2 }, CTLY = { UpGrab: -11.3, DownGrab: -11.9 };
+    // 控制網走線：外側的線（上Grab、下ip）走下層 -12.6、內側（上ip、下Grab）走上層 -12.1，Control 從左邊 -13.05 進來 → 五條不交叉
+    var CTLY = { UpGrab: -12.6, 'spark-02': -12.1, DownGrab: -12.1, 'spark-03': -12.6, Control: -13.05 };
+    var CTLL = { UpGrab: 1.75, 'spark-02': 1.65, DownGrab: 1.65, 'spark-03': 1.75, Control: 1.55 };
     var p2p = {};
     (D.plant.hosts || []).forEach(function (h) {
       if (!hosts[h.name]) return;
@@ -287,12 +304,12 @@
           var pk = [n0, n.peer.host].sort().join('|');
           (p2p[pk] = p2p[pk] || { a: [n0, n.peer.host].sort()[0], b: [n0, n.peer.host].sort()[1], addr: [] });
           if (n0 === p2p[pk].a) p2p[pk].addr.push(n.iface + ' ' + ip + ' ↔ ' + peerIp(n.peer));
-        } else if (n.use === 'control' && CTLP[n0]) {
-          var src = ports[n0 + '.lan'], dst = ports['Control.card' + CTLP[n0]];
+        } else if (n.use === 'control' && swc && n.uplink && n.uplink.switch === swc.id && CTLPORT[n0]) {
+          var src = ports[n0 + '.lan'] || ports[n0 + '.rj45'], dst = ports['swc.' + CTLPORT[n0]];
           if (!src || !dst) return;
-          var L = n0 === 'UpGrab' ? 1.75 : 1.6, xx = dst.x + 0.6 * CTLP[n0];
-          cable(id, lane(src, dst, L, [[src.x, CTLY[n0]], [xx, CTLY[n0]], [xx, dst.y]]), 'ctl', 0.045, ['rj45', 'rj45'],
-            { name: site(n0) + ' ' + n.iface + ' → Control PC 網卡（直插）', ip: ip + ' ↔ Control 192.168.10.1', role: '1G 細網路線，直接插 Control PC 加裝的網卡（沒有控制網交換器）' });
+          cable(id, lane(src, dst, CTLL[n0], [[src.x, CTLY[n0]], [dst.x, CTLY[n0]]]), 'ctl', 0.045, ['rj45', 'rj45'],
+            { name: site(n0) + ' ' + n.iface + ' → 控制網交換機', ip: ip + '（控制網 192.168.10.0/24、MTU ' + (n.mtu || 1500) + '）',
+              role: '1G 細網路線。交換機那頭任一孔都可以（非管理型、不用設定）' });
         }
       });
     });
