@@ -19,13 +19,18 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            bool flowDemo = System.Array.IndexOf(desktop.Args ?? System.Array.Empty<string>(), "--flow-demo") >= 0;
+            if (flowDemo || System.Array.IndexOf(desktop.Args ?? System.Array.Empty<string>(), "--assistant-demo") >= 0)
+                Controllers.ConnectionManager.DisableForDemo = true;   // 示範錄影：不連 Grab / IP
             var services = AppServices.Build();   // 讀 appsettings.json + 組裝服務
             var args0 = desktop.Args ?? System.Array.Empty<string>();
             var so0 = System.Array.IndexOf(args0, "--snapshot-only");
             bool healthShots = so0 >= 0 && so0 + 1 < args0.Length && args0[so0 + 1] == "health";
             if (healthShots) services.Config.Health.Enabled = false;   // 截圖用示範資料，不去輪詢真主機
             // 截圖模式：RenderTargetBitmap 拍不到原生視窗（WebView2）→ 一律用正視圖格子。要在建立畫面之前設
-            if (System.Array.IndexOf(args0, "--snapshot") >= 0) Views.Controls.WebView2Host.ForceFallback = true;
+            if (System.Array.IndexOf(args0, "--snapshot") >= 0 || System.Array.IndexOf(args0, "--assistant-demo") >= 0)
+                Views.Controls.WebView2Host.ForceFallback = true;   // --flow-demo 要真的 3D（FlowDemoRecorder 另外截 WebView2）
+            if (System.Array.IndexOf(args0, "--assistant-demo") >= 0 || flowDemo) services.Config.Health.Enabled = false;   // 示範錄影：機台狀況用示範資料
             var vm = new MainWindowViewModel(services);
             // --page <畫面>：啟動直接開到指定頁（dashboard/workbench/step1/sort/settings），
             // 例如工程用捷徑直接開「系統設定」（第一個分頁 = 系統狀態）
@@ -47,6 +52,12 @@ public partial class App : Application
                                                             Avalonia.Threading.DispatcherPriority.Background);
             }
             desktop.MainWindow = new MainWindow { DataContext = vm };
+            // --assistant-demo <資料夾> <題目.txt>：維運小助手實機示範錄影（見 AssistantDemoRecorder）
+            var adm = System.Array.IndexOf(args, "--assistant-demo");
+            if (adm >= 0 && adm + 2 < args.Length) AssistantDemoRecorder.Attach(desktop, vm, services, args[adm + 1], args[adm + 2]);
+            // --flow-demo <資料夾> <answers.jsonl> <ip代理 host:port>：全流程示範錄影（見 FlowDemoRecorder）
+            var fdm = System.Array.IndexOf(args, "--flow-demo");
+            if (fdm >= 0 && fdm + 3 < args.Length) FlowDemoRecorder.Attach(desktop, vm, services, args[fdm + 1], args[fdm + 2], args[fdm + 3]);
             // --capture3d <png>：驗證內嵌 3D（WebView2）真的有畫出來 —— 開裝機設定首頁、放示範資料、用 WebView2 自己的截圖存檔後結束
             var c3 = System.Array.IndexOf(args, "--capture3d");
             if (c3 >= 0 && c3 + 1 < args.Length)
@@ -73,7 +84,7 @@ public partial class App : Application
             {
                 var dir = args[sn + 1];
                 var win = desktop.MainWindow;
-                win.Width = 1600; win.Height = 1000;
+                win.WindowState = Avalonia.Controls.WindowState.Normal; win.Width = 1920; win.Height = 1080;   // 產線螢幕大小（含 1.2 倍放大）
                 var sc = System.Array.IndexOf(args, "--snapshot-scale");
                 double shotScale = sc >= 0 && sc + 1 < args.Length && double.TryParse(args[sc + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var s0) && s0 >= 1 && s0 <= 3 ? s0 : 1;
                 win.Opened += async (_, _) =>

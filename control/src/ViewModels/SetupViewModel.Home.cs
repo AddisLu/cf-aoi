@@ -303,6 +303,36 @@ public sealed partial class SetupViewModel
         else CancelAsk();
     }
 
+    /// <summary>--flow-demo 示範（不連主機）：0 = 剛接好線檢查出 4 件（Camera 21 IP 不對、Camera 22 換了新相機、Camera 45 線沒接上）；
+    /// 1 = 自動修好 IP 後；2 = 新相機點了 Camera 22 後；3 = Camera 45 線接好 → 全部正常。ask = 問新相機裝在哪。</summary>
+    public void DemoStage(int stage, bool ask = false)
+    {
+        CancelAsk();
+        _allDevices.Clear();
+        foreach (var n in Enumerable.Range(1, Model.Total))
+        {
+            if (n == 22 && stage < 2) continue;
+            if (n == 45 && stage < 3) continue;
+            var name = CameraLayoutModel.NameFor(n);
+            bool fresh = n == 22;
+            var d = new SetupDevice { Mac = fresh ? "00:30:53:aa:bb:cc" : $"00:30:53:00:00:{n:x2}", Ip = n == 21 && stage < 1 ? "192.168.5.121" : Model.RuleIp(n),
+                                      UserId = name, Ccd = n, NameKind = CameraLayoutModel.Resolve(name).Kind, Kind = n <= Model.UpperCount ? "basler" : "iport",
+                                      Grab = n <= Model.UpperCount ? "UpGrab" : "DownGrab", Model = n <= Model.UpperCount ? "raL8192-8gm" : "iPORT NTx",
+                                      Serial = fresh ? "25569999" : $"25563{n:000}", Reachable = true };
+            _allDevices.Add(d);
+            var s = Model.Slot(n);
+            if (s is not null) { s.Mac = d.Mac; s.Ip = Model.RuleIp(n); s.Grab = d.Grab; s.UserId = name; s.Model = d.Model; s.Serial = d.Serial; }
+        }
+        if (stage < 2)
+            _allDevices.Add(new SetupDevice { Mac = "00:30:53:aa:bb:cc", Ip = "192.168.30.9", UserId = "", Ccd = 0, NameKind = "factory", Kind = "basler",
+                                              Grab = "UpGrab", Model = "raL8192-8gm", Serial = "25569999", Reachable = false });
+        foreach (var g in Model.Grabs) _grabUp[g.Agent] = true;
+        ApplyFilter(); RebuildSlots();
+        ShowCards(MachineDiff.Compare(new DiffInput { Model = Model, Cameras = _allDevices.Select(ToSeen).ToList(), GrabUp = new Dictionary<string, bool>(_grabUp), Labels = AgentLabels() }));
+        CheckSummary = $"{DateTime.Now:HH:mm} 檢查完：" + (Cards.Count == 0 ? "全部正常" : $"{Cards.Count} 件要處理");
+        if (ask && Cards.FirstOrDefault(c => c.Card.Kind == "NewCamera") is { } nc) { Asking = nc.Card; SendAsk(); }
+    }
+
     private Dictionary<string, string> AgentLabels() =>
         _svc.Config.Agents.Where(a => a.Name.Length > 0).GroupBy(a => a.Name).ToDictionary(g => g.Key, g => g.First().Label);
 

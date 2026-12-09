@@ -40,7 +40,7 @@ public static class HealthSnapshotDemo
             arr.Add(It("xid", "GPU", "GPU 錯誤（Xid，24 小時）", 0.0, "次", "ok"));
         }
         // 情境：黃 = DownGrab 硬碟 82%；紅 = spark-03 GPU 過熱 + 網卡 CRC 增加
-        if (scenario != "green" && a.Label == "DownGrab")
+        if (scenario is "yellow" or "red" && a.Label == "DownGrab")
             Replace(arr, It("disk:/", "儲存", "系統碟（/，1000 GB）", 87.0, "%", "warn", "磁碟快滿（≥ 85%）→ 排時間清影像", 85, 95));
         if (scenario == "red" && a.Label == "spark-03")
         {
@@ -69,7 +69,12 @@ public static class HealthSnapshotDemo
             It("sw_dom_nodiag", "交換機", "不回報溫度的模組（11 顆）", "XGE1/0/30, XGE1/0/31, …", "", "na",
                "副廠電口模組沒有溫度回報 → 需人工巡檢（12-07 燒毀的就是這種）"),
         };
-        if (scenario != "green")
+        // --flow-demo：光模組溫度一路升高（12-07 副廠模組燒毀的情境，這次在冒煙前就亮燈）
+        if (scenario == "sfp_warn")
+            Replace(items, It("sw_dom:HGE1/0/25", "交換機", "光模組 HGE1/0/25（往下ip）", 71.0, "°C", "warn", "光模組溫度偏高（≥ 70°C）→ 排時間檢查", 70, 80));
+        if (scenario == "sfp_red")
+            Replace(items, It("sw_dom:HGE1/0/25", "交換機", "光模組 HGE1/0/25（往下ip）", 83.0, "°C", "bad", "光模組過熱（≥ 80°C）→ 停線換模組，不要等冒煙", 70, 80));
+        if (scenario is "yellow" or "red")
             items.Insert(0, It("sw_port:XGE1/0/36", "交換機", "埠 XGE1/0/36 CCD07", "DOWN", "", "warn", "有接相機的埠斷線（原本是 UP）"));
         return new JsonObject
         {

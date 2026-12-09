@@ -183,6 +183,7 @@ public sealed partial class AssistantViewModel : ObservableObject
 
     public async Task RefreshStateAsync()
     {
+        if (DemoFreezeState) return;
         try { _info = await Service.ProbeAsync(); } catch { _info = new LaunchInfo(); }
         ApplyInfo(_info);
     }
@@ -217,6 +218,9 @@ public sealed partial class AssistantViewModel : ObservableObject
     }
 
     // ── 四個快捷 ─────────────────────────────────────────
+    /// <summary>只給 --assistant-demo 錄影用：問答前的網路健檢不貼卡、不進脈絡。</summary>
+    public static bool DemoSkipNetCard;
+
     [RelayCommand] private Task QuickNetCheckAsync() => RunNetCheckAsync(showPage: true);
     [RelayCommand] private void QuickIssues() => Navigate?.Invoke("dashboard");
     [RelayCommand] private void QuickDiag() { CollectDiag?.Invoke(); Note("收診斷包中…完成後在系統狀態看存放位置"); }
@@ -353,7 +357,9 @@ public sealed partial class AssistantViewModel : ObservableObject
             chips.Chips.Add("✓ 查 ip");
             Post(chips);
             ct.ThrowIfCancellationRequested();
-            if (rep.Primary is not null) Post(CardFrom(rep.Primary, rep));
+            // --assistant-demo：示範設定的 Grab/ip 節點是假位址，網路健檢必紅；不貼卡、不送進問答脈絡
+            if (DemoSkipNetCard) rep = null!;
+            else if (rep.Primary is not null) Post(CardFrom(rep.Primary, rep));
 
             if (!CanChat)
             {
@@ -523,6 +529,23 @@ public sealed partial class AssistantViewModel : ObservableObject
         Messages.Add(chips);
         Messages.Add(CardFrom(rep.Primary, rep));
         Messages.Add(new ChatItem { Kind = "note", Text = "修好後我會自動重測，全部綠燈才算完成。" });
+    }
+
+    /// <summary>只給 --flow-demo：狀態固定（不再探下ip），回答用 12-09 實機錄到的內容重播。</summary>
+    public static bool DemoFreezeState;
+
+    /// <summary>只給 --flow-demo：重播一題實機問答（問題 / 回答 / 依據照 12-09 錄到的原文），中間 thinking() 期間顯示「查資料中」。</summary>
+    public async Task DemoReplayAsync(string q, string answer, string sources, Func<Task> thinking)
+    {
+        Post(new ChatItem { Kind = "user", Text = q });
+        Input = "";
+        Busy = true;
+        var chips = new ChatItem { Kind = "chips" };
+        chips.Chips.AddRange(new[] { "✓ 網路健檢", "✓ 讀 log", "✓ 看異常卡", "✓ 查 ip", "✓ 查手冊" });
+        Post(chips);
+        await thinking();
+        Post(new ChatItem { Kind = "answer", Text = answer, Sources = sources });
+        Busy = false;
     }
 
     public void SetStateForDemo(LaunchState s, double progress = 0, string remain = "")
