@@ -6,6 +6,7 @@ DESK="$HOME/桌面"; [ -d "$DESK" ] || DESK="$HOME/Desktop"
 [ -d "$DESK" ] || { echo "找不到桌面資料夾（~/桌面 或 ~/Desktop）"; exit 1; }
 chmod +x "$DIR/hw-manager.sh" "$DIR/hw_manager.py"
 APPS="$HOME/.local/share/applications"; mkdir -p "$APPS"
+ICON="$(cd "$DIR/../.." && pwd)/assets/brand/png/icon-hw-256.png"; [ -f "$ICON" ] || ICON=utilities-system-monitor   # CF-AOI 圖示
 for d in "$DESK" "$APPS"; do
   cat > "$d/hw-manager.desktop" <<EOT
 [Desktop Entry]
@@ -13,7 +14,7 @@ Type=Application
 Name=硬體裝置管理
 Comment=整機硬體總覽、網卡設定（IP / MTU / 啟停）、儲存與周邊、服務狀態
 Exec=bash $DIR/hw-manager.sh
-Icon=utilities-system-monitor
+Icon=$ICON
 Terminal=false
 Categories=System;
 EOT

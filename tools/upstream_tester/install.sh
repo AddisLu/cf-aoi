@@ -63,14 +63,18 @@ chmod 755 "$BIN"
 python3 -c 'import ast,sys; ast.parse(open(sys.argv[1], encoding="utf-8").read())' "$APP/upstream_tester.py" \
   || { say "程式語法檢查失敗（安裝檔可能不完整）" error; exit 1; }
 
-# ③ 桌面圖示
+# ③ 桌面圖示（CF-AOI 圖示複製進 $APP，repo 搬走也還在；沒有就用系統圖示）
+ICON=network-transmit-receive
+if [ -f "$HERE/../../assets/brand/png/icon-upstream-256.png" ]; then
+  install -m 644 "$HERE/../../assets/brand/png/icon-upstream-256.png" "$APP/icon.png"; ICON="$APP/icon.png"
+fi
 cat > "$HOME/.local/share/applications/$ENTRY" <<EOF
 [Desktop Entry]
 Type=Application
 Name=上位機對測（CF_ 協議）
 Comment=扮演上位機連 Control:8787，或扮演 AOI 端讓上位機連入；CF_ 指令收發、參數監控、Log
 Exec=$BIN
-Icon=network-transmit-receive
+Icon=$ICON
 Terminal=false
 Categories=Network;Development;
 EOF

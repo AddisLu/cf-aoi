@@ -3,7 +3,7 @@ Type=Application
 Name=CF-AOI 狀態（登入自動全螢幕）
 Comment=登入後自動開本機狀態畫面並全螢幕常駐（Alt+F4 關閉；桌面「CF-AOI 狀態」可再開）
 Exec=env CFAOI_STATUS_KIOSK=1 bash /home/user/Addis/cf-aoi/scripts/launchers/Status-Linux.sh
-Icon=utilities-system-monitor
+Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-status-256.png
 Terminal=false
 Categories=Science;
 X-GNOME-Autostart-enabled=true

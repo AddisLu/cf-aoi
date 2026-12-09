@@ -86,6 +86,7 @@ echo "✓ cfaoi-archive.timer 已啟用"
 id -nG "$RUN_USER" | grep -qw adm || { sudo usermod -aG adm "$RUN_USER"; echo "  已加入 adm 群組（重新登入後生效）"; }
 
 DESK="$HOME/桌面"; [ -d "$DESK" ] || DESK="$HOME/Desktop"
+ICON="$REPO/assets/brand/png/icon-data-256.png"; [ -f "$ICON" ] || ICON=folder-documents   # CF-AOI 圖示
 if [ -d "$DESK" ]; then
     cat > "$DESK/cfaoi-data.desktop" <<EOF
 [Desktop Entry]
@@ -93,7 +94,7 @@ Type=Application
 Name=機台資料夾（log・defect・原始圖・文件）
 Comment=CF-AOI 機台資料 $HOME_DIR；命名規則見其中 README.md
 Exec=xdg-open $HOME_DIR
-Icon=folder-documents
+Icon=$ICON
 Terminal=false
 EOF
     chmod +x "$DESK/cfaoi-data.desktop"

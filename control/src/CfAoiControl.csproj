@@ -6,6 +6,8 @@
     <LangVersion>12</LangVersion>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- exe / 桌面捷徑 / 工作列圖示（assets/brand/build_icons.py 產生的 icon-control.ico 複本；主視窗 Icon 也用它） -->
+    <ApplicationIcon>Assets\cfaoi.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 

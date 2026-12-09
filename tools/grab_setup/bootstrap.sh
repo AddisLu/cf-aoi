@@ -243,7 +243,7 @@ Type=Application
 Name=相機工具（設定・取像・調機）
 Comment=線掃相機：CCD 命名/IP 設定、即時取像、曝光增益、對焦與直線度調機、健檢（raL8192 / L803K 經 iPORT）
 Exec=python3 $REPO/tools/cam_align/cam_align.py
-Icon=camera-video
+Icon=$REPO/assets/brand/png/icon-align-256.png
 Terminal=false
 Categories=Science;
 EOF
