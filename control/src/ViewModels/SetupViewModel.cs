@@ -192,12 +192,12 @@ public sealed partial class SetupViewModel : ObservableObject
         if (d.Busy == true)
         {
             // S05：取像中不能改 → 提供一鍵「暫停這台 Grab 並設定」（設完自動恢復）
-            BindCheck = $"這台正被 {d.Grab} 的產線 Grab 使用中。確認現在沒有在跑片，再按「暫停 {d.Grab} 的 Grab 並設定」（設完自動恢復）。";
+            BindCheck = $"{d.Grab} 的產線 Grab 正在用這台。確認沒在跑片，按「暫停 Grab 並套用」";
             CanPauseGrab = true;
             return;
         }
         if (string.IsNullOrEmpty(BindCheck))
-            BindCheck = d.UserId == name && d.Ip == BindIp ? "✓ 已是這個設定（套用會重寫並讀回驗證）" : $"✓ 可套用：名稱 {name}、IP {BindIp}/24（Persistent）";
+            BindCheck = d.UserId == name && d.Ip == BindIp ? "✓ 已是這個設定" : $"✓ 可套用：{name}、{BindIp}";
         BindOk = true;
     }
 
@@ -209,7 +209,7 @@ public sealed partial class SetupViewModel : ObservableObject
         if (Busy) return;
         Busy = true;
         ScanNotes.Clear();
-        ScanSummary = $"掃描中…（{_grabs.Count} 台 Grab 的所有網卡）";
+        ScanSummary = "掃描中…";
         try
         {
             var tasks = _grabs.Select(async g =>
@@ -225,8 +225,7 @@ public sealed partial class SetupViewModel : ObservableObject
                 if (err is not null)
                 {
                     // S01：整台 Grab 沒回應（不是相機的問題）
-                    ScanNotes.Add($"✗ {name} 沒有回應：這台 Grab 上的相機都掃不到。" +
-                                  "→ 到「系統設定 › 系統狀態」看它是否綠燈、按「重新啟動」，30 秒後再掃；仍不行查主機電源與網路線。");
+                    ScanNotes.Add($"✗ {name} 沒回應：到「系統狀態」重新啟動它，再掃一次");
                     _svc.Log.Warn($"裝機掃描：{name} 代理無回應（{err}）");
                     continue;
                 }
@@ -241,8 +240,7 @@ public sealed partial class SetupViewModel : ObservableObject
                     .SelectMany(i => (i["addrs"] as JsonArray ?? new JsonArray()).Select(a => (string?)a ?? ""))
                     .Any(a => netPre is not null && a.StartsWith(netPre));
                 if (netPre is not null && !hasNet)
-                    ScanNotes.Add($"⚠ {name} 沒有 {netPre}x 位址：{(row == "up" ? "上排" : "下排")}相機看得到、可以改名和 IP，但不能取像。" +
-                                  $"→「⓪ 主機與網路」在接交換機的相機網口按「設定」，加 {netPre}200/24、MTU 9000 →「試套用」→「確認保留」。");
+                    ScanNotes.Add($"⚠ {name} 沒有 {netPre}x 位址，不能取像 → 到「⓪ 主機網路」按「自動設定」");
                 foreach (var o in devs.OfType<JsonObject>())
                 {
                     var d = SetupDevice.From(o, name);
@@ -271,10 +269,9 @@ public sealed partial class SetupViewModel : ObservableObject
             // S02：已綁定但這次沒掃到的台 → 列出編號與檢查步驟
             var missing = UpperSlots.Concat(LowerSlots).Where(x => x.State == "offline").Select(x => x.Camera).ToList();
             ScanHelp = missing.Count == 0 ? "" :
-                $"少了 Camera {SetupPlanner.Ranges(missing)}：① 看相機背面電源燈 ② 看網路線兩端燈號（相機端、交換機或 Grab 端）" +
-                "③ 燈不亮就重插或換線、換 port ④ 按「掃描相機」再掃一次。燈都亮仍沒有 → 換一台相機試。";
+                $"少了 Camera {SetupPlanner.Ranges(missing)}：看電源燈與網路線燈，不亮就重插，再掃一次";
             if (_allDevices.Count == 0 && results.All(r => r.Err is null))
-                ScanHelp = "一台相機都沒掃到：確認相機有上電、網路線有接到 Grab 或交換機；兩台 Grab 的相機網卡要有 192.168.5.x / 192.168.4.x 位址。";
+                ScanHelp = "沒掃到相機：確認相機有電、網路線有接好";
         }
         finally { Busy = false; }
     }
@@ -341,7 +338,7 @@ public sealed partial class SetupViewModel : ObservableObject
         {
             var r = await g.Client.CamNetProvisionAsync(d.Mac, wname, BindIp);
             foreach (var l in (r?["log"] as JsonArray ?? new JsonArray())) ProvisionLog.Add((string?)l ?? "");
-            if ((bool?)r?["ok"] != true) { Message = $"Camera {BindCamera} 設定失敗（看右側紀錄）"; return; }
+            if ((bool?)r?["ok"] != true) { Message = $"Camera {BindCamera} 設定失敗"; return; }
             foreach (var s in Model.Cameras.Where(s => s.Mac == d.Mac && s.Camera != BindCamera))   // 同一台原本綁別的槽 → 解除
             { s.Mac = ""; s.Ip = ""; s.Serial = ""; s.Model = ""; s.UserId = ""; }
             var slot = Model.Slot(BindCamera)!;
@@ -351,7 +348,7 @@ public sealed partial class SetupViewModel : ObservableObject
             TrySave();
             MarkConflicts();
             RebuildSlots();
-            Message = $"✓ Camera {BindCamera} = {d.Model} {d.Serial}，IP {slot.Ip}（斷電重開後保留）";
+            Message = $"✓ Camera {BindCamera} 設定完成（{slot.Ip}）";
         }
         catch (Exception ex) { ProvisionLog.Add("✗ " + ex.Message); Message = ex.Message; }
         finally { Busy = false; }
@@ -396,7 +393,7 @@ public sealed partial class SetupViewModel : ObservableObject
         finally
         {
             try { await g.Client.ServiceAsync("cfaoi-grab", "start"); ProvisionLog.Add($"✓ 已恢復 {d.Grab} 的產線 Grab"); }
-            catch (Exception ex) { ProvisionLog.Add($"✗ 恢復 {d.Grab} 的 Grab 失敗：{ex.Message} → 到系統狀態按「啟動」"); }
+            catch (Exception ex) { ProvisionLog.Add($"✗ {d.Grab} 的 Grab 沒恢復：到系統狀態按「啟動」（{ex.Message}）"); }
         }
     }
 
@@ -409,7 +406,7 @@ public sealed partial class SetupViewModel : ObservableObject
         s.Mac = ""; s.Ip = ""; s.Serial = ""; s.Model = ""; s.Grab = ""; s.UserId = "";
         TrySave();
         RebuildSlots();
-        Message = $"Camera {BindCamera} 已解除綁定（相機本身的名稱/IP 不變）";
+        Message = $"Camera {BindCamera} 已解除綁定";
     }
 
     /// <summary>上排 37 台名稱對照（內嵌 camera_layout.json；讀不到 → 空，格子只顯示編號）。</summary>
@@ -447,7 +444,7 @@ public sealed partial class SetupViewModel : ObservableObject
     public ObservableCollection<SetupChipItem> LowerChips { get; } = new();
     public ObservableCollection<string> ComputeWarnings { get; } = new();
     public ObservableCollection<string> ApplyLog { get; } = new();
-    public string MachineLine => $"{Model.Machine.SpeedMmS:0.#} mm/s ・ {Model.Machine.UmPerPx:0.#} µm/px ・ 每 {Model.Machine.FramePeriodS:0.000} s 每台一張 ・ 每片 {Model.Machine.FramesPerPanel} 張";
+    public string MachineLine => $"{Model.Machine.SpeedMmS:0.#} mm/s ・ 每片 {Model.Machine.FramesPerPanel} 張";
 
     internal static readonly string[] SparkColors = { "#4FA8E8", "#E39B4A", "#9B7FE0", "#5DBB7A" };
     private IBrush SparkBrush(string id)
@@ -486,12 +483,12 @@ public sealed partial class SetupViewModel : ObservableObject
         ComputeWarnings.Clear();
         foreach (var l in loads.Where(l => l.Level != "ok"))
             ComputeWarnings.Add(l.Level == "over"
-                ? $"{l.Id} 預估 {l.LoadPct:0}% > 100%：掃描結束後還要 {l.LagS:0.0} s 才出完資料 → 搬幾台到別的 ip"
-                : $"{l.Id} 預估 {l.LoadPct:0}%（≥ 85%）：之後加外圍線路區檢查會再增加負載");
+                ? $"{l.Id} {l.LoadPct:0}% 超載（晚 {l.LagS:0.0} s）→ 搬幾台到別的 ip"
+                : $"{l.Id} {l.LoadPct:0}%，接近上限");
         var multi = SetupPlanner.Active(Model).GroupBy(c => c.Spark)
             .Where(g => g.Select(c => SetupPlanner.GrabOf(Model, c)).Distinct().Count() > 1).Select(g => g.Key).ToList();
         foreach (var id in multi)
-            ComputeWarnings.Add($"{id} 同時收兩台 Grab 的圖：ip 端要能接收多來源，且兩台 Grab → {id} 的網路路徑要先通");
+            ComputeWarnings.Add($"{id} 同時收兩台 Grab 的圖：兩台到 {id} 的網路要先通");
         foreach (var e in SetupPlanner.Validate(Model)) ComputeWarnings.Add("✗ " + e);
 
         var max = loads.OrderByDescending(l => l.Load).FirstOrDefault();
@@ -531,15 +528,15 @@ public sealed partial class SetupViewModel : ObservableObject
             foreach (var (grab, map) in routes)
             {
                 var g = _grabs.FirstOrDefault(x => x.Name == grab);
-                if (g.Client is null) { ApplyLog.Add($"✗ {grab}：找不到這台 Grab 的節點代理（appsettings Agents）"); allOk = false; continue; }
+                if (g.Client is null) { ApplyLog.Add($"✗ {grab}：沒有代理"); allOk = false; continue; }
                 try
                 {
                     var r = await g.Client.RoutesSetAsync(map);
                     var uses = r?["grab_uses_file"];
-                    ApplyLog.Add($"✓ {grab}：{(int?)r?["cams"]} 台路由寫入 {(string?)r?["file"]}");
+                    ApplyLog.Add($"✓ {grab}：{(int?)r?["cams"]} 台路由已寫入");
                     if (uses is not null && (bool?)uses == false)
-                        ApplyLog.Add($"  ⚠ {grab} 的產線 Grab 沒有帶 --rdma-dest-map → /etc/default/cfaoi-grab 的 GRAB_EXTRA 加上後重啟才生效");
-                    else ApplyLog.Add($"  {grab} 重啟 Grab（系統設定 › 系統狀態）後生效");
+                        ApplyLog.Add($"  ⚠ {grab} 的 Grab 沒帶 --rdma-dest-map，請工程師加上後重啟");
+                    else ApplyLog.Add($"  {grab} 重啟 Grab 後生效");
                 }
                 catch (Exception ex) { ApplyLog.Add($"✗ {grab}：{ex.Message}"); allOk = false; }
             }
@@ -553,7 +550,7 @@ public sealed partial class SetupViewModel : ObservableObject
                 if (entries.Count == 0) continue;
                 var client = _svc.Connection.AllGrabs().FirstOrDefault(x => x.Name == gh.Node).Client;
                 if (client is null || !_svc.Connection.IsNodeConnected(gh.Node))
-                { ApplyLog.Add($"⚠ {gh.Agent}：Control 沒連上它的取像程式，相機白名單（{entries.Count} 台）沒送 → 連上後再按一次套用"); continue; }
+                { ApplyLog.Add($"⚠ {gh.Agent} 沒連上，相機白名單沒送 → 連上後再套用一次"); continue; }
                 try
                 {
                     var r = await client.SetCamMapAsync(entries);
@@ -568,11 +565,11 @@ public sealed partial class SetupViewModel : ObservableObject
             _svc.Config.ExtraIpNodes.Clear();
             _svc.Config.ExtraIpNodes.AddRange(extra);
             ApplyLog.Add($"✓ Control 運算節點：{_svc.Config.ActiveIpNode}" + (extra.Count > 0 ? " + " + string.Join(", ", extra) : "")
-                         + "（下次 CF_LOAD_RECIPE 生效；新增節點的連線需重開 Control）");
+                         + "（下次載入配方生效）");
             if (allOk) Model.RoutesAppliedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
             TrySave();
             Recompute();
-            Message = allOk ? "✓ 運算分配已套用" : "部分 Grab 未套用成功（看下方紀錄）";
+            Message = allOk ? "✓ 運算分配已套用" : "部分 Grab 沒套用成功";
             _svc.Log.Info($"[裝機設定] 運算分配套用：{string.Join("；", SparkCards.Select(s => $"{s.Id} {s.Cams} 台 {s.LoadText}"))}");
         }
         finally { Busy = false; }

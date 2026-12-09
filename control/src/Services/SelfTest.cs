@@ -1007,6 +1007,29 @@ public static partial class SelfTest
         vm.GoCommand.Execute("autotune");
         Check(nav == "autotune", "③ → 自動調整頁");
 
+        Console.WriteLine("setup：主機網路「應該 vs 現在」（內嵌 plant.json，2026-12-09）");
+        var (plant, plantSrc) = PlantNetModel.Load(System.IO.Path.Combine(tmp, "no_such_plant.json"));
+        var upPlan = PlantNetModel.Find(plant, "grab", new[] { "Grab" }, "", 0, "up");
+        var downIp = PlantNetModel.Find(plant, "ip", new[] { "Spark2" }, "", 1);
+        Check(plant.Count >= 4 && upPlan?.Name == "UpGrab" && downIp?.Name == "spark-03", $"內嵌設定檔 {plant.Count} 台（{plantSrc}）：上Grab → {upPlan?.Name}、下ip → {downIp?.Name}");
+        var camNic = upPlan?.Nics.FirstOrDefault(n => n.Use == "camera");
+        Check(camNic is not null && camNic.Addrs.Contains("192.168.5.200/24") && camNic.Mtu == 9000, "UpGrab 相機網：192.168.5.200/24、MTU 9000");
+        Check(PlantNetModel.AddrsMatch(new[] { "192.168.4.2/24", "192.168.5.200/24" }, new[] { "192.168.5.200/24", "192.168.4.2/24" })
+              && !PlantNetModel.AddrsMatch(new[] { "192.168.5.200/24" }, new[] { "192.168.5.201/24" }), "位址比對不分順序");
+        if (upPlan is not null && camNic is not null)
+        {
+            var hc = new ViewModels.HostCardItem(vm, "上Grab", "UpGrab", "GrabA", Avalonia.Media.Brushes.Blue, upPlan);
+            var row = hc.PlanRows.First(r => r.Iface == camNic.Iface);
+            row.Update(new ViewModels.HostNicItem(hc, (JsonObject)JsonNode.Parse(
+                $"{{\"name\":\"{camNic.Iface}\",\"ipv4\":[\"192.168.5.200/24\"],\"mtu\":1500,\"operstate\":\"up\"}}")!), true);
+            Check(row.NeedsFix && row.CanAuto && row.State.Contains("位址") && row.State.Contains("MTU"), $"少位址 + MTU 1500 → 要設定（{row.State}）");
+            var full = new JsonArray(camNic.Addrs.Select(a => (JsonNode)a).ToArray());
+            row.Update(new ViewModels.HostNicItem(hc, new JsonObject { ["name"] = camNic.Iface, ["ipv4"] = full, ["mtu"] = 9000, ["operstate"] = "up" }), true);
+            Check(!row.NeedsFix && row.State == "✓", "跟設定檔一樣 → ✓");
+            row.Update(null, false);
+            Check(!row.CanAuto && row.State == "連不上", "主機連不上 → 不給自動設定");
+        }
+
         lu.Stop(); ld2.Stop();
         try { System.IO.Directory.Delete(tmp, true); } catch { }
         Console.WriteLine(fail == 0 ? "✓ setup 全部通過" : $"✗ setup {fail} 項失敗");

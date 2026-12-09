@@ -55,18 +55,34 @@ public sealed partial class SetupViewModel
     [ObservableProperty] private string hostsMessage = "";
     [ObservableProperty] private bool hostsBusy;
     public bool NetLocked => _svc.InProduction;
-    public string NetLockText => _svc.InProduction ? "生產中（60 秒內有取像）：網路設定已鎖住" : "";
+    public string NetLockText => _svc.InProduction ? "生產中：網路設定鎖住" : "";
+    /// <summary>網路設定檔（plant.json）從哪裡讀的（工程師看；ToolTip）。</summary>
+    public string PlantSource => PlantNetModel.Default.Source;
 
-    private IEnumerable<(string Role, string Agent, string Node, IBrush Tint)> HostRoles()
+    private IEnumerable<(string Role, string Agent, string Node, IBrush Tint, PlantHost? Plan)> HostRoles()
     {
-        foreach (var g in Model.Grabs)
-            yield return (g.Row == "down" ? "下Grab" : "上Grab", g.Agent, g.Node, Brush.Parse(g.Row == "down" ? "#E39B4A" : "#4FA8E8"));
+        var plant = PlantNetModel.Default.Hosts;
+        string AgentHost(string agent) => _svc.Config.Agents.FirstOrDefault(a => a.Name == agent)?.Host ?? "";
+        for (int i = 0; i < Model.Grabs.Count; i++)
+        {
+            var g = Model.Grabs[i];
+            yield return (g.Row == "down" ? "下Grab" : "上Grab", g.Agent, g.Node, Brush.Parse(g.Row == "down" ? "#E39B4A" : "#4FA8E8"),
+                          PlantNetModel.Find(plant, "grab", new[] { g.Agent }, AgentHost(g.Agent), i, g.Row));
+        }
         for (int i = 0; i < Model.Sparks.Count; i++)
         {
             var s = Model.Sparks[i];
             yield return (i == 0 ? "上ip" : i == 1 ? "下ip" : $"第 {i + 1} 台 ip（{s.Id}）", s.Agent, s.Node,
-                          Brush.Parse(i == 0 ? "#4FA8E8" : "#E39B4A"));
+                          Brush.Parse(i == 0 ? "#4FA8E8" : "#E39B4A"),
+                          PlantNetModel.Find(plant, "ip", new[] { s.Agent, s.Id }, AgentHost(s.Agent), i));
         }
+    }
+
+    /// <summary>卡片先依設定檔列出「應該」（連不上也看得到），讀完 NETINFO 再填「現在」。</summary>
+    private void EnsureHostCards()
+    {
+        if (HostCards.Count > 0) return;
+        foreach (var r in HostRoles()) HostCards.Add(new HostCardItem(this, r.Role, r.Agent, r.Node, r.Tint, r.Plan));
     }
 
     [RelayCommand]
@@ -74,17 +90,35 @@ public sealed partial class SetupViewModel
     {
         if (HostsBusy) return;
         HostsBusy = true;
-        HostsMessage = "讀取各主機網口與狀態…";
+        HostsMessage = "讀取中…";
         try
         {
-            var cards = HostRoles().Select(r => new HostCardItem(this, r.Role, r.Agent, r.Node, r.Tint)).ToList();
+            EnsureHostCards();
+            var cards = HostRoles().Select(r => new HostCardItem(this, r.Role, r.Agent, r.Node, r.Tint, r.Plan)).ToList();
             await Task.WhenAll(cards.Select(c => c.LoadAsync(AgentByName(c.Agent))));
             HostCards.Clear();
             foreach (var c in cards) HostCards.Add(c);
             await TestLinksAsync();
-            HostsMessage = $"更新於 {DateTime.Now:HH:mm:ss}" + (HostCards.Any(c => !c.Online) ? " ・ 有主機連不上（看紅色卡片）" : "");
+            int bad = HostCards.Sum(c => c.PlanRows.Count(r => r.NeedsFix));
+            HostsMessage = $"{DateTime.Now:HH:mm:ss} 更新"
+                           + (HostCards.Any(c => !c.Online) ? " ・ 有主機連不上" : "")
+                           + (bad > 0 ? $" ・ {bad} 張網卡要設定" : HostCards.All(c => c.Online) ? " ・ 網路設定都對" : "");
         }
         finally { HostsBusy = false; OnPropertyChanged(nameof(NetLocked)); OnPropertyChanged(nameof(NetLockText)); }
+    }
+
+    /// <summary>「自動設定」：把這張網卡改成設定檔的位址 / MTU → 先檢查 → 試套用（120 秒內按「保留」，否則主機自動還原）。</summary>
+    internal async Task AutoFixNicAsync(HostPlanRow row)
+    {
+        var card = row.Card;
+        var nic = card.Nics.FirstOrDefault(n => n.Name == row.Iface);
+        if (nic is null) { HostsMessage = $"{card.Role} 找不到網卡 {row.Iface}"; return; }
+        BeginNetEdit(nic);
+        NetEditIp = string.Join(", ", row.Plan.Addrs);
+        NetEditMtu = row.Plan.Mtu > 0 ? row.Plan.Mtu.ToString() : NetEditMtu;
+        NetEditManual = false;
+        await ValidateNetEditAsync();
+        if (NetEditCanApply) await ApplyNetEditAsync();
     }
 
     /// <summary>連線拓樸：Control → 每個節點（心跳）、每台 Grab → 它的 Spark RDMA 位址（Grab 代理 NETTEST）。</summary>
@@ -92,7 +126,7 @@ public sealed partial class SetupViewModel
     private async Task TestLinksAsync()
     {
         HostLinks.Clear();
-        foreach (var (role, agent, node, _) in HostRoles())
+        foreach (var (role, agent, node, _, _) in HostRoles())
             if (node.Length > 0)
                 HostLinks.Add(new HostLinkItem($"Control → {role}", _svc.Connection.IsNodeConnected(node),
                     _svc.Connection.IsNodeConnected(node) ? "連線中" : "斷線"));
@@ -105,7 +139,7 @@ public sealed partial class SetupViewModel
             {
                 var host = s!.RdmaDest.Split(':')[0];
                 var name = $"{(g.Row == "down" ? "下Grab" : "上Grab")} → {s.Id}（RDMA {host}）";
-                if (a is null || host.Length == 0) { HostLinks.Add(new HostLinkItem(name, false, "沒有代理或沒設送圖位址")); continue; }
+                if (a is null || host.Length == 0) { HostLinks.Add(new HostLinkItem(name, false, "沒有代理或送圖位址")); continue; }
                 try
                 {
                     var r = await a.NetTestAsync(new[] { (host, 0) });
@@ -113,7 +147,7 @@ public sealed partial class SetupViewModel
                     bool ok = (bool?)res?["ok"] ?? false;
                     HostLinks.Add(new HostLinkItem(name, ok, ok ? $"{(double?)res?["avg_ms"] ?? 0:0.00} ms" : "不通"));
                 }
-                catch (Exception ex) { HostLinks.Add(new HostLinkItem(name, false, $"測不了（{ex.Message}）")); }
+                catch (Exception ex) { HostLinks.Add(new HostLinkItem(name, false, "測不了", ex.Message)); }
             }
         }
     }
@@ -130,22 +164,30 @@ public sealed partial class SetupViewModel
     private bool _netEditAllowCut;
     public bool NetEditPending => NetEditToken.Length > 0;
     partial void OnNetEditTokenChanged(string value) => OnPropertyChanged(nameof(NetEditPending));
+    /// <summary>手動修改（進階）：顯示 IP / MTU 欄位與「先檢查」「試套用」。自動設定時收起來。</summary>
+    [ObservableProperty] private bool netEditManual;
 
     public void BeginNetEdit(HostNicItem nic)
     {
         NetEdit = nic;
-        NetEditIp = nic.Ip.Split(',').FirstOrDefault()?.Trim() ?? "";
+        NetEditIp = nic.Ip == "—" ? "" : nic.Ip;   // 全部位址（ipv4 是整組取代，只帶第一個會把其他的刪掉）
         NetEditMtu = nic.Mtu > 0 ? nic.Mtu.ToString() : "";
         NetEditCheck = ""; NetEditCanApply = false; NetEditToken = ""; _netEditAllowCut = false;
+        NetEditManual = true;
     }
 
-    /// <summary>這次編輯有沒有改位址（ipv4 是整組取代：跟目前第一個位址比）。</summary>
-    private bool NetEditIpChanged => NetEdit is not null &&
-        !string.Equals(NetEditIp.Trim(), NetEdit.Ip.Split(',').FirstOrDefault()?.Trim() ?? "", StringComparison.Ordinal);
+    private static List<string> SplitAddrs(string s) =>
+        s.Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).Where(x => x.Length > 0 && x != "—").ToList();
+
+    /// <summary>這次編輯有沒有改位址（ipv4 是整組取代：跟目前整組比，不分順序）。</summary>
+    private bool NetEditIpChanged => NetEdit is not null && !PlantNetModel.AddrsMatch(SplitAddrs(NetEditIp), SplitAddrs(NetEdit.Ip));
 
     private JsonObject NetSetParams(bool apply)
     {
-        var p = new JsonObject { ["iface"] = NetEdit!.Name, ["ipv4"] = NetEditIp.Trim(), ["apply"] = apply };
+        var addrs = SplitAddrs(NetEditIp);
+        var p = new JsonObject { ["iface"] = NetEdit!.Name, ["apply"] = apply };
+        if (addrs.Count == 1) p["ipv4"] = addrs[0];
+        else if (addrs.Count > 1) p["ipv4"] = new JsonArray(addrs.Select(a => (JsonNode)a).ToArray());   // 代理收 1–4 個
         if (int.TryParse(NetEditMtu, out var mtu)) p["mtu"] = mtu;
         return p;
     }
@@ -155,9 +197,9 @@ public sealed partial class SetupViewModel
     {
         if (NetEdit is null) return;
         NetEditCanApply = false;
-        if (_svc.InProduction) { NetEditCheck = "✗ 生產中（60 秒內有取像），網路設定鎖住。先讓上位機暫停送片。"; return; }
+        if (_svc.InProduction) { NetEditCheck = "✗ 生產中不能改網路，先暫停送片"; return; }
         var a = AgentByName(NetEdit.Card.Agent);
-        if (a is null) { NetEditCheck = "✗ 找不到這台主機的節點代理"; return; }
+        if (a is null) { NetEditCheck = "✗ 這台沒有代理，不能設定"; return; }
         try
         {
             _netEditAllowCut = false;
@@ -183,7 +225,7 @@ public sealed partial class SetupViewModel
             lines.AddRange((r?["warnings"] as JsonArray ?? new JsonArray()).Select(x => "⚠ " + ((string?)x ?? "")));
             bool cut = (bool?)r?["would_cut_control"] ?? false;
             bool ok = (bool?)r?["ok"] ?? true;
-            if (cut) lines.Add("⚠ 這是 Control 連這台的網口：改錯會失聯（120 秒後自動還原）");
+            if (cut) lines.Add("⚠ Control 連這台的網卡：改錯 120 秒後自動還原");
             NetEditCheck = (ok ? "✓ 檢查通過" : "✗ 檢查沒過") + (lines.Count > 0 ? "\n" + string.Join("\n", lines) : "");
             NetEditCanApply = ok;
         }
@@ -202,7 +244,7 @@ public sealed partial class SetupViewModel
             if (_netEditAllowCut) p["allow_control_iface"] = true;   // 只在「Control 的網卡、位址不變」時帶（改位址必定被還原 → 檢查時已擋下）
             var r = await a.NetSetAsync(p);
             NetEditToken = (string?)r?["token"] ?? "";
-            NetEditCheck = $"已試套用：{(int?)r?["rollback_in_s"] ?? 120} 秒內按「確認保留」，否則自動還原。先按「連線測試」看看。";
+            NetEditCheck = $"已試套用：{(int?)r?["rollback_in_s"] ?? 120} 秒內按「保留」，否則自動還原";
             _svc.Log.Warn($"[主機網路] {NetEdit.Card.Role} {NetEdit.Name} 試套用 {NetEditIp}（MTU {NetEditMtu}）");
         }
         catch (Exception ex) { NetEditCheck = $"✗ 套用失敗：{ex.Message}"; }
@@ -218,12 +260,12 @@ public sealed partial class SetupViewModel
         try
         {
             await a.NetSetAsync(new JsonObject { ["action"] = k ? "confirm" : "rollback", ["token"] = NetEditToken });
-            NetEditCheck = k ? "✓ 已確認保留" : "已還原舊設定";
+            NetEditCheck = k ? "✓ 已保留" : "已還原";
             _svc.Log.Info($"[主機網路] {NetEdit.Card.Role} {NetEdit.Name} {(k ? "確認保留" : "還原")}");
             NetEditToken = "";
             await RefreshHostsAsync();
         }
-        catch (Exception ex) { NetEditCheck = $"✗ {ex.Message}（若連不上，120 秒後會自動還原）"; }
+        catch (Exception ex) { NetEditCheck = $"✗ {ex.Message}（連不上會在 120 秒後自動還原）"; }
     }
 
     [RelayCommand] private void CloseNetEdit() { NetEdit = null; NetEditToken = ""; }
@@ -271,7 +313,8 @@ public sealed partial class SetupViewModel
             DegradeTitle = p.Kind switch { "cams" => "停用找不到的相機", "spark" => "改由一台 ip 計算", _ => "改用一台 Grab" };
             foreach (var c in p.Checks) DegradeChecks.Add(new PreCheckItem(c));
             DegradeCanRun = p.CanExecute && (p.Kind != "cams" || p.Cams.Count > 0);
-            DegradeMessage = p.Summary + (DegradeCanRun ? "" : (p.Kind == "cams" && p.Cams.Count == 0 ? "" : "。檢查沒全部通過，不能切換"));
+            DegradeMessage = p.Summary + (DegradeCanRun || (p.Kind == "cams" && p.Cams.Count == 0) ? ""
+                             : (p.Summary.Length > 0 ? "。" : "") + "檢查沒全部通過，不能切換");
         }
         catch (Exception ex) { DegradeMessage = $"檢查失敗：{ex.Message}"; }
     }
@@ -312,7 +355,7 @@ public sealed partial class SetupViewModel
 
 // ── 列表項目 ──────────────────────────────────────────────
 
-public sealed record HostLinkItem(string Name, bool Ok, string Note)
+public sealed record HostLinkItem(string Name, bool Ok, string Note, string? Tip = null)
 {
     public IBrush Ink => Ok ? AtCcdItem.Res("Ok", "#42C57E") : AtCcdItem.Res("Bad", "#E85F4D");
     public string Mark => Ok ? "●" : "✕";
@@ -330,17 +373,27 @@ public sealed record PreCheckItem(PreCheck C)
 public sealed partial class HostCardItem : ObservableObject
 {
     private readonly SetupViewModel _vm;
-    public HostCardItem(SetupViewModel vm, string role, string agent, string node, IBrush tint)
-    { _vm = vm; Role = role; Agent = agent; Node = node; Tint = tint; }
+    public HostCardItem(SetupViewModel vm, string role, string agent, string node, IBrush tint, PlantHost? plan = null)
+    {
+        _vm = vm; Role = role; Agent = agent; Node = node; Tint = tint; Plan = plan;
+        if (plan is not null)
+            foreach (var p in plan.Nics) PlanRows.Add(new HostPlanRow(this, p));
+    }
     public string Role { get; }
     public string Agent { get; }
     public string Node { get; }
     public IBrush Tint { get; }
+    /// <summary>設定檔（plant.json）裡的這台；null = 設定檔沒有它 → 只能手動（進階）。</summary>
+    public PlantHost? Plan { get; }
+    public bool HasPlan => PlanRows.Count > 0;
+    public string PlanName => Plan is null ? "設定檔沒有這台，請用「進階」手動設定" : Plan.Name;
     [ObservableProperty] private bool online;
     [ObservableProperty] private string hostname = "";
     [ObservableProperty] private string stateText = "讀取中…";
+    [ObservableProperty] private string stateTip = "";
     [ObservableProperty] private string resourceText = "";
     public ObservableCollection<HostNicItem> Nics { get; } = new();
+    public ObservableCollection<HostPlanRow> PlanRows { get; } = new();
     public ObservableCollection<string> Services { get; } = new();
     public ObservableCollection<string> Warnings { get; } = new();
     public IBrush StateBrush => Online ? AtCcdItem.Res("Ok", "#42C57E") : AtCcdItem.Res("Bad", "#E85F4D");
@@ -348,7 +401,7 @@ public sealed partial class HostCardItem : ObservableObject
 
     public async Task LoadAsync(AgentClient? a)
     {
-        if (a is null) { Online = false; StateText = "沒有設定節點代理（appsettings Agents）"; return; }
+        if (a is null) { Online = false; StateText = "沒有代理"; StateTip = "appsettings.json 的 Agents 沒有這台"; RefreshPlan(); return; }
         var t0 = DateTime.Now;
         try
         {
@@ -356,33 +409,87 @@ public sealed partial class HostCardItem : ObservableObject
             var ms = (DateTime.Now - t0).TotalMilliseconds;
             Online = true;
             Hostname = (string?)st?["hostname"] ?? "";
-            StateText = $"線上 ・ {ms:0} ms ・ {DateTime.Now:HH:mm:ss}";
+            StateText = $"線上 ・ {ms:0} ms";
             foreach (var s in st?["services"] as JsonArray ?? new JsonArray())
                 Services.Add($"{((string?)s?["active"] == "active" ? "●" : "✕")} {(string?)s?["label"] ?? (string?)s?["unit"]}：{ServiceState((string?)s?["active"])}");
-            if (st?["timesync"]?["synced"] is { } sy && !sy.GetValue<bool>()) Warnings.Add("⚠ 未校時（多台時間不同步會讓紀錄對不起來）");
+            if (st?["timesync"]?["synced"] is { } sy && !sy.GetValue<bool>()) Warnings.Add("⚠ 時間沒校正");
             if ((double?)st?["disk"]?["used_pct"] is > 90 and var du) Warnings.Add($"⚠ 磁碟 {du:0}% 快滿");
         }
-        catch (Exception ex) { Online = false; StateText = $"連不上（{ex.Message}）"; return; }
+        catch (Exception ex) { Online = false; StateText = "連不上"; StateTip = ex.Message; RefreshPlan(); return; }
         try
         {
             var r = await a.ResourceAsync();
             ResourceText = $"CPU {(double?)r?["cpu_pct"] ?? 0:0}% ・ 記憶體 {(double?)r?["mem_used_pct"] ?? 0:0}%";
         }
-        catch { ResourceText = "資源：讀不到（代理版本較舊？）"; }
+        catch { ResourceText = "資源讀不到（代理太舊）"; }
         try
         {
             var n = await a.NetInfoAsync();
             foreach (var i in (n?["interfaces"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
                 Nics.Add(new HostNicItem(this, i));
             foreach (var c in (n?["conflicts"] as JsonArray ?? new JsonArray()).OfType<JsonObject>())
-                Warnings.Add($"✕ {(string?)c["message"] ?? "同網段衝突"}（同一台主機兩個網口不能同網段）");
+                Warnings.Add($"✕ 兩張網卡同網段：{(string?)c["message"] ?? ""}");
         }
-        catch { Warnings.Add("網口：讀不到（代理版本較舊？需更新節點代理）"); }
+        catch { Warnings.Add("網卡讀不到（代理太舊，請更新）"); }
+        RefreshPlan();
+    }
+
+    /// <summary>把讀到的網卡填進「現在」欄。</summary>
+    private void RefreshPlan()
+    {
+        foreach (var r in PlanRows) r.Update(Online ? Nics.FirstOrDefault(n => n.Name == r.Iface) : null, Online);
     }
 
     private static string ServiceState(string? a) => a switch { "active" => "執行中", "failed" => "失敗", "inactive" => "已停止", _ => a ?? "?" };
 
     [RelayCommand] private void EditNic(HostNicItem? n) { if (n is not null) _vm.BeginNetEdit(n); }
+    [RelayCommand] private Task AutoFix(HostPlanRow? r) => r is null ? Task.CompletedTask : _vm.AutoFixNicAsync(r);
+}
+
+/// <summary>一張網卡的「應該（plant.json）vs 現在（NETINFO）」＋「自動設定」。</summary>
+public sealed partial class HostPlanRow : ObservableObject
+{
+    public HostPlanRow(HostCardItem card, PlantNic plan)
+    {
+        Card = card; Plan = plan;
+        AutoCommand = new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => card.AutoFixCommand.ExecuteAsync(this));
+    }
+    public HostCardItem Card { get; }
+    public PlantNic Plan { get; }
+    public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand AutoCommand { get; }
+    public string Iface => Plan.Iface;
+    public string UseText => Plan.UseText;
+    public string Want => string.Join("\n", Plan.Addrs);
+    public string WantMtu => Plan.Mtu > 0 ? Plan.Mtu.ToString() : "—";
+    [ObservableProperty] private string have = "—";
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(MtuText))] private string haveMtu = "—";
+    /// <summary>MTU：一樣 → 9000；不一樣 → 現在→應該（1500→9000）；讀不到 → 應該值。</summary>
+    public string MtuText => HaveMtu == "—" || HaveMtu == WantMtu || WantMtu == "—" ? WantMtu : $"{HaveMtu}→{WantMtu}";
+    [ObservableProperty] private string state = "…";
+    [ObservableProperty] private bool needsFix;
+    [ObservableProperty] private bool canAuto;
+    [ObservableProperty] private IBrush stateBrush = AtCcdItem.Res("Txt3", "#797E86");
+    public string Tip => $"{Card.PlanName} {Plan.Iface}" + (Plan.Note.Length > 0 ? $"\n{Plan.Note}" : "");
+
+    public void Update(HostNicItem? nic, bool online)
+    {
+        if (!online) { Have = "—"; HaveMtu = "—"; State = "連不上"; NeedsFix = false; CanAuto = false; StateBrush = AtCcdItem.Res("Txt3", "#797E86"); return; }
+        if (nic is null)
+        {
+            Have = "—"; HaveMtu = "—"; State = "✗ 沒有這張網卡"; NeedsFix = true; CanAuto = false;
+            StateBrush = AtCcdItem.Res("Bad", "#E85F4D"); return;
+        }
+        var have = nic.Ip == "—" ? new List<string>() : nic.Ip.Split(',').Select(x => x.Trim()).ToList();
+        Have = have.Count == 0 ? "—" : string.Join("\n", have);
+        HaveMtu = nic.Mtu > 0 ? nic.Mtu.ToString() : "?";
+        bool addrOk = PlantNetModel.AddrsMatch(Plan.Addrs, have);
+        bool mtuOk = Plan.Mtu <= 0 || nic.Mtu == Plan.Mtu;
+        NeedsFix = !addrOk || !mtuOk;
+        CanAuto = NeedsFix;
+        bool down = nic.Check.Contains("沒接線");
+        State = !addrOk && !mtuOk ? "✗ 位址、MTU 不同" : !addrOk ? "✗ 位址不同" : !mtuOk ? "✗ MTU 不同" : down ? "⚠ 沒接線" : "✓";
+        StateBrush = NeedsFix ? AtCcdItem.Res("Bad", "#E85F4D") : down ? AtCcdItem.Res("Warn", "#E5B045") : AtCcdItem.Res("Ok", "#42C57E");
+    }
 }
 
 /// <summary>一個網口：用途依網段判斷，檢查 MTU / 連線 / 速度。</summary>
