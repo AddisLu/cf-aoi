@@ -228,7 +228,7 @@ def ip_host_link(host):
         t0 = time.time()
         last = _IPLINK_LAST.get(host)
         try:
-            d = agent_call("STATUS", addr=(host, 8300), timeout=5.0)
+            d = agent_call("STATUS", addr=(host, 8300), timeout=9.0)   # 下ip 代理 STATUS 實測 2.5–5 秒
             ip_units = [s for s in d.get("services") or [] if str(s.get("unit", "")).startswith("cfaoi-ip")]
             running = [s["unit"] for s in ip_units if s.get("active") == "active"]
             r = {"host": host, "ok": bool(running), "ms": round((time.time() - t0) * 1000),
