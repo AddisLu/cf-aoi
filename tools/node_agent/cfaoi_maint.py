@@ -13,8 +13,9 @@ Control 只經代理 8300 做事，不用 ssh、不用到各台終端機。
   update_stage         上傳的 git bundle → 驗證 → fetch 到 refs/cfaoi/incoming（不動工作樹）→ 回新版本、改了什麼
   update_build         背景：在 ~/cf-aoi/maint/releases/<sha> 開 worktree、沿用目前 build 的 cmake 設定、編譯（不影響執行中的程式）
   update_status        編譯進度 / 結果 / log 尾
-  update_switch        跑貨中拒絕 → 現行執行檔留 .prev → 原子換上新的 → （工作樹乾淨就 fast-forward 原始碼）→ 重啟 → 驗證
-  update_rollback      換回 .prev → 重啟
+  update_switch        跑貨中拒絕 → 現行執行檔留 .prev → 原子換上新的 → 重啟 → 驗證（起不來 → 代理自己換回）
+                       → 新版站穩才 fast-forward 原始碼；換了哪些檔記在 maint/last_switch.json
+  update_rollback      換回這次換版的 .prev（＋原始碼退回）→ 重啟；帶 sha 時只退這一版，沒換上就什麼都不做
   self_restart         1.5 秒後重啟代理（換版改了代理本身時）
 
 安全：
@@ -62,8 +63,14 @@ RESTORE_ALLOW = [
     "{REPO}/grab/cam_config.json", "{REPO}/grab/cam_map.json", "{REPO}/ip/config/*.ini", "{REPO}/recipes/*",
 ]
 ROOT_PREFIXES = ("/etc/",)
+# cfaoi-apply write 實際肯寫回的（2026-12-09 縮小，與 cfaoi-apply allowed_write 一致）；其餘 /etc 只備份、預覽標「只備份」
+ROOT_WRITE = ["/etc/default/cfaoi-*", "/etc/netplan/*.yaml", "/etc/NetworkManager/system-connections/*"]
+RESTART_CHECK_S = (2, 6)                         # 重啟後幾秒看一次 active，再隔幾秒看一次（起來又掛掉也算失敗）
+SWITCH_LOCK_WAIT_S = 300                         # rollback 等進行中的換版結束最多幾秒
+SPACE_MARGIN = 64 * 1024 * 1024
 
 _LOCK = threading.Lock()
+_SWITCH_LOCK = threading.Lock()                  # update_switch / update_rollback 互斥（Control 逾時後送 rollback 時換版可能還在跑）
 _UPLOADS = {}                # id → {path, size, sha256, name, kind, got}
 _JOB = {"state": "idle", "sha": "", "log": [], "started": 0.0, "ended": 0.0, "error": "", "artifacts": {}}
 
@@ -160,6 +167,30 @@ def deployed():
     return res
 
 
+def _root_writable(path):
+    return any(fnmatch.fnmatch(path, p) for p in ROOT_WRITE) and ".." not in path.split("/")
+
+
+def _free_bytes(path):
+    return shutil.disk_usage(path).free
+
+
+def _copy_atomic(src, dst, mode=None):
+    """src → dst.cfaoi-new → os.replace；中途失敗（磁碟滿）刪暫存，dst 不變。"""
+    tmp = dst + ".cfaoi-new"
+    try:
+        shutil.copy2(src, tmp)
+        if mode is not None:
+            os.chmod(tmp, mode)
+        os.replace(tmp, dst)
+    except BaseException:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def _sudo_ok(args):
     rc, _, _ = C.run(["sudo", "-n", "-l", *args], 5)
     return rc == 0
@@ -175,7 +206,7 @@ def cmd_info(_p):
         "busy": busy(), "deployed": deployed(),
         "apply_installed": os.path.isfile(APPLY) and _sudo_ok([APPLY, "check"]),
         "free_gb": round(du.free / 1e9, 1),
-        "out": _list_out(), "job": _job_view(),
+        "out": _list_out(), "job": _job_view(), "last_switch": _read_rec(),
     }
 
 
@@ -259,6 +290,22 @@ def cmd_backup(p):
         manifest["files"].append({"path": src_path, "size": len(data), "mode": oct(mode),
                                   "sha256": hashlib.sha256(data).hexdigest(), "kind": kind})
 
+    part = path + ".part"                              # 寫完才改名：磁碟滿 / 中途失敗不留半個 .tgz 被 fetch 或列出
+    try:
+        _write_backup(part, manifest, add, include_bin, seen)
+        os.chmod(part, 0o600)
+        os.replace(part, path)
+    except BaseException:
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        raise
+    _prune_out()
+    return {"id": bid, "size": os.path.getsize(path), "sha256": _sha256(path), "manifest": manifest}
+
+
+def _write_backup(path, manifest, add, include_bin, seen):
     with tarfile.open(path, "w:gz") as tar:
         for f in _collect_paths():
             try:
@@ -305,9 +352,6 @@ def cmd_backup(p):
         ti = tarfile.TarInfo("MANIFEST.json")
         ti.size, ti.mtime = len(mdata), int(time.time())
         tar.addfile(ti, io.BytesIO(mdata))
-    os.chmod(path, 0o600)
-    _prune_out()
-    return {"id": bid, "size": os.path.getsize(path), "sha256": _sha256(path), "manifest": manifest}
 
 
 def _list_out():
@@ -435,22 +479,37 @@ def _live_state(path):
 def _unpack(uid):
     u = _done_upload(uid, "backup")
     dest = os.path.join(STAGE_DIR, uid)
-    if not os.path.isdir(dest):
-        os.makedirs(dest, mode=0o700)
-        with tarfile.open(u["path"], "r:gz") as tar:
-            for m in tar.getmembers():
-                n = m.name
-                if not (m.isfile() and (n.startswith("files/") or n.startswith("binaries/") or n == "MANIFEST.json")):
-                    continue
-                if ".." in n.split("/") or n.startswith("/"):
-                    continue
-                target = os.path.join(dest, n)
-                os.makedirs(os.path.dirname(target), exist_ok=True)
-                with tar.extractfile(m) as src, open(target, "wb") as dst:
-                    shutil.copyfileobj(src, dst)
-                os.chmod(target, (m.mode & 0o777) | 0o600)
+    if not os.path.isfile(os.path.join(dest, "MANIFEST.json")):
+        # 解到暫存目錄、完整解完才改名（上次解到一半磁碟滿 → 不會拿半套的 staging 去還原）
+        shutil.rmtree(dest, ignore_errors=True)
+        tmpd = dest + ".unpacking"
+        shutil.rmtree(tmpd, ignore_errors=True)
+        os.makedirs(tmpd, mode=0o700)
+        try:
+            _extract(u["path"], tmpd)
+            if not os.path.isfile(os.path.join(tmpd, "MANIFEST.json")):
+                raise RuntimeError("備份包裡沒有 MANIFEST.json（不是 Control 的機台備份？）")
+            os.replace(tmpd, dest)
+        except BaseException:
+            shutil.rmtree(tmpd, ignore_errors=True)
+            raise
     with open(os.path.join(dest, "MANIFEST.json"), encoding="utf-8") as f:
         return dest, json.load(f)
+
+
+def _extract(tgz, dest):
+    with tarfile.open(tgz, "r:gz") as tar:
+        for m in tar.getmembers():
+            n = m.name
+            if not (m.isfile() and (n.startswith("files/") or n.startswith("binaries/") or n == "MANIFEST.json")):
+                continue
+            if ".." in n.split("/") or n.startswith("/"):
+                continue
+            target = os.path.join(dest, n)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with tar.extractfile(m) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+            os.chmod(target, (m.mode & 0o777) | 0o600)
 
 
 def _remap(path, man):
@@ -473,6 +532,8 @@ def cmd_restore_preview(p):
         exists, readable, sha = _live_state(live)
         state = ("not_allowed" if not ok else "need_root" if not readable else "new" if not exists
                  else "same" if sha == f["sha256"] else "diff")
+        if state in ("new", "diff") and live.startswith(ROOT_PREFIXES) and not _root_writable(live):
+            state = "backup_only"      # systemd unit / polkit / sysctl：cfaoi-apply 不肯遠端寫回 → 不給勾（以前勾了會顯示成功但其實略過）
         diff = ""
         if state == "diff" and f["size"] < 200_000 and readable and not live.startswith(ROOT_PREFIXES + ("/root",)):
             rc, out, _ = C.run(["diff", "-u", live, src], 10)
@@ -499,9 +560,9 @@ def cmd_restore_apply(p):
     want_bins = bool(p.get("binaries", False))
     if not want and not want_bins:
         raise ValueError("沒有選要還原的檔")
-    pre = cmd_backup({"include_binaries": True, "note": f"pre-restore（還原 {man.get('host')} {man.get('time')} 之前）"})
     log, root_stage, touched_units = [], os.path.join(dest, "_root"), False
-    shutil.rmtree(root_stage, ignore_errors=True)
+    # 1. 先全部檢查（不動任何檔）：白名單、/etc 是否可遠端寫回、staging 內容 sha256 與 MANIFEST 一致
+    plan_user, plan_root = [], []
     for f in man.get("files", []):
         live = _remap(f["path"], man)
         if live not in want:
@@ -509,40 +570,58 @@ def cmd_restore_apply(p):
         if not _allowed(live):
             log.append(f"✗ 不在可還原清單：{live}")
             continue
+        if live.startswith(ROOT_PREFIXES) and not _root_writable(live):
+            log.append(f"✗ 只備份、不能遠端寫回（請在現場用 sudo 處理）：{live}")
+            continue
         src = os.path.join(dest, "files" + f["path"])
-        if live.startswith(ROOT_PREFIXES):
+        if not os.path.isfile(src) or _sha256(src) != f.get("sha256"):
+            raise RuntimeError(f"備份包內容不完整（{f['path']} 的 sha256 與清單不符），沒有寫回任何檔，請重新上傳")
+        (plan_root if live.startswith(ROOT_PREFIXES) else plan_user).append((f, src, live))
+    plan_bins = []
+    if want_bins:
+        cur_dep = deployed()
+        for u, d in (man.get("deployed") or {}).items():
+            src = os.path.join(dest, "binaries" + (d.get("path") or ""))
+            cur = cur_dep.get(u)
+            if os.path.isfile(src) and cur:
+                if d.get("sha256") and _sha256(src) != d["sha256"]:
+                    raise RuntimeError(f"備份包內的執行檔 {u} 不完整（sha256 不符），沒有寫回任何檔")
+                plan_bins.append((u, d, src, cur["path"]))
+    if not plan_user and not plan_root and not plan_bins:
+        return {"log": log + ["沒有可以寫回的檔"], "pre_restore": "", "restarted": [], "ok": False}
+    pre = cmd_backup({"include_binaries": True, "note": f"pre-restore（還原 {man.get('host')} {man.get('time')} 之前）"})
+    # 2. /etc（經 cfaoi-apply，最可能失敗的一步）先做：失敗就停，家目錄的檔都還沒動
+    shutil.rmtree(root_stage, ignore_errors=True)
+    if plan_root:
+        if not os.path.isfile(APPLY):
+            raise RuntimeError("這台還沒裝 cfaoi-apply，/etc 的檔不能寫回（scripts/deploy/install_maint.sh，sudo 一次）；沒有寫回任何檔")
+        for f, src, live in plan_root:
             tgt = os.path.join(root_stage, live.lstrip("/"))
             os.makedirs(os.path.dirname(tgt), exist_ok=True)
             shutil.copy2(src, tgt)
             os.chmod(tgt, int(f.get("mode", "0o644"), 8) & 0o777)
-            continue
-        os.makedirs(os.path.dirname(live), exist_ok=True)
-        tmp = live + ".cfaoi-new"
-        shutil.copy2(src, tmp)
-        os.replace(tmp, live)
-        touched_units |= "/systemd/user/" in live
-        log.append(f"✓ {live}")
-    if os.path.isdir(root_stage):
-        if not os.path.isfile(APPLY):
-            raise RuntimeError("這台還沒裝 cfaoi-apply，/etc 的檔不能寫回（scripts/deploy/install_maint.sh，sudo 一次）")
         rc, out, err = C.run(["sudo", "-n", APPLY, "write", root_stage], 120)
         log += (out or "").splitlines() + [l for l in (err or "").splitlines() if l.strip()]
         if rc != 0:
-            raise RuntimeError("cfaoi-apply 寫回失敗：\n" + "\n".join(log[-20:]))
+            raise RuntimeError("cfaoi-apply 寫回失敗（家目錄的檔沒動；還原前的備份 " + pre["id"] + "）：\n" + "\n".join(log[-20:]))
+    for f, src, live in plan_user:
+        os.makedirs(os.path.dirname(live), exist_ok=True)
+        _copy_atomic(src, live)
+        touched_units |= "/systemd/user/" in live.replace(os.sep, "/")
+        log.append(f"✓ {live}")
     if touched_units:
         C.user_systemctl("daemon-reload", timeout=20)
-    if want_bins:
-        for u, d in (man.get("deployed") or {}).items():
-            src = os.path.join(dest, "binaries" + (d.get("path") or ""))
-            cur = deployed().get(u)
-            if os.path.isfile(src) and cur:
-                _swap_file(src, cur["path"])
-                log.append(f"✓ 執行檔 {u} → {d.get('version')}")
+    for u, d, src, dst in plan_bins:
+        _swap_file(src, dst)
+        log.append(f"✓ 執行檔 {u} → {d.get('version')}")
     restarted = []
     if p.get("restart", True):
         for u in _main_units():
             restarted.append(_restart(u))
-    return {"log": log, "pre_restore": pre["id"], "restarted": restarted}
+    bad = [r["unit"] for r in restarted if r["active"] != "active"]
+    if bad:
+        log.append(f"✗ 重啟後沒起來：{'、'.join(bad)}（還原前的狀態在 {pre['id']}，可用它再還原回去）")
+    return {"log": log, "pre_restore": pre["id"], "restarted": restarted, "ok": not bad}
 
 
 # ── 換版 ─────────────────────────────────────────────────────────────────────
@@ -655,6 +734,8 @@ def cmd_update_build(p):
     with _LOCK:
         if _JOB["state"] == "building":
             raise RuntimeError("已經在編譯中")
+        if _SWITCH_LOCK.locked():
+            raise RuntimeError("正在換版 / 換回，等它結束再編譯")
         _JOB.update(state="building", sha=sha, log=[], started=time.time(), ended=0.0, error="", artifacts={})
     threading.Thread(target=_build_worker, args=(sha,), daemon=True).start()
     return _job_view()
@@ -665,13 +746,10 @@ def cmd_update_status(_p):
 
 
 def _swap_file(src, dst):
-    """dst 留 .prev，原子換上 src（正在跑的程式用舊 inode，不受影響）。"""
+    """dst 留 .prev，原子換上 src（正在跑的程式用舊 inode，不受影響）。.prev 也是先寫暫存再改名（磁碟滿不會留半個 .prev）。"""
     if os.path.isfile(dst):
-        shutil.copy2(dst, dst + ".prev")
-    tmp = dst + ".cfaoi-new"
-    shutil.copy2(src, tmp)
-    os.chmod(tmp, 0o755)
-    os.replace(tmp, dst)
+        _copy_atomic(dst, dst + ".prev")
+    _copy_atomic(src, dst, 0o755)
 
 
 def _restart(unit, wait_s=40):
@@ -679,26 +757,126 @@ def _restart(unit, wait_s=40):
         rc, out, err = C.user_systemctl("restart", unit, timeout=wait_s + 60)
     else:
         rc, out, err = C.run(["systemctl", "--no-ask-password", "restart", unit], wait_s + 60)
-    time.sleep(2)
-    info = C.service_info(unit)
-    return {"unit": unit, "rc": rc, "active": info.get("active"), "error": (err or out).strip()[-300:] if rc else ""}
+    first, settle = RESTART_CHECK_S
+    time.sleep(first)
+    active = C.service_info(unit).get("active")
+    if active == "active" and settle:
+        time.sleep(settle)                       # 起來幾秒又掛掉（設定錯、少 .so）也要抓到
+        active = C.service_info(unit).get("active")
+    return {"unit": unit, "rc": rc, "active": active, "error": (err or out).strip()[-300:] if rc else ""}
+
+
+# ── 換版紀錄（~/cf-aoi/maint/last_switch.json）：rollback 只換回「這次換版」換過的檔，代理重啟後也還在 ──
+def _rec_path():
+    return os.path.join(MAINT, "last_switch.json")
+
+
+def _read_rec():
+    try:
+        with open(_rec_path(), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def _write_rec(rec):
+    tmp = _rec_path() + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(rec, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, _rec_path())
+
+
+def _restore_prev(files, log):
+    for f in files:
+        if os.path.isfile(f + ".prev"):
+            _copy_atomic(f + ".prev", f, 0o755)
+            log.append(f"✓ 換回 {os.path.basename(f)}（.prev）")
+
+
+def _lock_switch(wait_s):
+    if not _SWITCH_LOCK.acquire(timeout=wait_s):
+        raise RuntimeError("這台的換版 / 換回還在進行中，等它結束（不要重複按）")
 
 
 def cmd_update_switch(p):
     _guard(p)
-    if _JOB["state"] != "built":
-        raise RuntimeError("還沒編譯好（先 update_build）")
+    _lock_switch(1)
+    try:
+        return _switch(p)
+    finally:
+        _SWITCH_LOCK.release()
+
+
+def _switch(p):
     sha = _JOB["sha"]
-    log = []
+    if _JOB["state"] == "switched":
+        raise RuntimeError(f"這版（{sha[:9]}）已經換上了，不用再換（重複按只會把 .prev 蓋成新版，換不回舊版）")
+    if _JOB["state"] != "built":
+        raise RuntimeError("還沒編譯好（先 update_build；代理重啟過的話要重新「上傳並編譯」）")
+    want = str(p.get("sha") or "")
+    if want and want != sha:
+        raise RuntimeError(f"代理上編譯好的是 {sha[:9]}，Control 要換的是 {want[:9]}，請重新「上傳並編譯」")
     cur = deployed()
-    for u, d in cur.items():
+    if not cur:
+        raise RuntimeError("找不到部署中的執行檔（讀不到服務 ExecStart），沒有換")
+    plan, seen, matched = [], set(), 0
+    for d in cur.values():
         for path in [d["path"], *d["libs"]]:
-            name = os.path.basename(path)
-            art = _JOB["artifacts"].get(name)
-            if art:
-                _swap_file(art["path"], path)
-                log.append(f"✓ 換上 {name}（舊版留 {name}.prev）")
-    # 原始碼（含代理、狀態畫面）：工作樹乾淨且能往前 → fast-forward；不乾淨就只換執行檔
+            if path in seen:                     # 兩個服務用同一支執行檔：只換一次（換兩次 .prev 會被蓋成新版）
+                continue
+            seen.add(path)
+            art = _JOB["artifacts"].get(os.path.basename(path))
+            if not art:
+                continue
+            if not os.path.isfile(art["path"]) or _sha256(art["path"]) != art["sha256"]:
+                raise RuntimeError(f"編譯產物 {os.path.basename(path)} 不見了或被改過，請重新編譯；沒有換任何檔")
+            matched += 1
+            if _sha256(path) != art["sha256"]:
+                plan.append((art["path"], path))
+    if not matched:
+        raise RuntimeError("編譯產物和部署中的執行檔名稱對不上，沒有可換的檔")
+    if not plan:
+        _JOB["state"] = "switched"
+        return {"ok": True, "nothing": True, "log": ["部署中的已經是這個版本，沒有要換的檔"], "restarted": [],
+                "deployed": cur, "agent_changed": False}
+    need = sum(os.path.getsize(s) + os.path.getsize(d) for s, d in plan) + SPACE_MARGIN
+    free = _free_bytes(os.path.dirname(plan[0][1]))
+    if free < need:
+        raise RuntimeError(f"磁碟空間不夠（要 {need // 1048576} MB，剩 {free // 1048576} MB），沒有換任何檔")
+    log = []
+    # 1. 先把現行的都留成 .prev（還沒動到執行中的檔）
+    for _, dst in plan:
+        _copy_atomic(dst, dst + ".prev")
+    rec = {"sha": sha, "files": [d for _, d in plan], "units": list(cur), "state": "switching",
+           "time": time.strftime("%Y-%m-%d %H:%M:%S"), "head_before": "", "src_ff": False}
+    _write_rec(rec)
+    # 2. 換上新的；中途失敗 → 已換的換回，服務沒重啟（還在跑舊 inode）
+    done = []
+    try:
+        for src, dst in plan:
+            _copy_atomic(src, dst, 0o755)
+            done.append(dst)
+            log.append(f"✓ 換上 {os.path.basename(dst)}（舊版留 {os.path.basename(dst)}.prev）")
+    except Exception as e:  # noqa: BLE001
+        back = []
+        _restore_prev(done, back)
+        rec["state"] = "rolled_back"
+        _write_rec(rec)
+        raise RuntimeError(f"換上新版時失敗（{e}）→ 已換回的 {len(done)} 個檔，服務沒有重啟，仍是舊版")
+    # 3. 重啟、確認起來且站得住；起不來 → 代理自己換回（Control 中途斷線 / 關掉也一樣會還原）
+    restarted = [_restart(u) for u in cur]
+    ok = all(r["active"] == "active" for r in restarted)
+    if not ok:
+        bad = [r["unit"] for r in restarted if r["active"] != "active"]
+        log.append(f"✗ 新版 {'、'.join(bad)} 起不來 → 代理自動換回舊版")
+        _restore_prev(rec["files"], log)
+        again = [_restart(u) for u in cur]
+        rec["state"] = "rolled_back"
+        _write_rec(rec)
+        log.append("✓ 舊版已重啟" if all(r["active"] == "active" for r in again) else "✗ 換回舊版後仍有服務沒起來，請到現場看")
+        return {"ok": False, "auto_rolled_back": True, "log": log, "restarted": restarted,
+                "restarted_after_rollback": again, "deployed": deployed(), "agent_changed": False}
+    # 4. 新版站穩了才動原始碼（含代理、狀態畫面）：工作樹乾淨且能往前 → fast-forward；不乾淨就只換執行檔
     agent_changed = False
     rc_dirty, dirty, _ = _git("status", "--porcelain", "--untracked-files=no")
     rc_anc, _, _ = _git("merge-base", "--is-ancestor", "HEAD", sha)
@@ -708,28 +886,60 @@ def cmd_update_switch(p):
         rc, _, err = _git("merge", "-q", "--ff-only", sha)
         log.append("✓ 原始碼 fast-forward 到 " + sha[:9] if rc == 0 else "⚠ 原始碼沒更新：" + err.strip()[-200:])
         agent_changed = rc == 0 and any(f.startswith("tools/node_agent/") for f in changed.split())
+        rec.update(head_before=before.strip() if rc == 0 else "", src_ff=rc == 0)
     else:
         log.append("⚠ 這台 repo 有未提交的修改或分岔 → 只換執行檔，原始碼與代理沒更新")
-    restarted = [_restart(u) for u in cur]
-    ok = all(r["active"] == "active" for r in restarted)
-    after = deployed()
-    return {"ok": ok, "log": log, "restarted": restarted, "deployed": after, "agent_changed": agent_changed}
+    rec["state"] = "switched"
+    _write_rec(rec)
+    _JOB["state"] = "switched"
+    return {"ok": True, "log": log, "restarted": restarted, "deployed": deployed(), "agent_changed": agent_changed}
 
 
 def cmd_update_rollback(p):
-    log = []
+    """換回上一版。帶 sha（Control 自動退版）→ 只在「這版確實換上、還沒換回」時才動，否則什麼都不做（不會誤退到更舊的版）。"""
+    if not p.get("sha"):
+        _guard(p)                                # 手動換回：跑貨中不動；自動退版（剛換版失敗）不擋
+    _lock_switch(SWITCH_LOCK_WAIT_S)
+    try:
+        return _rollback(p)
+    finally:
+        _SWITCH_LOCK.release()
+
+
+def _rollback(p):
+    rec, want = _read_rec(), str(p.get("sha") or "")
+    if want and (not rec or rec.get("sha") != want or rec.get("state") == "rolled_back"):
+        return {"ok": True, "nothing": True, "log": ["這台沒有要換回的（這版沒換上，或已經換回了）"], "restarted": [],
+                "deployed": deployed(), "agent_changed": False}
     cur = deployed()
-    for u, d in cur.items():
-        for path in [d["path"], *d["libs"]]:
-            if os.path.isfile(path + ".prev"):
-                tmp = path + ".cfaoi-new"
-                shutil.copy2(path + ".prev", tmp)
-                os.replace(tmp, path)
-                log.append(f"✓ 換回 {os.path.basename(path)}.prev")
-    if not log:
+    if rec and rec.get("state") == "rolled_back":
+        raise RuntimeError(f"上一次換版（{rec.get('sha', '')[:9]}，{rec.get('time')}）已經換回過了，現在跑的就是舊版")
+    if rec:
+        files = [f for f in rec.get("files", []) if os.path.isfile(f + ".prev")]
+        units = rec.get("units") or list(cur)
+    else:                                        # 舊版代理換的（沒有紀錄）→ 照舊：有 .prev 的都換回
+        files = sorted({x for d in cur.values() for x in [d["path"], *d["libs"]] if os.path.isfile(x + ".prev")})
+        units = list(cur)
+    if not files:
         raise RuntimeError("沒有 .prev 可以換回")
-    restarted = [_restart(u) for u in cur]
-    return {"log": log, "restarted": restarted, "deployed": deployed()}
+    log = []
+    _restore_prev(files, log)
+    agent_changed = False
+    if rec and rec.get("src_ff") and rec.get("head_before"):
+        _, head, _ = _git("rev-parse", "HEAD")
+        if head.strip() == rec["sha"]:
+            _, changed, _ = _git("diff", "--name-only", rec["head_before"], rec["sha"])
+            rc, _, err = _git("reset", "-q", "--keep", rec["head_before"])
+            log.append("✓ 原始碼退回 " + rec["head_before"][:9] if rc == 0 else "⚠ 原始碼沒退回：" + err.strip()[-200:])
+            agent_changed = rc == 0 and any(f.startswith("tools/node_agent/") for f in changed.split())
+    restarted = [_restart(u) for u in units]
+    if rec:
+        rec["state"] = "rolled_back"
+        _write_rec(rec)
+        if _JOB.get("sha") == rec.get("sha") and _JOB.get("state") == "switched":
+            _JOB["state"] = "built"
+    return {"ok": all(r["active"] == "active" for r in restarted), "log": log, "restarted": restarted,
+            "deployed": deployed(), "agent_changed": agent_changed}
 
 
 def cmd_self_restart(_p):

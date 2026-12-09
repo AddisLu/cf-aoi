@@ -58,7 +58,10 @@ import ipaddress
 import json
 import os
 import re
-import resource
+try:
+    import resource                      # Linux 才有；只在 OCR 子行程 setrlimit 用
+except ImportError:                      # Windows 離線測試（test_agent_*.py）
+    resource = None
 import secrets
 import shutil
 import socket
@@ -308,13 +311,16 @@ def _parse_sse_chat(raw):
 def _user_systemctl(*args, timeout=60):
     """使用者層 systemd（Loop 是 auo001 的 user service；代理以同帳號執行，linger 已開）。"""
     env = dict(os.environ)
-    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
-    env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path=/run/user/{os.getuid()}/bus")
+    uid = os.getuid() if hasattr(os, "getuid") else 0          # Windows 離線測試沒有 getuid
+    env.setdefault("XDG_RUNTIME_DIR", f"/run/user/{uid}")
+    env.setdefault("DBUS_SESSION_BUS_ADDRESS", f"unix:path=/run/user/{uid}/bus")
     try:
         p = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=timeout, env=env)
         return p.returncode, p.stdout, p.stderr
     except subprocess.TimeoutExpired:
         return 124, "", "逾時"
+    except FileNotFoundError:                    # 同 run()：沒有 systemctl（容器 / 離線測試）不丟例外
+        return 127, "", "找不到指令：systemctl"
 
 
 def _kb_info():
@@ -688,7 +694,8 @@ def _image_size(raw):
 
 def _ocr_preexec():
     # fork 後只做 setrlimit 與寫 /proc（resource 已在模組頂端 import，避免子行程卡 import lock；UpGrab 覆核 C）
-    resource.setrlimit(resource.RLIMIT_AS, (OCR_MEM_LIMIT, OCR_MEM_LIMIT))
+    if resource is not None:
+        resource.setrlimit(resource.RLIMIT_AS, (OCR_MEM_LIMIT, OCR_MEM_LIMIT))
     try:
         with open("/proc/self/oom_score_adj", "w") as f:
             f.write("1000")

@@ -55,19 +55,26 @@ public sealed class MaintService
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, id + ".tgz");
         var tmp = path + ".part";
-        using (var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+        try
         {
+            using var fs = new FileStream(tmp, FileMode.Create, FileAccess.Write);
             long off = 0;
             while (off < size)
             {
                 var r = await c.MaintAsync("fetch", new JsonObject { ["id"] = id, ["offset"] = off, ["length"] = Chunk },
                                            TimeSpan.FromSeconds(90), ct);
+                if ((long?)r?["offset"] is { } ro && ro != off) throw new IOException($"抓回位置不對（要 {off}，回 {ro}）");
                 var bytes = Convert.FromBase64String((string?)r?["base64"] ?? "");
                 if (bytes.Length == 0) throw new IOException("抓回中斷（0 bytes）");
                 await fs.WriteAsync(bytes, ct);
                 off += bytes.Length;
                 progress($"{LabelOf(a)}：抓回 {off * 100 / Math.Max(1, size)}%（{off / 1048576.0:0.0} / {size / 1048576.0:0.0} MB）");
             }
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch { }              // 斷線 / 逾時：不留半個 .part（以前留著，下次列表看不到但佔空間）
+            throw;
         }
         if (!string.Equals(Sha256(tmp), sha, StringComparison.OrdinalIgnoreCase))
         {
