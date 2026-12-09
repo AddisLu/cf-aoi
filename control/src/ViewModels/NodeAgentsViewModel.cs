@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -38,6 +38,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
     [ObservableProperty] private string summary = "尚未取得狀態";
     [ObservableProperty] private bool allHealthy;
     [ObservableProperty] private string warning = "";
+    [ObservableProperty] private string shortWarning = "";
     [ObservableProperty] private string actionStatus = "";
     [ObservableProperty] private bool isBusy;
 
@@ -104,7 +105,7 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         catch (Exception ex) when (ex is AgentException or OperationCanceledException)
         {
             if (ct.IsCancellationRequested) return;
-            Dispatcher.UIThread.Post(() => n.SetOffline(ex.Message));
+            Dispatcher.UIThread.Post(() => n.Fail(ex.Message));
         }
     }
 
@@ -113,9 +114,12 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         int online = Nodes.Count(n => n.Online);
         int bad = Nodes.Count(n => n.Online && !n.ServicesHealthy);
         AllHealthy = online == Nodes.Count && bad == 0;
-        Summary = AllHealthy ? $"全部正常（{online}/{Nodes.Count} 節點）"
-                : online < Nodes.Count ? $"⚠ {Nodes.Count - online} 個節點連不上"
-                : $"⚠ {bad} 個節點有服務未運作";
+        // 2026-12-09 改版：直接講是哪台，不講「N 個節點」
+        var off = Nodes.Where(n => !n.Online).Select(n => n.Title).ToList();
+        var sick = Nodes.Where(n => n.Online && !n.ServicesHealthy).Select(n => n.Title).ToList();
+        Summary = AllHealthy ? "全部正常"
+                : off.Count > 0 ? $"{string.Join("、", off)} 連不上"
+                : $"{string.Join("、", sick)} 有程式沒在跑";
         // 版本一致性：Control 與各節點的 git 短碼（-dirty = 有未提交修改）
         var vers = Nodes.Where(n => n.Online && n.Version != "").Select(n => $"{n.Title} {n.Version}").ToList();
         bool mismatch = Nodes.Any(n => n.Online && n.Version != "" && !SameVersion(n.Version, ControlVersion));
@@ -131,6 +135,14 @@ public sealed partial class NodeAgentsViewModel : ObservableObject
         foreach (var n in Nodes.Where(n => n.Online && n.TimeWarn))
             warn.Append((warn.Length > 0 ? "　" : "") + $"{n.Title} 時間差 {n.TimeOffsetText}（>1 秒，結果日期/log 會對不上）。");
         Warning = warn.ToString();
+        // 一句話版本（詳細的收在「詳細」裡）
+        var shortW = new System.Collections.Generic.List<string>();
+        var behind = Nodes.Where(n => n.Online && n.NeedsUpdate).Select(n => n.Title).ToList();
+        if (behind.Count > 0) shortW.Add($"{string.Join("、", behind)} 要更新 → 到「備份還原」按軟體更新");
+        else if (mismatch) shortW.Add("各台版本不一樣 → 到「備份還原」按軟體更新");
+        var tw = Nodes.Where(n => n.Online && n.TimeWarn).Select(n => n.Title).ToList();
+        if (tw.Count > 0) shortW.Add($"{string.Join("、", tw)} 時間不準");
+        ShortWarning = string.Join("　", shortW);
         UpdateLoop();
     }
 
@@ -443,6 +455,10 @@ public sealed partial class AgentNodeItem : ObservableObject
     [ObservableProperty] private bool timeWarn;
     [ObservableProperty] private string error = "";
     [ObservableProperty] private bool servicesHealthy;
+    /// <summary>卡片上的一句話：正常 / 連不上 / 哪個程式停了。</summary>
+    [ObservableProperty] private string statusLine = "連線中…";
+    [ObservableProperty] private bool needsUpdate;
+    private int _fails;
 
     // 機況助手（代理 STATUS 的 loop 區塊；只有主 Spark 的 enabled=true）
     public bool LoopEnabled { get; private set; }
@@ -467,6 +483,7 @@ public sealed partial class AgentNodeItem : ObservableObject
     internal void Apply(JsonNode? d, double recvEpoch)
     {
         if (d is null) { SetOffline("代理回應空白"); return; }
+        _fails = 0;
         Online = true;
         Error = "";
         Hostname = d["hostname"]?.GetValue<string>() ?? "—";
@@ -525,6 +542,17 @@ public sealed partial class AgentNodeItem : ObservableObject
         // 健康：Grab 角色 = cfaoi-grab 在跑；IP 角色 = 生產或調參其一在跑
         ServicesHealthy = Services.Count > 0 && Services.Any(x => x.IsActive)
                           && (Role != "grab" || Services.All(x => x.IsActive));
+        NeedsUpdate = latest.Contains("落後");
+        var stopped = Services.Where(x => !x.IsActive).Select(x => x.Label).ToList();
+        StatusLine = ServicesHealthy
+            ? (Role == "grab" ? "取像中" : "檢測程式運作中")
+            : Services.Count == 0 ? "沒有程式資訊" : $"{string.Join("、", stopped)} 已停止";
+    }
+
+    /// <summary>讀狀態失敗：連續 2 次才算連不上（舊代理 STATUS 偶爾要 5–8 秒，一次逾時不代表斷線；2026-12-09）。</summary>
+    internal void Fail(string message)
+    {
+        if (++_fails >= 2 || !Online) SetOffline(message);
     }
 
     internal void SetOffline(string message)
@@ -533,6 +561,7 @@ public sealed partial class AgentNodeItem : ObservableObject
         ServicesHealthy = false;
         Error = message;
         InfoText = "連不上節點代理（節點關機、網路線、或代理服務未啟動）";
+        StatusLine = "連不上";
     }
 
     internal void RequestRestart(AgentServiceItem s) => _owner.AskRestart(this, s);

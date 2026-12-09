@@ -3,74 +3,36 @@
              xmlns:vm="using:CfAoiControl.ViewModels"
              x:Class="CfAoiControl.Views.NodeAgentsView"
              x:DataType="vm:NodeAgentsViewModel">
-  <!-- 系統狀態（商業化階段 2）：經節點代理管理 Grab / Spark。會中斷生產的動作都先走確認列。 -->
+  <!-- 系統狀態（2026-12-09 改版：字少、一眼看完）
+       上：一句話總結 + 一個主按鈕；中：4 台機台卡（燈 + 名字 + 一句話）；細節、重啟、log 收在每台的「詳細」裡。
+       會中斷生產的動作都先走確認列。 -->
   <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Spacing="10" Margin="0,12,0,0">
+    <StackPanel Spacing="14" Margin="0,14,0,0">
 
-      <!-- 總覽 + 全域按鈕 -->
-      <Border Classes="card">
-        <!-- 2026-12-09：按鈕改到第二排（放大後同一排會把摘要擠成「⚠ 2 個節點連不…」） -->
-        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
-          <Ellipse Width="12" Height="12" VerticalAlignment="Center" Margin="0,0,10,0"
+      <!-- 總結 -->
+      <Border Classes="card" Padding="22,18">
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Ellipse Width="18" Height="18" VerticalAlignment="Center" Margin="0,0,14,0"
                    Fill="{Binding AllHealthy, Converter={StaticResource BoolToGreenRed}}"/>
-          <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock FontSize="15" FontWeight="Bold" Text="{Binding Summary}"/>
-            <TextBlock Classes="mono dim" FontSize="11">
-              <Run Text="Control 版本 "/><Run Text="{Binding ControlVersionDisplay, Mode=OneWay}"/>
-              <Run Text="　·　每 5 秒自動更新"/>
-            </TextBlock>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="4">
+            <TextBlock FontSize="24" FontWeight="Bold" Text="{Binding Summary}"/>
+            <TextBlock FontSize="14" Foreground="{DynamicResource WarnTx}" TextWrapping="Wrap"
+                       Text="{Binding ShortWarning}"
+                       IsVisible="{Binding ShortWarning, Converter={StaticResource NotEmptyToBool}}"/>
           </StackPanel>
-          <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="8" Margin="0,10,0,0"
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center"
                       IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-            <Button Classes="primary" Content="一鍵健檢" Command="{Binding RunTriageCommand}"
-                    ToolTip.Tip="自動檢查相機、交換機、Grab↔ip 連線、GPU，告訴你原因和怎麼做"/>
-            <CheckBox Content="含 GPU" IsChecked="{Binding TriageGpu}" VerticalAlignment="Center"
-                      ToolTip.Tip="多 1–2 分鐘，不影響生產"/>
-            <Button Classes="ghost" Content="重新整理" Command="{Binding RefreshCommand}"/>
-            <Button Classes="primary" Content="全部重新啟動" Command="{Binding RestartAllCommand}"
-                    ToolTip.Tip="先 ip、再 Grab；只重啟目前在跑的服務"/>
-            <Button Classes="ghost" Content="收診斷包" Command="{Binding CollectDiagCommand}"
-                    ToolTip.Tip="打包各主機紀錄給工程師（輸出資料夾 diag/）"/>
+            <Button Classes="primary" FontSize="16" Padding="22,11" Content="一鍵健檢" Command="{Binding RunTriageCommand}"
+                    ToolTip.Tip="自動檢查相機、交換機、Grab↔ip 連線，告訴你原因和怎麼做"/>
           </StackPanel>
         </Grid>
-      </Border>
-
-      <!-- 機況助手：機台有問題 / 調機時才開（Loop + 本地大模型 Qwen3.8-27B，單台 spark-03）；生產只跑 Control/Grab/IP -->
-      <Border Classes="card" IsVisible="{Binding LoopAvailable}">
-        <Grid ColumnDefinitions="*,Auto">
-          <StackPanel VerticalAlignment="Center" Spacing="3">
-            <TextBlock FontSize="15" FontWeight="Bold" Text="機況助手（AI 診斷）"/>
-            <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding LoopStateText}"/>
-            <TextBlock Classes="mono dim" FontSize="11" Text="{Binding LoopDetail}"/>
-            <TextBlock Classes="dim" FontSize="11" Text="停線時才開；用完按「結束並回生產」"
-                       ToolTip.Tip="開著期間上位機 CF_READY 會回未就緒。"/>
-          </StackPanel>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0"
-                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
-            <Button Classes="primary" Content="開啟機況助手" Command="{Binding StartLoopCommand}"
-                    IsVisible="{Binding LoopActive, Converter={StaticResource InverseBool}}"
-                    ToolTip.Tip="啟動 Loop 並在下ip 載入大模型（約 5 分鐘，第一次約 18 分鐘）"/>
-            <Button Classes="primary" Content="開啟畫面" Command="{Binding OpenLoopCommand}"
-                    IsEnabled="{Binding LoopReady}" IsVisible="{Binding LoopActive}"
-                    ToolTip.Tip="在瀏覽器開啟 Loop（機況診斷、知識庫、對話）"/>
-            <Button Classes="bad" Content="結束並回生產" Command="{Binding StopLoopCommand}"
-                    IsVisible="{Binding LoopActive}"
-                    ToolTip.Tip="停止 ip 上的大模型與 Loop，釋放記憶體；確認 IP 生產模式在跑"/>
-          </StackPanel>
-        </Grid>
-      </Border>
-
-      <!-- 警告（版本不一致 / 時間差） -->
-      <Border Background="{DynamicResource WarnBg}" CornerRadius="{DynamicResource Rad}" Padding="12,9"
-              IsVisible="{Binding Warning, Converter={StaticResource NotEmptyToBool}}">
-        <TextBlock Foreground="{DynamicResource WarnTx}" TextWrapping="Wrap" Text="{Binding Warning}"/>
       </Border>
 
       <!-- 確認列 -->
-      <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Warn}" BorderThickness="2"
-              CornerRadius="{DynamicResource Rad}" Padding="12,10" IsVisible="{Binding AwaitingConfirm}">
+      <Border Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}" BorderThickness="2"
+              CornerRadius="{DynamicResource Rad}" Padding="16,12" IsVisible="{Binding AwaitingConfirm}">
         <Grid ColumnDefinitions="*,Auto">
-          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="Bold" Text="{Binding ConfirmText}"/>
+          <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" FontSize="15" FontWeight="Bold" Text="{Binding ConfirmText}"/>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
             <Button Classes="bad" Content="確定執行" Command="{Binding ConfirmCommand}"/>
             <Button Classes="ghost" Content="取消" Command="{Binding CancelConfirmCommand}"/>
@@ -79,54 +41,64 @@
       </Border>
 
       <!-- 動作結果 -->
-      <TextBlock Classes="mono" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Txt2}"
-                 Text="{Binding ActionStatus}" IsVisible="{Binding ActionStatus, Converter={StaticResource NotEmptyToBool}}"/>
+      <Border Classes="card" IsVisible="{Binding ActionStatus, Converter={StaticResource NotEmptyToBool}}">
+        <TextBlock FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource Txt2}" Text="{Binding ActionStatus}"/>
+      </Border>
 
-      <!-- 節點卡片 -->
+      <!-- 4 台機台 -->
       <ItemsControl ItemsSource="{Binding Nodes}"
                     IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:AgentNodeItem">
-            <Border Classes="card" Margin="0,0,0,10">
-              <StackPanel Spacing="8">
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                  <Ellipse Width="11" Height="11" VerticalAlignment="Center" Margin="0,0,10,0"
+            <Border Classes="card" Margin="0,0,14,14" Padding="20,16">
+              <StackPanel Spacing="6">
+                <Grid ColumnDefinitions="Auto,*">
+                  <Ellipse Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,12,0"
                            Fill="{Binding ServicesHealthy, Converter={StaticResource BoolToGreenRed}}"/>
-                  <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                    <TextBlock Classes="cardHead" Text="{Binding Title}"/>
-                    <TextBlock Classes="mono dim" FontSize="11" VerticalAlignment="Center" Text="{Binding Endpoint}"/>
-                  </StackPanel>
-                  <Button Grid.Column="2" Classes="ghost" Content="重新開機" Command="{Binding RebootCommand}"
-                          IsEnabled="{Binding Online}" ToolTip.Tip="重開這台 Linux 主機；開機後服務自動啟動"/>
+                  <TextBlock Grid.Column="1" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Text="{Binding Title}"/>
                 </Grid>
-                <TextBlock Classes="mono dim" FontSize="11.5" TextWrapping="Wrap" Text="{Binding InfoText}"/>
-                <TextBlock Foreground="{DynamicResource Bad}" FontSize="12" TextWrapping="Wrap" Text="{Binding Error}"
-                           IsVisible="{Binding Error, Converter={StaticResource NotEmptyToBool}}"/>
+                <TextBlock FontSize="16" Margin="28,0,0,0" Text="{Binding StatusLine}"/>
+                <TextBlock FontSize="13" Margin="28,0,0,0" Foreground="{DynamicResource WarnTx}" Text="要更新"
+                           IsVisible="{Binding NeedsUpdate}"/>
 
-                <ItemsControl ItemsSource="{Binding Services}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:AgentServiceItem">
-                      <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                              CornerRadius="{DynamicResource Rad}" Padding="10,7" Margin="0,0,0,5">
-                        <Grid ColumnDefinitions="Auto,220,*,Auto">
-                          <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,9,0"
-                                   Fill="{Binding IsActive, Converter={StaticResource BoolToGreenRed}}"/>
-                          <TextBlock Grid.Column="1" VerticalAlignment="Center" FontWeight="Bold" Text="{Binding Label}"/>
-                          <TextBlock Grid.Column="2" VerticalAlignment="Center" Classes="mono dim" FontSize="11.5" Text="{Binding StateText}"/>
-                          <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6">
-                            <Button Classes="ghost" Content="切到此模式" Command="{Binding SwitchToCommand}"
-                                    IsVisible="{Binding CanSwitch}"
-                                    ToolTip.Tip="會自動停掉另一個模式"/>
-                            <Button Classes="ghost" Content="重新啟動" Command="{Binding RestartCommand}"/>
-                            <Button Classes="ghost" Content="停止" Command="{Binding StopCommand}" IsVisible="{Binding IsActive}"/>
-                            <Button Classes="ghost" Content="啟動" Command="{Binding StartCommand}" IsVisible="{Binding !IsActive}"/>
-                            <Button Classes="ghost" Content="看 log" Command="{Binding ShowLogsCommand}"/>
-                          </StackPanel>
-                        </Grid>
-                      </Border>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Expander Header="詳細" Margin="0,6,0,0" HorizontalAlignment="Stretch">
+                  <StackPanel Spacing="8">
+                    <TextBlock Classes="mono dim" FontSize="11.5" TextWrapping="Wrap" Text="{Binding InfoText}"/>
+                    <TextBlock Classes="mono dim" FontSize="11.5" Text="{Binding Endpoint}"/>
+                    <TextBlock Foreground="{DynamicResource Bad}" FontSize="12" TextWrapping="Wrap" Text="{Binding Error}"
+                               IsVisible="{Binding Error, Converter={StaticResource NotEmptyToBool}}"/>
+                    <ItemsControl ItemsSource="{Binding Services}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:AgentServiceItem">
+                          <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                  CornerRadius="{DynamicResource Rad}" Padding="10,8" Margin="0,0,0,6">
+                            <StackPanel Spacing="6">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Ellipse Width="9" Height="9" VerticalAlignment="Center"
+                                         Fill="{Binding IsActive, Converter={StaticResource BoolToGreenRed}}"/>
+                                <TextBlock FontWeight="Bold" Text="{Binding Label}"/>
+                                <TextBlock Classes="dim" FontSize="12" VerticalAlignment="Center" Text="{Binding StateText}"/>
+                              </StackPanel>
+                              <WrapPanel>
+                                <Button Classes="ghost" Margin="0,0,6,0" Content="切到此模式" Command="{Binding SwitchToCommand}"
+                                        IsVisible="{Binding CanSwitch}" ToolTip.Tip="會自動停掉另一個模式"/>
+                                <Button Classes="ghost" Margin="0,0,6,0" Content="重新啟動" Command="{Binding RestartCommand}"/>
+                                <Button Classes="ghost" Margin="0,0,6,0" Content="停止" Command="{Binding StopCommand}" IsVisible="{Binding IsActive}"/>
+                                <Button Classes="ghost" Margin="0,0,6,0" Content="啟動" Command="{Binding StartCommand}" IsVisible="{Binding !IsActive}"/>
+                                <Button Classes="ghost" Content="看 log" Command="{Binding ShowLogsCommand}"/>
+                              </WrapPanel>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Classes="ghost" Content="重新開機這台" Command="{Binding RebootCommand}"
+                            IsEnabled="{Binding Online}" ToolTip.Tip="重開這台 Linux 主機；開機後程式自動啟動"/>
+                  </StackPanel>
+                </Expander>
               </StackPanel>
             </Border>
           </DataTemplate>
@@ -144,6 +116,47 @@
                    FontFamily="{DynamicResource MonoFont}" FontSize="11.5" Text="{Binding LogText}"/>
         </StackPanel>
       </Border>
+
+      <!-- 工程用：其他全域動作、機況助手、完整警告 -->
+      <Expander Header="工程用" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="12">
+          <StackPanel Orientation="Horizontal" Spacing="8"
+                      IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+            <CheckBox Content="健檢含 GPU" IsChecked="{Binding TriageGpu}" VerticalAlignment="Center"
+                      ToolTip.Tip="多 1–2 分鐘，不影響生產"/>
+            <Button Classes="ghost" Content="重新整理" Command="{Binding RefreshCommand}"/>
+            <Button Classes="ghost" Content="全部重新啟動" Command="{Binding RestartAllCommand}"
+                    ToolTip.Tip="先 ip、再 Grab；只重啟目前在跑的程式"/>
+            <Button Classes="ghost" Content="收診斷包" Command="{Binding CollectDiagCommand}"
+                    ToolTip.Tip="打包各主機紀錄給工程師（輸出資料夾 diag/）"/>
+          </StackPanel>
+
+          <Border Background="{DynamicResource Bg3}" CornerRadius="{DynamicResource Rad}" Padding="12,10"
+                  IsVisible="{Binding LoopAvailable}">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel VerticalAlignment="Center" Spacing="3">
+                <TextBlock FontWeight="Bold" Text="機況助手（AI 診斷）"/>
+                <TextBlock FontSize="13" TextWrapping="Wrap" Text="{Binding LoopStateText}"/>
+                <TextBlock Classes="mono dim" FontSize="11" Text="{Binding LoopDetail}"/>
+                <TextBlock Classes="dim" FontSize="11" Text="停線時才開；用完按「結束並回生產」"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" Margin="12,0,0,0"
+                          IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+                <Button Classes="ghost" Content="開啟機況助手" Command="{Binding StartLoopCommand}"
+                        IsVisible="{Binding LoopActive, Converter={StaticResource InverseBool}}"/>
+                <Button Classes="primary" Content="開啟畫面" Command="{Binding OpenLoopCommand}"
+                        IsEnabled="{Binding LoopReady}" IsVisible="{Binding LoopActive}"/>
+                <Button Classes="bad" Content="結束並回生產" Command="{Binding StopLoopCommand}"
+                        IsVisible="{Binding LoopActive}"/>
+              </StackPanel>
+            </Grid>
+          </Border>
+
+          <TextBlock Classes="mono dim" FontSize="11" Text="{Binding ControlVersionDisplay, StringFormat='Control 版本 {0}'}"/>
+          <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="{Binding Warning}"
+                     IsVisible="{Binding Warning, Converter={StaticResource NotEmptyToBool}}"/>
+        </StackPanel>
+      </Expander>
 
     </StackPanel>
   </ScrollViewer>

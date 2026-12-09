@@ -84,7 +84,7 @@ public sealed class AgentClient
 
     // ── 命令（對應 cfaoi_agent.py COMMANDS）────────────────────────────────
     public Task<JsonNode?> StatusAsync(CancellationToken ct = default)
-        => CallAsync("STATUS", null, TimeSpan.FromSeconds(5), ct);
+        => CallAsync("STATUS", null, TimeSpan.FromSeconds(12), ct);   // 舊代理 STATUS 要 5–8 秒（2026-12-09）
 
     /// <summary>硬體健康（代理背景取樣的快取）：host{at, level, items[]}、switch{configured, last_ok, error, data}（負責交換機的那台）。
     /// prms.thresholds 覆寫分級門檻。舊代理沒有 HEALTH → AgentException（Remote「不支援的命令」）。</summary>

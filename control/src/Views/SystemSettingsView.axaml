@@ -14,7 +14,7 @@
     <TabControl Background="Transparent" SelectedIndex="{Binding TabIndex}">
 
       <!-- ── 系統狀態（節點代理：Grab / Spark 遠端管理）─── -->
-      <TabItem Header="系統狀態">
+      <TabItem Header="機台狀況">
         <views:NodeAgentsView DataContext="{Binding Agents}"/>
       </TabItem>
       <!-- ── 備份還原（備份 / 還原 / 換版 / 映像檔 / 換新機台 / Control 本身；2026-12-09）─── -->
