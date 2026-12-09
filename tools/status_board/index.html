@@ -162,7 +162,7 @@ function roleHtml(r, now) {
       <div><h2>異常</h2>${alarms}</div>
       ${hist.length ? `<div><h2>紀錄</h2><div class="hist">${hist.map(h => `<div>${h}</div>`).join("")}</div></div>` : ""}
       <div class="foot">已執行 ${since(st.started_ms, now)} ｜ 服務 ${esc(unit.name)}：${esc(unit.active)}／${esc(unit.enabled)}
-        ｜ 狀態更新 ${r.age_s == null ? "–" : r.age_s.toFixed(1) + " 秒前"} ｜ 版本 ${esc(window.__ver)}</div>
+        ｜ 狀態更新 ${r.age_s == null ? "–" : r.age_s.toFixed(1) + " 秒前"} ｜ 執行中 ${esc(r.bin_version || "–")}（原始碼 ${esc(window.__ver)}）</div>
     </div></section>`;
 }
 
@@ -170,16 +170,22 @@ function roleHtml(r, now) {
 function machineHtml(m) {
   if (!m) return "";
   const lv = m.level === "bad" ? "error" : m.level === "warn" ? "warn" : "run";
+  const nBad = m.items.filter(i => i.level === "bad").length, nWarn = m.items.filter(i => i.level === "warn").length;
   const head = m.error ? "讀不到機台狀況"
-    : m.level === "bad" ? `異常 ${m.items.filter(i => i.level === "bad").length} 項`
-    : m.level === "warn" ? `注意 ${m.items.length} 項` : `全部正常（${m.count} 項監控）`;
-  const rows = m.error ? `<div class="alarm"><div class="msg">${esc(m.error)}</div></div>`
-    : m.items.map(i => `<div class="alarm ${i.level === "warn" ? "warn" : ""}">
-        <div class="head">${esc(i.label)}　<span class="code">${esc(i.value ?? "")}${esc(i.unit || "")}</span></div>
-        ${i.why ? `<div class="msg">${esc(i.why)}</div>` : ""}</div>`).join("");
+    : nBad ? `異常 ${nBad} 項` : nWarn ? `注意 ${nWarn} 項` : `全部正常`;
+  // 全部監控項目都列出來（數值 + 燈）；異常 / 注意的另外附原因
+  const cell = i => {
+    const st = i.level === "bad" ? "bad" : i.level === "warn" ? "warn" : i.level === "na" ? "" : "ok";
+    const v = (i.value === null || i.value === undefined || i.value === "") ? "–" : `${i.value}${i.unit || ""}`;
+    return `<div class="num ${st === "ok" ? "" : st}" title="${esc(i.why || "")}">
+      <b style="font-size:20px">${esc(v)}</b><span><i class="dot ${st}" style="display:inline-block;width:9px;height:9px;margin-right:5px"></i>${esc(i.label)}</span>
+      ${st === "bad" || st === "warn" ? `<span style="display:block;color:#ffd166">${esc(i.why || "")}</span>` : ""}</div>`;
+  };
+  const body = m.error ? `<div class="alarm"><div class="msg">${esc(m.error)}</div></div>`
+    : `<div class="nums" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">${m.items.map(cell).join("")}</div>`;
   return `<section class="role machine">
-    <div class="band c-${lv}"><span class="name">機台狀況</span><span class="state">${esc(head)}</span></div>
-    ${rows ? `<div class="body">${rows}</div>` : ""}</section>`;
+    <div class="band c-${lv}"><span class="name">機台狀況（${m.count} 項監控）</span><span class="state">${esc(head)}</span></div>
+    <div class="body">${body}<div class="foot">F11 離開全螢幕（之後可以縮小）｜每 15 秒更新</div></div></section>`;
 }
 
 let failCount = 0;

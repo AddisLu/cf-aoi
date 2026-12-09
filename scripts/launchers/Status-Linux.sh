@@ -17,8 +17,9 @@ fi
 [ -n "$CFAOI_STATUS_NO_BROWSER" ] && exit 0
 
 URL="http://127.0.0.1:$PORT/"
-# CFAOI_STATUS_KIOSK=1（登入自動啟動用）：全螢幕常駐，Alt+F4 才關；桌面圖示「CF-AOI 狀態」可再開
-WIN="--start-maximized"; [ -n "$CFAOI_STATUS_KIOSK" ] && WIN="--kiosk"
+# CFAOI_STATUS_KIOSK=1（登入自動啟動用）：全螢幕開啟。不用 --kiosk（Addis 12-09：要能縮小）→ F11 離開全螢幕後可縮小；
+# 桌面圖示「CF-AOI 狀態」可再開
+WIN="--start-maximized"; [ -n "$CFAOI_STATUS_KIOSK" ] && WIN="--start-fullscreen"
 for b in google-chrome chromium chromium-browser; do
   if command -v "$b" >/dev/null 2>&1; then
     # 獨立設定檔：不跟使用者平常的瀏覽器混在一起，也不會跳「還原分頁」
@@ -26,5 +27,4 @@ for b in google-chrome chromium chromium-browser; do
          --no-first-run --no-default-browser-check "$WIN" >/dev/null 2>&1
   fi
 done
-command -v firefox >/dev/null 2>&1 && [ -n "$CFAOI_STATUS_KIOSK" ] && exec firefox --kiosk "$URL"
 exec xdg-open "$URL"

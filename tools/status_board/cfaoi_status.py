@@ -158,13 +158,14 @@ def build_role(role, status_dir):
         color = "warn" if color != "run" else "run-warn"
 
     return {
+        "bin_version": bin_version(pids[0]) if pids else "",
         "role": role, "title": cfg["title"], "state": state, "color": color,
         "running": running, "pids": pids, "unit": dict(unit_state(cfg["unit"]), name=cfg["unit"]),
         "status": st, "age_s": age, "alarms": alarms, "status_path": path,
     }
 
 
-AGENT_ADDR = ("127.0.0.1", int(os.environ.get("CFAOI_AGENT_PORT", "8300")))
+AGENT_ADDR = (os.environ.get("CFAOI_AGENT_HOST", "127.0.0.1"), int(os.environ.get("CFAOI_AGENT_PORT", "8300")))
 LEVEL_RANK = {"ok": 0, "na": 0, "warn": 1, "bad": 2}
 
 
@@ -193,10 +194,10 @@ def machine_health():
         except Exception as e:  # noqa: BLE001
             return {"level": "bad", "error": "節點代理（8300）沒回應：%s" % e, "items": [], "count": 0}
         items = host.get("items") or []
-        bad = [i for i in items if i.get("level") in ("warn", "bad")]
-        bad.sort(key=lambda i: -LEVEL_RANK.get(i.get("level"), 0))
+        # 全部列出（Addis 12-09：「監控沒有東西看？」）：異常 / 注意排前面
+        items = sorted(items, key=lambda i: -LEVEL_RANK.get(i.get("level"), 0))
         return {"level": host.get("level") or "ok", "error": host.get("error") or "",
-                "items": bad, "count": len(items), "at": host.get("at")}
+                "items": items, "count": len(items), "at": host.get("at")}
     return _cached("health", 5.0, q)
 
 
@@ -225,16 +226,40 @@ def ip_host_link(host):
         return {"host": "", "ok": None, "msg": "不知道 IP 主機位址"}
     def q():
         t0 = time.time()
+        last = _IPLINK_LAST.get(host)
         try:
-            d = agent_call("STATUS", addr=(host, 8300), timeout=2.0)
+            d = agent_call("STATUS", addr=(host, 8300), timeout=5.0)
             ip_units = [s for s in d.get("services") or [] if str(s.get("unit", "")).startswith("cfaoi-ip")]
             running = [s["unit"] for s in ip_units if s.get("active") == "active"]
-            return {"host": host, "ok": bool(running), "ms": round((time.time() - t0) * 1000),
-                    "name": d.get("hostname", ""), "msg": ("IP 程式執行中（%s）" % ", ".join(running)) if running
-                    else "主機在線，但 IP 程式沒在跑"}
+            r = {"host": host, "ok": bool(running), "ms": round((time.time() - t0) * 1000),
+                 "name": d.get("hostname", ""), "msg": ("IP 程式執行中（%s）" % ", ".join(running)) if running
+                 else "主機在線，但 IP 程式沒在跑", "fails": 0}
         except Exception as e:  # noqa: BLE001
-            return {"host": host, "ok": False, "msg": "連不上 IP 主機（%s）" % e.__class__.__name__}
+            fails = (last or {}).get("fails", 0) + 1
+            # Addis 12-09「ip 主機狀態會一直切換」：偶爾一次慢 / 沒回不翻紅，連續 3 次（約 15 秒）才算連不上
+            if last and last.get("ok") and fails < 3:
+                r = dict(last, fails=fails)
+            else:
+                r = {"host": host, "ok": False, "msg": "連不上 IP 主機（%s）" % e.__class__.__name__, "fails": fails}
+        _IPLINK_LAST[host] = r
+        return r
     return _cached("iplink:" + host, 5.0, q)
+
+
+_IPLINK_LAST = {}
+
+
+def bin_version(pid):
+    """正在跑的執行檔裡的版本字串（V.Grab.2026.12.03）—— repo HEAD 不等於正在跑的程式（換版前會誤導）。"""
+    def q():
+        import re
+        try:
+            with open("/proc/%d/exe" % pid, "rb") as f:
+                m = re.search(rb"V\.(Grab|IP)\.\d{4}\.\d{2}\.\d{2}", f.read())
+            return m.group(0).decode() if m else ""
+        except OSError:
+            return ""
+    return _cached("binver:%d" % pid, 60, q)
 
 
 def build(status_dir, want):
