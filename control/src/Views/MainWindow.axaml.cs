@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.Styling;
@@ -18,6 +18,7 @@ public partial class MainWindow : Window
         // 所有 View 以 DynamicResource 取 token → 即時換膚。
         if (this.FindControl<Button>("BtnVariantA") is { } a) a.Click += (_, _) => SetVariant(console: true);
         if (this.FindControl<Button>("BtnVariantB") is { } b) b.Click += (_, _) => SetVariant(console: false);
+        if (this.FindControl<TextBlock>("VersionText") is { } v) v.Text = $"CF-AOI Control {AppVersion.Release}";
     }
 
     /// <summary>整體放大倍率（2026-12-09 Addis：字太小）。CFAOI_UI_SCALE=1.0~1.6 可改。</summary>
@@ -35,6 +36,7 @@ public partial class MainWindow : Window
             : "avares://CfAoiControl/Styles/ThemeLab.axaml");
         var theme = new ResourceInclude(uri) { Source = uri };
 
+        app.RequestedThemeVariant = console ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light;
         var md = app.Resources.MergedDictionaries;
         if (md.Count > 0) md[0] = theme; else md.Add(theme);
 

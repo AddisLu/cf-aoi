@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CfAoiControl.ViewModels"
         xmlns:svc="using:CfAoiControl.Services"
@@ -19,95 +19,24 @@
   <LayoutTransformControl x:Name="UiScaleHost">
   <DockPanel LastChildFill="True">
 
-    <!-- ===================== 頂列 ===================== -->
-    <Border DockPanel.Dock="Top" Height="52" Background="{DynamicResource Bar}"
+    <!-- ===================== 頂列（2026-12-09 改版：logo + 各機台燈號 + 小助手，一列看完）===================== -->
+    <Border DockPanel.Dock="Top" Height="60" Background="{DynamicResource Bar}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-      <Grid Margin="16,0" ColumnDefinitions="Auto,Auto,Auto,*,Auto,Auto">
-        <!-- logo + title -->
+      <Grid Margin="18,0" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
         <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <Border Width="22" Height="22" CornerRadius="{DynamicResource Rad}" Background="{DynamicResource Accent}"/>
-          <TextBlock Text="CF-AOI Control" FontFamily="{DynamicResource HeadFont}" FontWeight="Bold"
-                     FontSize="15" Foreground="{DynamicResource Txt}" VerticalAlignment="Center"/>
+          <Image Source="/Assets/logo-control.png" Width="32" Height="32"/>
+          <TextBlock Text="CF-AOI" FontFamily="{DynamicResource HeadFont}" FontWeight="Bold"
+                     FontSize="19" Foreground="{DynamicResource Txt}" VerticalAlignment="Center"/>
         </StackPanel>
 
-        <!-- 檢測模式徽章 -->
-        <Border Grid.Column="1" Margin="18,0,0,0" VerticalAlignment="Center"
-                Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line2}" BorderThickness="1"
-                CornerRadius="999" Padding="10,3">
-          <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
-            <Ellipse Width="6" Height="6" Fill="{DynamicResource Warn}"/>
-            <TextBlock Text="{Binding CurDetectMode}" Classes="mono" FontSize="11" Foreground="{DynamicResource Txt2}"/>
-          </StackPanel>
-        </Border>
-
-        <!-- 命令 -->
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="16,0,0,0" VerticalAlignment="Center">
-          <TextBlock Text="命令" Classes="mono" FontSize="12" Foreground="{DynamicResource Txt2}"/>
-          <TextBlock Text="{Binding CurCommand}" Classes="mono" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
-        </StackPanel>
-
-        <!-- 維運小助手（右側面板開關 + 未讀數）-->
-        <Button Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Classes="ghost" Padding="10,5"
-                Command="{Binding Assistant.ToggleCommand}" ToolTip.Tip="網路健檢、自我測試、問問題">
-          <StackPanel Orientation="Horizontal" Spacing="7">
-            <Path Classes="ico" Data="{StaticResource IcoBot}" Stroke="{DynamicResource Accent}"/>
-            <TextBlock Text="小助手" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Border IsVisible="{Binding Assistant.HasUnread}" Background="{DynamicResource Bad}" CornerRadius="999" Padding="6,0" MinWidth="18">
-              <TextBlock Text="{Binding Assistant.Unread}" FontSize="11" Foreground="White" HorizontalAlignment="Center"/>
-            </Border>
-          </StackPanel>
-        </Button>
-
-        <!-- 連線指示燈 -->
-        <Border Grid.Column="4" VerticalAlignment="Center" Margin="0,0,12,0"
-                Background="{DynamicResource Bg2}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                CornerRadius="{DynamicResource Rad}" Padding="12,5">
-          <StackPanel Orientation="Horizontal" Spacing="14">
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="9" Height="9" VerticalAlignment="Center" Classes="live"
-                       Fill="{Binding IsIpConnected, Converter={StaticResource BoolToGreenRed}}"/>
-              <TextBlock Text="IP" FontSize="11.5" Foreground="{DynamicResource Txt2}"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="9" Height="9" VerticalAlignment="Center" Classes="live"
-                       Fill="{Binding IsGrabConnected, Converter={StaticResource BoolToGreenRed}}"/>
-              <TextBlock Text="Grab" FontSize="11.5" Foreground="{DynamicResource Txt2}"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Ellipse Width="9" Height="9" VerticalAlignment="Center" Classes="live"
-                       Fill="{Binding IsUpstreamConnected, Converter={StaticResource BoolToGreenRed}}"/>
-              <TextBlock Text="上位機" FontSize="11.5" Foreground="{DynamicResource Txt2}"/>
-            </StackPanel>
-          </StackPanel>
-        </Border>
-
-        <!-- A / B 外觀切換 -->
-        <StackPanel Grid.Column="5" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-          <TextBlock Text="外觀" Classes="mono" FontSize="11" Foreground="{DynamicResource Txt3}" VerticalAlignment="Center"/>
-          <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                  CornerRadius="{DynamicResource Rad}" Padding="2">
-            <StackPanel Orientation="Horizontal" Spacing="2">
-              <Button x:Name="BtnVariantA" Classes="seg active" Content="A 控制室"/>
-              <Button x:Name="BtnVariantB" Classes="seg" Content="B 實驗室"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <!-- ===================== 機台狀況燈列（2026-12-08；每台一顆燈，按下去看細項）===================== -->
-    <Border DockPanel.Dock="Top" Height="34" Background="{DynamicResource Bg2}"
-            BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
-      <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto">
-        <TextBlock Grid.Column="0" Text="機台狀況" Classes="mono" FontSize="11" Foreground="{DynamicResource Txt3}"
-                   VerticalAlignment="Center" Margin="0,0,12,0"/>
-        <ItemsControl Grid.Column="1" ItemsSource="{Binding Health.Nodes}" VerticalAlignment="Center">
+        <!-- 機台燈號：每台一顆，按下去看細項 -->
+        <ItemsControl Grid.Column="1" Margin="24,0,0,0" ItemsSource="{Binding Health.Nodes}" VerticalAlignment="Center">
           <ItemsControl.ItemsPanel>
-            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4"/></ItemsPanelTemplate>
+            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:HealthNodeItem">
-              <Button Classes="ghost" Padding="9,3" Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).Health.OpenCommand}"
+              <Button Classes="pillnode" Command="{Binding #Root.((vm:MainWindowViewModel)DataContext).Health.OpenCommand}"
                       CommandParameter="{Binding}">
                 <ToolTip.Tip>
                   <StackPanel MaxWidth="420" Spacing="3">
@@ -119,61 +48,75 @@
                 <StackPanel Orientation="Horizontal" Spacing="7">
                   <Ellipse Width="10" Height="10" VerticalAlignment="Center" Classes.live="{Binding IsBad}"
                            Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
-                  <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource Txt2}"/>
+                  <TextBlock Text="{Binding Name}" FontSize="14" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-          <TextBlock Text="{Binding Health.OverallText}" FontSize="11.5" VerticalAlignment="Center"
+
+        <!-- 生產連線燈 + 整體狀態 -->
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center" Margin="0,0,16,0">
+          <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="ip 生產連線">
+            <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding IsIpConnected, Converter={StaticResource BoolToGreenRed}}"/>
+            <TextBlock Text="IP" FontSize="14" Foreground="{DynamicResource Txt2}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="Grab 生產連線">
+            <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding IsGrabConnected, Converter={StaticResource BoolToGreenRed}}"/>
+            <TextBlock Text="Grab" FontSize="14" Foreground="{DynamicResource Txt2}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="上位機連線">
+            <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding IsUpstreamConnected, Converter={StaticResource BoolToGreenRed}}"/>
+            <TextBlock Text="上位機" FontSize="14" Foreground="{DynamicResource Txt2}" VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock Text="{Binding Health.OverallText}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
                      Foreground="{Binding Health.Overall, Converter={StaticResource HealthLevelToBrush}}"/>
-          <TextBlock Text="{Binding Health.LastUpdateText}" Classes="mono" FontSize="11" VerticalAlignment="Center"
-                     Foreground="{DynamicResource Txt3}"/>
         </StackPanel>
+
+        <!-- 小助手 -->
+        <Button Grid.Column="4" VerticalAlignment="Center" Classes="ghost" Padding="12,7"
+                Command="{Binding Assistant.ToggleCommand}" ToolTip.Tip="網路健檢、自我測試、問問題">
+          <StackPanel Orientation="Horizontal" Spacing="7">
+            <Path Classes="ico" Data="{StaticResource IcoBot}" Stroke="{DynamicResource Accent}"/>
+            <TextBlock Text="小助手" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Border IsVisible="{Binding Assistant.HasUnread}" Background="{DynamicResource Bad}" CornerRadius="999" Padding="6,0" MinWidth="18">
+              <TextBlock Text="{Binding Assistant.Unread}" FontSize="11" Foreground="White" HorizontalAlignment="Center"/>
+            </Border>
+          </StackPanel>
+        </Button>
       </Grid>
     </Border>
 
-    <!-- ===================== 底部狀態列 ===================== -->
-    <Border DockPanel.Dock="Bottom" Height="28" Background="{DynamicResource Bar}"
+    <!-- ===================== 底部狀態列（外觀切換收在這裡）===================== -->
+    <Border DockPanel.Dock="Bottom" Height="30" Background="{DynamicResource Bar}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
-      <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto,Auto">
-        <TextBlock Grid.Column="0" Classes="mono dim" FontSize="11" VerticalAlignment="Center"
-                   Text="{Binding CurRecipe, StringFormat='Recipe : {0}'}"/>
-        <TextBlock Grid.Column="2" Classes="mono dim" FontSize="11" VerticalAlignment="Center" Margin="0,0,16,0" Text="就緒"/>
-        <TextBlock Grid.Column="3" Classes="mono" FontSize="11" VerticalAlignment="Center"
-                   Foreground="{DynamicResource Accent}" Text="CF-AOI · .NET 8 · Avalonia"/>
+      <Grid Margin="16,0" ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+        <TextBlock Grid.Column="0" Classes="mono dim" FontSize="12" VerticalAlignment="Center"
+                   Text="{Binding CurRecipe, StringFormat='配方 {0}'}"/>
+        <TextBlock Grid.Column="2" Classes="dim" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" Text="外觀"/>
+        <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,16,0">
+          <Button x:Name="BtnVariantB" Classes="seg active" Padding="9,2" Content="淺色"/>
+          <Button x:Name="BtnVariantA" Classes="seg" Padding="9,2" Content="深色"/>
+        </StackPanel>
+        <TextBlock Grid.Column="4" Classes="mono dim" FontSize="12" VerticalAlignment="Center" x:Name="VersionText" Text="CF-AOI Control"/>
       </Grid>
     </Border>
-
     <!-- ===================== 主體：側欄 + 內容 ===================== -->
-    <Grid ColumnDefinitions="212,*,Auto">
+    <Grid ColumnDefinitions="200,*,Auto">
 
-      <!-- 側欄 -->
+      <!-- 側欄（8 項，順序＝設計稿）-->
       <Border Grid.Column="0" Background="{DynamicResource Bar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
         <DockPanel Margin="10,14">
-          <!-- 底部：作用中配方 -->
-          <Border DockPanel.Dock="Bottom" Classes="card" Padding="10" Margin="0,10,0,0">
+          <Border DockPanel.Dock="Bottom" Classes="card" Padding="12" Margin="0,10,0,0">
             <StackPanel>
-              <TextBlock Text="作用中配方" FontSize="11" Foreground="{DynamicResource Txt3}" Margin="0,0,0,5"/>
-              <TextBlock Text="{Binding Store.SelectedRecipe}" Classes="mono" FontSize="13" FontWeight="SemiBold"
-                         Foreground="{DynamicResource Accent}"/>
+              <TextBlock Text="作用中配方" FontSize="12" Foreground="{DynamicResource Txt3}" Margin="0,0,0,4"/>
+              <TextBlock Text="{Binding Store.SelectedRecipe}" Classes="mono" FontSize="14" FontWeight="SemiBold"
+                         Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
-
-          <!-- 導覽精簡為操作流程必要 6 項（移除 4 個未啟用佔位：Step2-3/4/5、機況確認）。
-               順序＝操作流程：監控 → 配方/檢測 → 系統設定。 -->
           <StackPanel Spacing="4">
-            <!-- 監控（生產時主畫面 / 上位機介面）-->
             <Button Classes="nav" Classes.active="{Binding IsDashboard}"
                     Command="{Binding NavigateCommand}" CommandParameter="dashboard" Content="主控台"/>
-
-            <Border Height="1" Background="{DynamicResource Line}" Margin="6,10"/>
-            <TextBlock Text="配方 / 檢測" FontFamily="{DynamicResource HeadFont}" FontSize="11" FontWeight="SemiBold"
-                       Foreground="{DynamicResource Txt3}" Margin="10,2,0,4"/>
-            <!-- 導覽收斂為 4 頁（2026-07-31 操作員動線改版）：
-                 配方編輯/演算法驗證/單 CCD 設定 已整併進「相機工作台」Step 4（嵌 SingleCcdSetup，
-                 其內含 Step1 檢測鏈 + ZoneParamEditor 27 欄進階表），不再獨立成頁。 -->
             <Button Classes="nav" Classes.active="{Binding IsSetup}"
                     Command="{Binding NavigateCommand}" CommandParameter="setup"
                     ToolTip.Tip="新機台、換相機或主機後用" Content="裝機設定"/>
@@ -189,14 +132,10 @@
             <Button Classes="nav" Classes.active="{Binding IsSort}"
                     Command="{Binding NavigateCommand}" CommandParameter="sort"
                     ToolTip.Tip="缺陷小圖人工分類" Content="缺陷分類"/>
-
-            <Border Height="1" Background="{DynamicResource Line}" Margin="6,10"/>
-            <TextBlock Text="系統" FontFamily="{DynamicResource HeadFont}" FontSize="11" FontWeight="SemiBold"
-                       Foreground="{DynamicResource Txt3}" Margin="10,2,0,4"/>
             <Button Classes="nav" Classes.active="{Binding IsSettings}"
                     Command="{Binding NavigateCommand}" CommandParameter="settings" Content="系統設定"/>
             <Button Classes="nav" Command="{Binding OpenManualCommand}" Content="操作手冊"
-                    ToolTip.Tip="開啟操作手冊（離線 HTML，用預設瀏覽器）"/>
+                    ToolTip.Tip="開啟操作手冊"/>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -204,51 +143,26 @@
       <!-- 內容區 -->
       <Panel Grid.Column="1" Background="{DynamicResource Bg}">
 
-        <!-- ============ 主控台 ============ -->
-        <Grid IsVisible="{Binding IsDashboard}" Margin="18" RowDefinitions="Auto,Auto,Auto,*" >
-          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
-            <TextBlock Grid.Column="0" Classes="h1" Text="主控台" VerticalAlignment="Center"/>
-          </Grid>
+        <!-- ============ 主控台（左：要處理的事＋紀錄；右：生產狀態、配方、上位機指令）============ -->
+        <Grid IsVisible="{Binding IsDashboard}" Margin="18" ColumnDefinitions="*,16,380" RowDefinitions="Auto,*">
 
-          <!-- 狀態磚 -->
-          <UniformGrid Grid.Row="1" Columns="6" Margin="0,0,0,14">
-            <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="目前命令" Margin="0,0,0,6"/>
-                <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Text="{Binding CurCommand}"/></StackPanel>
-            </Border>
-            <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="ip 連線" Margin="0,0,0,6"/>
-                <Panel>
-                  <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ok}" Text="{Binding CurCamStatus}" IsVisible="{Binding CamStatusOk}"/>
-                  <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Bad}" Text="{Binding CurCamStatus}" IsVisible="{Binding !CamStatusOk}"/>
-                </Panel></StackPanel>
-            </Border>
-            <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="目前配方" Margin="0,0,0,6"/>
-                <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Txt}" Text="{Binding Store.SelectedRecipe}"/></StackPanel>
-            </Border>
-            <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="Panel ID" Margin="0,0,0,6"/>
-                <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Txt}" Text="{Binding CurPanelId}"/></StackPanel>
-            </Border>
-            <Border Classes="card" Margin="0,0,10,0" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="檢測模式" Margin="0,0,0,6"/>
-                <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Warn}" Text="{Binding CurDetectMode}"/></StackPanel>
-            </Border>
-            <Border Classes="card" Padding="11,13">
-              <StackPanel><TextBlock Classes="dim" FontSize="11" Text="AI 模型" Margin="0,0,0,6"/>
-                <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Txt2}" Text="{Binding AiModel}"/></StackPanel>
-            </Border>
-          </UniformGrid>
+          <!-- 沒事：一張綠卡 -->
+          <Border Grid.Row="0" Grid.Column="0" IsVisible="{Binding !HasIssues}" Margin="0,0,0,16" CornerRadius="12"
+                  Background="#ECF7F0" BorderBrush="#BFE3CC" BorderThickness="1" Padding="18,14">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Ellipse Width="14" Height="14" Fill="{DynamicResource Ok}" VerticalAlignment="Center"/>
+              <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="#1E6B40" Text="沒有要處理的事" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
 
-          <!-- 異常中心（設計稿「CF-AOI 操作流程與異常排除」①）：有異常才出現；每張卡 = 發生什麼 / 這片會怎樣 / 你要做的 / 還是不行 -->
-          <Border Grid.Row="2" IsVisible="{Binding HasIssues}" Margin="0,0,0,14" CornerRadius="12"
+          <!-- 異常中心：有異常才出現；每張卡 = 發生什麼 / 這片會怎樣 / 你要做的 / 還是不行 -->
+          <Border Grid.Row="0" Grid.Column="0" IsVisible="{Binding HasIssues}" Margin="0,0,0,16" CornerRadius="12"
                   Background="{DynamicResource WarnBg}" BorderBrush="{DynamicResource Warn}" BorderThickness="1">
             <DockPanel>
               <TextBlock DockPanel.Dock="Top" Margin="16,12" FontSize="16" FontWeight="Bold" TextWrapping="Wrap"
                          Foreground="{DynamicResource WarnTx}" Text="{Binding IssueBanner}"/>
-              <Grid ColumnDefinitions="300,*" Margin="12,0,12,12" MaxHeight="420">
-                <ListBox ItemsSource="{Binding ActiveIssues}" SelectedItem="{Binding SelectedIssue}" Background="Transparent">
+              <Grid ColumnDefinitions="2*,3*" Margin="12,0,12,12" MaxHeight="420">
+                <ListBox ItemsSource="{Binding ActiveIssues}" SelectedItem="{Binding SelectedIssue}" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                   <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:IssueItem">
                       <Border BorderBrush="{Binding RingBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8">
@@ -324,101 +238,114 @@
             </DockPanel>
           </Border>
 
-          <Grid Grid.Row="3" ColumnDefinitions="360,*" >
-            <!-- 左：命令 + 配方 -->
-            <Grid Grid.Column="0" RowDefinitions="Auto,*" Margin="0,0,14,0">
-              <Border Grid.Row="0" Classes="card" Margin="0,0,0,14">
-                <StackPanel Spacing="11">
-                  <TextBlock Classes="cardHead" Text="CF 命令"/>
-                  <UniformGrid Columns="2">
-                    <Button Classes="cmd" Margin="0,0,4,7" Content="LOAD_RECIPE" Command="{Binding CfLoadRecipeCommand}"/>
-                    <Button Classes="cmd" Margin="4,0,0,7" Content="GET_RESULT" Command="{Binding CfGetResultCommand}"/>
-                    <Button Classes="cmd" Margin="0,0,4,7" Content="SAVE_CONFIG" Command="{Binding CfSaveConfigCommand}"/>
-                    <Button Classes="cmd" Margin="4,0,0,7" Content="SAVE_RECIPE" Command="{Binding CfSaveRecipeCommand}"/>
-                    <Button Classes="cmd" Margin="0,0,4,0" Content="REFRESH" Command="{Binding RefreshCommand}"/>
-                    <Button Classes="cmd" Margin="4,0,0,0" Content="GRAB" IsEnabled="False" ToolTip.Tip="MIL 專屬，新版未啟用"/>
-                    <Button Classes="cmd" Margin="0,7,4,0" Content="ALIGN" IsEnabled="False" ToolTip.Tip="MIL 專屬，新版未啟用"/>
-                    <Button Classes="cmd" Margin="4,7,0,0" Content="STOP" IsEnabled="False" ToolTip.Tip="MIL 專屬，新版未啟用"/>
-                  </UniformGrid>
+          <!-- 紀錄 -->
+          <Border Grid.Row="1" Grid.Column="0" Classes="card" Padding="0">
+            <DockPanel>
+              <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,4,8,0">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <Button Classes="tab" Classes.active="{Binding IsLogSys}" Command="{Binding SetLogTabCommand}" CommandParameter="sys"
+                          Content="{Binding SysLog.Count, StringFormat='紀錄 {0}'}"/>
+                  <Button Classes="tab" Classes.active="{Binding IsLogError}" Command="{Binding SetLogTabCommand}" CommandParameter="error"
+                          Content="{Binding ErrorLog.Count, StringFormat='錯誤 {0}'}"/>
+                  <Button Classes="tab" Classes.active="{Binding IsLogWarn}" Command="{Binding SetLogTabCommand}" CommandParameter="warn"
+                          Content="{Binding WarningLog.Count, StringFormat='警告 {0}'}"/>
                 </StackPanel>
               </Border>
-              <Border Grid.Row="1" Classes="card">
-                <DockPanel>
-                  <TextBlock DockPanel.Dock="Top" Classes="cardHead" Text="配方" Margin="0,0,0,10"/>
-                  <Button DockPanel.Dock="Bottom" Classes="primary" Content="儲存配方" HorizontalAlignment="Stretch"
-                          Command="{Binding CfSaveRecipeCommand}"/>
-                  <StackPanel Spacing="10">
-                    <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Store.RecipeNames}"
-                              SelectedItem="{Binding Store.SelectedRecipe}"/>
-                    <UniformGrid Columns="2">
-                      <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                              CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="0,0,4,8">
-                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="BTH" Margin="0,0,0,3"/>
-                          <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.BrightThreshold}"/></StackPanel>
-                      </Border>
-                      <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                              CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="4,0,0,8">
-                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="DTH" Margin="0,0,0,3"/>
-                          <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.DarkThreshold}"/></StackPanel>
-                      </Border>
-                      <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                              CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="0,0,4,0">
-                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="PitchX" Margin="0,0,0,3"/>
-                          <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.PitchX}"/></StackPanel>
-                      </Border>
-                      <Border Background="{DynamicResource Bg3}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                              CornerRadius="{DynamicResource Rad}" Padding="8,10" Margin="4,0,0,0">
-                        <StackPanel><TextBlock Classes="dim" FontSize="11" Text="PitchY" Margin="0,0,0,3"/>
-                          <TextBlock Classes="mono" FontSize="14" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.PitchY}"/></StackPanel>
-                      </Border>
-                    </UniformGrid>
-                  </StackPanel>
-                </DockPanel>
+              <Panel>
+                <ListBox IsVisible="{Binding IsLogSys}" ItemsSource="{Binding SysLog}" Background="Transparent" BorderThickness="0">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="svc:LogEntry">
+                      <TextBlock FontFamily="{DynamicResource MonoFont}" FontSize="12.5" Text="{Binding Display}"
+                                 Foreground="{Binding Level, Converter={StaticResource LogLevelToBrush}}"/>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <ListBox IsVisible="{Binding IsLogError}" ItemsSource="{Binding ErrorLog}" Background="Transparent" BorderThickness="0">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="svc:LogEntry">
+                      <TextBlock FontFamily="{DynamicResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource Bad}" Text="{Binding Display}"/>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <ListBox IsVisible="{Binding IsLogWarn}" ItemsSource="{Binding WarningLog}" Background="Transparent" BorderThickness="0">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="svc:LogEntry">
+                      <TextBlock FontFamily="{DynamicResource MonoFont}" FontSize="12.5" Foreground="{DynamicResource Warn}" Text="{Binding Display}"/>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Panel>
+            </DockPanel>
+          </Border>
+
+          <!-- 右欄 -->
+          <ScrollViewer Grid.Row="0" Grid.RowSpan="2" Grid.Column="2">
+            <StackPanel Spacing="14">
+              <!-- 生產狀態 -->
+              <Border Classes="card" Padding="18,16">
+                <StackPanel Spacing="12">
+                  <TextBlock Classes="dim" FontSize="13" Text="檢測模式"/>
+                  <TextBlock Classes="mono" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource Txt}" Text="{Binding CurDetectMode}"/>
+                  <Grid ColumnDefinitions="*,12,*" RowDefinitions="Auto,12,Auto">
+                    <StackPanel Grid.Row="0" Grid.Column="0" Spacing="3">
+                      <TextBlock Classes="dim" FontSize="12" Text="目前命令"/>
+                      <TextBlock Classes="mono" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" Text="{Binding CurCommand}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="0" Grid.Column="2" Spacing="3">
+                      <TextBlock Classes="dim" FontSize="12" Text="ip 連線"/>
+                      <Panel>
+                        <TextBlock Classes="mono" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Ok}" Text="{Binding CurCamStatus}" IsVisible="{Binding CamStatusOk}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Classes="mono" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Bad}" Text="{Binding CurCamStatus}" IsVisible="{Binding !CamStatusOk}" TextTrimming="CharacterEllipsis"/>
+                      </Panel>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="0" Spacing="3">
+                      <TextBlock Classes="dim" FontSize="12" Text="Panel ID"/>
+                      <TextBlock Classes="mono" FontSize="15" FontWeight="SemiBold" Text="{Binding CurPanelId}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2" Grid.Column="2" Spacing="3">
+                      <TextBlock Classes="dim" FontSize="12" Text="AI 模型"/>
+                      <TextBlock Classes="mono" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Txt2}" Text="{Binding AiModel}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                  </Grid>
+                </StackPanel>
               </Border>
-            </Grid>
 
-            <!-- 右：系統 log -->
-            <Border Grid.Column="1" Classes="card" Padding="0">
-              <DockPanel>
-                <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="8,4,8,0">
-                  <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Classes="tab" Classes.active="{Binding IsLogSys}" Command="{Binding SetLogTabCommand}" CommandParameter="sys"
-                            Content="{Binding SysLog.Count, StringFormat='系統 {0}'}"/>
-                    <Button Classes="tab" Classes.active="{Binding IsLogError}" Command="{Binding SetLogTabCommand}" CommandParameter="error"
-                            Content="{Binding ErrorLog.Count, StringFormat='錯誤 {0}'}"/>
-                    <Button Classes="tab" Classes.active="{Binding IsLogWarn}" Command="{Binding SetLogTabCommand}" CommandParameter="warn"
-                            Content="{Binding WarningLog.Count, StringFormat='警告 {0}'}"/>
-                  </StackPanel>
-                </Border>
-                <Panel>
-                  <ListBox IsVisible="{Binding IsLogSys}" ItemsSource="{Binding SysLog}" Background="Transparent" BorderThickness="0">
-                    <ListBox.ItemTemplate>
-                      <DataTemplate x:DataType="svc:LogEntry">
-                        <TextBlock FontFamily="{DynamicResource MonoFont}" FontSize="11.5" Text="{Binding Display}"
-                                   Foreground="{Binding Level, Converter={StaticResource LogLevelToBrush}}"/>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
-                  <ListBox IsVisible="{Binding IsLogError}" ItemsSource="{Binding ErrorLog}" Background="Transparent" BorderThickness="0">
-                    <ListBox.ItemTemplate>
-                      <DataTemplate x:DataType="svc:LogEntry">
-                        <TextBlock FontFamily="{DynamicResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource Bad}" Text="{Binding Display}"/>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
-                  <ListBox IsVisible="{Binding IsLogWarn}" ItemsSource="{Binding WarningLog}" Background="Transparent" BorderThickness="0">
-                    <ListBox.ItemTemplate>
-                      <DataTemplate x:DataType="svc:LogEntry">
-                        <TextBlock FontFamily="{DynamicResource MonoFont}" FontSize="11.5" Foreground="{DynamicResource Warn}" Text="{Binding Display}"/>
-                      </DataTemplate>
-                    </ListBox.ItemTemplate>
-                  </ListBox>
-                </Panel>
-              </DockPanel>
-            </Border>
-          </Grid>
+              <!-- 配方 -->
+              <Border Classes="card" Padding="18,16">
+                <StackPanel Spacing="12">
+                  <TextBlock Classes="cardHead" Text="配方"/>
+                  <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Store.RecipeNames}"
+                            SelectedItem="{Binding Store.SelectedRecipe}"/>
+                  <UniformGrid Columns="4">
+                    <StackPanel Spacing="2"><TextBlock Classes="dim" FontSize="12" Text="亮門檻"/>
+                      <TextBlock Classes="mono" FontSize="16" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.BrightThreshold}"/></StackPanel>
+                    <StackPanel Spacing="2"><TextBlock Classes="dim" FontSize="12" Text="暗門檻"/>
+                      <TextBlock Classes="mono" FontSize="16" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.DarkThreshold}"/></StackPanel>
+                    <StackPanel Spacing="2"><TextBlock Classes="dim" FontSize="12" Text="PitchX"/>
+                      <TextBlock Classes="mono" FontSize="16" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.PitchX}"/></StackPanel>
+                    <StackPanel Spacing="2"><TextBlock Classes="dim" FontSize="12" Text="PitchY"/>
+                      <TextBlock Classes="mono" FontSize="16" FontWeight="SemiBold" Text="{Binding Store.PrimaryZone.PitchY}"/></StackPanel>
+                  </UniformGrid>
+                  <Button Classes="primary" Content="儲存配方" HorizontalAlignment="Stretch" Command="{Binding CfSaveRecipeCommand}"/>
+                </StackPanel>
+              </Border>
+
+              <!-- 上位機指令（工程用，預設收起）-->
+              <Expander Header="上位機指令（工程用）" HorizontalAlignment="Stretch">
+                <UniformGrid Columns="2">
+                  <Button Classes="cmd" Margin="0,0,4,7" Content="LOAD_RECIPE" Command="{Binding CfLoadRecipeCommand}"/>
+                  <Button Classes="cmd" Margin="4,0,0,7" Content="GET_RESULT" Command="{Binding CfGetResultCommand}"/>
+                  <Button Classes="cmd" Margin="0,0,4,7" Content="SAVE_CONFIG" Command="{Binding CfSaveConfigCommand}"/>
+                  <Button Classes="cmd" Margin="4,0,0,7" Content="SAVE_RECIPE" Command="{Binding CfSaveRecipeCommand}"/>
+                  <Button Classes="cmd" Margin="0,0,4,0" Content="REFRESH" Command="{Binding RefreshCommand}"/>
+                  <Button Classes="cmd" Margin="4,0,0,0" Content="GRAB" IsEnabled="False" ToolTip.Tip="MIL 專屬，新版未啟用"/>
+                  <Button Classes="cmd" Margin="0,7,4,0" Content="ALIGN" IsEnabled="False" ToolTip.Tip="MIL 專屬，新版未啟用"/>
+                  <Button Classes="cmd" Margin="4,7,0,0" Content="STOP" IsEnabled="False" ToolTip.Tip="MIL 專屬，新版未啟用"/>
+                </UniformGrid>
+              </Expander>
+            </StackPanel>
+          </ScrollViewer>
         </Grid>
-
         <!-- ============ 相機工作台（操作員五步驟動線；Step 4 內嵌完整檢測鏈） ============ -->
         <Panel IsVisible="{Binding IsWorkbench}">
           <views:CameraWorkbenchView DataContext="{Binding Workbench}"/>

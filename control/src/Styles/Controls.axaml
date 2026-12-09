@@ -1,4 +1,4 @@
-<Styles xmlns="https://github.com/avaloniaui"
+﻿<Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- ============================================================
        共用控制項樣式（以 DynamicResource token 取色 → A/B 即時換膚）。
@@ -61,7 +61,7 @@
   <!-- ===== 按鈕：基礎尺寸 ===== -->
   <Style Selector="Button.primary, Button.ghost, Button.cmd, Button.pill, Button.gold, Button.pink, Button.green, Button.ok, Button.bad">
     <Setter Property="CornerRadius" Value="{DynamicResource Rad}"/>
-    <Setter Property="Padding" Value="13,8"/>
+    <Setter Property="Padding" Value="14,9"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
   </Style>
 
@@ -274,5 +274,15 @@
   <Style Selector="Expander /template/ Border#ExpanderContent">
     <Setter Property="Background" Value="{DynamicResource Bg2}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+  </Style>
+
+  <!-- 頂列機台燈號膠囊 -->
+  <Style Selector="Button.pillnode">
+    <Setter Property="Background" Value="{DynamicResource Bg3}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Txt}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="999"/>
+    <Setter Property="Padding" Value="12,5"/>
   </Style>
 </Styles>
