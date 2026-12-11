@@ -270,6 +270,24 @@ EOF
     fi
   fi
   note "桌面捷徑已寫入 $DESK"
+fi
+# pylon 的 Qt 工具在 Wayland 下會「程式有跑、視窗出不來」。桌面捷徑之外，
+# Dock / 應用程式選單用的是 /usr/share/applications 的系統啟動檔（重裝 pylon 會被蓋回去），
+# 所以在使用者層放同名檔蓋過去（Dock 釘選不用重做），終端機打指令也走 ~/.local/bin 包裝。
+if [ -x /opt/pylon/bin/pylonviewer ] && [ "$DRY" = 0 ]; then
+  mkdir -p "$HOME/.local/share/applications" "$HOME/.local/bin"
+  for app in PylonViewerApp IpConfigurator; do
+    [ -f "/usr/share/applications/$app.desktop" ] || continue
+    sed -E 's#^Exec=(/opt/pylon/bin/[A-Za-z]+)#Exec=env QT_QPA_PLATFORM=xcb \1#' \
+      "/usr/share/applications/$app.desktop" > "$HOME/.local/share/applications/$app.desktop"
+  done
+  for b in pylonviewer ipconfigurator; do
+    printf '#!/bin/sh\n# pylon Qt 在 Wayland 下視窗出不來 → 一律走 X11/XWayland\nexec env QT_QPA_PLATFORM=xcb /opt/pylon/bin/%s "$@"\n' "$b" > "$HOME/.local/bin/$b"
+    chmod +x "$HOME/.local/bin/$b"
+  done
+  note 'pylon Viewer / IP Configurator 的 Dock、選單、終端機入口都已改走 X11'
+fi
+if [ -d "$DESK" ]; then
   # 一鍵啟動 Grab（工程/維護用；線上人員只操作 Windows 上的 Control）
   [ "$DRY" = 1 ] || "$REPO/scripts/deploy/install_desktop_launchers.sh" grab | sed 's/^/   /'
 fi
