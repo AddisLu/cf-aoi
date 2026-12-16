@@ -288,7 +288,7 @@ fans = H.parse_fans(FAN)
 check("fan 5 顆、第 3 顆 Fault", len(fans) == 5 and fans[2]["state"] == "Fault", fans)
 check("power 2 顆 Normal", [r["state"] for r in H.parse_power(PWR)] == ["Normal", "Normal"])
 dg = H.parse_transceiver_diag(DIAG)
-check("副廠電口模組 → nodiag", dg.get("WGE1/0/33") == {"nodiag": True}, dg.get("WGE1/0/33"))
+check("副廠電口模組 → nodiag（交換機明講不支援 → nodom）", dg.get("WGE1/0/33") == {"nodiag": True, "nodom": True}, dg.get("WGE1/0/33"))
 check("100G 模組 DOM 讀到 41°C 與 alarm / warning 門檻",
       dg.get("HGE1/0/25", {}).get("cur", {}).get("temp") == 41.0 and dg["HGE1/0/25"]["warn"]["hi"]["temp"] == 40.0, dg)
 check("counters inbound Err 欄", H.parse_inbound_errors(CNT) == {"HGE1/0/25": 0, "WGE1/0/33": 3})
@@ -422,6 +422,69 @@ HundredGigE1/0/25 transceiver diagnostic information:
 """)
 check("實機：指令回顯不當成埠「display」", set(dg3) == {"HGE1/0/25"}, dg3)
 check("列在 SWITCH_MODULE_PORTS 的空籠 → 一直 warn", {i["id"]: i["level"] for i in si}.get("sw_mod:WGE1/0/33") == "warn")
+
+# ── 2026-12-16 實機：新一批副廠 SFP-GE-T 不支援 DOM，卻每顆回報同一組 7 個矛盾告警（沒接線也 RX power high）──
+FAKE7 = """  RX power high alarm
+  RX power high warning
+  TX power high warning
+  TX bias high warning
+  Temp high warning
+  Voltage low warning
+  RX signal loss
+"""
+ALM16 = ("display transceiver alarm interface\n"
+         "Twenty-FiveGigE1/0/1 transceiver current alarm information:\n" + FAKE7 +
+         "Twenty-FiveGigE1/0/33 transceiver current alarm information:\n  None\n"
+         "Twenty-FiveGigE1/0/49 transceiver current alarm information:\n" + FAKE7 +
+         "Twenty-FiveGigE1/0/50 transceiver current alarm information:\n" + FAKE7 +
+         "Twenty-FiveGigE1/0/53 transceiver current alarm information:\n" + FAKE7 + "  Transceiver info checksum error\n"
+         "HundredGigE1/0/25 transceiver current alarm information:\n  Temp high warning\n<CFAOI-SW1>\n")
+NODOM = "The transceiver does not support this function.\n<CFAOI-SW1>"
+DIAG16 = ("display transceiver diagnosis interface\n" +
+          "".join(f"Twenty-FiveGigE1/0/{i} transceiver diagnostic information:\n  {NODOM}\n" for i in (1, 33, 49, 53)) +
+          DIAG.split("\n", 1)[1].split("HundredGigE1/0/25", 1)[0].replace("Twenty-FiveGigE1/0/33 transceiver diagnostic information:\n  The transceiver does not support this function.\n", "")
+          + "HundredGigE1/0/25" + DIAG.split("HundredGigE1/0/25", 1)[1])
+st = H.State()
+ports16 = {"HGE1/0/25": {"link": "UP", "desc": "UpGrab"}, "WGE1/0/1": {"link": "UP", "desc": "CCD10"},
+           "WGE1/0/33": {"link": "UP", "desc": "CCD00"}, "WGE1/0/49": {"link": "DOWN", "desc": ""},
+           "WGE1/0/50": {"link": "DOWN", "desc": ""}, "WGE1/0/53": {"link": "DOWN", "desc": ""}}
+data16 = {"environment": ENV, "fan": FAN, "power": PWR, "ports": ports16, "diag": DIAG16, "crc": {},
+          "hwtype": "", "alarm": ALM16, "log": "", "clock": ""}
+si = H.switch_items(data16, TH, st, 0.0)
+lv = {i["id"]: i["level"] for i in si}
+check("無 DOM 模組的 7 個假告警 → 不列（49 沒接線）", "sw_alm:WGE1/0/49" not in lv, [i for i in si if "49" in i["id"]])
+check("無 DOM 模組接了相機（1 埠 UP）的假 RX signal loss → 也不列", "sw_alm:WGE1/0/1" not in lv)
+check("53 埠 checksum 照樣 bad、只顯示 checksum", lv.get("sw_alm:WGE1/0/53") == "bad"
+      and next(i["value"] for i in si if i["id"] == "sw_alm:WGE1/0/53") == "Transceiver info checksum error", si)
+check("50 埠 diagnosis 沒讀到 → 不過濾、照樣 bad", lv.get("sw_alm:WGE1/0/50") == "bad")
+check("有 DOM 的 100G 模組 Temp high warning → 照樣 bad", lv.get("sw_alm:HGE1/0/25") == "bad")
+nd = next((i for i in si if i["id"] == "sw_alm_nodom"), None)
+check("不採信的告警列一項 na、列出 1/49/53", nd and nd["level"] == "na" and nd["value"] == "3 顆"
+      and "WGE1/0/1, WGE1/0/49, WGE1/0/53" in nd["why"], nd)
+data16["diag"] = DIAG16.replace("Twenty-FiveGigE1/0/49 transceiver diagnostic information:\n  " + NODOM,
+                                "Twenty-FiveGigE1/0/49 transceiver diagnostic information:\n  Error: Operation fail.\n<CFAOI-SW1>")
+lv = {i["id"]: i["level"] for i in H.switch_items(data16, TH, H.State(), 0.0)}
+check("diagnosis 讀取失敗（fail）≠ 不支援 → 不過濾", lv.get("sw_alm:WGE1/0/49") == "bad", lv)
+# 雜訊把某一輪 49 埠的 diagnosis 讀壞（沒解析到）→ 記得它沒有 DOM，不亮紅
+st = H.State()
+data16["diag"] = DIAG16
+H.switch_items(data16, TH, st, 0.0)
+garbled = DIAG16.replace("Twenty-FiveGigE1/0/49 transceiver diagnostic information:\n  " + NODOM,
+                         "Twenty-FiveGi~eE1/0/49 transceiver diagnost\ufffdc information:\n  The tr~nsceiver does n\ufffdt support")
+lv = {i["id"]: i["level"] for i in H.switch_items(dict(data16, diag=garbled), TH, st, 60.0)}
+check("上一輪確認過沒有 DOM、這輪 diagnosis 被雜訊讀壞 → 仍不採信假告警", "sw_alm:WGE1/0/49" not in lv, lv)
+lv = {i["id"]: i["level"] for i in H.switch_items(dict(data16, diag=garbled), TH, H.State(), 60.0)}
+check("沒有記憶（新 State）時讀壞 → 照樣 bad（不亂猜）", lv.get("sw_alm:WGE1/0/49") == "bad", lv)
+MOVE = "%Feb  4 20:47:26:498 2001 CFAOI-SW1 OPTMOD/4/MODULE_IN: Twenty-FiveGigE1/0/49: The transceiver is 1000_BASE_SX_SFP.\n"
+lv = {i["id"]: i["level"] for i in H.switch_items(dict(data16, diag=garbled, log=MOVE), TH, st, 120.0)}
+check("確認之後 49 埠插拔過（換模組）、這輪又讀壞 → 忘掉記憶、照樣 bad", lv.get("sw_alm:WGE1/0/49") == "bad", lv)
+lv = {i["id"]: i["level"] for i in H.switch_items(dict(data16, log=MOVE), TH, st, 180.0)}
+check("換過的模組重新確認不支援 → 又不採信", "sw_alm:WGE1/0/49" not in lv, lv)
+HW49 = "Twenty-FiveGigE1/0/49\n Media type is not sure, port hardware type is No connector\n"
+H.switch_items(dict(data16, diag=garbled, log=MOVE, hwtype=HW49), TH, st, 240.0)
+check("模組拔掉（空籠）→ 記憶清掉", "WGE1/0/49" not in st.nodom, st.nodom)
+check("真的 RX signal loss（有 DOM、接過的埠）歸 link 類 → warn 不是 bad",
+      H._ALM_LINKISH.search("RX signal loss") and not H._ALM_BAD.search("RX signal loss"))
 
 shutil.rmtree(TMP, ignore_errors=True)
 print()

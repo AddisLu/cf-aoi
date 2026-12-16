@@ -107,6 +107,7 @@ class State:
         self.max_speed = {}     # iface -> 看過的最高速率
         self.mod_seen = set()   # 交換機：看過有模組的埠（之後變空 = 被拔 / 脫落）
         self.mod_gone = {}      # 交換機：埠 -> 模組消失的時間（非預期埠 1 小時後不再列）
+        self.nodom = {}         # 交換機：確認過「不支援 diagnosis」的埠 -> 當時 log 裡這埠最後一次插拔的時間（模組換過就忘掉）
 
     def rate_per_min(self, key, value, now):
         """計數器每分鐘增量；第一次 / 計數器歸零（重開機、驅動重載）→ None。"""
@@ -617,8 +618,12 @@ def parse_transceiver_diag(txt):
         if re.search(r"(?i)\babsent\b|not present|no transceiver", b):
             out[port] = {"absent": True}        # 空籠（不是「不回報溫度」）
             continue
-        if re.search(r"(?i)does not support|not support|fail", b):
-            out[port] = {"nodiag": True}
+        if re.search(r"(?i)does not support|not support", b):
+            # 交換機明講不支援 → 模組沒有 DOM：它回報的溫度 / 光功率 / 偏壓 / 電壓告警旗標不可信（見 module_items）
+            out[port] = {"nodiag": True, "nodom": True}
+            continue
+        if re.search(r"(?i)fail", b):
+            out[port] = {"nodiag": True}        # 讀取失敗 ≠ 沒有 DOM → 不當成「告警不可信」
             continue
         sec, d = None, {"cur": {}, "alarm": {"hi": {}, "lo": {}}, "warn": {"hi": {}, "lo": {}}}
         for line in b.splitlines():
@@ -717,7 +722,9 @@ def parse_transceiver_alarm(txt):
 
 _ALM_BAD = re.compile(r"(?i)tx fault|module fault|\bfault\b|mismatch|not supported|unsupported|checksum|i2c|eeprom|"
                       r"temp(?:erature)?\s*(?:is\s*)?high|over-?heat|vcc\s*high|bias\s*high|tx power high")
-_ALM_LINKISH = re.compile(r"(?i)rx loss|loss of signal|\blos\b|rx power low|link down|no signal")
+_ALM_LINKISH = re.compile(r"(?i)rx loss|loss of signal|signal loss|\blos\b|rx power low|link down|no signal")
+# DOM 門檻類告警（SFF-8472 flag）。實機 CFAOI-SW1 文字：「RX power high alarm」「TX bias high warning」「Temp high warning」「Voltage low warning」
+_ALM_DOM = re.compile(r"(?i)^\s*(?:rx power|tx power|(?:tx )?bias|temp(?:erature)?|volt(?:age)?|vcc)\s+(?:high|low)\s+(?:alarm|warning)\s*$")
 
 _MONTHS = {m: i for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
 
@@ -793,7 +800,43 @@ def module_items(sw_data, st, now, expected, uplinks):
         items.append(item("sw_mods", "交換機", "光電轉換模組在位", None, "", "na", "display interface（hardware type）沒讀到"))
 
     alarms = parse_transceiver_alarm(sw_data.get("alarm", ""))
+    # 2026-12-16：新一批副廠 SFP-GE-T（WGE1/0/1–7、49–56）不支援 DOM，卻每顆都回報同一組 7 個告警
+    # （RX power high alarm + RX signal loss、Temp high warning…，沒接線也一樣、互相矛盾）= 模組旗標亂寫。
+    # → 交換機明講「不支援 diagnosis」的模組，DOM 門檻類與 RX signal loss 不採信；checksum / fault / mismatch 等照常判。
+    #   diagnosis 沒讀到或讀取失敗時不過濾（寧可誤紅，不漏掉真的告警）。
+    #   9600 鮑率 console 偶爾把某埠的 diagnosis 讀壞（12-16 實機：56 埠這輪沒解析到 → 假告警又亮紅）
+    #   → 記住確認過沒有 DOM 的模組；拔掉（空籠）、讀到 DOM 數值、或 log 有比當時更新的插拔紀錄才忘掉。
+    diag = parse_transceiver_diag(sw_data.get("diag", ""))
+    optlog = parse_optmod_log(sw_data.get("log", ""))
+    mem = st.__dict__.setdefault("nodom", {})
+
+    def _last_move(port):
+        return max((e["ts"] for e in optlog if e["port"] == port and e["ts"] is not None
+                    and e["code"] in ("MODULE_IN", "MODULE_OUT")), default=None)
+
+    now_nodom = {p for p, d in diag.items() if d.get("nodom")}
+    for p in now_nodom:
+        mem[p] = _last_move(p)
+    for p, d in diag.items():
+        if p not in now_nodom and (d.get("cur") or d.get("absent")):
+            mem.pop(p, None)
+    for p, h in hw.items():
+        if module_state(h) == "empty":
+            mem.pop(p, None)
+    for p in list(mem):
+        lm = _last_move(p)
+        if p not in now_nodom and lm is not None and (mem[p] is None or lm > mem[p]):
+            mem.pop(p)          # 確認之後這埠插拔過 → 可能換了模組，等下一輪重新確認
+    nodom = now_nodom | set(mem)
+    ignored = []
     for p, al in sorted(alarms.items()):
+        if p in nodom:
+            fake = [a for a in al if _ALM_DOM.search(a) or _ALM_LINKISH.search(a)]
+            if fake:
+                ignored.append(p)
+                al = [a for a in al if a not in fake]
+            if not al:
+                continue
         bad = [a for a in al if _ALM_BAD.search(a)]
         linkish = [a for a in al if _ALM_LINKISH.search(a) and a not in bad]
         other = [a for a in al if a not in bad and a not in linkish]
@@ -806,6 +849,10 @@ def module_items(sw_data, st, now, expected, uplinks):
             continue        # 只有「沒收到光 / 沒線」且這埠本來就沒接 → 正常，不列
         items.append(item(f"sw_alm:{p}", "交換機", f"模組告警 {p}", "；".join(show)[:80], "", lv,
                           "交換機回報的模組告警（display transceiver alarm）"))
+    if ignored:
+        items.append(item("sw_alm_nodom", "交換機", f"不採信的模組告警（{len(ignored)} 顆）", f"{len(ignored)} 顆", "", "na",
+                          "這些模組不支援 DOM，回報的溫度 / 光功率 / 偏壓 / 電壓告警與 RX signal loss 是模組資料亂寫、不採信"
+                          "（checksum、fault 等其他告警照常判）；溫度看不到 → 需人工巡檢：" + ", ".join(ignored)))
 
     log = parse_optmod_log(sw_data.get("log", ""))
     if log:
