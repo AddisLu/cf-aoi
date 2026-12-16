@@ -1,6 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=CF-AOI 備份
+Comment=備份本機 CF-AOI 設定並推一份到備份夥伴
 Exec=bash /home/user/cf-aoi/bin/cfaoi-backup.sh
 Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-backup-256.png
 Terminal=true
+Categories=Science;

@@ -1,6 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=CF-AOI 關閉
+Comment=停止本機 CF-AOI 主服務（保留 cfaoi-agent）
 Exec=bash /home/user/cf-aoi/bin/cfaoi-close.sh
 Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-close-256.png
 Terminal=true
+Categories=Science;

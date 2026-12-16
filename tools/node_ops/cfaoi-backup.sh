@@ -4,7 +4,8 @@
 #   cfaoi-backup.sh --no-push       只存本機
 #   cfaoi-backup.sh --tag <名稱>    快照資料夾名稱加後綴（例 pre-restore）
 #   cfaoi-backup.sh --delay <秒>    先等幾秒再做（設定變更觸發時合併連續修改）
-#   sudo cfaoi-backup.sh --install  安裝：每天 03:00 timer、設定變更觸發、sudoers（唯讀收 root 檔）
+#   sudo cfaoi-backup.sh --install  安裝：設定變更觸發、sudoers（唯讀收 root 檔）。不裝定時排程：
+#                                   機台都在 run 貨，定期備份改由 Control 經節點代理（8300）集中觸發（Addis 2026-12-09）
 # 快照：~/cf-aoi/backup/<hostname>/<YYYYmmdd_HHMMSS>/{files/<絕對路徑>, info/, MANIFEST.txt}
 set -uo pipefail
 SELF="$(readlink -f "$0")"; BIN="$(dirname "$SELF")"
@@ -25,15 +26,6 @@ After=network-online.target
 Type=oneshot
 User=$U
 ExecStart=$UH/cf-aoi/bin/cfaoi-backup.sh
-EOF
-  cat > /etc/systemd/system/cfaoi-backup.timer <<EOF
-[Unit]
-Description=CF-AOI 設定備份：每天 03:00
-[Timer]
-OnCalendar=*-*-* 03:00:00
-Persistent=true
-[Install]
-WantedBy=timers.target
 EOF
   cat > /etc/systemd/system/cfaoi-backup-onchange.service <<EOF
 [Unit]
@@ -58,10 +50,14 @@ ${W}Unit=cfaoi-backup-onchange.service
 [Install]
 WantedBy=multi-user.target
 EOF
+  # 舊版（v3.1 以前）裝過每日 timer → 停用（只 disable，不刪檔）
+  if [ -e /etc/systemd/system/cfaoi-backup.timer ]; then
+    systemctl disable --now cfaoi-backup.timer 2>/dev/null && echo "  已停用舊的每日排程 cfaoi-backup.timer"
+  fi
   systemctl daemon-reload
-  systemctl enable --now cfaoi-backup.timer cfaoi-backup-onchange.path
-  echo "✓ 已安裝：/etc/sudoers.d/cfaoi-backup、cfaoi-backup.{service,timer}、cfaoi-backup-onchange.{service,path}"
-  systemctl list-timers cfaoi-backup.timer --no-pager | head -3
+  systemctl enable --now cfaoi-backup-onchange.path
+  echo "✓ 已安裝：/etc/sudoers.d/cfaoi-backup、cfaoi-backup.service（供 Control 觸發）、cfaoi-backup-onchange.{service,path}"
+  systemctl is-active cfaoi-backup-onchange.path
   exit 0
 fi
 
