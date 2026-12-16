@@ -231,6 +231,8 @@ def validate_identity(rows, others=(), host_addrs=None):
             m.append("名稱只能用英數字、底線、減號、點，最多 32 字")
         elif names.count(nm) > 1:
             m.append(f"名稱 {nm} 重複")
+        elif r.get("kind") == "iport" and len(nm) > 15:
+            m.append("iPORT 名稱最多 15 字")
         try:
             a = ipaddress.ip_address(ip)
         except ValueError:
@@ -301,6 +303,28 @@ def broadcast_identity(mac_raw, name, ip, mask):
         return False, f"讀回不符：名稱 {last[0]}、IP {last[1]}/{last[2]}、設定 {last[3]}"
     except NameError:
         return False, "寫入後找不到這支相機（IP 不在網口網段？）"
+
+
+def write_iport_identity(idn, name, ip):
+    """iPORT（L803K）寫名稱＋永久 IP：沿用相機工具 provision.py（GVCP WRITEREG＋讀回）。
+    iPORT 要先放開（rig.close 會釋放控制權）。回傳 (成功, 訊息)。"""
+    import iport_cam  # noqa: F401  —— 匯入時會把 ../cam_align 加進 sys.path
+    import provision
+    from gvcp_setip import Gvcp
+    if not idn.get("iface") or not idn.get("iface_ip"):
+        return False, "找不到 iPORT 所接的網口"
+    try:
+        g = Gvcp(idn["iface"], idn["iface_ip"])
+    except OSError as e:
+        return False, f"開網口失敗：{e}"
+    try:
+        ok, log = provision.provision(g, dict(mac=idn.get("mac", ""), ip=idn.get("ip", ""),
+                                              model=idn.get("model", "iPORT")), name, ip)
+    except OSError as e:
+        return False, f"GVCP 錯誤：{e}"
+    finally:
+        g.s.close()
+    return ok, "" if ok else "；".join(x for x in log if x.startswith("✗")) or "；".join(log)
 
 
 def pfs_name(model, frames, exposure, rate, speed):
@@ -589,7 +613,7 @@ class SetupTab(QtWidgets.QWidget):
         for nm in self.names:
             idn = self.data.get(nm, {}).get("id") or {}
             rows.append(dict(cam=nm, name=self.ed_name[nm].text().strip(), ip=self.ed_ip[nm].text().strip(),
-                             iface_net=idn.get("iface_net", ""), cur_ip=idn.get("ip", ""),
+                             iface_net=idn.get("iface_net", ""), cur_ip=idn.get("ip", ""), kind=idn.get("kind", ""),
                              cur_name=idn.get("name", nm), cur_pip=idn.get("persistent_ip", "")))
         if not any(self.data.get(nm, {}).get("id") for nm in self.names):
             self.status.setText(_alert("請先按「從相機讀回」"))
@@ -686,7 +710,7 @@ def run_job(rig, job):
     cams = rig.all_cams()
     names = list(rig.names)
     ipn = set(rig.iport_names())
-    IP_SKIP = "（iPORT／L803K 不支援，請用「相機工具」）"
+    IP_SKIP = "（iPORT／L803K 不支援，請用「相機工具」）"  # 只剩存進相機 / pfs；名稱 / IP 已支援
 
     def snapshot(with_id=True):
         data = {}
@@ -815,20 +839,22 @@ def run_job(rig, job):
 
     if kind == "write_identity":
         # 要先放開相機（IP 設定廣播只對沒被開著的相機有效）；寫完程式會自動重開，新名稱 / IP 才會生效
+        # iPORT（L803K）：pylon 看不到，改走相機工具的 provision（GVCP 寫 0x00E8 名稱＋永久 IP，讀回核對）
         plan = []
-        skipped = [r["cam"] for r in job["rows"] if r["cam"] in ipn]
-        if skipped and len(skipped) == len(job["rows"]):
-            return dict(error=f"{'、'.join(skipped)} 的名稱 / IP 不能在這裡改{IP_SKIP}")
         for r in job["rows"]:
-            if r["cam"] in ipn:
-                continue
             idn = identity(cams[names.index(r["cam"])])
+            if r["cam"] in ipn:
+                plan.append((r, idn, "255.255.255.0"))     # provision 固定 /24
+                continue
             mask = str(ipaddress.ip_network(idn["iface_net"]).netmask) if idn["iface_net"] else "255.255.255.0"
             plan.append((r, idn, mask))
         rig.close()
         out, ok_all = [], True
         for r, idn, mask in plan:
-            ok, m = broadcast_identity(idn["mac_raw"], r["name"], r["ip"], mask)
+            if r["cam"] in ipn:
+                ok, m = write_iport_identity(idn, r["name"], r["ip"])
+            else:
+                ok, m = broadcast_identity(idn["mac_raw"], r["name"], r["ip"], mask)
             ok_all &= ok
             out.append(f"{r['cam']} → {r['name']}，永久 IP {r['ip']}/{mask}："
                        + ("讀回一致 ✓" if ok else f"<span style='color:#ff7b72'><b>失敗：{m}</b></span>"))
