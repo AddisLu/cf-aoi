@@ -834,6 +834,10 @@ def do_discover():
             if ip not in found and not CAMS[ip].running():
                 del CAMS[ip]
         for ip, info in sorted(found.items())[:MAX_CAMS]:
+            old = CAMS.get(ip)
+            if old and not old.running() and (old.info.get('iface'), old.info.get('srcip')) \
+                    != (info['iface'], info['srcip']):
+                del CAMS[ip]            # 主機網口位址變了（例如剛補上同網段 IP）→ 舊 socket 綁錯來源，重建
             if ip not in CAMS:
                 cam = Cam(info)
                 CAMS[ip] = cam
