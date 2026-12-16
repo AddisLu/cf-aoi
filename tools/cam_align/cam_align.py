@@ -757,6 +757,7 @@ BYE_AT = [None]               # 頁面明確關閉的時間
 
 
 INVENTORY = {}                # mac -> 掃描到的所有裝置（不限 MAX_CAMS；裝置設定用）
+IDLE_RELEASE_S = 15             # 沒有頁面心跳多久就釋放相機（秒）
 GRAB_PAUSED = [False]         # 本工具暫停了產線 Grab → 關閉時自動恢復
 
 
@@ -1817,18 +1818,33 @@ def main():
             time.sleep(1)
             now = time.time()
             if BYE_AT[0] is not None and now - BYE_AT[0] > 3:
-                if now - LAST_TICK[0] < 5:
-                    BYE_AT[0] = None       # 還有別的分頁在輪詢 → 忽略這次 bye
+                # bye 之後還收到心跳 = 還有別的分頁開著 → 忽略這次 bye。
+                # （舊判斷「5 秒內有心跳」會把關閉的那頁自己最後一次心跳也算進去，bye 永遠被忽略，
+                #   只剩 90 秒無請求才收攤 → 關掉相機工具後相機還被占用一分多鐘。）
+                if LAST_TICK[0] > BYE_AT[0] + 0.3:
+                    BYE_AT[0] = None
                 else:
                     break
             if now - LAST_SEEN[0] > 90:
                 break
+            # 頁面不見了（瀏覽器整個關掉、分頁當掉、beacon 沒送到）但伺服器還在：
+            # 15 秒沒有頁面心跳就先停止取像、釋放相機，讓 pylon Viewer / 一鍵取像馬上能用。
+            # 頁面在前景每 0.5 秒 tick；背景分頁要隱藏 5 分鐘以上才會被瀏覽器節流到超過 15 秒。
+            if now - LAST_TICK[0] > IDLE_RELEASE_S:
+                with STATE_LOCK:
+                    live = [c for c in CAMS.values() if c.running()]
+                if live:
+                    stop_cams()
+                    for c in live:
+                        c.stats['err'] = '頁面關閉或閒置，已自動停止並釋放相機（按「全部開始」繼續）'
         print('頁面已關閉，停止相機並結束伺服器')
         stop_cams()
         restore_grab()
         srv.shutdown()
 
-    signal.signal(signal.SIGTERM, lambda *a: srv.shutdown())   # kill 也走優雅清理
+    # kill 也走優雅清理。shutdown() 會等 serve_forever 結束，而訊號處理在主執行緒（就是跑 serve_forever 的那條）裡執行，
+    # 直接呼叫會自己等自己 → 卡死、kill 無效。改丟到另一條執行緒去做。
+    signal.signal(signal.SIGTERM, lambda *a: threading.Thread(target=srv.shutdown, daemon=True).start())
     threading.Thread(target=watchdog, daemon=True).start()
     threading.Thread(target=do_discover, daemon=True).start()
     print(f'調機介面: http://127.0.0.1:{PORT}/')
