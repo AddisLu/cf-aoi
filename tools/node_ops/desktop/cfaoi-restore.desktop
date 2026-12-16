@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CF-AOI 還原
+Exec=bash /home/user/cf-aoi/bin/cfaoi-restore.sh
+Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-restore-256.png
+Terminal=true

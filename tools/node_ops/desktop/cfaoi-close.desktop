@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CF-AOI 關閉
+Exec=bash /home/user/cf-aoi/bin/cfaoi-close.sh
+Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-close-256.png
+Terminal=true

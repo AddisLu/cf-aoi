@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=多模組一鍵取像
+Comment=多模組 Basler 線掃相機同時觸發取像 + 尺規分析
+Exec=/home/user/Addis/cam_trigger/run.sh
+Icon=camera-photo
+Terminal=false
+Categories=Graphics;

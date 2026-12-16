@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CF-AOI 開啟
+Exec=bash /home/user/cf-aoi/bin/cfaoi-open.sh
+Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-open-256.png
+Terminal=true

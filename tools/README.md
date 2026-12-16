@@ -80,3 +80,25 @@ make -j4
 ---
 
 *未來其他小工具也記在這裡。*
+
+---
+
+## cam_trigger（多模組一鍵取像）
+
+**用途**：光學人員調機用。多支 Basler raL8192（pylon）＋ iPORT/L803K（GigE Vision 直連，模組共用 `cam_align/`）一鍵同時取像、對焦輔助、尺規分析（解析度 / 視野 / 水平度 / 前後落差 / 接縫）、相機參數設定。
+PySide6 桌面程式，PyInstaller 打包成免安裝資料夾；桌面捷徑叫「相機工具」。說明與交接見 `cam_trigger/交接文件.md`、`cam_trigger/CLAUDE.md`。
+
+```bash
+cd tools/cam_trigger
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # 第一次
+./run.sh                      # 從原始碼執行
+./build_app.sh --install      # 打包並安裝到 桌面/工具與設定/程式與交接/
+./build_release.sh            # 產生帶到別台電腦的安裝包
+.venv/bin/python six_cam_trigger.py --selftest   # 不開視窗：開相機 → 取像 → 分析
+```
+
+---
+
+## node_ops（四台節點的開啟 / 關閉 / 備份 / 還原）
+
+各機 `~/cf-aoi/bin/` 的 `cfaoi-open/close/backup/restore.sh` 與桌面捷徑；機台差異在 `~/cf-aoi/node.env`。部署方式見 `node_ops/README.md`。

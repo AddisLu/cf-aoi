@@ -1,0 +1,5 @@
+.venv/
+build_dist/
+build_work/
+build_backup/
+*.log

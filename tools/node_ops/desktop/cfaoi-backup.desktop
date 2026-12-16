@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CF-AOI 備份
+Exec=bash /home/user/cf-aoi/bin/cfaoi-backup.sh
+Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-backup-256.png
+Terminal=true
