@@ -16,10 +16,11 @@ PKG="$WORK/多模組一鍵取像"
 mkdir -p "$PKG"
 cp -a build_dist/SixCamTrigger/. "$PKG/"
 TOOLS="$DESK/工具與設定"
-# 1) 設定檔：桌面那份 → 交接包裡的 04_raL8192-12gm設定檔（12-09 桌面整理後放這裡）→ 都沒有就帶空資料夾
+# 1) 設定檔：桌面那份 → 交接包裡的 04_raL8192-12gm設定檔（12-09 桌面整理後放這裡）→ repo 裡的 raL8192-12gm設定檔/ → 都沒有就帶空資料夾
 PFS_SRC=""
 for c in "$DESK/raL8192-12gm設定檔" \
-         $(ls -d "$TOOLS"/程式與交接/多模組一鍵取像_交接包_*/04_raL8192-12gm設定檔 2>/dev/null | sort -r); do
+         $(ls -d "$TOOLS"/程式與交接/多模組一鍵取像_交接包_*/04_raL8192-12gm設定檔 2>/dev/null | sort -r) \
+         "$(pwd)/raL8192-12gm設定檔"; do
   [ -d "$c" ] && { PFS_SRC="$c"; break; }
 done
 if [ -n "$PFS_SRC" ]; then
