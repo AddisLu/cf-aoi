@@ -12,6 +12,7 @@
 - 平台停著也可以用（每張拍到同一條線，合併只是讓數字更穩）。
 """
 import collections
+import os
 import math
 import time
 
@@ -29,6 +30,11 @@ VALID_TH = 100.0             # 小格粗尺度能量 > 雜訊能量的 100 倍�
 VALID_TH_LO = 25.0           # 很糊或很暗、夠格的小格太少時，退回這個寬鬆門檻（數字比較不穩）
 MIN_WIN = 20                 # 每段合併後至少要有這麼多有效小格才顯示
 FOCUS_HEIGHT = 1024          # 對焦時每張只取 1024 行，更新比較快
+try:                         # 2026-12-23：調機時想看整張（例如 CAM_FOCUS_HEIGHT=3000 → 8160×3000）
+    import os as _os
+    FOCUS_HEIGHT = max(64, int(_os.environ.get("CAM_FOCUS_HEIGHT", FOCUS_HEIGHT)))
+except ValueError:
+    pass
 POOL_DEFAULT = 8             # 預設合併最近 8 張（每秒約 4~5 張 → 約 2 秒）
 HIST_SEC = 60.0              # 歷史曲線長度
 HIST_N = 20                  # 掃尺模式：歷史曲線顯示最近幾次
@@ -345,6 +351,149 @@ class FocusBoard(QtWidgets.QWidget):
         p.end()
 
 
+class LiveView(QtWidgets.QWidget):
+    """即時整張影像：滾輪以滑鼠位置為中心放大 / 縮小，左鍵拖曳移動，雙擊回到整張。
+    放大時從原始解析度裁切再縮放，所以放大後是原始像素，不會糊。"""
+
+    def __init__(self):
+        super().__init__()
+        self.img = None
+        self.auto_contrast = True  # 顯示時自動拉對比（勾選框可關）
+        self.denoise = 1           # 顯示時沿 Y 平均幾行（1 = 不降噪；預設關，面板橫向格線才不會被抹掉）
+        self.zoom = 1.0           # 1 = 整張塞進視窗
+        self.cx = self.cy = 0.5   # 視窗中心對應的影像位置（0–1）
+        self._drag = None
+        self.hint = "按「開始對焦」後，這裡即時顯示整張影像（滾輪放大、拖曳移動、雙擊回整張）"
+        self.setMinimumHeight(220)
+        self.setSizePolicy(QtWidgets.QSizePolicy.Expanding, QtWidgets.QSizePolicy.Expanding)
+        self.setCursor(QtCore.Qt.OpenHandCursor)
+
+    def set_image(self, img):
+        self.img = img
+        self.update()
+
+    def _fit(self):
+        H, W = self.img.shape[:2]
+        return min(self.width() / W, self.height() / H)
+
+    def _view(self):
+        """回傳 (縮放倍率 px/影像像素, 影像上可見區左上 x0,y0, 可見寬高 vw,vh)。"""
+        H, W = self.img.shape[:2]
+        s = self._fit() * self.zoom
+        vw, vh = min(W, self.width() / s), min(H, self.height() / s)
+        x0 = min(max(0.0, self.cx * W - vw / 2), W - vw)
+        y0 = min(max(0.0, self.cy * H - vh / 2), H - vh)
+        return s, x0, y0, vw, vh
+
+    def paintEvent(self, _):
+        p = QtGui.QPainter(self)
+        p.fillRect(self.rect(), QtGui.QColor("#0b0e13"))
+        if self.img is None:
+            p.setPen(QtGui.QColor("#8b96a5"))
+            p.drawText(self.rect(), QtCore.Qt.AlignCenter, self.hint)
+            return
+        s, x0, y0, vw, vh = self._view()
+        xi0, yi0 = int(x0), int(y0)
+        xi1, yi1 = int(min(self.img.shape[1], np.ceil(x0 + vw))), int(min(self.img.shape[0], np.ceil(y0 + vh)))
+        crop = self.img[yi0:yi1, xi0:xi1]
+        if crop.size == 0:
+            return
+        f = crop.astype(np.float32)
+        if self.denoise > 1:        # 線掃：只沿 Y（時間）平均壓雜訊，X（對焦方向）解析度不變
+            f = cv2.blur(f, (1, self.denoise), borderType=cv2.BORDER_REFLECT)
+        # 清晰度：畫面內所有行平均成一條 X 亮度曲線（雜訊 ∝ 1/√行數，幾乎消掉）→ 相鄰像素差的平均。
+        # 直向紋路（面板格線、尺刻線）越銳利數字越大；只用來看同一個畫面轉對焦環時的相對變化
+        prof = crop.astype(np.float32).mean(axis=0)
+        sharp = float(np.abs(np.diff(prof)).mean()) if prof.size > 1 else 0.0
+        tw, th = max(1, int(round(crop.shape[1] * s))), max(1, int(round(crop.shape[0] * s)))
+        interp = cv2.INTER_AREA if s < 1 else cv2.INTER_NEAREST
+        small = cv2.resize(f, (tw, th), interpolation=interp)
+        stretch = ""
+        if self.auto_contrast:      # 只拉顯示（原始影像不變）：暗的影像也看得到細節
+            sub = f[::max(1, f.shape[0] // 400), ::max(1, f.shape[1] // 400)]
+            lo, hi = np.percentile(sub, (1, 99.5))
+            if hi - lo < 2:         # 幾乎沒有明暗差（例如過曝整張 255）：不拉，照原樣顯示
+                stretch = f"　自動對比：畫面沒有明暗差（{lo:.0f}），照原始顯示"
+            else:
+                small = (small - lo) * (255.0 / (hi - lo))
+                stretch = f"　自動對比：原始 {lo:.1f}–{hi:.1f}"
+        small = np.ascontiguousarray(np.clip(small, 0, 255).astype(np.uint8))
+        q = QtGui.QImage(small.data, tw, th, tw, QtGui.QImage.Format_Grayscale8)
+        ox, oy = (self.width() - tw) // 2, (self.height() - th) // 2
+        p.drawImage(ox, oy, q)
+        sat = float((crop >= 254).mean())
+        if sat > 0.5:               # 過曝提示（看得到的範圍一半以上是 254–255）
+            warn = f"過曝 {sat * 100:.0f}%：請把光源調暗"
+            wf = QtGui.QFont(p.font()); wf.setPointSize(28); wf.setBold(True)
+            p.setFont(wf)
+            fm = p.fontMetrics()
+            r = QtCore.QRect(0, 0, fm.horizontalAdvance(warn) + 40, fm.height() + 20)
+            r.moveCenter(self.rect().center())
+            p.fillRect(r, QtGui.QColor(0, 0, 0, 200))
+            p.setPen(QtGui.QColor("#ff5c5c"))
+            p.drawText(r, QtCore.Qt.AlignCenter, warn)
+        # 左上：清晰度大字；左下：狀態列（加深色底，亮影像上也看得清楚）
+        big = QtGui.QFont(p.font()); big.setPointSize(20); big.setBold(True)
+        txt = f"清晰度 {sharp:.2f}"
+        p.setFont(big)
+        fm = p.fontMetrics()
+        p.fillRect(QtCore.QRect(8, 8, fm.horizontalAdvance(txt) + 20, fm.height() + 10), QtGui.QColor(0, 0, 0, 170))
+        p.setPen(QtGui.QColor("#ffd166"))
+        p.drawText(18, 8 + 5 + fm.ascent(), txt)
+        p.setFont(self.font())
+        info = (f"放大 {self.zoom:.1f}×　X {xi0}–{xi1 - 1}、Y {yi0}–{yi1 - 1}{stretch}"
+                + (f"　降噪：上下 {self.denoise} 行平均" if self.denoise > 1 else "")
+                + "　清晰度越大越清楚（換位置 / 放大後數字會變，只比同一個畫面）")
+        fm = p.fontMetrics()
+        p.fillRect(QtCore.QRect(0, self.height() - fm.height() - 10, self.width(), fm.height() + 10),
+                   QtGui.QColor(0, 0, 0, 170))
+        p.setPen(QtGui.QColor("#e6edf3"))
+        p.drawText(8, self.height() - 8, info)
+
+    def wheelEvent(self, e):
+        if self.img is None:
+            return
+        s, x0, y0, vw, vh = self._view()
+        H, W = self.img.shape[:2]
+        pos = e.position()
+        tw, th = vw * s, vh * s
+        ox, oy = (self.width() - tw) / 2, (self.height() - th) / 2
+        ix = x0 + (pos.x() - ox) / s          # 滑鼠下的影像座標
+        iy = y0 + (pos.y() - oy) / s
+        f = 1.25 if e.angleDelta().y() > 0 else 1 / 1.25
+        self.zoom = min(64.0, max(1.0, self.zoom * f))
+        s2 = self._fit() * self.zoom
+        # 讓滑鼠下那一點維持在原位
+        vw2, vh2 = min(W, self.width() / s2), min(H, self.height() / s2)
+        self.cx = (ix - (pos.x() - (self.width() - vw2 * s2) / 2) / s2 + vw2 / 2) / W
+        self.cy = (iy - (pos.y() - (self.height() - vh2 * s2) / 2) / s2 + vh2 / 2) / H
+        self.update()
+
+    def mousePressEvent(self, e):
+        if e.button() == QtCore.Qt.LeftButton:
+            self._drag = (e.position(), self.cx, self.cy)
+            self.setCursor(QtCore.Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, e):
+        if self._drag is None or self.img is None:
+            return
+        p0, cx0, cy0 = self._drag
+        s = self._fit() * self.zoom
+        H, W = self.img.shape[:2]
+        d = e.position() - p0
+        self.cx = cx0 - d.x() / s / W
+        self.cy = cy0 - d.y() / s / H
+        self.update()
+
+    def mouseReleaseEvent(self, _):
+        self._drag = None
+        self.setCursor(QtCore.Qt.OpenHandCursor)
+
+    def mouseDoubleClickEvent(self, _):
+        self.zoom, self.cx, self.cy = 1.0, 0.5, 0.5
+        self.update()
+
+
 class ProfilePlot(QtWidgets.QWidget):
     """選取段裡邊緣最明顯那一條（YB 行平均）的亮度剖面。"""
 
@@ -396,6 +545,8 @@ class FocusTab(QtWidgets.QWidget):
     def __init__(self, names):
         super().__init__()
         self.running = False
+        _img_only = bool(os.environ.get("CAM_FOCUS_IMAGE_ONLY"))
+        self.txt_go, self.txt_stop = ("開始看影像", "停止") if _img_only else ("開始對焦", "停止對焦")
         self.images = {}
         self.pooled = {}
         self.pool = {}               # nm -> deque(單張 focus_metrics)
@@ -408,7 +559,7 @@ class FocusTab(QtWidgets.QWidget):
                              "掃尺：每按一次就用目前的取像設定拍一次，讓尺通過相機，"
                              "用刻線的邊緣寬度算 0–100 的對焦分數（越高越清楚），各支相機可以互相比較。")
         self.mode.currentIndexChanged.connect(self._mode_changed)
-        self.btn = QtWidgets.QPushButton("開始對焦")
+        self.btn = QtWidgets.QPushButton(self.txt_go)
         self.btn.setMinimumHeight(44)
         f = self.btn.font(); f.setPointSize(14); f.setBold(True); self.btn.setFont(f)
         self.btn.clicked.connect(self.toggle)
@@ -448,6 +599,7 @@ class FocusTab(QtWidgets.QWidget):
 
         self.board = FocusBoard()
         self.board.picked.connect(self._picked)
+        self.board.picked.connect(lambda *_: self._show_live())   # 點長條也切換上面的即時影像
         self._fill_mods()
         self.zoom = QtWidgets.QLabel("點上面任一段，這裡顯示該段原始影像（放大 2 倍）")
         self.zoom.setAlignment(QtCore.Qt.AlignCenter)
@@ -458,10 +610,55 @@ class FocusTab(QtWidgets.QWidget):
         bottom.addWidget(self.zoom, 1)
         bottom.addWidget(self.plot, 1)
 
+        # 即時整張影像（像 pylon 連續取像）：每收到一張就顯示選中的相機（沒選就顯示第一支）
+        self.live = LiveView()
+        self.live_title = QtWidgets.QLabel("")
+        self.contrast = QtWidgets.QCheckBox("自動對比（暗的影像拉亮顯示）")
+        self.contrast.setChecked(True)
+        self.contrast.toggled.connect(lambda on: (setattr(self.live, "auto_contrast", on), self.live.update()))
+        top.insertWidget(top.indexOf(self.btn) + 1, self.contrast)
+        self.dn = QtWidgets.QComboBox()
+        for label, n in (("降噪：關", 1), ("降噪：上下 5 行平均", 5), ("降噪：上下 9 行平均", 9),
+                         ("降噪：上下 25 行平均", 25), ("降噪：上下 65 行平均", 65)):
+            self.dn.addItem(label, n)
+        self.dn.setCurrentIndex(0)
+        self.dn.setToolTip("線掃影像上下方向是時間，只沿上下平均壓雜訊，左右（對焦方向）解析度不變")
+        self.dn.currentIndexChanged.connect(lambda _i: (setattr(self.live, "denoise", self.dn.currentData()),
+                                                         self.live.update()))
+        top.insertWidget(top.indexOf(self.contrast) + 1, self.dn)
+        # 只看影像（CAM_FOCUS_IMAGE_ONLY=1）：收起清晰度長條、曲線、放大面板，整頁給即時影像
+        self.image_only = bool(os.environ.get("CAM_FOCUS_IMAGE_ONLY"))
+
         lay = QtWidgets.QVBoxLayout(self)
         lay.addLayout(top)
-        lay.addWidget(self.board, 3)
+        lay.addWidget(self.live_title)
+        lay.addWidget(self.live, 4)
+        lay.addWidget(self.board, 2)
         lay.addLayout(bottom, 1)
+        if self.image_only:
+            for w in (self.board, self.zoom, self.plot, self.pool_w, self.mod_sel, self.mode):
+                w.hide()
+
+            reset.hide()
+            lay.setStretch(3, 0)      # 被收起的長條 / 下方面板不要再佔位置
+            lay.setStretch(4, 0)
+            self.status.setText("轉對焦環，看上面的影像：滾輪放大、拖曳移動、雙擊回整張。")
+
+    def _show_live(self):
+        """把最新一張（選中的相機，沒選就第一支有影像的）縮到畫面大小顯示。"""
+        if not self.images:
+            return
+        nm = self.board.sel[0] if self.board.sel[0] in self.images else None
+        if nm is None:
+            shown = [n for n in self.board.names if n in self.images] if getattr(self.board, "names", None) else []
+            nm = shown[0] if shown else next(iter(self.images))
+        img = self.images.get(nm)
+        if img is None:
+            return
+        H, W = img.shape[:2]
+        self.live.set_image(img)
+        tip = "" if self.image_only else "（點下面的長條可切換相機 / 看某一段放大）"
+        self.live_title.setText(f"<b>{nm}</b>　{W}×{H}　平均亮度 {float(img.mean()):.0f}{tip}")
 
     def set_order(self, names):
         self.all_names = list(names)
@@ -507,7 +704,7 @@ class FocusTab(QtWidgets.QWidget):
         self.images = {}
         self.pooled = {}
         self.pool_w.setVisible(not self.ruler)
-        self.btn.setText("掃尺取像" if self.ruler else "開始對焦")
+        self.btn.setText("掃尺取像" if self.ruler else self.txt_go)
         self.status.setText(self.RULER_TIP if self.ruler else
                             "平台<b>可以照常移動</b>（停著也可以），拍有細紋路的東西（尺的刻度、面板點陣）。"
                             "轉對焦環後等 1~2 秒讓數字穩定：變大＝更清楚，停在最大（100%）的位置。")
@@ -524,7 +721,7 @@ class FocusTab(QtWidgets.QWidget):
         else:
             self.running = True
             self._btn_role("danger")
-            self.btn.setText("停止對焦")
+            self.btn.setText(self.txt_stop)
             self.btn.setEnabled(False)
             self.status.setText("切換到對焦模式中…")
             self.start_req.emit()
@@ -534,7 +731,7 @@ class FocusTab(QtWidgets.QWidget):
             return
         self.running = False
         self._btn_role("go")
-        self.btn.setText("開始對焦")
+        self.btn.setText(self.txt_go)
         self.btn.setEnabled(False)
         self.stop_req.emit()
 
@@ -558,8 +755,8 @@ class FocusTab(QtWidgets.QWidget):
         if err:
             self.running = False
             self._btn_role("go")
-            self.btn.setText("開始對焦")
-            self.status.setText(f"<span style='color:#ff7b72'>無法進入對焦模式：{err}</span>")
+            self.btn.setText(self.txt_go)
+            self.status.setText(f"<span style='color:#C0202C'>無法進入對焦模式：{err}</span>")
             return
         self.frames = 0
         self.pool.clear()
@@ -571,7 +768,7 @@ class FocusTab(QtWidgets.QWidget):
 
     def on_shot(self, r):
         if r.get("error"):
-            self.status.setText(f"<span style='color:#ff7b72'>取像錯誤：{r['error']}</span>")
+            self.status.setText(f"<span style='color:#C0202C'>取像錯誤：{r['error']}</span>")
         else:
             self.images = r["images"]
             npool = self.n_pool.value()
@@ -591,9 +788,14 @@ class FocusTab(QtWidgets.QWidget):
             wait = "" if have >= npool else f"　<b>湊滿 {npool} 張前數字還不穩（目前 {have} 張）</b>"
             errs = r.get("errors") or {}
             e = ("　⚠ " + "，".join(f"{k}:{v}" for k, v in errs.items())) if errs else ""
-            self.status.setText(f"對焦中：第 {self.frames} 張（每張 {lines} 行{fps}；每個數字合併最近 {npool} 張）{wait}{e}")
+            if self.image_only:
+                self.status.setText(f"即時影像：第 {self.frames} 張（每張 {lines} 行{fps}）　"
+                                    f"滾輪放大、拖曳移動、雙擊回整張{e}")
+            else:
+                self.status.setText(f"對焦中：第 {self.frames} 張（每張 {lines} 行{fps}；每個數字合併最近 {npool} 張）{wait}{e}")
             if self.board.sel[0]:
                 self._picked(*self.board.sel)
+            self._show_live()
         if self.running:
             QtCore.QTimer.singleShot(0, self.shot_req.emit)
         else:
@@ -604,7 +806,7 @@ class FocusTab(QtWidgets.QWidget):
         self.btn.setEnabled(True)
         self.btn.setText("掃尺取像")
         if r.get("error"):
-            self.status.setText(f"<span style='color:#ff7b72'><b>取像失敗：</b>{r['error']}</span>")
+            self.status.setText(f"<span style='color:#C0202C'><b>取像失敗：</b>{r['error']}</span>")
             return
         self.images = r["images"]
         self.pooled = r["metrics"]
@@ -614,7 +816,7 @@ class FocusTab(QtWidgets.QWidget):
         errs = r.get("errors") or {}
         e = ("　⚠ " + "，".join(f"{k}:{v}" for k, v in errs.items())) if errs else ""
         self.status.setText(f"第 {self.frames} 次掃尺完成。"
-                            + (f"<span style='color:#ff7b72'><b>⚠ {'、'.join(miss)} 找不到尺</b></span>，"
+                            + (f"<span style='color:#C0202C'><b>⚠ {'、'.join(miss)} 找不到尺</b></span>，"
                                "請確認尺有完整通過相機。" if miss else "")
                             + "轉一點對焦環 → 再按「掃尺取像」，停在分數最高的位置。" + e)
         if self.board.sel[0]:

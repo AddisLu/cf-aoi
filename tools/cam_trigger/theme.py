@@ -1,4 +1,5 @@
-"""全程式的外觀：深色主題，色系同「相機工具」cam_align（cf-aoi/tools/cam_align）。
+"""全程式的外觀：日班淺色灰階（2026-12-20 操作介面改版；與 cf-aoi assets/ui、Control、狀態看板同一套 token）。
+灰階為底、顏色只給狀態；主按鈕＝深墨色。影像、對焦與量測圖維持深色量測底（charts.py / focus.py）。
 
 Fusion 風格＋深色調色盤＋一份樣式表；按鈕用 role 屬性分顏色：
     theme.apply_theme(app)                  # 程式啟動時一次
@@ -11,18 +12,21 @@ Fusion 風格＋深色調色盤＋一份樣式表；按鈕用 role 屬性分顏�
 """
 from PySide6 import QtGui, QtWidgets
 
-# cam_align 的色票
-BG = "#101318"          # 視窗底色
-PANEL = "#191e26"       # 卡片 / 輸入框
-PANEL2 = "#20262f"      # 按鈕、表頭
-LINE = "#2b323d"        # 框線
-TX = "#e8edf4"          # 文字
-DIM = "#8b96a5"         # 次要文字
-ACC = "#4f8ef7"         # 主色（藍）
-OK = "#3fb960"
-WARN = "#e8a13c"
-BAD = "#e5534b"
-DARK_TX = "#0b1220"     # 亮色按鈕上的字
+# assets/ui 設計系統（日班）的色票
+BG = "#E2E5E8"          # 視窗底色（機台面板灰）
+PANEL = "#F6F7F8"       # 卡片 / 輸入框
+PANEL2 = "#ECEEF0"      # 按鈕、表頭（凹槽）
+LINE = "#C4CAD0"        # 框線
+TX = "#1B2630"          # 文字（深墨）
+DIM = "#56636F"         # 次要文字
+ACC = "#1B2630"         # 主色＝深墨（主按鈕、選中分頁）
+OK = "#1E8A5A"          # 運轉 / 正常
+WARN = "#E5A11A"        # 注意（框、色條）
+BAD = "#D0202E"         # 異常
+DARK_TX = "#F6F7F8"     # 深色按鈕上的字
+READY = "#2A63AE"       # 就緒 / 連結
+WARN_TX = "#8F5D00"     # 注意的字（淺底上讀得清楚）
+WASH_WARN = "#FDF1D6"; WASH_BAD = "#FBE3E4"; WASH_SEL = "#DCE1E6"
 
 QSS = f"""
 QWidget {{ color: {TX}; }}
@@ -30,7 +34,7 @@ QMainWindow, QDialog, QTabWidget > QWidget, QScrollArea, QScrollArea > QWidget >
 QToolTip {{ background: {PANEL2}; color: {TX}; border: 1px solid {LINE}; padding: 6px; border-radius: 6px; }}
 QLabel {{ background: transparent; }}
 QLabel#summary {{
-    background: {PANEL}; border: 1px solid {LINE}; border-left: 4px solid {ACC}; border-radius: 10px; padding: 10px;
+    background: {PANEL}; border: 1px solid {LINE}; border-left: 4px solid {TX}; border-radius: 6px; padding: 10px;
 }}
 
 /* ---------- 分頁：選中＝藍色底線 */
@@ -45,43 +49,43 @@ QTabBar::tab:selected {{ color: {TX}; border-bottom: 3px solid {ACC}; }}
 
 /* ---------- 按鈕 */
 QPushButton {{
-    background: {PANEL2}; color: {TX}; border: 1px solid {LINE}; border-radius: 10px; padding: 7px 16px;
+    background: {PANEL}; color: {TX}; border: 1px solid {LINE}; border-radius: 4px; padding: 7px 16px; font-weight: bold;
 }}
-QPushButton:hover {{ border-color: {ACC}; }}
+QPushButton:hover {{ border-color: {TX}; background: {PANEL2}; }}
 QPushButton:focus {{ border-color: {ACC}; }}
-QPushButton:pressed {{ background: #262e39; }}
-QPushButton:disabled {{ color: #4d5664; border-color: #232a33; background: #1a1f27; }}
+QPushButton:pressed {{ background: {WASH_SEL}; }}
+QPushButton:disabled {{ color: #9AA3AB; border-color: #D5DADF; background: {PANEL2}; }}
 
 QPushButton[role="primary"] {{ background: {ACC}; border-color: {ACC}; color: {DARK_TX}; font-weight: bold; }}
-QPushButton[role="primary"]:hover {{ background: #6aa0f8; border-color: #6aa0f8; }}
-QPushButton[role="go"] {{ background: {OK}; border-color: {OK}; color: {DARK_TX}; font-weight: bold; border-radius: 12px; }}
-QPushButton[role="go"]:hover {{ background: #52c972; border-color: #52c972; }}
-QPushButton[role="warn"] {{ background: transparent; border-color: {WARN}; color: #f2c98c; font-weight: bold; }}
-QPushButton[role="warn"]:hover {{ background: #2a2312; }}
-QPushButton[role="danger"] {{ background: transparent; border-color: {BAD}; color: #ff9d97; font-weight: bold; }}
-QPushButton[role="danger"]:hover {{ background: #2b1a1a; }}
+QPushButton[role="primary"]:hover {{ background: #33414D; border-color: #33414D; }}
+QPushButton[role="go"] {{ background: {OK}; border-color: {OK}; color: #FFFFFF; font-weight: bold; border-radius: 6px; }}
+QPushButton[role="go"]:hover {{ background: #18744B; border-color: #18744B; }}
+QPushButton[role="warn"] {{ background: {PANEL}; border-color: {WARN}; color: {WARN_TX}; font-weight: bold; }}
+QPushButton[role="warn"]:hover {{ background: {WASH_WARN}; }}
+QPushButton[role="danger"] {{ background: {PANEL}; border-color: {BAD}; color: {BAD}; font-weight: bold; }}
+QPushButton[role="danger"]:hover {{ background: {WASH_BAD}; }}
 QPushButton[role="subtle"] {{ background: transparent; color: {DIM}; }}
 QPushButton[role="subtle"]:hover {{ color: {TX}; }}
 QPushButton[role="primary"]:disabled, QPushButton[role="go"]:disabled,
 QPushButton[role="warn"]:disabled, QPushButton[role="danger"]:disabled {{
-    background: #1a1f27; border-color: #232a33; color: #4d5664;
+    background: {PANEL2}; border-color: #D5DADF; color: #9AA3AB;
 }}
 
 /* ---------- 輸入（數字框、下拉選單交給 Fusion＋深色調色盤畫，才保有上下箭頭） */
 QLineEdit {{
-    background: {PANEL2}; border: 1px solid {LINE}; border-radius: 8px; padding: 4px 8px;
+    background: #FFFFFF; border: 1px solid {LINE}; border-radius: 4px; padding: 4px 8px;
     selection-background-color: {ACC}; selection-color: {DARK_TX};
 }}
 QLineEdit:focus {{ border-color: {ACC}; }}
-QLineEdit:disabled {{ color: #4d5664; }}
+QLineEdit:disabled {{ color: #9AA3AB; }}
 QAbstractSpinBox QLineEdit, QComboBox QLineEdit {{ border: none; padding: 0; background: transparent; }}
 QComboBox QAbstractItemView {{ background: {PANEL2}; border: 1px solid {LINE};
-    selection-background-color: #24344f; selection-color: {TX}; }}
+    selection-background-color: {WASH_SEL}; selection-color: {TX}; }}
 QCheckBox {{ spacing: 6px; }}
 
 /* ---------- 群組框（卡片） */
 QGroupBox {{
-    background: {PANEL}; border: 1px solid {LINE}; border-radius: 14px;
+    background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px;
     margin-top: 18px; padding: 12px 10px 10px 10px;
 }}
 QGroupBox::title {{
@@ -90,16 +94,16 @@ QGroupBox::title {{
 }}
 
 /* ---------- 取像縮圖卡片（上緣色條＝狀態） */
-QFrame#tile {{ background: {PANEL}; border: 1px solid {LINE}; border-top: 4px solid {ACC}; border-radius: 14px; }}
-QFrame#tile[bad="true"] {{ border-top: 4px solid {BAD}; border-color: #553030; }}
+QFrame#tile {{ background: {PANEL}; border: 1px solid {LINE}; border-top: 4px solid {OK}; border-radius: 8px; }}
+QFrame#tile[bad="true"] {{ border-top: 4px solid {BAD}; border-color: {BAD}; background: {WASH_BAD}; }}
 QLabel#tileTitle {{ color: {TX}; font-weight: bold; font-size: 15px; }}
-QLabel#modLabel {{ color: {ACC}; font-weight: bold; font-size: 16px; min-width: 38px; }}
+QLabel#modLabel {{ color: {READY}; font-weight: bold; font-size: 16px; min-width: 38px; }}
 
 /* ---------- 表格 */
 QTableWidget, QTableView {{
-    background: {PANEL}; alternate-background-color: #1c222b; gridline-color: {LINE};
-    border: 1px solid {LINE}; border-radius: 10px;
-    selection-background-color: #24344f; selection-color: {TX};
+    background: {PANEL}; alternate-background-color: {PANEL2}; gridline-color: {LINE};
+    border: 1px solid {LINE}; border-radius: 6px;
+    selection-background-color: {WASH_SEL}; selection-color: {TX};
 }}
 QHeaderView {{ background: {PANEL}; }}
 QHeaderView::section {{
@@ -110,14 +114,14 @@ QTableCornerButton::section {{ background: {PANEL2}; border: none; }}
 
 /* ---------- 捲軸 */
 QScrollBar:vertical {{ background: transparent; width: 12px; margin: 2px; }}
-QScrollBar::handle:vertical {{ background: #333c48; border-radius: 4px; min-height: 30px; }}
-QScrollBar::handle:vertical:hover {{ background: #46515f; }}
+QScrollBar::handle:vertical {{ background: #B5BDC4; border-radius: 4px; min-height: 30px; }}
+QScrollBar::handle:vertical:hover {{ background: #8C969E; }}
 QScrollBar:horizontal {{ background: transparent; height: 12px; margin: 2px; }}
-QScrollBar::handle:horizontal {{ background: #333c48; border-radius: 4px; min-width: 30px; }}
+QScrollBar::handle:horizontal {{ background: #B5BDC4; border-radius: 4px; min-width: 30px; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 QMessageBox {{ background: {PANEL}; }}
-QTextBrowser#helpView {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 14px; padding: 14px 22px; }}
+QTextBrowser#helpView {{ background: {PANEL}; border: 1px solid {LINE}; border-radius: 8px; padding: 14px 22px; }}
 """
 
 # 存報告 PDF 時套在摘要、表格上的白底樣式（印出來是白紙黑字）
@@ -138,17 +142,17 @@ def apply_theme(app):
     pal = QtGui.QPalette()
     c = QtGui.QColor
     for role_, col in ((QtGui.QPalette.Window, BG), (QtGui.QPalette.WindowText, TX),
-                       (QtGui.QPalette.Base, PANEL2), (QtGui.QPalette.AlternateBase, "#1c222b"),
+                       (QtGui.QPalette.Base, "#FFFFFF"), (QtGui.QPalette.AlternateBase, PANEL2),
                        (QtGui.QPalette.Text, TX), (QtGui.QPalette.Button, PANEL2),
                        (QtGui.QPalette.ButtonText, TX), (QtGui.QPalette.ToolTipBase, PANEL2),
                        (QtGui.QPalette.ToolTipText, TX), (QtGui.QPalette.Highlight, ACC),
                        (QtGui.QPalette.HighlightedText, DARK_TX), (QtGui.QPalette.Link, ACC),
-                       (QtGui.QPalette.PlaceholderText, "#5b6675"), (QtGui.QPalette.Light, "#2f3742"),
-                       (QtGui.QPalette.Midlight, "#262d37"), (QtGui.QPalette.Mid, LINE),
-                       (QtGui.QPalette.Dark, "#0d1014"), (QtGui.QPalette.Shadow, "#000000")):
+                       (QtGui.QPalette.PlaceholderText, "#8C969E"), (QtGui.QPalette.Light, "#FFFFFF"),
+                       (QtGui.QPalette.Midlight, PANEL2), (QtGui.QPalette.Mid, LINE),
+                       (QtGui.QPalette.Dark, "#8C969E"), (QtGui.QPalette.Shadow, "#56636F")):
         pal.setColor(role_, c(col))
     for role_ in (QtGui.QPalette.Text, QtGui.QPalette.ButtonText, QtGui.QPalette.WindowText):
-        pal.setColor(QtGui.QPalette.Disabled, role_, c("#4d5664"))
+        pal.setColor(QtGui.QPalette.Disabled, role_, c("#9AA3AB"))
     app.setPalette(pal)
     app.setStyleSheet(QSS)
 

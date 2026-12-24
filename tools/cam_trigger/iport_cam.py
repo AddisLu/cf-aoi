@@ -200,6 +200,12 @@ class IportCam:
 
     def _attach_serial(self):
         """建序列埠、讀參數範圍，然後關掉（要用時再開，見 serial()）。失敗不擋取像。"""
+        # 2026-12-23：M7_10（iPORT 韌體 1.03.05.119，DownGrab enp11s0）寫序列埠 TX 視窗（WRITEMEM）
+        # 當下 iPORT 的 GVCP 整個沒回應（ping 仍通，只能斷電重開），3 次重現；原因未明。
+        # 設 CAM_IPORT_NO_SERIAL=1 就不碰序列埠：照常取像，曝光 / 增益 / 行頻維持相機現值。
+        if os.environ.get("CAM_IPORT_NO_SERIAL"):
+            self.serial_err = "已設定不開序列埠（CAM_IPORT_NO_SERIAL）：曝光 / 增益 / 行頻維持相機現值"
+            return
         with self.lock:
             try:
                 br, cam = l800_attach(self.g, self.ip, self.info["srcip"])

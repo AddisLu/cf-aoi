@@ -18,13 +18,13 @@ def docs_dir():
 def _img(name, width=1000):
     p = os.path.join(docs_dir(), name)
     if not os.path.exists(p):
-        return f"<p style='color:#ff7b72'>（找不到圖片 {name}）</p>"
+        return f"<p style='color:#C0202C'>（找不到圖片 {name}）</p>"
     url = QtCore.QUrl.fromLocalFile(p).toString()
     return f"<p align='center'><img src='{url}' width='{width}'></p>"
 
 
 def html(img_w=1000):
-    acc, ok, warn, bad, dim = "#4f8ef7", "#3fb960", "#e8a13c", "#ff7b72", "#8b96a5"
+    acc, ok, warn, bad, dim = "#2A63AE", "#1E7A50", "#8F5D00", "#C0202C", "#56636F"
     h2 = f"style='color:{acc}; margin-top:22px'"
     return f"""
 <h1 style='margin-bottom:2px'>CCD 影像水平調整說明</h1>
@@ -33,12 +33,12 @@ def html(img_w=1000):
 
 <h2 {h2}>1. CCD 編號方式（全線 37 支）</h2>
 {_img("ccd_numbering.png", img_w)}
-<table cellspacing='0' cellpadding='6' style='border:1px solid #2b323d'>
-<tr style='background:#20262f'><th align='left'>位置</th><th align='left'>模組</th><th align='left'>總編號</th></tr>
+<table cellspacing='0' cellpadding='6' style='border:1px solid #C4CAD0'>
+<tr style='background:#ECEEF0'><th align='left'>位置</th><th align='left'>模組</th><th align='left'>總編號</th></tr>
 <tr><td rowspan='3'>左半邊 CCD</td><td><b>M1</b></td><td>#1 ~ #6</td></tr>
 <tr><td><b>M2</b></td><td>#7 ~ #12</td></tr>
 <tr><td><b>M3</b></td><td>#13 ~ #18</td></tr>
-<tr><td>中心</td><td><b style='color:#e879f9'>C1</b></td><td>#19</td></tr>
+<tr><td>中心</td><td><b style='color:#9B2FAE'>C1</b></td><td>#19</td></tr>
 <tr><td rowspan='3'>右半邊 CCD</td><td><b>M4</b></td><td>#20 ~ #25</td></tr>
 <tr><td><b>M5</b></td><td>#26 ~ #31</td></tr>
 <tr><td><b>M6</b></td><td>#32 ~ #37</td></tr>
@@ -58,10 +58,10 @@ def html(img_w=1000):
 
 <h2 {h2}>3. 水平差異調整手法</h2>
 <p>以影像中的刻線（或分析頁「調整示意圖」上的粗線）和水平虛線比較，繞中心點旋轉 CCD 把線轉平：</p>
-<table cellspacing='0' cellpadding='8' style='border:1px solid #2b323d'>
-<tr style='background:#20262f'><th align='left'>影像中的線</th><th align='left'>調整方向（手順）</th></tr>
-<tr><td><b style='color:#ff4d4d'>紅線：左低右高</b>（右端偏高）</td><td><b style='color:#ff4d4d'>逆時針</b></td></tr>
-<tr><td><b style='color:#6b7bff'>藍線：左高右低</b>（右端偏低）</td><td><b style='color:#6b7bff'>順時針</b></td></tr>
+<table cellspacing='0' cellpadding='8' style='border:1px solid #C4CAD0'>
+<tr style='background:#ECEEF0'><th align='left'>影像中的線</th><th align='left'>調整方向（手順）</th></tr>
+<tr><td><b style='color:#C0202C'>紅線：左低右高</b>（右端偏高）</td><td><b style='color:#C0202C'>逆時針</b></td></tr>
+<tr><td><b style='color:#2A4FC0'>藍線：左高右低</b>（右端偏低）</td><td><b style='color:#2A4FC0'>順時針</b></td></tr>
 </table>
 <ul>
 <li>一次轉一點點，轉完重新取像、分析，確認數字變小再繼續（避免轉過頭）。</li>
@@ -90,8 +90,8 @@ class HelpTab(QtWidgets.QWidget):
         self.view.setOpenExternalLinks(True)
         self.view.setObjectName("helpView")
         self.view.document().setDefaultStyleSheet(
-            "h1{font-size:24px;} h2{font-size:19px;} li{margin-bottom:5px;} td,th{border-bottom:1px solid #2b323d;}"
-            " code{color:#e8a13c;}")
+            "h1{font-size:24px;} h2{font-size:19px;} li{margin-bottom:5px;} td,th{border-bottom:1px solid #C4CAD0;}"
+            " code{color:#8F5D00;}")
         lay = QtWidgets.QVBoxLayout(self)
         lay.setContentsMargins(8, 8, 8, 8)
         lay.addWidget(self.view)

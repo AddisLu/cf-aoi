@@ -210,6 +210,8 @@ class CameraRig:
         if dev_class == "BaslerGigE":
             self.ip_fixes = fix_camera_ips()
         devs = [d for d in tl.EnumerateDevices() if d.GetDeviceClass() == dev_class]
+        if os.environ.get("CAM_ONLY_IPORT"):      # 只看下排 iPORT（例如單支對焦，更新較快）
+            devs = []
         ip_infos = []
         if dev_class == "BaslerGigE" and not os.environ.get("CAM_NO_IPORT"):
             try:
@@ -890,7 +892,7 @@ class ImageTile(QtWidgets.QFrame):
         self.status.setText(text)
         self.setToolTip(f"{self.title.text()}\n{text}")
         small = " font-size: 11px;" if self.compact else ""
-        self.status.setStyleSheet(("color: #3fb960;" if ok else "color: #ff7b72; font-weight: bold;") + small)
+        self.status.setStyleSheet(("color: #1E7A50;" if ok else "color: #C0202C; font-weight: bold;") + small)
         theme.set_flag(self, "bad", not ok)
 
     def _rescale(self):
@@ -1138,7 +1140,7 @@ class AnalysisTab(QtWidgets.QWidget):
         g = QtWidgets.QGridLayout()
         def add(row, col, label, w):
             box = QtWidgets.QVBoxLayout()
-            lb = QtWidgets.QLabel(label); lb.setStyleSheet("color:#8b96a5; font-size:12px;")
+            lb = QtWidgets.QLabel(label); lb.setStyleSheet("color:#56636F; font-size:12px;")
             box.addWidget(lb); box.addWidget(w)
             g.addLayout(box, row, col)
         add(0, 0, "平台速度", self.speed)
@@ -1206,7 +1208,7 @@ class AnalysisTab(QtWidgets.QWidget):
         btns.addWidget(self.auto); btns.addStretch(1)
 
         self.summary = QtWidgets.QLabel("尚未分析。讓尺完整通過所有相機拍一次，再按「分析最近一次取像」。"
-                                        + (f"<br><span style='color:#e8a13c'>⚠ {self.auto_note}</span>" if self.auto_note else ""))
+                                        + (f"<br><span style='color:#8F5D00'>⚠ {self.auto_note}</span>" if self.auto_note else ""))
         self.summary.setWordWrap(True)
         self.summary.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         self.summary.setObjectName("summary")
@@ -1364,7 +1366,7 @@ class AnalysisTab(QtWidgets.QWidget):
 
     def failed(self, msg):
         self.btn_last.setEnabled(True); self.btn_folder.setEnabled(True)
-        self.summary.setText(f"<span style='color:#ff7b72'><b>分析失敗：{msg}</b></span>")
+        self.summary.setText(f"<span style='color:#C0202C'><b>分析失敗：{msg}</b></span>")
 
     # ---------------------------------------------------------------- 前次
     def _prev(self):
@@ -1398,7 +1400,7 @@ class AnalysisTab(QtWidgets.QWidget):
                              title="多模組水平度分析報告",
                              info=f"資料夾：{folder}　　輸出：{datetime.datetime.now():%Y-%m-%d %H:%M}")
         except Exception as e:  # noqa: BLE001
-            self.summary.setText(self.summary.text() + f"<br><span style='color:#ff7b72'><b>報告 PDF 存檔失敗：{e}</b></span>")
+            self.summary.setText(self.summary.text() + f"<br><span style='color:#C0202C'><b>報告 PDF 存檔失敗：{e}</b></span>")
             return
         self.summary.setText(self.summary.text() + f"<br><b>報告 PDF 已存：</b>{path}")
 
@@ -1632,7 +1634,7 @@ class AnalysisTab(QtWidgets.QWidget):
                 if col not in (0, 7, 10, 11, 17, 18, 19):
                     it.setTextAlignment(QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter)
                 if col == 10:
-                    it.setForeground(QtGui.QBrush(QtGui.QColor("#3fb960" if r["ok"] else "#ff7b72")))
+                    it.setForeground(QtGui.QBrush(QtGui.QColor("#1E7A50" if r["ok"] else "#C0202C")))
                     f = it.font(); f.setBold(True); it.setFont(f)
                 # 需要調整或注意的格子：紅色粗體（接縫粗比對/失敗、備註警告、判定不合格時的調整建議）
                 if charts.is_alert(t) or (col == 11 and not r["ok"] and not nan(r["jv"])):
@@ -1664,7 +1666,7 @@ class AnalysisTab(QtWidgets.QWidget):
         prs = res.get("pairs", [])
         coarse = [pr for pr in prs if pr.get("coarse_match")]
         if coarse:
-            lines.append("<span style='color:#e8a13c'><b>⚠ 接縫粗比對：</b>"
+            lines.append("<span style='color:#8F5D00'><b>⚠ 接縫粗比對：</b>"
                          + "、".join(f"{pr['a']}–{pr['b']}" for pr in coarse)
                          + " 兩邊細紋理對不上，改用刻線、數字等粗結構比對（誤差約 ±2 px）。</span>")
         # 失焦改由下方「對焦（尺刻線）」判斷（比接縫重疊區準），這裡不重複
@@ -1673,7 +1675,7 @@ class AnalysisTab(QtWidgets.QWidget):
             worst = max(sc, key=lambda pr: abs(pr["y_scale"]))
             accs = [pr["accel"] for pr in sc if not nan(pr.get("accel", float("nan")))]
             acc_txt = f"約 {float(np.median(accs)):.0f} mm/s²，" if accs else ""
-            lines.append("<span style='color:#e8a13c'><b>⚠ 尺通過時平台在加減速：</b>"
+            lines.append("<span style='color:#8F5D00'><b>⚠ 尺通過時平台在加減速：</b>"
                          f"{acc_txt}前後位置不同的相機看到的速度不一樣，接縫兩邊 Y 比例最多差 "
                          f"{abs(worst['y_scale']) * 100:.1f}%（{worst['a']}–{worst['b']}）。"
                          "接縫重疊量已補償比例，但每行 mm、前後落差 mm 等 Y 方向數據不準，"
@@ -1689,7 +1691,7 @@ class AnalysisTab(QtWidgets.QWidget):
                 elif d["low"]:
                     bad.append(f"{nm} 比最清楚的低 {d['best'] - f['overall']:.0f} 分，需調整")
             lines.append(f"<b>對焦（尺刻線）：</b>{txt}"
-                         + (f"<br><span style='color:#e8a13c'><b>⚠ 失焦：</b>{'；'.join(bad)}。"
+                         + (f"<br><span style='color:#8F5D00'><b>⚠ 失焦：</b>{'；'.join(bad)}。"
                             "可到「對焦輔助」選「掃尺」模式邊調邊看。</span>" if bad else "；各支差不多"))
         if res.get("ruler_skew"):
             lines.append(f"<b>尺的擺放：</b>相對平台移動方向歪 {res['ruler_skew']['deg']:+.3f}°（數據表的前後落差未扣除；"
@@ -1702,9 +1704,9 @@ class AnalysisTab(QtWidgets.QWidget):
                          + (f"；⚠ 有掉幀 {gaps}" if gaps else "；幀號連續、無掉幀")
                          + f"；影像方向：{self.flip.currentText()}")
         if self.out.get("folder"):
-            lines.append(f"<span style='color:#8b96a5'>資料夾：{self.out['folder']}（analysis.json 已存）</span>")
+            lines.append(f"<span style='color:#56636F'>資料夾：{self.out['folder']}（analysis.json 已存）</span>")
         if not speed_set:
-            lines.append("<span style='color:#e8a13c'>未設平台速度：µm 換算與角度暫以「Y 像素 = X 像素」估算。</span>")
+            lines.append("<span style='color:#8F5D00'>未設平台速度：µm 換算與角度暫以「Y 像素 = X 像素」估算。</span>")
         else:
             v, acc = self.speed.value(), self.accel.value()
             rate = next((x for x in (meta.get("line_rate_hz") or {}).values() if x), None)
@@ -1714,7 +1716,7 @@ class AnalysisTab(QtWidgets.QWidget):
             if acc > 0:
                 t_acc, d_acc = v / acc, v * v / (2 * acc)
                 txt += (f"；加減速 {acc:g} mm/s² → 加速段 {t_acc:.2f} s／{d_acc:.1f} mm。"
-                        "<span style='color:#e8a13c'>Y 方向換算假設尺在等速段通過相機，"
+                        "<span style='color:#8F5D00'>Y 方向換算假設尺在等速段通過相機，"
                         f"請讓尺離起停點至少 {d_acc:.0f} mm。</span>")
             lines.append(txt)
         self.summary.setText(charts.mark_alert("<br>".join(lines)))
@@ -1759,7 +1761,7 @@ class MainWindow(QtWidgets.QWidget):
         self.rig = rig
         self.count = 0
         self.settings = QtCore.QSettings("cfaoi", "six_cam_trigger")
-        self.setWindowTitle(f"多模組一鍵取像（{rig.size()} 支）")
+        self.setWindowTitle(f"多模組一鍵取像（{len(rig.names)} 支）")   # 含 iPORT（rig.size() 只算 Basler）
 
         # ---------- 取像分頁
         cap = QtWidgets.QWidget()
@@ -1829,10 +1831,10 @@ class MainWindow(QtWidgets.QWidget):
             b_all.clicked.connect(lambda: [cb.setChecked(True) for cb in self.save_box.values()])
             save_row.addWidget(b_all)
             self.save_info = QtWidgets.QLabel()
-            self.save_info.setStyleSheet("color:#8b96a5")
+            self.save_info.setStyleSheet("color:#56636F")
             save_row.addWidget(self.save_info, 1)
         self.info = QtWidgets.QLabel("就緒。" + (
-            "<br><span style='color:#e8a13c'>⚠ 開啟時自動修正（只在本次使用，不寫進相機）：<br>"
+            "<br><span style='color:#8F5D00'>⚠ 開啟時自動修正（只在本次使用，不寫進相機）：<br>"
             + "<br>".join(rig.ip_fixes) + "</span>" if rig.ip_fixes else ""))
         self.info.setWordWrap(True)
         cl = QtWidgets.QVBoxLayout(cap)
@@ -1862,6 +1864,8 @@ class MainWindow(QtWidgets.QWidget):
         self.help_tab = help_tab.HelpTab()
         self.tabs.addTab(self.help_tab, "說明")
         self.tabs.currentChanged.connect(self._tab_changed)
+        if os.environ.get("CAM_FOCUS_IMAGE_ONLY"):     # 調機看影像用：一開就停在對焦輔助
+            QtCore.QTimer.singleShot(0, lambda: self.tabs.setCurrentWidget(self.focus_tab))
         lay = QtWidgets.QVBoxLayout(self)
         lay.addWidget(self.tabs)
 
@@ -1919,7 +1923,7 @@ class MainWindow(QtWidgets.QWidget):
         self.btn.setEnabled(True)
         self.settings.setValue("frames", n)
         if err:
-            self.info.setText(f"<span style='color:#ff7b72'>改張數失敗：{err}</span>")
+            self.info.setText(f"<span style='color:#C0202C'>改張數失敗：{err}</span>")
         self._update_frames_info()
 
     def browse(self):
@@ -1977,21 +1981,21 @@ class MainWindow(QtWidgets.QWidget):
                 txt = f"OK  {w}×{h}" + (f"　⚠ 幀號不連續 {gap}" if gap else "") + (f"\n{ht}" if ht else "")
                 self.tiles[name].set_pixmap(to_qpixmap(thumb), txt, ok=not gap and not hbad)
         n = len(r["thumbs"])
-        color = "#3fb960" if ok == n else "#ff7b72"
+        color = "#1E7A50" if ok == n else "#C0202C"
         self.info.setText(
             f"<span style='color:{color}'><b>第 {self.count} 次：{ok}/{n} 成功</b></span>　"
             f"觸發時間差 {r['skew']:.1f} ms　取像 {r['t_grab']:.2f} s　含存檔 {r['t_all']:.2f} s　→ {r['folder']}"
             "　（縮圖已拉對比，存檔為原始影像）"
-            + (f"<br><span style='color:#ff7b72'><b>⚠ 取像健檢異常：{'、'.join(bad_h)}</b></span>"
+            + (f"<br><span style='color:#C0202C'><b>⚠ 取像健檢異常：{'、'.join(bad_h)}</b></span>"
                "（掉包／網卡丟包多半是網路線、網卡或頻寬問題；請看各相機下方的說明）" if bad_h else
-               "<br><span style='color:#3fb960'>取像健檢：全部完整、無掉包。</span>"))
+               "<br><span style='color:#1E7A50'>取像健檢：全部完整、無掉包。</span>"))
         self._reset_btn()
         self.ana.set_capture(r["folder"], r["images"], r["meta"])
         if self.ana.auto.isChecked() and ok:
             self.ana.analyze_last()
 
     def on_failed(self, msg):
-        self.info.setText(f"<span style='color:#ff7b72'><b>錯誤：</b>{msg}</span>")
+        self.info.setText(f"<span style='color:#C0202C'><b>錯誤：</b>{msg}</span>")
         self._reset_btn()
 
     def _setup_done(self, r):

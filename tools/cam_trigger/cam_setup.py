@@ -365,7 +365,7 @@ def health_text(h):
 
 # ================================================================ 畫面
 def _alert(t):
-    return f"<span style='color:#ff7b72'><b>{t}</b></span>"
+    return f"<span style='color:#C0202C'><b>{t}</b></span>"
 
 
 class SetupTab(QtWidgets.QWidget):
@@ -395,7 +395,7 @@ class SetupTab(QtWidgets.QWidget):
             it = QtWidgets.QTableWidgetItem(f"全部（一次改 {len(self.names)} 支）" if nm == "*" else nm)
             f = it.font(); f.setBold(True); it.setFont(f)
             if nm == "*":
-                it.setBackground(QtGui.QColor("#1c2b40"))
+                it.setBackground(QtGui.QColor("#DCE1E6"))
             self.ptab.setItem(r, 0, it)
             for c, key in enumerate(("exposure", "gain", "rate", "height"), start=1):
                 sp = QtWidgets.QDoubleSpinBox()
@@ -406,7 +406,7 @@ class SetupTab(QtWidgets.QWidget):
                 if nm == "*":
                     sp.setSpecialValueText("—")
                     sp.setValue(0)
-                    sp.setStyleSheet("background:#1c2b40")
+                    sp.setStyleSheet("background:#DCE1E6")
                     sp.valueChanged.connect(lambda v, k=key: self._set_all(k, v))
                 self.spins[(nm, key)] = sp
                 self.ptab.setCellWidget(r, c, sp)
@@ -433,7 +433,7 @@ class SetupTab(QtWidgets.QWidget):
             "按「套用到相機」才會寫入，寫完讀回實際值（超出範圍會夾到上下限並提示）。"
             "套用只在本次有效，相機斷電後回到開機預設；要保留請按「存進相機」。")
         p_tip.setWordWrap(True)
-        p_tip.setStyleSheet("color:#8b96a5")
+        p_tip.setStyleSheet("color:#56636F")
         pbox = QtWidgets.QGroupBox("取像參數")
         pl = QtWidgets.QVBoxLayout(pbox)
         # 全線時：「全部」列可以只套用到某個模組
@@ -492,7 +492,7 @@ class SetupTab(QtWidgets.QWidget):
             "填好新名稱 / 新 IP → 「寫入相機」：先檢查撞名、撞 IP、IP 不在網口網段等，有問題整批不寫；"
             "寫入後讀回核對，斷電保留（永久 IP、DHCP 關）。<b>寫入時會先放開相機，完成後程式自動重新開啟。</b>")
         i_tip.setWordWrap(True)
-        i_tip.setStyleSheet("color:#8b96a5")
+        i_tip.setStyleSheet("color:#56636F")
         ibox = QtWidgets.QGroupBox("裝置設定（CCD 名稱、永久 IP）")
         il = QtWidgets.QVBoxLayout(ibox)
         il.addWidget(i_tip); il.addWidget(self.itab); il.addLayout(ib)
@@ -529,7 +529,7 @@ class SetupTab(QtWidgets.QWidget):
         try:
             d, stamped, n = ip_record.save(force=True)
         except Exception as e:  # noqa: BLE001
-            self.status.setText(f"<span style='color:#ff7b72'><b>IP 紀錄輸出失敗：</b>{short_err(e)}</span>")
+            self.status.setText(f"<span style='color:#C0202C'><b>IP 紀錄輸出失敗：</b>{short_err(e)}</span>")
             return
         self.status.setText(f"已輸出 {n} 支相機的 IP 紀錄：{os.path.join(d, stamped)}（另有「CCD_IP紀錄_最新.csv」、"
                             f"「主機網口設定.csv」）")
@@ -621,7 +621,7 @@ class SetupTab(QtWidgets.QWidget):
         errs, per = validate_identity(rows, others=self.data.get("_others", []))
         for r_, nm in enumerate(self.names):
             self.itab.item(r_, 8).setText("；".join(per.get(nm, [])))
-            self.itab.item(r_, 8).setForeground(QtGui.QColor("#ff7b72" if nm in per else "#e8edf4"))
+            self.itab.item(r_, 8).setForeground(QtGui.QColor("#C0202C" if nm in per else "#1B2630"))
         if errs:
             self.status.setText(_alert("⚠ 檢查沒過，沒有寫入：") + "<br>" + "<br>".join(errs))
             return
@@ -674,7 +674,7 @@ class SetupTab(QtWidgets.QWidget):
             it = self.ptab.item(r, 5)
             it.setText("" if rr is None else f"{rr:,.1f}")
             low = rr is not None and set_rate and rr < set_rate * 0.999
-            it.setForeground(QtGui.QColor("#ff7b72" if low else "#e8edf4"))
+            it.setForeground(QtGui.QColor("#C0202C" if low else "#1B2630"))
             f = it.font(); f.setBold(bool(low)); it.setFont(f)
             it.setToolTip("實際行頻低於設定：曝光太長，相機跑不到設定的行頻" if low else "")
             self.ptab.item(r, 6).setText(f"{speed / rr * 1000:.3f}" if (rr and speed) else "")
@@ -690,7 +690,7 @@ class SetupTab(QtWidgets.QWidget):
                 st = pip + ("" if idn.get("persistent_on") else "（未啟用）")
                 self.itab.item(row, 5).setText(st)
                 self.itab.item(row, 5).setForeground(
-                    QtGui.QColor("#e8edf4" if idn.get("persistent_on") and pip == idn.get("ip") else "#ff7b72"))
+                    QtGui.QColor("#1B2630" if idn.get("persistent_on") and pip == idn.get("ip") else "#C0202C"))
                 if not self.ed_ip[nm].text():
                     self.ed_ip[nm].setText(pip if idn.get("persistent_on") and pip else idn.get("ip", ""))
         # 全部列：各支一樣就顯示該值，不一樣顯示 —
@@ -759,7 +759,7 @@ def run_job(rig, job):
                 rr = resulting_rate(cam)
                 sr = (param_info(cam, "rate") or {}).get("value")
                 if rr and sr and rr < sr * 0.999:
-                    parts.append(f"<span style='color:#ff7b72'><b>實際行頻只有 {rr:,.1f} Hz（曝光太長）</b></span>")
+                    parts.append(f"<span style='color:#C0202C'><b>實際行頻只有 {rr:,.1f} Hz（曝光太長）</b></span>")
                     bad = True
                 lines.append(f"{nm}：" + "、".join(parts))
         finally:
@@ -785,13 +785,13 @@ def run_job(rig, job):
                             break
                     out.append(f"{nm} ✓")
                 except genicam.GenericException as e:
-                    out.append(f"<span style='color:#ff7b72'><b>{nm} 存檔失敗：{short_err(e)}</b></span>")
+                    out.append(f"<span style='color:#C0202C'><b>{nm} 存檔失敗：{short_err(e)}</b></span>")
         finally:
             resume()
         fail = any("失敗" in x for x in out)
         if all(nm in ipn for nm in names):
             return dict(msg="沒有存任何相機：" + "、".join(out))
-        return dict(msg=("<span style='color:#ff7b72'><b>部分相機存檔失敗</b></span>：" if fail
+        return dict(msg=("<span style='color:#C0202C'><b>部分相機存檔失敗</b></span>：" if fail
                          else "已存進相機 UserSet1 並設為開機預設：") + "、".join(out))
 
     if kind == "export_pfs":
@@ -830,7 +830,7 @@ def run_job(rig, job):
                     pylon.FeaturePersistence.Load(job["path"], cam.GetNodeMap(), True)
                     out.append(f"{nm} ✓")
                 except genicam.GenericException as e:
-                    out.append(f"<span style='color:#ff7b72'><b>{nm} 載入失敗：{short_err(e)}</b></span>")
+                    out.append(f"<span style='color:#C0202C'><b>{nm} 載入失敗：{short_err(e)}</b></span>")
                 rig._apply_mode(i)            # 觸發方式、封包大小回到本程式需要的狀態
         finally:
             resume()
@@ -857,8 +857,8 @@ def run_job(rig, job):
                 ok, m = broadcast_identity(idn["mac_raw"], r["name"], r["ip"], mask)
             ok_all &= ok
             out.append(f"{r['cam']} → {r['name']}，永久 IP {r['ip']}/{mask}："
-                       + ("讀回一致 ✓" if ok else f"<span style='color:#ff7b72'><b>失敗：{m}</b></span>"))
+                       + ("讀回一致 ✓" if ok else f"<span style='color:#C0202C'><b>失敗：{m}</b></span>"))
         return dict(restart=True, ok=ok_all,
-                    msg=("已寫入相機（斷電保留）。" if ok_all else "<span style='color:#ff7b72'><b>部分寫入失敗</b></span>。")
+                    msg=("已寫入相機（斷電保留）。" if ok_all else "<span style='color:#C0202C'><b>部分寫入失敗</b></span>。")
                     + "<br>" + "<br>".join(out))
     return dict(error=f"未知工作 {kind}")
