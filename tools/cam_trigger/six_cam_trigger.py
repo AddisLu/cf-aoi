@@ -37,6 +37,7 @@ import charts
 import focus
 import cam_setup
 import iport_cam
+import iport_ebus_cam
 import theme
 import modules
 import help_tab
@@ -238,13 +239,24 @@ class CameraRig:
                 self.rates[self.names[i]] = line_rate(self.cams[i])
         else:
             self.mode = "acq"
-        for info in sorted(ip_infos, key=lambda x: (x.get("user_id") or x["mac"])):
-            c = iport_cam.IportCam(info)
-            if c.name in self.names:
+        ebus = iport_ebus_cam.enabled()       # 控制走原廠 eBUS：可即時改 L803K 曝光 / 增益 / 行頻
+        ip_infos = sorted(ip_infos, key=lambda x: (x.get("user_id") or x["mac"]))
+        opened = []
+        for info in ip_infos:
+            c = (iport_ebus_cam.EbusIportCam if ebus else iport_cam.IportCam)(info)
+            if c.name in self.names or c.name in [o[0].name for o in opened]:
                 c.name = f"{c.name}_{info['mac'][-5:].replace(':', '')}"
+            opened.append((c, info))
+
+        def try_open(c):
             try:
                 c.open()
             except Exception as e:  # noqa: BLE001
+                return e
+        with ThreadPoolExecutor(max_workers=(len(opened) or 1) if ebus else 1) as ex:   # eBUS 每支一個程序，可同時開
+            results = list(ex.map(try_open, [c for c, _i in opened]))
+        for (c, info), e in zip(opened, results):
+            if e is not None:
                 try:
                     c.close()
                 except Exception:  # noqa: BLE001
@@ -495,8 +507,8 @@ class CameraRig:
         for c in self.iports:
             c.drain()
 
-    def shoot(self):
-        """觸發一次，每支相機取 self.frames 張並拼接。
+    def shoot(self, only=None):
+        """觸發一次，每支相機取 self.frames 張並拼接。only＝iPORT 只收這一支（即時看影像用，更新較快）。
 
         回傳 dict(images={名稱: ndarray 或 None}, errors={名稱: 訊息}, trig_s={名稱: 觸發時間}, gaps={...})。
         """
@@ -535,11 +547,13 @@ class CameraRig:
         errors = {}
         started = []
         for c in self.iports:
+            if only and c.name != only:
+                continue
             a = time.perf_counter()
             if c.start():
                 started.append(c)
             else:
-                errors[c.name] = "iPORT 開始取像失敗（沒有回應）"
+                errors[c.name] = (getattr(c, "is_ebus", False) and c.serial_err) or "iPORT 開始取像失敗（沒有回應）"
             trig[c.name] = (a + time.perf_counter()) / 2 - t0
 
         frames = {nm: [] for nm in self.names}
@@ -692,6 +706,7 @@ class Worker(QtCore.QObject):
     focus_shot = QtCore.Signal(object)
     focus_ruler_shot = QtCore.Signal(object)
     setup_done = QtCore.Signal(object)
+    tune_done = QtCore.Signal(object)
 
     def __init__(self, rig):
         super().__init__()
@@ -699,6 +714,7 @@ class Worker(QtCore.QObject):
         # 存檔 / 縮圖 / 分析並行：37 支全線時用到 32 核（至少 6）
         self.pool = ThreadPoolExecutor(max_workers=max(6, min(32, os.cpu_count() or 6, rig.size() or 6)))
         self.lock = threading.Lock()
+        self.focus_only = None      # 即時看影像時只收這一支 iPORT
         self.save_mods = None       # 要存檔的模組（None＝全部）；取像頁的勾選設定
 
     @QtCore.Slot(int)
@@ -773,7 +789,7 @@ class Worker(QtCore.QObject):
         try:
             if self.rig.focus_saved is None:
                 return
-            r = self.rig.shoot()
+            r = self.rig.shoot(only=self.focus_only)
             imgs = {k: v for k, v in r["images"].items() if v is not None}
             futs = {k: self.pool.submit(focus.focus_metrics, v) for k, v in imgs.items()}
             metrics = {k: f.result() for k, f in futs.items()}
@@ -782,6 +798,37 @@ class Worker(QtCore.QObject):
             self.focus_shot.emit(dict(error=str(e).splitlines()[0] if str(e) else repr(e)))
         finally:
             self.lock.release()
+
+    @QtCore.Slot(object)
+    def tune_job(self, job):
+        """讀 / 改 L803K 參數（即時調整列）。看影像時排在兩張影像之間執行，不用停止。"""
+        cams = [c for c in self.rig.iports if c.name in job["names"] and getattr(c, "is_ebus", False)]
+        errs, notes = {}, {}
+
+        def one(c):
+            try:
+                if job["op"] == "read" or c.state is None:
+                    c.connect_serial()
+                if job["op"] == "set":
+                    notes[c.name] = c.tune(job["key"], job["value"])
+                    if job["key"] == "mode":
+                        c.connect_serial()            # 固定項目也重讀
+            except Exception as e:  # noqa: BLE001
+                errs[c.name] = str(e).splitlines()[0] if str(e) else repr(e)
+        with self.lock:
+            with ThreadPoolExecutor(max_workers=max(1, len(cams))) as ex:
+                list(ex.map(one, cams))
+            for c in cams:
+                if c.state is None:
+                    continue
+                self.rig.rates[c.name] = c.state["rate"][0]
+                p = self.rig.info.setdefault(c.name, {}).setdefault("params", {})     # capture.json 記實際值
+                p.update({k: c.state[k][0] for k in ("exposure", "gain", "rate")}, resulting_rate=c.state["rate"][0])
+        self.tune_done.emit(dict(job=job, errors=errs, notes=notes,
+                                 states={c.name: dict(c.state) for c in cams if c.state and c.name not in errs},
+                                 fixed={c.name: dict(c.fixed) for c in cams if c.fixed},
+                                 problems=iport_ebus_cam.fixed_problems(
+                                     [c for c in self.rig.iports if getattr(c, "is_ebus", False)])))
 
     @QtCore.Slot(object)
     def setup_job(self, job):
@@ -1854,7 +1901,9 @@ class MainWindow(QtWidgets.QWidget):
         order = [x.strip() for x in self.ana.order.text().split(",") if x.strip()]
         if set(order) != set(rig.names):
             order = auto_order(rig.names)
-        self.focus_tab = focus.FocusTab(order)
+        self.focus_tab = focus.FocusTab(order, sorted(
+            [c.name for c in rig.iports if getattr(c, "is_ebus", False)],
+            key=lambda n: (modules.split_name(n)[0], modules.split_name(n)[1] or 0, n)))
         self.tabs.addTab(self.focus_tab, "對焦輔助")
         # ---------- 相機設定分頁（參數面板、裝置設定）
         self.setup_tab = cam_setup.SetupTab(order, speed_getter=lambda: self.ana.speed.value(),
@@ -1896,6 +1945,12 @@ class MainWindow(QtWidgets.QWidget):
         self.worker.focus_shot.connect(self.focus_tab.on_shot)
         self.focus_tab.ruler_req.connect(self.worker.focus_ruler_shoot)
         self.worker.focus_ruler_shot.connect(self.focus_tab.on_ruler)
+        if self.focus_tab.tune is not None:
+            tb = self.focus_tab.tune
+            self.worker.focus_only = tb.cur
+            tb.view_changed.connect(lambda nm: setattr(self.worker, "focus_only", nm), QtCore.Qt.DirectConnection)
+            tb.request.connect(self.worker.tune_job)
+            self.worker.tune_done.connect(tb.on_result)
         self.setup_tab.request.connect(self.worker.setup_job)
         self.worker.setup_done.connect(self.setup_tab.on_result)
         self.worker.setup_done.connect(self._setup_done)

@@ -542,7 +542,8 @@ class FocusTab(QtWidgets.QWidget):
     shot_req = QtCore.Signal()
     ruler_req = QtCore.Signal()       # 掃尺模式：用目前的取像設定拍一次（平台帶尺通過），算尺刻線對焦分數
 
-    def __init__(self, names):
+    def __init__(self, names, tune_names=()):
+        """tune_names：可以即時調整參數的 iPORT（控制走 eBUS 時才有）。"""
         super().__init__()
         self.running = False
         _img_only = bool(os.environ.get("CAM_FOCUS_IMAGE_ONLY"))
@@ -631,6 +632,12 @@ class FocusTab(QtWidgets.QWidget):
 
         lay = QtWidgets.QVBoxLayout(self)
         lay.addLayout(top)
+        self.tune = None
+        if tune_names:
+            import tune_bar
+            self.tune = tune_bar.TuneBar(tune_names)
+            lay.addWidget(self.tune)
+            self.contrast.setChecked(False)      # 要看得出曝光 / 增益的變化，預設顯示真實亮度
         lay.addWidget(self.live_title)
         lay.addWidget(self.live, 4)
         lay.addWidget(self.board, 2)
@@ -640,8 +647,8 @@ class FocusTab(QtWidgets.QWidget):
                 w.hide()
 
             reset.hide()
-            lay.setStretch(3, 0)      # 被收起的長條 / 下方面板不要再佔位置
-            lay.setStretch(4, 0)
+            lay.setStretchFactor(self.board, 0)      # 被收起的長條 / 下方面板不要再佔位置
+            lay.setStretchFactor(bottom, 0)
             self.status.setText("轉對焦環，看上面的影像：滾輪放大、拖曳移動、雙擊回整張。")
 
     def _show_live(self):
@@ -658,7 +665,8 @@ class FocusTab(QtWidgets.QWidget):
         H, W = img.shape[:2]
         self.live.set_image(img)
         tip = "" if self.image_only else "（點下面的長條可切換相機 / 看某一段放大）"
-        self.live_title.setText(f"<b>{nm}</b>　{W}×{H}　平均亮度 {float(img.mean()):.0f}{tip}")
+        self.live_title.setText(f"<b>{nm}</b>　{W}×{H}　平均亮度 {float(img.mean()):.0f}"
+                                + (f"　過曝 {float((img[::8, ::8] >= 250).mean()) * 100:.1f}%" if self.tune else "") + tip)
 
     def set_order(self, names):
         self.all_names = list(names)
@@ -797,7 +805,8 @@ class FocusTab(QtWidgets.QWidget):
                 self._picked(*self.board.sel)
             self._show_live()
         if self.running:
-            QtCore.QTimer.singleShot(0, self.shot_req.emit)
+            # 這次沒有收到任何影像（斷線等）就慢一點再試，不要空轉
+            QtCore.QTimer.singleShot(0 if r.get("images") else 500, self.shot_req.emit)
         else:
             self.t_last = None
 
