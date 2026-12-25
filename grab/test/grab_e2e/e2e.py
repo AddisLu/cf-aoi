@@ -62,6 +62,12 @@ try:
     fip = ip(); check("再次重連", cmd("GRAB_ARM")["status"] == "OK"); cmd("GRAB_START", frames_per_panel=2); wait_done()
     check("再次正常", health()["panel_report"]["complete"])
     check("GRAB_STOP", cmd("GRAB_STOP")["status"] == "OK" and not health()["armed"])
+    # 停用相機的預熱：回應要附 cam_count 等欄位（2026-12-25 修 merge_extra 用到已釋放的 JSON → 8100 卡死）
+    for i in range(5):
+        fip.kill(); fip.wait(); fip = ip()      # 假 ip 一條連線斷了就不再服務 → 每次停止後重開
+        r = cmd("GRAB_ARM", disabled=[3], cam_count=CAMS - 1)
+        check(f"停用 1 台預熱 #{i + 1}", r["status"] == "OK" and health()["cams"] == CAMS - 1, json.dumps(r, ensure_ascii=False)[:160])
+        cmd("GRAB_STOP")
 finally:
     g.terminate()
     try: g.wait(10)

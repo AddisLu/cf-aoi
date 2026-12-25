@@ -221,7 +221,12 @@ const char* ControlServer::handle_client(int fd) {
             // 成功時把 handler 給的附加欄位併進回應（空 = 不附，回應與舊版逐字相同）
             auto merge_extra = [&](const std::string& extra) {
                 if (extra.empty()) return;
-                try { for (auto& kv : json::parse(extra).items()) resp[kv.key()] = kv.value(); } catch (...) {}
+                try {
+                    // 一定要先存成變數：items() 只持有參照，直接接在 parse() 後面會走訪已釋放的物件
+                    // → GRAB_ARM 帶 cam_count / disabled 時 8100 空轉，直到看門狗重啟（2026-12-25 修）
+                    const json j = json::parse(extra);
+                    for (auto& kv : j.items()) resp[kv.key()] = kv.value();
+                } catch (...) {}
             };
             // 背景停止進行中（GRAB_STOP 逾時後）：除 CHECK_HEALTH / GRAB_STOP 外一律回 busy，
             // 不讓命令去搶被停止流程持有的 state_mtx（否則 8100 又被卡死）。平常 busy_fn_ 回 "" → 不影響。
