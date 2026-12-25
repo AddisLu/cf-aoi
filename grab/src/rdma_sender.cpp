@@ -16,18 +16,21 @@
 #include <zlib.h>
 #endif
 
+// 連線總時限。實機紀錄：真的 ip 連上後最慢 1.5 秒才送來緩衝資訊（第一次要註冊記憶體）→ 不可設太短。
+static constexpr int kConnectTimeoutMs = 8000;
+
 bool RdmaSender::connect(const char* spark_ip, const char* port, size_t max_payload_bytes) {
     release();                           // 上次斷線留下的 QP / MR 先清掉（B3）
     frame_cap_ = sizeof(FrameHeader) + max_payload_bytes;
     ctrl_buf_.resize(sizeof(MrInfoEx));  // Step 3：接收 MrInfoEx（256 bytes）
 
     try {
-        conn_.connect(spark_ip, port);
+        conn_.connect(spark_ip, port, kConnectTimeoutMs);
 
         // 先握手取得 n_slots（才知道要配幾個送端緩衝）
         ctrl_mr_ = conn_.reg(ctrl_buf_.data(), ctrl_buf_.size(), IBV_ACCESS_LOCAL_WRITE);
         conn_.post_recv(ctrl_mr_, ctrl_buf_.data(), (uint32_t)ctrl_buf_.size());
-        conn_.poll_one();
+        conn_.wait_one_handshake();
         memcpy(&remote_, ctrl_buf_.data(), sizeof(remote_));
 
         // 驗證：每個 slot 必須能容納一幀

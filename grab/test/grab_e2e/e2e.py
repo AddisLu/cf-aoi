@@ -11,8 +11,8 @@ def check(n, ok, d=""):
     global fails
     print(("  PASS " if ok else "  FAIL ") + n, d); fails += not ok
 def edge(v): open(W + "/edge", "w").write(str(v))
-def ip():
-    p = subprocess.Popen([W + "/fake_ip", IP, PORT, str(WID * 5000)], stdout=subprocess.DEVNULL); time.sleep(0.4); return p
+def ip(*mode):
+    p = subprocess.Popen([W + "/fake_ip", IP, PORT, str(WID * 5000), *mode], stdout=subprocess.DEVNULL); time.sleep(0.4); return p
 def opens(): return len(open(W + "/open.log").read().split())
 edge(2500)
 fip = ip()
@@ -68,6 +68,14 @@ try:
         r = cmd("GRAB_ARM", disabled=[3], cam_count=CAMS - 1)
         check(f"停用 1 台預熱 #{i + 1}", r["status"] == "OK" and health()["cams"] == CAMS - 1, json.dumps(r, ensure_ascii=False)[:160])
         cmd("GRAB_STOP")
+    # ip 開著但卡住（2026-12-25 加逾時；原本 8100 會一直卡住）
+    for m, why in (("mute", "ip 不回應連線"), ("nomr", "ip 連上後沒下文")):
+        fip.kill(); fip.wait(); fip = ip(m)
+        t = time.time(); r = cmd("GRAB_ARM"); dt = time.time() - t
+        check(f"{why} → 約 8 秒回 ERR", r["status"] == "ERR" and r["detail"]["kind"] == "rdma" and 7 < dt < 10, f"{dt:.1f} s {r.get('error', '')}")
+        t = time.time(); health(); check("之後照常回應", time.time() - t < 0.5)
+    fip.kill(); fip.wait(); fip = ip(); check("ip 恢復 → 預熱成功", cmd("GRAB_ARM")["status"] == "OK")
+    cmd("GRAB_START", frames_per_panel=2); wait_done(); check("影像全部送到", health()["panel_report"]["complete"])
 finally:
     g.terminate()
     try: g.wait(10)
