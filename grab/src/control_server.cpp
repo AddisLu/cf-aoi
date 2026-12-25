@@ -221,7 +221,13 @@ const char* ControlServer::handle_client(int fd) {
             // 成功時把 handler 給的附加欄位併進回應（空 = 不附，回應與舊版逐字相同）
             auto merge_extra = [&](const std::string& extra) {
                 if (extra.empty()) return;
-                try { for (auto& kv : json::parse(extra).items()) resp[kv.key()] = kv.value(); } catch (...) {}
+                // ⚠️ 解析結果必須先存進具名變數再迭代：range-for 只延長 items() 回傳的 proxy 的壽命，
+                //    不延長它參考的暫存 json → 直接寫 json::parse(extra).items() 會對已銷毀的物件迭代
+                //    （2026-12-19 UpGrab 實機：GRAB_ARM 帶 cam_count → 8100 執行緒空轉、不回覆、看門狗重啟）。
+                try {
+                    const json ex = json::parse(extra);
+                    for (auto& kv : ex.items()) resp[kv.key()] = kv.value();
+                } catch (...) {}
             };
             // 背景停止進行中（GRAB_STOP 逾時後）：除 CHECK_HEALTH / GRAB_STOP 外一律回 busy，
             // 不讓命令去搶被停止流程持有的 state_mtx（否則 8100 又被卡死）。平常 busy_fn_ 回 "" → 不影響。
