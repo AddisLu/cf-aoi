@@ -1,0 +1,93 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CfAoiControl.ViewModels"
+             xmlns:ctl="using:CfAoiControl.Controls"
+             x:Class="CfAoiControl.Views.TriggerTuneView"
+             x:DataType="vm:TriggerTuneViewModel">
+  <UserControl.Styles>
+    <Style Selector="Border.result"><Setter Property="Background" Value="{DynamicResource Bg2}"/><Setter Property="BorderBrush" Value="{DynamicResource Line2}"/></Style>
+    <Style Selector="Border.result.ok"><Setter Property="Background" Value="{DynamicResource Bg2}"/><Setter Property="BorderBrush" Value="{DynamicResource Ok}"/></Style>
+    <Style Selector="Border.result.warn"><Setter Property="Background" Value="{DynamicResource WarnBg}"/><Setter Property="BorderBrush" Value="{DynamicResource Warn}"/></Style>
+    <Style Selector="Border.result.bad"><Setter Property="BorderBrush" Value="{DynamicResource Bad}"/></Style>
+    <Style Selector="TextBlock.badnote"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+  </UserControl.Styles>
+  <Grid Margin="18" RowDefinitions="Auto,14,Auto,14,*">
+    <StackPanel Spacing="4">
+      <TextBlock Classes="h1" Text="觸發調機"/>
+      <TextBlock Classes="dim" FontSize="13" Text="讓玻璃前緣（Edge）落在每台相機的第 1 張中間"/>
+    </StackPanel>
+
+    <Border Grid.Row="2" Classes="card" Padding="16,12">
+      <WrapPanel>
+        <StackPanel Margin="0,0,28,0" Spacing="4">
+          <TextBlock Classes="dim" FontSize="12" Text="調機模式"/>
+          <ToggleSwitch IsChecked="{Binding Enabled}" OnContent="開" OffContent="關"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,28,0" Spacing="4">
+          <TextBlock Classes="dim" FontSize="12" Text="每台取幾張"/>
+          <ComboBox MinWidth="90" ItemsSource="{Binding FrameChoices}" SelectedItem="{Binding Frames}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,28,0" Spacing="4">
+          <TextBlock Classes="dim" FontSize="12" Text="上位機目前延遲（ms）"/>
+          <NumericUpDown Width="150" Minimum="0" Maximum="60000" Increment="10" FormatString="0" Value="{Binding DelayMs}"/>
+        </StackPanel>
+        <StackPanel Margin="0,0,28,0" Spacing="4">
+          <TextBlock Classes="dim" FontSize="12" Text="產線速度（mm/s）"/>
+          <NumericUpDown Width="150" Minimum="1" Maximum="1000" Increment="1" FormatString="0.#" Value="{Binding SpeedMmS}"/>
+        </StackPanel>
+        <Button Classes="ghost" VerticalAlignment="Bottom" Content="清除重量" Command="{Binding ClearCommand}"/>
+        <TextBlock Margin="20,0,0,8" VerticalAlignment="Bottom" Classes="dim" Text="{Binding Status}"/>
+      </WrapPanel>
+    </Border>
+
+    <Grid Grid.Row="4" ColumnDefinitions="*,14,300">
+      <DockPanel>
+        <Border DockPanel.Dock="Top" Classes="result" Classes.ok="{Binding IsOk}" Classes.warn="{Binding IsWarn}" Classes.bad="{Binding IsBad}"
+                BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,14">
+          <StackPanel Spacing="6">
+            <TextBlock FontSize="24" FontWeight="Bold" Foreground="{DynamicResource Txt}" Text="{Binding Headline}" TextWrapping="Wrap"/>
+            <TextBlock FontSize="14" Foreground="{DynamicResource Txt}" Text="{Binding Detail}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
+        <Border Classes="card" Padding="16,12">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Classes="dim" FontSize="12" Margin="0,0,0,8"
+                       Text="最近一片：左邊是觸發當下，紅線是 Edge，藍線是每張交界"/>
+            <ScrollViewer>
+              <ItemsControl ItemsSource="{Binding Cams}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TuneCamRow">
+                    <Grid ColumnDefinitions="70,150,130,*" Margin="0,2">
+                      <TextBlock Classes="mono" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Label}"/>
+                      <TextBlock Grid.Column="1" Classes="mono" FontSize="13" VerticalAlignment="Center" Text="{Binding EdgeText}"/>
+                      <TextBlock Grid.Column="2" FontSize="13" VerticalAlignment="Center" Classes.badnote="{Binding Bad}" Text="{Binding Note}"/>
+                      <ctl:EdgeStrip Grid.Column="3" Height="16" Values="{Binding Strip}" EdgeAt="{Binding EdgeAt}" Frames="{Binding Frames}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </DockPanel>
+      <Border Grid.Column="2" Classes="card" Padding="16,12">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Top" Classes="cardHead" Text="量測紀錄" Margin="0,0,0,8"/>
+          <ScrollViewer>
+            <ItemsControl ItemsSource="{Binding Runs}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:TuneRunRow">
+                  <Grid ColumnDefinitions="75,60,*" Margin="0,3">
+                    <TextBlock Classes="mono" FontSize="13" Text="{Binding Time}"/>
+                    <TextBlock Grid.Column="1" Classes="mono" FontSize="13" Text="{Binding Found}"/>
+                    <TextBlock Grid.Column="2" Classes="mono" FontSize="13" Text="{Binding Range}"/>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

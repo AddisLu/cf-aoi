@@ -50,7 +50,7 @@ public static class PanelHealth
         uint? curHash = svc.LastLoad is { } ll0
             ? IpClient.PanelHash(string.IsNullOrEmpty(ll0.PanelId) ? ll0.Recipe : ll0.PanelId) : null;
         bool ThisPanel(JsonNode? v) => curHash is null || (long?)v?["panel"] is not long p || (uint)p == curHash.Value;
-        int expected = svc.Config.Grab.FramesPerPanel;   // 0 = 連續模式（legacy）→ 不比
+        int expected = svc.FramesThisPanel;   // 0 = 連續模式（legacy）→ 不比
         bool warnedOver = false;
         var deadline = DateTime.UtcNow.AddMilliseconds(waitMs);
         foreach (var (name, ip) in svc.Connection.AllIps())
@@ -216,7 +216,7 @@ public static class PanelHealth
             _grabStartedAt = System.Diagnostics.Stopwatch.StartNew();
             _panelTimeoutMs = timeoutMs;
         }
-        if (svc.Config.Grab.FramesPerPanel <= 0) return Task.CompletedTask;
+        if (svc.FramesThisPanel <= 0) return Task.CompletedTask;
         return Task.Run(async () =>
         {
             await Task.Delay(timeoutMs);
@@ -228,7 +228,7 @@ public static class PanelHealth
                     var gp = (await grab.CheckHealthAsync(GrabHealthTimeout))?["data"]?["panel_report"] as JsonObject;
                     if (gp is null || (bool?)gp["done"] == true) continue;
                     if (Interlocked.Read(ref _watchGen) != gen) return;
-                    int fpp = (int?)gp["frames_per_panel"] ?? svc.Config.Grab.FramesPerPanel;
+                    int fpp = (int?)gp["frames_per_panel"] ?? svc.FramesThisPanel;
                     GrabOverdue(out var waited);
                     var late = new List<int>();
                     var reported = new HashSet<int>();

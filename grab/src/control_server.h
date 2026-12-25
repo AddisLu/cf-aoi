@@ -19,6 +19,7 @@
 //                     未 ARM 時自動先 ARM（相容 nc 手動測試，但觸發延遲=冷啟秒級）
 //   GRAB_STOP                                    → grab_stop callback（有限等待；逾時回 ERR，
 //                     停止在背景繼續，期間其他命令回 busy、CHECK_HEALTH 回快照 + busy）
+//   GET_EDGE          （唯讀）→ OK + data=觸發調機結果（GRAB_START 帶 edge_probe=N 時每台前緣行號；見 edge_probe.h）
 //   SET_CAM_PARAMS    params{cam_id,exposure_us,gain_raw} → set_cam callback（回 actual read-back）
 //   GET_CAM_PARAMS    params{cam_id}             → get_cam callback（未開 → 回 cam_config 條目）
 //   LIST_CAMERAS      （唯讀列舉，不開相機）→ {"status":"OK","cameras":[{cam_id,ccd_id,bound,mac,
@@ -91,6 +92,7 @@ public:
     void set_cam_params_handler(SetCamFn fn) { set_cam_fn_ = std::move(fn); }
     void get_cam_params_handler(GetCamFn fn) { get_cam_fn_ = std::move(fn); }
     void set_list_cameras_handler(ListCamFn fn) { list_cam_fn_ = std::move(fn); }
+    void set_get_edge_handler(StatusFn fn) { get_edge_fn_ = std::move(fn); }
     void set_tune_mean_handler(TuneMeanFn fn) { tune_mean_fn_ = std::move(fn); }
     void set_get_nodes_handler(GetNodesFn fn) { get_nodes_fn_ = std::move(fn); }
     void set_cam_map_handler(SetCamMapFn fn) { set_map_fn_ = std::move(fn); }
@@ -123,6 +125,7 @@ private:
     GrabStopFn   stop_fn_;
     LoadRecipeFn recipe_fn_;
     StatusFn     status_fn_;
+    StatusFn       get_edge_fn_;
     SetCamFn     set_cam_fn_;
     GetCamFn     get_cam_fn_;
     ListCamFn    list_cam_fn_;

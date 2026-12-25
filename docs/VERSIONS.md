@@ -16,8 +16,8 @@
 
 | 元件 | 版號 | 版號寫在哪 | 在哪裡看得到 |
 |---|---|---|---|
-| Control（上位機 Windows） | V.Control.2026.12.05 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
-| Grab（上下Grab） | V.Grab.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
+| Control（上位機 Windows） | V.Control.2026.12.06 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
+| Grab（上下Grab） | V.Grab.2026.12.04 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
 | IP（上下ip） | V.IP.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8200 `GET_STATUS` / `CHECK_HEALTH` 的 `version` |
 | 節點代理（四台 Linux） | V.Agent.2026.12.02 | `tools/node_agent/cfaoi_agent.py` 的 `RELEASE` | 8300 `STATUS` 的 `release`；Control 系統狀態頁每台代理版本 |
 | 溫度感測（上位機） | V.Sensors.2026.12.01 | `control/sensors/Program.cs` | `host_sensors.json` 的 `version` |
@@ -32,6 +32,25 @@
 4. 部署後到 Control 系統狀態頁確認每台版號。
 
 ## 版本紀錄
+
+### V.Control.2026.12.06（2026-12-25，未部署）
+
+- 主控台加「手動預熱」：全部 Grab 只送 GRAB_ARM（開相機＋連 ip），不改 Panel ID / 配方。
+- 新頁「觸發調機」：開著時每片每台只取 5 / 10 / 20 張，由 Grab 直接量 Edge 位置（不存圖），顯示每台亮度帶並算出上位機延遲。
+  - 目標是 Edge 落在第 1 張中間。用時間算，和產線速度無關；速度只用來換算 mm。
+  - 開著時不判定：`CF_GET_RESULT` 回 ERR，每一頁上方有提醒。30 分鐘沒觸發自動關，重開 Control 一定是關的。
+  - 需 V.Grab.2026.12.04。
+- Grab 和 ip 的影像連線斷了會自動重連（每 5 秒巡檢送 GRAB_ARM，相機不重開）；沒連回來之前 `CF_READY` 回未就緒。需 V.Grab.2026.12.04。
+- 自測：`--selftest triggertune`、`grabtrigger`。
+
+### V.Grab.2026.12.04（2026-12-25，未部署）
+
+- RDMA 斷線（ip 重啟）時 GRAB_START 立刻回 ERR（`detail.kind=rdma`）。原本回 OK，整片影像沒送到也不報錯。
+- 已預熱時再送 GRAB_ARM，只重連 RDMA，相機不重開；連不上也保留相機。`CHECK_HEALTH` 預熱後多 `rdma_ok`。
+- 取像中 ip 消失：約 3 秒內結束這片並標不完整（原本卡約 15 秒）。
+- 重連時釋放舊連線資源（原本每次漏一塊註冊記憶體）。
+- GRAB_START 加選填 `edge_probe`（每台量前幾張）、`edge_contrast`；新命令 `GET_EDGE` 讀每台 Edge 行號與亮度帶。
+- 測試：`grab/test/edge_probe`、`rdma_relink`、`grab_e2e`（真主程式＋假相機＋假 ip）。
 
 ### V.Control.2026.12.05（2026-12-08，未部署）
 

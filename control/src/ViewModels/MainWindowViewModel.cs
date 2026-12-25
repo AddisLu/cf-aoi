@@ -29,6 +29,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public SingleCcdSetupViewModel SingleCcdSetup { get; }   // 塊3：單 CCD 設定整合頁
     public CameraWorkbenchViewModel Workbench { get; }       // 相機工作台（操作員五步驟動線）
     public AutotuneViewModel Autotune { get; }
+    public TriggerTuneViewModel TriggerTune { get; }         // 觸發調機（Edge 位置 → 上位機延遲）
     public AssistantViewModel Assistant { get; }             // 維運小助手（右側面板）＋ 網路健檢 / 接線檢查頁
     public SetupViewModel Setup { get; }                     // 裝機設定（① 相機 IP 與綁定 → ② 運算分配 → ③ 自動調整）
     public HealthViewModel Health { get; }                   // 機台狀況（頂端燈列 + 細項頁；2026-12-08）
@@ -138,6 +139,7 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(IsSingleCcd))]
     [NotifyPropertyChangedFor(nameof(IsWorkbench))]
     [NotifyPropertyChangedFor(nameof(IsAutotune))]
+    [NotifyPropertyChangedFor(nameof(IsTrigger))]
     [NotifyPropertyChangedFor(nameof(IsSetup))]
     [NotifyPropertyChangedFor(nameof(IsNetCheck))]
     [NotifyPropertyChangedFor(nameof(IsWiring))]
@@ -155,6 +157,7 @@ public partial class MainWindowViewModel : ViewModelBase
     public bool IsSingleCcd => CurrentScreen == "singleccd";   // 塊3：單 CCD 設定整合頁
     public bool IsWorkbench => CurrentScreen == "workbench";   // 相機工作台（五步驟動線）
     public bool IsAutotune => CurrentScreen == "autotune";     // 自動調整
+    public bool IsTrigger => CurrentScreen == "trigger";       // 觸發調機
     public bool IsSetup => CurrentScreen == "setup";           // 裝機設定
 
     [RelayCommand]
@@ -199,6 +202,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Workbench = new CameraWorkbenchViewModel(svc, SysSettings, SingleCcdSetup);
         Autotune = new AutotuneViewModel(svc);
+        TriggerTune = new TriggerTuneViewModel(svc);
         Setup = new SetupViewModel(svc);
         Setup.NavigateRequested += s => CurrentScreen = s;    // ③ → 自動調整頁
         Assistant = new AssistantViewModel(svc)
@@ -290,6 +294,28 @@ public partial class MainWindowViewModel : ViewModelBase
             else _log.Error($"LOAD_RECIPE 失敗：{err}");
         }
         catch (Exception ex) { _log.Error($"LOAD_RECIPE: {ex.Message}"); }
+    }
+
+    // ===== 手動預熱（進片前先開相機；執行中按鈕自動停用，避免連按）=====
+    [ObservableProperty] private string preheatText = "進片前先按，觸發時就不用等相機開啟";
+    [ObservableProperty] private bool preheatOk;
+    [ObservableProperty] private bool preheatFailed;
+
+    [RelayCommand]
+    private async Task Preheat()
+    {
+        CurCommand = "GRAB_ARM";
+        PreheatOk = PreheatFailed = false;
+        PreheatText = "預熱中…（37 台約需 20 多秒）";
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        bool ok; string msg;
+        try { (ok, msg) = await UpstreamWiring.PreheatAsync(_svc); }
+        catch (Exception ex) { (ok, msg) = (false, ex.Message); }
+        PreheatOk = ok;
+        PreheatFailed = !ok;
+        PreheatText = ok ? $"{DateTime.Now:HH:mm:ss} 預熱完成：{msg}（{sw.Elapsed.TotalSeconds:F1} 秒）"
+                         : $"{DateTime.Now:HH:mm:ss} 預熱失敗：{msg}";
+        if (ok) _log.Info($"手動{PreheatText[9..]}"); else _log.Error($"手動{PreheatText[9..]}");
     }
 
     /// <summary>主控台的 GET_RESULT 鈕（本地手動觸發，非上位機路徑）。

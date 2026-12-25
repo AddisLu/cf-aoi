@@ -87,6 +87,12 @@
       </Grid>
     </Border>
 
+    <!-- 調機模式開著：不判定，忘了關會影響生產 → 每一頁都顯示 -->
+    <Border DockPanel.Dock="Top" IsVisible="{Binding TriggerTune.Enabled}" Background="{DynamicResource WarnBg}"
+            BorderBrush="{DynamicResource Warn}" BorderThickness="0,0,0,2" Padding="24,10">
+      <TextBlock FontSize="16" FontWeight="Bold" Foreground="{DynamicResource WarnTx}" Text="觸發調機模式開著：每片只取前幾張，不判定。調完請到「觸發調機」關閉。"/>
+    </Border>
+
     <!-- ===================== 底部狀態列（外觀切換收在這裡）===================== -->
     <Border DockPanel.Dock="Bottom" Height="30" Background="{DynamicResource Bar}"
             BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
@@ -123,6 +129,9 @@
             <Button Classes="nav" Classes.active="{Binding IsWorkbench}"
                     Command="{Binding NavigateCommand}" CommandParameter="workbench"
                     ToolTip.Tip="單台相機取像、對位、調參" Content="相機工作台"/>
+            <Button Classes="nav" Classes.active="{Binding IsTrigger}"
+                    Command="{Binding NavigateCommand}" CommandParameter="trigger"
+                    ToolTip.Tip="裝機、移動 Sensor 或改速度時用：量 Edge 位置，算出上位機延遲" Content="觸發調機"/>
             <Button Classes="nav" Classes.active="{Binding IsAutotune}"
                     Command="{Binding NavigateCommand}" CommandParameter="autotune"
                     ToolTip.Tip="換型號時用：軟體自動調參數" Content="自動調整"/>
@@ -307,6 +316,16 @@
                       <TextBlock Classes="mono" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Txt2}" Text="{Binding AiModel}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </Grid>
+                  <!-- 手動預熱：只送 GRAB_ARM，不改 Panel ID / 配方 -->
+                  <Button Classes="primary" Content="手動預熱" HorizontalAlignment="Stretch" Command="{Binding PreheatCommand}"
+                          ToolTip.Tip="先開好全部相機並連上 ip，不會開始取像"/>
+                  <TextBlock Classes="dim" Classes.preheatOk="{Binding PreheatOk}" Classes.preheatBad="{Binding PreheatFailed}"
+                             FontSize="12" Text="{Binding PreheatText}" TextWrapping="Wrap">
+                    <TextBlock.Styles>
+                      <Style Selector="TextBlock.preheatOk"><Setter Property="Foreground" Value="{DynamicResource Ok}"/></Style>
+                      <Style Selector="TextBlock.preheatBad"><Setter Property="Foreground" Value="{DynamicResource Bad}"/></Style>
+                    </TextBlock.Styles>
+                  </TextBlock>
                 </StackPanel>
               </Border>
 
@@ -355,6 +374,10 @@
         <!-- ============ 裝機設定（① 相機 IP 與綁定 / ② 運算分配；③ = 自動調整） ============ -->
         <Panel IsVisible="{Binding IsSetup}">
           <views:SetupView DataContext="{Binding Setup}"/>
+        </Panel>
+
+        <Panel IsVisible="{Binding IsTrigger}">
+          <views:TriggerTuneView DataContext="{Binding TriggerTune}"/>
         </Panel>
 
         <Panel IsVisible="{Binding IsAutotune}">

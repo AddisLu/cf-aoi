@@ -6,6 +6,8 @@
 #include "rdma_sender.h"
 
 #include <arpa/inet.h>
+#include <chrono>
+#include <poll.h>
 #include <cstring>
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +17,7 @@
 #endif
 
 bool RdmaSender::connect(const char* spark_ip, const char* port, size_t max_payload_bytes) {
+    release();                           // 上次斷線留下的 QP / MR 先清掉（B3）
     frame_cap_ = sizeof(FrameHeader) + max_payload_bytes;
     ctrl_buf_.resize(sizeof(MrInfoEx));  // Step 3：接收 MrInfoEx（256 bytes）
 
@@ -31,7 +34,7 @@ bool RdmaSender::connect(const char* spark_ip, const char* port, size_t max_payl
         if (remote_.n_slots == 0 || remote_.slot_size < frame_cap_) {
             fprintf(stderr, "[rdma_sender] MrInfoEx 無效：n_slots=%u slot_size=%u frame_cap=%zu\n",
                     remote_.n_slots, remote_.slot_size, frame_cap_);
-            conn_.close();
+            release();
             return false;
         }
 
@@ -49,7 +52,7 @@ bool RdmaSender::connect(const char* spark_ip, const char* port, size_t max_payl
 
     } catch (const std::exception& e) {
         fprintf(stderr, "[rdma_sender] connect 失敗：%s\n", e.what());
-        conn_.close();
+        release();
         return false;
     }
 }
@@ -109,7 +112,7 @@ void RdmaSender::send_frame(uint16_t cam_id, uint64_t frame_seq, uint32_t panel_
     uint32_t buf_idx = (uint32_t)(frame_seq % n_buf_);
     uint8_t* buf     = txbuf_.data() + (size_t)buf_idx * frame_cap_;
     try {
-        while (posted_ >= n_buf_) { conn_.poll_one(); --posted_; }
+        while (posted_ >= n_buf_) { wait_one(); --posted_; }
     } catch (const std::exception& e) {
         if (connected_) {
             fprintf(stderr, "[rdma_sender] poll 失敗（seq=%llu）：%s\n",
@@ -147,16 +150,61 @@ void RdmaSender::send_frame(uint16_t cam_id, uint64_t frame_seq, uint32_t panel_
 }
 
 void RdmaSender::disconnect() {
-    // ⚠️ 已知限制（docs/code_review_20260802.md B3）：connected_ 已因送/poll 失敗轉 false 時，
-    //   此處直接返回——QP/MR/event channel 不清理；之後重 connect 會覆蓋 RcConn 指標（資源洩漏）。
-    if (!connected_) return;
+    // 已因送/poll 失敗或對端結束而斷線 → 不排空（完成事件不會是成功），只釋放資源（B3，2026-12-25 修）
+    if (!connected_) { release(); return; }
     // 排空剩餘 in-flight SEND 完成（確保最後幾幀資料確實送達後才關連線；舊註解寫 WRITE 為 ★2 前殘留）
-    try { while (posted_ > 0) { conn_.poll_one(); --posted_; } }
+    try { while (posted_ > 0) { wait_one(); --posted_; } }
     catch (...) { /* 對端可能已斷，忽略殘餘完成 */ }
-    posted_ = 0;
-    conn_.close();
-    mr_       = nullptr;
-    ctrl_mr_  = nullptr;
-    connected_ = false;
+    release();
     printf("[rdma_sender] 已斷線\n");
+}
+
+// 等一筆送出完成；ip 處理不及時照舊一直等（背壓），但每 50 ms 查一次連線：
+// ip 消失後網卡要十幾秒才會放棄重送，不能讓整片卡在這裡（2026-12-25）。
+void RdmaSender::wait_one() {
+    using clk = std::chrono::steady_clock;
+    auto next = clk::now() + std::chrono::milliseconds(50);
+    ibv_wc wc{};
+    int n = 0;
+    while ((n = ibv_poll_cq(conn_.cq, 1, &wc)) == 0) {
+        if (clk::now() < next) continue;
+        if (!peer_alive()) throw std::runtime_error("對端已斷線");
+        next = clk::now() + std::chrono::milliseconds(50);
+    }
+    if (n < 0 || wc.status != IBV_WC_SUCCESS)
+        throw std::runtime_error(n < 0 ? "ibv_poll_cq" : ibv_wc_status_str(wc.status));
+}
+
+void RdmaSender::release() {
+    connected_ = false;
+    posted_ = 0;
+    // 順序：QP 先（還在途的 WR 才不會再碰 MR）→ MR → PD / id / 事件通道
+    if (conn_.id && conn_.id->qp) rdma_destroy_qp(conn_.id);
+    if (mr_)      { ibv_dereg_mr(mr_);      mr_ = nullptr; }
+    if (ctrl_mr_) { ibv_dereg_mr(ctrl_mr_); ctrl_mr_ = nullptr; }
+    conn_.close();
+}
+
+bool RdmaSender::peer_alive() {
+    if (!connected_) return false;
+    std::string why;
+    pollfd pf{conn_.ec->fd, POLLIN, 0};
+    while (::poll(&pf, 1, 0) > 0 && (pf.revents & POLLIN)) {
+        rdma_cm_event* ev = nullptr;
+        if (rdma_get_cm_event(conn_.ec, &ev) != 0) break;
+        const rdma_cm_event_type t = ev->event;
+        rdma_ack_cm_event(ev);
+        if (t == RDMA_CM_EVENT_DISCONNECTED || t == RDMA_CM_EVENT_DEVICE_REMOVAL || t == RDMA_CM_EVENT_TIMEWAIT_EXIT)
+            why = rdma_event_str(t);
+        pf.revents = 0;
+    }
+    if (why.empty()) {
+        ibv_qp_attr a{}; ibv_qp_init_attr ia{};
+        if (ibv_query_qp(conn_.id->qp, &a, IBV_QP_STATE, &ia) == 0 && a.qp_state != IBV_QPS_RTS)
+            why = "QP state " + std::to_string((int)a.qp_state);
+    }
+    if (why.empty()) return true;
+    fprintf(stderr, "[rdma_sender] 對端已斷線（%s）\n", why.c_str());
+    connected_ = false;
+    return false;
 }

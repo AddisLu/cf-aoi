@@ -377,6 +377,15 @@ const char* ControlServer::handle_client(int fd) {
                     }
                 }
 
+            } else if (cmd == "GET_EDGE") {
+                if (!get_edge_fn_) {
+                    resp["status"] = "ERR";
+                    resp["error"]  = "no handler";
+                } else {
+                    resp["status"] = "OK";
+                    resp["data"]   = json::parse(get_edge_fn_());
+                }
+
             } else if (cmd == "LIST_CAMERAS") {
                 // 唯讀列舉（不開相機、不改相機）+ cam_map annotate；串流中並存已實測不掉幀（STATUS）。
                 if (!list_cam_fn_) {
