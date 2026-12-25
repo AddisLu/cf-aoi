@@ -808,7 +808,7 @@ class Worker(QtCore.QObject):
         def one(c):
             try:
                 if job["op"] == "read" or c.state is None:
-                    c.connect_serial()
+                    notes[c.name] = c.connect_serial()
                 if job["op"] == "set":
                     notes[c.name] = c.tune(job["key"], job["value"])
                     if job["key"] == "mode":

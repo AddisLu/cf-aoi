@@ -6,7 +6,7 @@
 原因：Python 自己寫序列埠暫存器會讓 M7_10 卡死（2026-12-23）；原廠文件寫明那塊位址不可由使用者直接寫。
 
 序列埠不會自動開：開程式只連影像，按「讀取參數」（connect_serial）才連 L803K。
-環境變數：CAM_IPORT_EBUS=1 啟用；CAM_IPORT_SIM_SERIAL=ok|edge|mute|dead 用軟體假 L803K（測試用）。
+環境變數：CAM_IPORT_EBUS=1 啟用；CAM_IPORT_SIM_SERIAL=ok|edge|perr|old|mute|dead 用軟體假 L803K（測試用）。
 記錄：~/cfaoi_logs/iport_ebus/<名稱>_<日期>.log（每個序列封包送出前先記，卡死時看最後一行）。
 """
 import datetime
@@ -29,7 +29,10 @@ LOG_DIR = os.path.expanduser("~/cfaoi_logs/iport_ebus")
 FIXED = {"exp_mode": ("曝光模式", 0), "out_mode": ("輸出格式", 1), "aoi_start": ("起始像素", 1),
          "aoi_length": ("像素數", 8160), "test_image": ("測試圖", 0), "two_line_avg": ("雙行平均", 0),
          "shading": ("明暗校正", None), "dark_noise": ("暗雜訊消除", None), "defect_pixel": ("壞點補償", None),
-         "offset": ("Offset", None)}
+         "offset": ("Offset", None),
+         "stamp": ("行尾戳記", 0)}
+# 斷電順序照 iPORT 手冊：先關相機再關 iPORT；開機相反（先 iPORT、燈綠了再開相機）
+POWER_CYCLE = "先關 L803K、再關這台 iPORT；重開時先開 iPORT，燈綠了再開 L803K"
 
 
 def enabled():
@@ -64,6 +67,9 @@ class EbusIportCam(iport_cam.IportCam):
         self._ident = {}
         self._height = 0
         self.serial_err = ""
+        self.warn = ""               # iPORT 端格式和 L803K 不一致的說明
+        self.version = ""
+        self.health = ""             # L803K 自我檢查的錯誤說明
 
     # ------------------------------------------------------------ 小程式
     def _call(self, cmd, timeout=8.0):
@@ -88,14 +94,14 @@ class EbusIportCam(iport_cam.IportCam):
                         return r
                     if r.get("dead"):
                         self.dead = True
-                        raise RuntimeError("iPORT 沒有回應了，請把這台 iPORT 斷電重開")
+                        raise RuntimeError("iPORT 沒有回應了，請斷電重開：" + POWER_CYCLE)
                     raise RuntimeError(r.get("err") or "未知錯誤")
                 left = end - time.time()
                 if left <= 0 or not select.select([self.proc.stdout], [], [], left)[0]:
                     # 逾時後回應可能晚到，會和下一個命令錯位 → 這支不再使用
                     self._kill()
                     self.dead = True
-                    raise RuntimeError("iPORT 控制逾時，請把這台 iPORT 斷電後重開程式")
+                    raise RuntimeError("iPORT 控制逾時，請斷電重開，再重開程式：" + POWER_CYCLE)
                 chunk = os.read(self.proc.stdout.fileno(), 65536)
                 if not chunk:
                     raise RuntimeError("iPORT 控制程式已結束，請重開程式")
@@ -131,6 +137,7 @@ class EbusIportCam(iport_cam.IportCam):
             r = self._call("", timeout=45)                       # 連線結果
             if not r["width"]:
                 raise RuntimeError(f"{self.name}：Width=0，L803K 沒有訊號（Camera Link 線 / 相機電源）")
+            self.warn = r.get("warn", "")
             self._height = r["height"]
             self.orig["height"] = r["height"]
             self.rx = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -207,16 +214,25 @@ class EbusIportCam(iport_cam.IportCam):
         self.state = {k: r[k] for k in ("exposure", "gain", "rate", "period", "mode")}
         self.limits = {k: tuple(r[k][1:]) for k in ("exposure", "gain", "rate")}
         self.serial_err = ""
-        return r.get("note", "")
+        self.health = r.get("health", "")
+        notes = [r.get("note", ""), "相機回報：" + self.health if self.health else ""]
+        if self.state["mode"] == 0 and self.state["exposure"][0] < self.state["period"] * 0.1:
+            notes.append("曝光低於行週期的 10%，亮度會不成比例（手冊不建議）")
+        return "；".join(n for n in notes if n)
 
     def connect_serial(self):
         """連 L803K 序列埠並讀參數（可重複呼叫＝重讀）。"""
-        self._keep(self._call("serial", timeout=20))
+        note = self._keep(self._call("serial", timeout=20))
         self.fixed = self._call("fixed", timeout=30)["fixed"]
+        self.version = f"{int(self.fixed.pop('version', 0)):06X}"    # BCD；手冊 DA000688-08 適用版本 ID 05
+        return note
 
     def tune(self, key, value):
         """改一個參數（exposure µs / gain dB / rate Hz / mode），回傳提示文字；self.state 是讀回的實際值。"""
-        return self._keep(self._call(f"set {key} {float(value):.4f}", timeout=20))
+        note = self._keep(self._call(f"set {key} {float(value):.4f}", timeout=20))
+        if key == "gain" and int(self.fixed.get("shading", 0)) & 2:
+            note += ("；" if note else "") + "相機內的明暗校正（PRNU）開著，改增益後校正值要重做"
+        return note
 
     def param_info(self, key):
         try:
@@ -257,13 +273,15 @@ def fixed_problems(cams):
     out = []
     cams = [c for c in cams if c.fixed]
     for key, (label, want) in FIXED.items():
-        vals = {c.name: c.fixed.get(key) for c in cams}
+        vals = {c.name: c.fixed[key] for c in cams if key in c.fixed}
         if want is not None:
             bad = [n for n, v in vals.items() if v != want]
             if bad:
                 out.append(f"{label} 應為 {want}：" + "、".join(f"{n}={vals[n]:g}" for n in bad))
         elif len(set(vals.values())) > 1:
             out.append(f"{label} 各支不同：" + "、".join(f"{n}={v:g}" for n, v in vals.items()))
+    out += [f"{c.name} iPORT 設定：{c.warn}" for c in cams if c.warn]
+    out += [f"{c.name} 相機回報：{c.health}" for c in cams if c.health]
     rates = {c.name: c.state["rate"][0] for c in cams if c.state}
     if rates and max(rates.values()) > min(rates.values()) * 1.002:
         out.append("Line Rate 各支不同：" + "、".join(f"{n}={v:.0f}" for n, v in rates.items()))
@@ -293,12 +311,15 @@ if __name__ == "__main__":
         print(f"  {'✗' if err or not fr else '✓'} {tag}：亮度 {mean}  {time.time() - t:.2f} 秒  掉包 {st['lost_packets']}  {err}")
     try:
         cam.open()
-        print(f"✓ 已連線 {cam.name}")
+        print(f"✓ 已連線 {cam.name}", f" ⚠ iPORT 設定：{cam.warn}" if cam.warn else "")
         grab("取像")
         if step in ("read", "try"):
-            cam.connect_serial()
+            note = cam.connect_serial()
             show = lambda: "  ".join(f"{k} {cam.state[k][0]:.1f}" for k in ("exposure", "gain", "rate"))
             print("✓ 讀到參數：", show(), " 模式", cam.state["mode"])
+            if note:
+                print("⚠", note)
+            print("  相機版本：", cam.version)
             print("  固定項目：", cam.fixed, fixed_problems([cam]) or "✓")
             grab("讀參數後取像")
         if step == "try":

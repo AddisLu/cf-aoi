@@ -82,7 +82,7 @@ try:
     check("行頻不一致會提醒", any("Line Rate" in x for x in tb.problems), tb.problems)
     tb.spins["rate"].setValue(8000)
     check("全部一起改 Line Rate", until(lambda: all(abs(s["rate"][0] - 8000) < 5 for s in tb.states.values()))
-          and tb.problems == [], tb.msg.text())
+          and not [x for x in tb.problems if "Areascan" not in x], tb.msg.text())
     tb.more.setChecked(True); wait(200)
     win.grab().save(os.path.join(out, "3_全部.png"))
     sims[2].kill()

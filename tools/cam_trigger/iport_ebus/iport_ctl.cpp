@@ -4,7 +4,7 @@
 // 為什麼要它：iPORT 同時只給一個程式控制；Python 自己寫序列埠暫存器在 M7_10 上會讓 iPORT 卡死（12/23），
 // 原廠文件寫明那塊位址不可由使用者直接寫 → 改由 eBUS 的 PvDeviceSerialPort 收發。
 //
-// 用法：iport_ctl <IP> [--sim-serial ok|edge|mute|dead]   （由 iport_ebus_cam.py 啟動，環境變數也由它設）
+// 用法：iport_ctl <IP> [--sim-serial ok|edge|perr|old|mute|dead]   （由 iport_ebus_cam.py 啟動，環境變數也由它設）
 // 每行一個命令，回一行「@{JSON}」；記錄寫到 stderr。stdin 關閉（主程式結束或當掉）→ 收乾淨後離開。
 #include "l800.h"
 
@@ -121,7 +121,7 @@ public:
         PvString pf; p_->GetEnumValue("PixelFormat", pf); pf0_ = pf.GetAscii();
         if (pf0_ != "Mono8") p_->SetEnumValue("PixelFormat", "Mono8");
         logf("已連線：%lldx%lld %s %s", (long long)w, (long long)h, pf0_.c_str(), mode0_.c_str());
-        std::ostringstream o; o << "\"width\":" << w << ",\"height\":" << h;
+        std::ostringstream o; o << "\"width\":" << w << ",\"height\":" << h << ",\"warn\":" << js(check_format(w));
         ok(o.str());
         return true;
     }
@@ -152,6 +152,22 @@ private:
     std::unique_ptr<L800> cam_;
     bool locked_ = false, continuous_ = false, dest_ = false;
 
+    // iPORT 端的格式要和 L803K 輸出一致（iPORT 手冊第 9 章）。只檢查、不改；要改用「設定新iPORT.py」。
+    std::string check_format(int64_t w) {
+        static const char* want[][2] = {{"DeviceScanType", "Linescan"}, {"SensorDigitizationTaps", "Two"}, {"TestPattern", "Off"}};
+        std::string s;
+        for (auto& k : want) {
+            PvString cur;
+            if (p_->GetEnumValue(k[0], cur).IsOK() && cur != PvString(k[1]))
+                s += (s.empty() ? "" : "、") + std::string(k[0]) + "=" + cur.GetAscii() + "（應為 " + k[1] + "）";
+        }
+        bool pocl = false;                                               // L803K 吃 7 W，PoCL 只有 4 W → 一定是外部 12 V
+        if (p_->GetBooleanValue("ClSafePowerActive", pocl).IsOK() && pocl) s += (s.empty() ? "" : "、") + std::string("PoCL 供電開著（應關）");
+        if (w != 8160) s += (s.empty() ? "" : "、") + std::string("Width=") + std::to_string(w) + "（應為 8160）";
+        if (!s.empty()) logf("⚠ iPORT 設定：%s", s.c_str());
+        return s;
+    }
+
     bool alive() { uint32_t v; return dev_->IsConnected() && dev_->ReadRegister(0x0A00, v).IsOK(); }
     void unlock() { if (locked_) { dev_->StreamDisable(); locked_ = false; } }
     void res(const PvResult& r, const char* what) { if (r.IsOK()) ok(); else fail(std::string(what) + "：" + rs(r), !alive()); }
@@ -159,11 +175,12 @@ private:
     void send_state(const std::string& note = "") {
         L800::State s;
         if (!cam_->state(s)) return cam_fail();
+        const std::string health = cam_->health();
         char t[512];
         std::snprintf(t, sizeof t, "\"exposure\":[%.4f,%.4f,%.4f],\"gain\":[%.4f,%.4f,%.4f],\"rate\":[%.3f,%.3f,%.3f],\"period\":%.4f,\"mode\":%u",
                       s.expo, s.expo_min, s.expo_max, s.gain, s.gain_min, s.gain_max,
                       1e6 / s.period, 1e6 / s.period_max, 14100.0, s.period, s.mode);
-        ok(std::string(t) + ",\"note\":" + js(note));
+        ok(std::string(t) + ",\"note\":" + js(note) + ",\"health\":" + js(health));
     }
     void cam_fail() { fail(cam_->err, link_ && !link_->alive()); }
 
@@ -234,9 +251,13 @@ private:
         static const struct { const char* k; uint16_t a; uint8_t n; } R[] = {
             {"exp_mode", csr::EXP_MODE, 1}, {"out_mode", csr::OUT_MODE, 1}, {"test_image", csr::TEST_IMG, 1},
             {"two_line_avg", csr::AVG2, 1}, {"shading", csr::SHADING, 1}, {"dark_noise", csr::DARK, 1},
-            {"defect_pixel", csr::DEFECT, 1}, {"aoi_start", csr::AOI_START, 2}, {"aoi_length", csr::AOI_LEN, 2}};
+            {"defect_pixel", csr::DEFECT, 1}, {"aoi_start", csr::AOI_START, 2}, {"aoi_length", csr::AOI_LEN, 2},
+            {"stamp", csr::STAMP, 1}, {"version", csr::VERSION, 3}};
         std::ostringstream o;
-        for (auto& r : R) { unsigned v; if (!cam_->rd_u(r.a, r.n, v)) return cam_fail(); o << "\"" << r.k << "\":" << v << ","; }
+        for (auto& r : R) {   // 某一項讀不到就略過（相機版本不同），iPORT 沒回應才算失敗
+            unsigned v;
+            if (!cam_->rd_u(r.a, r.n, v, 1)) { if (!link_->alive()) return cam_fail(); continue; }
+            o << "\"" << r.k << "\":" << v << ","; }
         float off; if (!cam_->rd_f32(csr::OFFSET, off)) return cam_fail();
         o << "\"offset\":" << off;
         ok("\"fixed\":{" + o.str() + "}");

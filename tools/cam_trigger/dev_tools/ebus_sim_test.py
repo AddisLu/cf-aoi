@@ -40,6 +40,11 @@ def grab(c, n=1):
     return fr, err, st
 
 
+def others(c):
+    """扣掉模擬器本身就有的 Areascan 提示。"""
+    return [x for x in E.fixed_problems([c]) if "Areascan" not in x]
+
+
 def main():
     res = []
 
@@ -61,14 +66,20 @@ def main():
         check("沒連序列埠時改值要被擋", c.set_param("gain", 3)[0] is None)
         c.connect_serial()
         check("讀參數", abs(c.state["exposure"][0] - 100) < .1, str(c.state))
-        check("固定項目", E.fixed_problems([c]) == [], str(c.fixed))
+        check("固定項目", others(c) == [], str(c.fixed))
+        check("iPORT 格式不符會列出（模擬器是 Areascan）", "DeviceScanType=Areascan" in c.warn and len(E.fixed_problems([c])) == 1, c.warn)
         c.tune("gain", 6.5); check("增益 6.5", abs(c.state["gain"][0] - 6.5) < .01)
         c.tune("exposure", 150); check("曝光 150", abs(c.state["exposure"][0] - 150) < .01)
         m = c.tune("exposure", 900); check("曝光超範圍會夾住並說明", abs(c.state["exposure"][0] - 208) < .1 and m, m)
         m = c.tune("rate", 12000)
         check("行頻 12000：曝光自動縮短", abs(c.state["rate"][0] - 12000) < 5 and c.state["exposure"][0] < 81.4 and m, m)
-        m = c.tune("rate", 20000); check("行頻超上限", abs(c.state["rate"][0] - 14100) < 5 and m, m)
+        m = c.tune("rate", 20000); check("行頻超上限", abs(c.state["rate"][0] - 14098.4) < 1 and m, m)
+        c.tune("rate", 14100); check("行頻 14100：以相機下限 70.93 µs 寫入", abs(c.state["period"] - 70.93) < .01, c.state["period"])
         c.tune("rate", 4762)
+        m = c.tune("exposure", 15); check("曝光低於行週期 10% 會提醒", "10%" in m, m)
+        c.tune("exposure", 100)
+        c.fixed["shading"] = 2; m = c.tune("gain", 3); check("明暗校正開著時改增益會提醒", "PRNU" in m, m)
+        c.fixed["shading"] = 0
         got = []
         th = threading.Thread(target=lambda: got.append(grab(c)))
         th.start(); time.sleep(.05); t = time.time(); c.tune("gain", 2.0); dt = time.time() - t; th.join()
@@ -86,6 +97,15 @@ def main():
             fr, err, _ = grab(c)
             check(f"序列埠 {kind}：訊息清楚、仍可取像", word in msg and bool(fr), msg)
             c.close()
+        os.environ["CAM_IPORT_SIM_SERIAL"] = "perr"
+        c = E.EbusIportCam(info); c.open(); m = c.connect_serial()
+        check("相機回報參數錯誤：看得到", "參數錯誤" in m and any("參數錯誤" in x for x in E.fixed_problems([c])), m)
+        c.close()
+        os.environ["CAM_IPORT_SIM_SERIAL"] = "old"
+        c = E.EbusIportCam(info); c.open(); m = c.connect_serial(); c.tune("gain", 4)
+        check("相機沒有狀態暫存器：仍可讀可調", m == "" and "stamp" not in c.fixed and others(c) == [] and
+              abs(c.state["gain"][0] - 4) < .01, m)
+        c.close()
         os.environ["CAM_IPORT_SIM_SERIAL"] = "edge"
         c = E.EbusIportCam(info); c.open(); c.connect_serial()
         v, m = c.set_param("exposure", 120)
