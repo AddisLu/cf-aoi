@@ -26,6 +26,8 @@
 #pragma once
 #include <rdma/rdma_cma.h>          // rdma_cm：rdma_create_id / resolve / connect / accept
 #include <infiniband/verbs.h>       // ibverbs：ibv_reg_mr / ibv_post_send / ibv_poll_cq ...
+#include <poll.h>
+#include <chrono>
 #include <netdb.h>                  // addrinfo / getaddrinfo
 #include <cstring>
 #include <cstdio>
@@ -133,7 +135,13 @@ struct RcConn {
     // ---- client：連到 server -------------------------------------------------
     // 做法：建 id → resolve_addr（解析到達對端的本地路由）→ resolve_route →
     //       建 QP → connect → 等 ESTABLISHED。每一步都是非同步、要等對應事件。
-    void connect(const char* server_ip, const char* port) {
+    // timeout_ms > 0：整個連線流程（含之後的 wait_one_handshake）的總時限；到了擲例外。
+    // ip 行程在聽、但沒在服務時不會有任何事件，沒有時限會永遠等下去 → 8100 跟著卡死（2026-12-25）。
+    // 只有 Grab（連線端）用到，ip 那份副本是接受端，不需同步。
+    using hs_clock = std::chrono::steady_clock;
+    hs_clock::time_point deadline_ = hs_clock::time_point::max();
+    void connect(const char* server_ip, const char* port, int timeout_ms = 0) {
+        deadline_ = timeout_ms > 0 ? hs_clock::now() + std::chrono::milliseconds(timeout_ms) : hs_clock::time_point::max();
         ec = rdma_create_event_channel(); RC_CHECK(ec, "rdma_create_event_channel");
         RC_CHECK(rdma_create_id(ec, &id, nullptr, RDMA_PS_TCP) == 0, "rdma_create_id");
         // ⚠️ 已知限制（docs/code_review_20260802.md B14）：getaddrinfo 回傳未檢查、ai 未 freeaddrinfo——
@@ -152,6 +160,14 @@ struct RcConn {
 
     // 等待並驗證一個特定的 rdma_cm 事件，型別不符就丟例外。
     void wait_event(rdma_cm_event_type want) {
+        if (deadline_ != hs_clock::time_point::max()) {
+            pollfd pf{ec->fd, POLLIN, 0};
+            for (;;) {
+                const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(deadline_ - hs_clock::now()).count();
+                if (left <= 0) throw std::runtime_error("連線逾時（ip 沒有回應）");
+                if (::poll(&pf, 1, (int)left) > 0) break;
+            }
+        }
         rdma_cm_event* ev = nullptr;
         RC_CHECK(rdma_get_cm_event(ec, &ev) == 0, "rdma_get_cm_event");
         if (ev->event != want) { fprintf(stderr, "expected %d got %d\n", want, ev->event); rdma_ack_cm_event(ev); throw std::runtime_error("unexpected cm event"); }
@@ -199,6 +215,15 @@ struct RcConn {
         while ((n = ibv_poll_cq(cq, 1, &wc)) == 0) {}  // busy-poll（測試程式簡化作法）
         RC_CHECK(n > 0 && wc.status == IBV_WC_SUCCESS, "completion error");
         return wc;
+    }
+
+    // 握手用的 poll_one：受 connect() 的時限約束。
+    void wait_one_handshake() {
+        ibv_wc wc{};
+        int n = 0;
+        while ((n = ibv_poll_cq(cq, 1, &wc)) == 0)
+            if (hs_clock::now() > deadline_) throw std::runtime_error("連上了但 ip 沒有送來緩衝資訊（逾時）");
+        RC_CHECK(n > 0 && wc.status == IBV_WC_SUCCESS, "completion error");
     }
 
     // 釋放所有資源（順序：QP → CQ → PD → id → 監聽 id → 事件通道）。
