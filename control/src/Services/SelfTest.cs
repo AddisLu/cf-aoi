@@ -49,6 +49,7 @@ public static partial class SelfTest
                 case "singleccd": return SingleCcdTest();
                 case "upstream": return await UpstreamTest();
                 case "grabtrigger": return await GrabTriggerTest();
+                case "triggertune": return await TriggerTuneTest();   // 觸發調機 / RDMA 自動重連（SelfTest.TriggerTune.cs）
                 case "remoteimg": return await RemoteImgTest();
                 case "recipemgmt": return RecipeMgmtTest();
                 case "recipesaving": return await RecipeSavingTest(rest);
@@ -2034,9 +2035,18 @@ public static partial class SelfTest
         var rStart = await Cmd("CF_GRAB_START|12345");
         var rStop  = await Cmd("CF_STOP");
         await Task.Delay(50);
+        // 手動預熱：只送 GRAB_ARM（不送 LOAD_RECIPE，panel_id 不變）
+        int before = received.Count;
+        var (preOk, preMsg) = await Controllers.UpstreamWiring.PreheatAsync(svc);
+        var preCmds = string.Join(",", System.Linq.Enumerable.Select(System.Linq.Enumerable.Skip(received.ToArray(), before), c => c?["cmd"]?.GetValue<string>()));
+        bool preheatOk = preOk && preCmds == "GRAB_ARM,CHECK_HEALTH";
+        Console.WriteLine($"  手動預熱 → 只送 GRAB_ARM: {(preheatOk ? "PASS" : "FAIL")} ({preCmds}；{preMsg})");
         up.Dispose(); server.Dispose();
         svc.Connection.Ip.Disconnect(); svc.Connection.Grab.Disconnect();
         ipL.Stop(); grabL.Stop();
+        var (preOff, preOffMsg) = await Controllers.UpstreamWiring.PreheatAsync(svc);
+        Console.WriteLine($"  Grab 離線 → 手動預熱回失敗: {(!preOff ? "PASS" : "FAIL")} ({preOffMsg})");
+        preheatOk &= !preOff;
 
         // 收到的 Grab 命令序列與參數
         var cmds = received.ToArray();
@@ -2076,7 +2086,7 @@ public static partial class SelfTest
         bool offlineOk = rOffline.StartsWith("ERR");
         Console.WriteLine($"  Grab 離線 → CF_GRAB_START 誠實 ERR: {(offlineOk ? "PASS" : "FAIL")} (\"{rOffline}\")");
 
-        bool ok = seqOk && loadOk && startOk && stopOk && offlineOk;
+        bool ok = seqOk && loadOk && startOk && stopOk && offlineOk && preheatOk;
         Console.WriteLine(ok ? "✓ 觸發鏈：CF_LOAD_RECIPE→ARM 預熱 + CF_GRAB_START→觸發(參數正確) + CF_STOP→teardown + 離線誠實 ERR (L2 in-process)"
                              : "✗ 不符");
         return ok ? 0 : 1;

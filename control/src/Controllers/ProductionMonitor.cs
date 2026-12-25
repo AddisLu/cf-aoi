@@ -194,6 +194,30 @@ public sealed class ProductionMonitor
         catch (Exception ex) { return (false, ex.Message); }
     }
 
+    /// <summary>
+    /// Grab 已預熱但和 ip 的影像連線（RDMA）斷了（例：ip 重啟）→ 自動送 GRAB_ARM 重連，相機不重開（2026-12-25）。
+    /// 原本要等下一次 CF_LOAD_RECIPE 才會重連；配方只送一次時，之後每片影像都會丟掉。
+    /// 沒預熱（人員停掉 / CF_STOP）或取像中不動；舊版 Grab 沒有 rdma_ok 欄位 → 不判。
+    /// </summary>
+    public async Task RelinkAsync(string node, GrabClient grab, JsonNode? health)
+    {
+        if ((bool?)health?["armed"] != true || (bool?)health?["rdma_ok"] is not { } linked) { _svc.GrabLinkDown.TryRemove(node, out _); return; }
+        if (linked) { _svc.GrabLinkDown.TryRemove(node, out _); return; }
+        if (((int?)health["running"] ?? 0) > 0) return;
+        if (_svc.GrabLinkDown.TryAdd(node, DateTime.Now))
+            _svc.Log.Warn($"[重連] {Label(node)} 和 ip 的影像連線斷了 → 自動重連");
+        if (!_svc.Connection.AllIps().Any(i => _svc.Connection.IsNodeConnected(i.Name))) return;   // ip 還沒回來，下次巡檢再試
+        var dis = _svc.Config.Grab.BypassCcds.ToList();
+        var arm = await grab.GrabArmAsync(dis, UpstreamWiring.CamCountFor(_svc, node, dis));
+        if ((string?)arm?["status"] == "OK")
+        {
+            _svc.GrabLinkDown.TryRemove(node, out _);
+            _svc.Issues.Resolve("P02");
+            _svc.Log.Info($"[重連] {Label(node)} 影像連線已恢復");
+        }
+        else _svc.Log.Warn($"[重連] {Label(node)} 還連不上（{UpstreamWiring.ArmReason(arm)}），5 秒後再試");
+    }
+
     /// <summary>每 5 秒巡檢（GUI timer）。</summary>
     public async Task TickAsync()
     {
@@ -242,6 +266,7 @@ public sealed class ProductionMonitor
                 try
                 {
                     var g = (await grab.CheckHealthAsync())?["data"];
+                    await RelinkAsync(gname, grab, g);
                     foreach (var f in g?["faulted_cams"] as JsonArray ?? new JsonArray())
                     {
                         int cam; string err = "";

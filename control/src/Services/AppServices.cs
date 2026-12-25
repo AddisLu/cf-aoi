@@ -30,6 +30,12 @@ public sealed class AppServices
     public System.Collections.Concurrent.ConcurrentDictionary<string, int[]> GrabCams { get; } = new();
     /// <summary>上位機最近一次 CF_GRAB_START（60 秒內 = 生產中：主機網路設定、降級切換要人確認）。</summary>
     public System.DateTime LastGrabStartAt { get; set; } = System.DateTime.MinValue;
+    /// <summary>觸發調機模式：每台只取這麼多張、Grab 量 Edge、不判定（0 = 關；不存檔，重開一定是關）。</summary>
+    public int TuneFrames { get; set; }
+    /// <summary>這片每台要取幾張（調機模式優先，其次 appsettings Grab.FramesPerPanel）。</summary>
+    public int FramesThisPanel => TuneFrames > 0 ? TuneFrames : Config.Grab.FramesPerPanel;
+    /// <summary>已預熱但影像連線（RDMA）斷掉、正在自動重連的 Grab；非空 = CF_READY 未就緒。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, System.DateTime> GrabLinkDown { get; } = new();
     public bool InProduction => (System.DateTime.Now - LastGrabStartAt).TotalSeconds < 60;
 
     public AppServices(SystemConfigModel cfg, LogService log, ConnectionManager conn,

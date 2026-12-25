@@ -113,15 +113,16 @@ public static class UpstreamWiring
                 var timeout = int.TryParse(timeoutMs, out var t) && t > 0 ? t : 40000;
                 // fpp=0（appsettings 無 Grab 區段時的 C# 預設）= 連續模式：收滿不會自動停、
                 // 只能靠 CF_STOP 收尾。生產應設每片張數 → 大聲警告，避免 8/M 靜默走錯模式。
-                if (svc.Config.Grab.FramesPerPanel <= 0)
+                if (svc.FramesThisPanel <= 0)
                     svc.Log.Warn("CF_GRAB_START：Grab.FramesPerPanel 未設定（=0，連續模式）——" +
                                  "收滿不會自動停，生產請在 appsettings.json 的 Grab 區段設定每片每台張數");
                 svc.LastGrabStartAt = DateTime.Now;     // 生產中（60 秒內有取像）→ 主機網路設定鎖住
                 // 全部 Grab 一起觸發（並行，各自 ms 級）；任一台失敗 → 整片失敗並寫明哪台
                 var disabled = svc.Config.Grab.BypassCcds.ToList();
+                int tune = svc.TuneFrames, frames = tune > 0 ? tune : svc.Config.Grab.FramesPerPanel;
                 var starts = await Task.WhenAll(svc.Connection.AllGrabs().Select(async g =>
                 {
-                    try { return (g.Name, Resp: await g.Client.GrabStartAsync(timeout, svc.Config.Grab.FramesPerPanel, disabled), Err: ""); }
+                    try { return (g.Name, Resp: await g.Client.GrabStartAsync(timeout, frames, disabled, edgeProbe: tune), Err: ""); }
                     catch (Exception ex) { return (g.Name, Resp: (JsonNode?)null, Err: ex.Message); }
                 }));
                 var bad = starts.Where(r => r.Err != "" || r.Resp?["status"]?.GetValue<string>() != "OK").ToList();
@@ -208,6 +209,7 @@ public static class UpstreamWiring
                 var ip = svc.Config.Nodes.TryGetValue(e.Name, out var n2) ? $"{n2.Host}:{n2.Port}" : "未設定";
                 missing.Add($"{(svc.NodeLabels.TryGetValue(e.Name, out var il) && il != "" ? il : "IP " + e.Name)} 未連線（{ip}）");
             }
+            foreach (var n in svc.GrabLinkDown.Keys) missing.Add($"{GrabLabel(svc, n)} 和 ip 的影像連線斷了，正在自動重連");
             // 機況助手（Loop + 大模型）開著 = 診斷模式：大模型佔 Spark 大部分記憶體，不可送料生產
             if (svc.DiagMode.Active) missing.Add(svc.DiagMode.Reason);
             // 未就緒原因也上主控台（原本只回給上位機，Control 畫面看不到；盤點 2026-12-05）
@@ -222,6 +224,9 @@ public static class UpstreamWiring
         //      並開異常卡；額外 IP 查不到 → 它負責的台無法確認 → 同樣回 ERR。
         up.OnGetResult = async () =>
         {
+            // 觸發調機只取前幾張，不是整片 → 不可回 PASS
+            if (svc.TuneFrames > 0)
+                return new UpstreamServer.GetResultPayload("", "", NotInspected(svc), Ok: false, Error: "Control 在觸發調機模式，這片不判定");
             var folders = new JsonArray();
             bool anyFiltered = false, anyKnown = false;   // IP 回 panel_filtered / panel_known（只取這一片）
             foreach (var (name, client) in svc.Connection.AllIps())
@@ -487,6 +492,45 @@ public static class UpstreamWiring
         if (errs.Count > 0) return (false, "相機開不起來：" + string.Join("；", errs));
         svc.Issues.Resolve("P02");
         return (true, "");
+    }
+
+    /// <summary>
+    /// 主控台「手動預熱」：全部 Grab 只送 GRAB_ARM（開相機＋套曝光增益＋連 RDMA），之後 CF_GRAB_START 是 ms 級觸發。
+    /// 不送 LOAD_RECIPE（不改 panel_id、不碰 ip 的配方）。和 <see cref="ArmAllAsync"/> 不同：任一台連不上也算失敗，不報假成功。
+    /// 取像中由 Grab 拒絕，不影響正在取的那片。
+    /// </summary>
+    public static async Task<(bool Ok, string Message)> PreheatAsync(AppServices svc)
+    {
+        var disabled = svc.Config.Grab.BypassCcds.ToList();
+        var grabs = svc.Connection.AllGrabs().ToList();
+        if (grabs.Count == 0) return (false, "沒有可用的 Grab");
+        var res = await Task.WhenAll(grabs.Select(async g =>
+        {
+            var label = GrabLabel(svc, g.Name);
+            try
+            {
+                var arm = await g.Client.GrabArmAsync(disabled, CamCountFor(svc, g.Name, disabled));
+                if (arm?["status"]?.GetValue<string>() != "OK")
+                {
+                    var err = arm?["error"]?.GetValue<string>() ?? "無回應";
+                    if (err.StartsWith("grabbing")) return (Ok: false, Text: $"{label} 正在取像，先等收完或停止取像");
+                    svc.Issues.Raise(Issues.P02($"{label}：{ArmReason(arm)}", err, IsBusy(arm), g.Name));
+                    return (Ok: false, Text: $"{label} {ArmReason(arm)}");
+                }
+            }
+            catch (Exception ex) { return (Ok: false, Text: $"{label} 預熱沒有完成：{ex.Message}"); }
+            // 台數只供顯示：問不到不影響預熱結果
+            try
+            {
+                var h = await g.Client.CheckHealthAsync();
+                if ((int?)h?["data"]?["cams"] is int n) return (Ok: true, Text: $"{label} {n} 台就緒");
+            }
+            catch { }
+            return (Ok: true, Text: $"{label} 就緒");
+        }));
+        var ok = res.All(r => r.Ok);
+        if (ok) svc.Issues.Resolve("P02");
+        return (ok, string.Join("；", res.Where(r => ok || !r.Ok).Select(r => r.Text)));
     }
 
     /// <summary>有停用相機時，這台 Grab 本次要開幾台（裝機設定綁在它的相機 − 停用的）；沒停用或不知道 → 0（照 Grab 自己的設定）。</summary>

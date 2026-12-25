@@ -37,11 +37,18 @@ public:
 
     void disconnect();
 
+    // 閒置時確認對端還在：讀 rdma_cm 事件（不阻塞）+ QP 狀態。對端行程結束 / 重啟 → 回 false 並把 connected_ 設 false。
+    // is_connected() 只有「送圖失敗」才會變 false，閒置中 ip 重啟看不出來（2026-12-25）。
+    // 呼叫端須持 send_mtx，且不可有相機正在送圖。
+    bool peer_alive();
+    void wait_one();     // 等一筆送出完成；對端消失 → 擲例外
+
     bool        is_connected() const { return connected_; }
     uint64_t    sent_frames()  const { return sent_frames_; }
     uint64_t    sent_bytes()   const { return sent_bytes_; }
 
 private:
+    void      release();               // 釋放 QP / MR / PD / id（可重複呼叫；斷線後也要清，否則每次重連漏一份）
     RcConn    conn_;
     MrInfoEx  remote_{};   // Step 3：N-slot 握手（addr/rkey/n_slots/slot_size）
     ibv_mr*   mr_      = nullptr;

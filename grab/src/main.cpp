@@ -67,6 +67,7 @@
 #include "rdma_sender.h"
 #include "rdma_dest_map.h"
 #include "grab_flow.h"
+#include "edge_probe.h"
 #include "cam_config_io.h"
 #include "../../shared/FrameHeader.h"
 #include "../../shared/cfaoi_version.h"
@@ -399,6 +400,22 @@ int main(int argc, char** argv) {
         for (auto* d : armed_dests) if (!d->sender.is_connected()) return false;
         return true;
     };
+    // 閒置時的真實連線狀態（對端重啟也看得出來）。呼叫端須持 state_mtx。
+    // 取像中不可查（frame_cb 可能握著 send_mtx 等背壓）→ 退回 all_connected()。
+    auto links_alive = [&] {
+        if (mgr.running_count() > 0) return all_connected();
+        bool ok = !armed_dests.empty();
+        for (auto* d : armed_dests) {
+            std::lock_guard<std::mutex> sl(d->send_mtx);
+            if (!d->sender.peer_alive()) ok = false;
+        }
+        return ok;
+    };
+    auto dead_dests = [&] {
+        std::string s;
+        for (auto* d : armed_dests) if (!d->sender.is_connected()) s += (s.empty() ? "" : ",") + d->host + ":" + d->port;
+        return s;
+    };
     // 每目的地明細（狀態 JSON 的 rdma_dests）；呼叫端須持 state_mtx（讀 mgr.entries/armed_dests）。
     // cams = 目前開啟且路由到此的 cam_id（未 ARM 時為空）；cams_cfg = map 明列；default=true 收未列出者。
     auto dests_json = [&]() -> json {
@@ -476,6 +493,7 @@ int main(int argc, char** argv) {
     std::vector<uint32_t> slice_seq;           // 每台自己的 slice 計數（各 thread 只動自己那格）
     // 每片取像報告（8100 CHECK_HEALTH data.panel_report；GRAB_START 歸零）。見 grab_flow.h
     grab_flow::PanelReport panel_report;
+    EdgeProbe edge_probe;                      // 觸發調機（GRAB_START edge_probe>0 才算；GET_EDGE 讀）
     // ---- 每片報告落地（問題清單 C1，2026-12-05）----
     // 片結束（done / GRAB_STOP / 下一片 LOAD_RECIPE / 下一發 GRAB_START / 重 ARM / 結束）→ 持 state_mtx 時只把
     // 一行 JSON 排進佇列（記憶體），**實際寫檔由狀態 thread 在 state_mtx 外做**（flush_panel_log）。
@@ -529,6 +547,8 @@ int main(int argc, char** argv) {
         // 此處 data 是本相機 thread 自己的 pylon 緩衝，併發計算彼此無關，安全。
         const uint32_t crc = RdmaSender::crc_of(data, bytes);
         RdmaDest* d = route(cid);                     // 啟動後唯讀表，免鎖
+        // 觸發調機：找玻璃前緣（只有 edge_probe 開著的前幾張才算；在 send_mtx 外、只讀影像）
+        if (edge_probe.wants(cid, slice)) edge_probe.on_frame(cid, data, w, h);
         std::lock_guard<std::mutex> lk(d->send_mtx);
         // ⚠️ seq 必須在 send_mtx 內指派：送端 buffer(rdma_sender buf_idx=seq%n_buf) 與遠端
         // slot(slot_id=seq%n_slots) 都由 seq 導出，但流量控制是「計數式」(poll_one / posted-recv
@@ -671,6 +691,18 @@ int main(int argc, char** argv) {
             return false;
         }
         json detail;
+        // 已預熱但 RDMA 斷了（ip 重啟）→ 只重連，相機不重開；連不上也保留相機，下次再試（GRAB_START 有連線守門）
+        if (armed && !links_alive()) {
+            printf("[main] GRAB_ARM：RDMA 已斷（%s）→ 重新連線\n", dead_dests().c_str());
+            std::string dest;
+            if (!arm_hooks.connect(dest, err)) {
+                detail = grab_flow::make_detail("rdma", mgr.required() > 0 ? mgr.required() : cam_count, (int)mgr.size());
+                detail["dest"] = dest;
+                detail_out = detail.dump();
+                note_cmd("GRAB_ARM", false, err);
+                return false;
+            }
+        }
         const bool ok = do_arm(err, detail, req);
         if (!ok) { detail_out = detail.dump(); grabbing = false; }   // 相機已全關：不留「DONE」假象
         if (ok && req.opts.degraded()) extra = grab_flow::degraded_fields(mgr).dump();
@@ -696,6 +728,17 @@ int main(int argc, char** argv) {
         if (grabbing && mgr.running_count() > 0) {
             err = "already grabbing";
             detail_out = grab_flow::make_detail("busy", cam_count, (int)mgr.size()).dump();
+            note_cmd("GRAB_START", false, err);
+            return false;
+        }
+        // 已預熱但 RDMA 斷了 → 拒絕（原本回 OK、整片影像靜默丟棄）。不在這裡重連：會拖慢觸發，由 GRAB_ARM 重連
+        if (armed && !links_alive()) {
+            const std::string dead = dead_dests();
+            err = "RDMA 已斷線（" + dead + "），影像送不到 ip；請重新預熱（GRAB_ARM）";
+            json d = grab_flow::make_detail("rdma", cam_count, (int)mgr.size());
+            d["dest"] = dead;
+            detail_out = d.dump();
+            fprintf(stderr, "[main] GRAB_START 拒絕：%s\n", err.c_str());
             note_cmd("GRAB_START", false, err);
             return false;
         }
@@ -726,6 +769,19 @@ int main(int argc, char** argv) {
         panel_report.reset(panel_id, n_frames > 0 ? (uint32_t)n_frames : 0u, mgr,
                            panel_hash.load(std::memory_order_relaxed));   // thread 啟動前歸零
 
+        {   // 觸發調機參數（選填）：edge_probe = 每台前幾張找前緣；沒帶 = 關
+            int probe = 0, contrast = 0;
+            if (!params.empty()) try {
+                const json p = json::parse(params);
+                probe = p.value("edge_probe", 0);
+                contrast = p.value("edge_contrast", 0);
+            } catch (...) {}
+            if (n_frames <= 1) probe = 0;      // 連續模式沒有張序
+            std::vector<std::pair<uint16_t, std::string>> ids;
+            for (auto& e : mgr.entries()) ids.emplace_back((uint16_t)e.cam_id, e.ccd_id);
+            edge_probe.reset(probe, contrast, now_ms(), ids);
+        }
+
         mgr.start_all((uint64_t)(n_frames > 0 ? n_frames : 0), frame_cb);
         grabbing = true;
         printf("[main] GRAB_START  %zu 台  rdma→%s:%s  panel=%s  frames/panel=%d%s\n",
@@ -734,6 +790,17 @@ int main(int argc, char** argv) {
         if (req.opts.degraded()) extra = grab_flow::degraded_fields(mgr).dump();
         note_cmd("GRAB_START", true);
         return true;
+    });
+
+    // GET_EDGE：觸發調機結果（最近一次帶 edge_probe 的 GRAB_START）
+    ctrl.set_get_edge_handler([&]() -> std::string {
+        json j = edge_probe.to_json();
+        std::lock_guard<std::timed_mutex> lk(state_mtx);
+        j["done"]        = grabbing && mgr.running_count() == 0;
+        j["panel_id"]    = panel_id;
+        j["frame_lines"] = roi.height;
+        j["line_rate"]   = line_rate > 0 ? (double)line_rate : 0.0;   // 0 = 不知道（相機現值）
+        return j.dump();
     });
 
     // GRAB_STOP（2026-12-05 改為有限等待）：停止本體在背景 thread 跑（持 state_mtx），8100 最多等
@@ -928,6 +995,7 @@ int main(int argc, char** argv) {
         std::vector<CamManager::Fault> faults;
         json dj;                             // 有 --rdma-dest-map 才附 rdma_dests（沒給 = 回應與舊版逐字相同）
         json pr;                             // 每片取像報告（2026-12-05；附在最後，舊欄位不變）
+        json link;                           // 已預熱才有：RDMA 是否真的還連著（Control 據此自動重連）
         json degraded;                       // 降級陣列才有（disabled_cams/required_cams；沒降級 = 不附）
         {
             // 不可無限等 state_mtx：GRAB_STOP 逾時後停止本體在背景持鎖（可能永遠卡住）。
@@ -953,6 +1021,7 @@ int main(int argc, char** argv) {
             faults  = mgr.faults();          // B1：拔線/斷電中止的台（本行程仍活著）
             if (!rdma_map_path.empty()) dj = dests_json();
             pr      = panel_report.to_json(mgr);
+            if (armed) link = links_alive();
             if (mgr.open_opts().degraded())
                 degraded = {{"disabled_cams", mgr.open_opts().disabled}, {"required_cams", mgr.required()}};
         }
@@ -981,6 +1050,7 @@ int main(int argc, char** argv) {
         out += ",\"faulted_cams\":" + fj.dump();
         if (!rdma_map_path.empty()) out += ",\"rdma_dests\":" + dj.dump();
         out += ",\"panel_report\":" + pr.dump();
+        if (!link.is_null()) out += ",\"rdma_ok\":" + link.dump();
         if (!degraded.is_null())
             out += ",\"disabled_cams\":" + degraded["disabled_cams"].dump() +
                    ",\"required_cams\":" + degraded["required_cams"].dump();
@@ -1067,6 +1137,7 @@ int main(int argc, char** argv) {
                 busy_since = 0;
                 j["busy_ms"] = 0;
                 const size_t running = mgr.running_count();
+                if (armed) links_alive();                      // 閒置中對端斷線也要反映在畫面
                 const auto faults = mgr.faults();
                 const uint32_t tslice = total_slice.load(std::memory_order_relaxed);
                 j["armed"] = armed;
@@ -1107,7 +1178,7 @@ int main(int argc, char** argv) {
                         if (!d->sender.is_connected()) which += (which.empty() ? "" : ",") + d->host + ":" + d->port;
                     act.push_back({{"code", "G202"}, {"level", "error"}, {"msg", "RDMA 已斷線" +
                                    (rdma_map_path.empty() ? std::string() : "（" + which + "）") +
-                                   "（送圖失敗後不會自動重連，需 GRAB_STOP → GRAB_ARM）"}});
+                                   "（Control 會自動重連；沒開 Control 時請重新 GRAB_ARM）"}});
                 }
                 if (mgr.total_dropped() > 0)
                     act.push_back({{"code", "G120"}, {"level", "warn"},

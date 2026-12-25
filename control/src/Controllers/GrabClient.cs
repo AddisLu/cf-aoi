@@ -71,10 +71,12 @@ public sealed class GrabClient : IDisposable, IHeartbeatClient, ICommandBusyInfo
     public Task<JsonNode?> GrabStartAsync(int timeoutMs, int framesPerPanel, CancellationToken ct = default)
         => GrabStartAsync(timeoutMs, framesPerPanel, Array.Empty<int>(), ct);
 
-    public Task<JsonNode?> GrabStartAsync(int timeoutMs, int framesPerPanel, IReadOnlyCollection<int> disabled, CancellationToken ct = default)
+    /// <param name="edgeProbe">&gt; 0：觸發調機，Grab 量每台前 N 張的玻璃前緣（GET_EDGE 讀）；舊版 Grab 忽略這個參數。</param>
+    public Task<JsonNode?> GrabStartAsync(int timeoutMs, int framesPerPanel, IReadOnlyCollection<int> disabled, CancellationToken ct = default, int edgeProbe = 0)
     {
         var p = new JsonObject { ["timeout_ms"] = timeoutMs, ["frames_per_panel"] = framesPerPanel };
         if (disabled.Count > 0) p["disabled"] = new JsonArray(disabled.Select(d => (JsonNode)d).ToArray());
+        if (edgeProbe > 0) p["edge_probe"] = edgeProbe;
         return SendCommandAsync("GRAB_START", p, ct);
     }
 
