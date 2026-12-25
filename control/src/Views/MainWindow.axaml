@@ -46,8 +46,11 @@
                   </StackPanel>
                 </ToolTip.Tip>
                 <StackPanel Orientation="Horizontal" Spacing="7">
-                  <Ellipse Width="10" Height="10" VerticalAlignment="Center" Classes.live="{Binding IsBad}"
-                           Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"/>
+                  <!-- 燈號：形狀＋顏色（● 正常 ◆ 注意 ■ 異常 ○ 無資料） -->
+                  <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Classes.live="{Binding IsBad}"
+                        Data="{Binding Level, Converter={StaticResource HealthLevelToShape}}"
+                        Fill="{Binding Level, Converter={StaticResource HealthLevelToBrush}}"
+                        Stroke="{Binding Level, Converter={StaticResource HealthLevelToBrush}}" StrokeThickness="1.5"/>
                   <TextBlock Text="{Binding Name}" FontSize="14" VerticalAlignment="Center"/>
                 </StackPanel>
               </Button>
@@ -58,15 +61,15 @@
         <!-- 生產連線燈 + 整體狀態 -->
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center" Margin="0,0,16,0">
           <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="ip 生產連線">
-            <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding IsIpConnected, Converter={StaticResource BoolToGreenRed}}"/>
+            <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Data="{Binding IsIpConnected, Converter={StaticResource BoolToShape}}" Fill="{Binding IsIpConnected, Converter={StaticResource BoolToGreenRed}}"/>
             <TextBlock Text="IP" FontSize="14" Foreground="{DynamicResource Txt2}" VerticalAlignment="Center"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="Grab 生產連線">
-            <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding IsGrabConnected, Converter={StaticResource BoolToGreenRed}}"/>
+            <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Data="{Binding IsGrabConnected, Converter={StaticResource BoolToShape}}" Fill="{Binding IsGrabConnected, Converter={StaticResource BoolToGreenRed}}"/>
             <TextBlock Text="Grab" FontSize="14" Foreground="{DynamicResource Txt2}" VerticalAlignment="Center"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" Spacing="6" ToolTip.Tip="上位機連線">
-            <Ellipse Width="10" Height="10" VerticalAlignment="Center" Fill="{Binding IsUpstreamConnected, Converter={StaticResource BoolToGreenRed}}"/>
+            <Path Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center" Data="{Binding IsUpstreamConnected, Converter={StaticResource BoolToShape}}" Fill="{Binding IsUpstreamConnected, Converter={StaticResource BoolToGreenRed}}"/>
             <TextBlock Text="上位機" FontSize="14" Foreground="{DynamicResource Txt2}" VerticalAlignment="Center"/>
           </StackPanel>
           <TextBlock Text="{Binding Health.OverallText}" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"
@@ -95,8 +98,8 @@
                    Text="{Binding CurRecipe, StringFormat='配方 {0}'}"/>
         <TextBlock Grid.Column="2" Classes="dim" FontSize="12" VerticalAlignment="Center" Margin="0,0,10,0" Text="外觀"/>
         <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center" Margin="0,0,16,0">
-          <Button x:Name="BtnVariantB" Classes="seg active" Padding="9,2" Content="淺色"/>
-          <Button x:Name="BtnVariantA" Classes="seg" Padding="9,2" Content="深色"/>
+          <Button x:Name="BtnVariantB" Classes="seg active" Padding="9,2" Content="☀ 日班"/>
+          <Button x:Name="BtnVariantA" Classes="seg" Padding="9,2" Content="☾ 夜班"/>
         </StackPanel>
         <TextBlock Grid.Column="4" Classes="mono dim" FontSize="12" VerticalAlignment="Center" x:Name="VersionText" Text="CF-AOI Control"/>
       </Grid>
@@ -116,26 +119,41 @@
           </Border>
           <StackPanel Spacing="4">
             <Button Classes="nav" Classes.active="{Binding IsDashboard}"
-                    Command="{Binding NavigateCommand}" CommandParameter="dashboard" Content="主控台"/>
+                    Command="{Binding NavigateCommand}" CommandParameter="dashboard">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoFactory}"/><TextBlock Text="主控台" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Button Classes="nav" Classes.active="{Binding IsSetup}"
                     Command="{Binding NavigateCommand}" CommandParameter="setup"
-                    ToolTip.Tip="新機台、換相機或主機後用" Content="裝機設定"/>
+                    ToolTip.Tip="新機台、換相機或主機後用">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoWrench}"/><TextBlock Text="裝機設定" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Button Classes="nav" Classes.active="{Binding IsWorkbench}"
                     Command="{Binding NavigateCommand}" CommandParameter="workbench"
-                    ToolTip.Tip="單台相機取像、對位、調參" Content="相機工作台"/>
+                    ToolTip.Tip="單台相機取像、對位、調參">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoCamera}"/><TextBlock Text="相機工作台" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Button Classes="nav" Classes.active="{Binding IsAutotune}"
                     Command="{Binding NavigateCommand}" CommandParameter="autotune"
-                    ToolTip.Tip="換型號時用：軟體自動調參數" Content="自動調整"/>
+                    ToolTip.Tip="換型號時用：軟體自動調參數">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoBulb}"/><TextBlock Text="自動調整" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Button Classes="nav" Classes.active="{Binding IsStep1}"
                     Command="{Binding NavigateCommand}" CommandParameter="step1"
-                    ToolTip.Tip="生產有誤判時，載入存圖重測" Content="檢測複判"/>
+                    ToolTip.Tip="生產有誤判時，載入存圖重測">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoImage}"/><TextBlock Text="檢測複判" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Button Classes="nav" Classes.active="{Binding IsSort}"
                     Command="{Binding NavigateCommand}" CommandParameter="sort"
-                    ToolTip.Tip="缺陷小圖人工分類" Content="缺陷分類"/>
+                    ToolTip.Tip="缺陷小圖人工分類">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoBox}"/><TextBlock Text="缺陷分類" VerticalAlignment="Center"/></StackPanel>
+            </Button>
             <Button Classes="nav" Classes.active="{Binding IsSettings}"
-                    Command="{Binding NavigateCommand}" CommandParameter="settings" Content="系統設定"/>
-            <Button Classes="nav" Command="{Binding OpenManualCommand}" Content="操作手冊"
-                    ToolTip.Tip="開啟操作手冊"/>
+                    Command="{Binding NavigateCommand}" CommandParameter="settings">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoServer}"/><TextBlock Text="系統設定" VerticalAlignment="Center"/></StackPanel>
+            </Button>
+            <Button Classes="nav" Command="{Binding OpenManualCommand}" ToolTip.Tip="開啟操作手冊">
+              <StackPanel Orientation="Horizontal" Spacing="10"><Path Classes="ico nav" Stroke="{Binding $parent[Button].Foreground}" Data="{StaticResource IcoBook}"/><TextBlock Text="操作手冊" VerticalAlignment="Center"/></StackPanel>
+            </Button>
           </StackPanel>
         </DockPanel>
       </Border>
@@ -148,10 +166,10 @@
 
           <!-- 沒事：一張綠卡 -->
           <Border Grid.Row="0" Grid.Column="0" IsVisible="{Binding !HasIssues}" Margin="0,0,0,16" CornerRadius="12"
-                  Background="#ECF7F0" BorderBrush="#BFE3CC" BorderThickness="1" Padding="18,14">
+                  Background="{DynamicResource OkBg}" BorderBrush="{DynamicResource Ok}" BorderThickness="1" Padding="18,14">
             <StackPanel Orientation="Horizontal" Spacing="12">
               <Ellipse Width="14" Height="14" Fill="{DynamicResource Ok}" VerticalAlignment="Center"/>
-              <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="#1E6B40" Text="沒有要處理的事" VerticalAlignment="Center"/>
+              <TextBlock FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Txt}" Text="沒有要處理的事" VerticalAlignment="Center"/>
             </StackPanel>
           </Border>
 
