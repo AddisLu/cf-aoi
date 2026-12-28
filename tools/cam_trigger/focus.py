@@ -541,6 +541,7 @@ class FocusTab(QtWidgets.QWidget):
     stop_req = QtCore.Signal()
     shot_req = QtCore.Signal()
     ruler_req = QtCore.Signal()       # 掃尺模式：用目前的取像設定拍一次（平台帶尺通過），算尺刻線對焦分數
+    only_changed = QtCore.Signal(object)   # 單顆取像的相機名稱；None＝全部相機
 
     def __init__(self, names, tune_names=()):
         """tune_names：可以即時調整參數的 iPORT（控制走 eBUS 時才有）。"""
@@ -590,7 +591,14 @@ class FocusTab(QtWidgets.QWidget):
         self.mod_sel = QtWidgets.QComboBox()
         self.mod_sel.setToolTip("只顯示這個模組的相機（取像仍是全部相機）")
         self.mod_sel.currentIndexChanged.connect(self._mod_changed)
+        # 單顆 / 多顆：先一支一支調好焦距再看整組。單顆時只觸發、只收這一支（更新快）
+        self.cam_sel = QtWidgets.QComboBox()
+        self.cam_sel.setToolTip("單顆：只取這一支，畫面更新快，先一支一支調焦距\n"
+                                "全部相機：每張都取全部，用來比對整組")
+        self._fill_cams()
+        self.cam_sel.currentIndexChanged.connect(self._cam_changed)
         top = QtWidgets.QHBoxLayout()
+        top.addWidget(self.cam_sel)
         top.addWidget(self.mod_sel)
         top.addWidget(self.mode)
         top.addWidget(self.btn)
@@ -638,6 +646,13 @@ class FocusTab(QtWidgets.QWidget):
             self.tune = tune_bar.TuneBar(tune_names)
             lay.addWidget(self.tune)
             self.contrast.setChecked(False)      # 要看得出曝光 / 增益的變化，預設顯示真實亮度
+            self.tune.view_changed.connect(self.select_cam)
+            # 只連 iPORT 時，調整列自己的相機選單就是單顆選擇，不重複放
+            if set(self.all_names) <= set(self.tune.names):
+                self.cam_sel.hide()
+            else:
+                self.tune.cam.hide()
+            self._sync_tune()
         lay.addWidget(self.live_title)
         lay.addWidget(self.live, 4)
         lay.addWidget(self.board, 2)
@@ -668,8 +683,57 @@ class FocusTab(QtWidgets.QWidget):
         self.live_title.setText(f"<b>{nm}</b>　{W}×{H}　平均亮度 {float(img.mean()):.0f}"
                                 + (f"　過曝 {float((img[::8, ::8] >= 250).mean()) * 100:.1f}%" if self.tune else "") + tip)
 
+    @property
+    def only(self):
+        """單顆取像的相機（None＝全部相機）。"""
+        return self.cam_sel.currentData()
+
+    def _fill_cams(self):
+        first = not self.cam_sel.count()               # 第一次：預設單顆第一支（先單顆才多顆）
+        cur = self.cam_sel.currentData()
+        self.cam_sel.blockSignals(True)
+        self.cam_sel.clear()
+        for n in self.all_names:
+            self.cam_sel.addItem(f"📷 {n}（單顆）", n)
+        if len(self.all_names) > 1:
+            self.cam_sel.addItem(f"全部相機（{len(self.all_names)} 支）", None)
+        i = -1 if first else self.cam_sel.findData(cur)
+        self.cam_sel.setCurrentIndex(i if i >= 0 else 0)
+        self.cam_sel.setMinimumWidth(max([self.cam_sel.fontMetrics().horizontalAdvance(self.cam_sel.itemText(k))
+                                          for k in range(self.cam_sel.count())] or [100]) + 50)
+        self.cam_sel.blockSignals(False)
+
+    def select_cam(self, nm):
+        """外部（調整列）換相機 → 跟著換成單顆取這一支。"""
+        i = self.cam_sel.findData(nm)
+        if i >= 0 and i != self.cam_sel.currentIndex():
+            self.cam_sel.setCurrentIndex(i)
+
+    def _sync_tune(self):
+        nm = self.only
+        if self.tune is None:
+            return
+        on = nm is None or nm in self.tune.names
+        self.tune.setEnabled(on)
+        self.tune.setToolTip("" if on else f"{nm} 是 Basler，曝光 / 增益請在「相機設定」分頁調")
+        if nm in self.tune.names:
+            k = self.tune.names.index(nm)
+            if self.tune.cam.currentIndex() != k:
+                self.tune.cam.setCurrentIndex(k)
+
+    def _cam_changed(self, *_):
+        nm = self.only
+        self.pool.clear()
+        self.pooled.clear()
+        self.images = {}
+        self.mod_sel.setVisible(nm is None and len(modules.modules(self.all_names)) > 1 and not self.image_only)
+        self._mod_changed()
+        self._sync_tune()
+        self.only_changed.emit(nm)
+
     def set_order(self, names):
         self.all_names = list(names)
+        self._fill_cams()
         self._fill_mods()
 
     def _fill_mods(self):
@@ -687,10 +751,14 @@ class FocusTab(QtWidgets.QWidget):
         i = self.mod_sel.findData(cur)
         self.mod_sel.setCurrentIndex(i if i >= 0 else 0)
         self.mod_sel.blockSignals(False)
-        self.mod_sel.setVisible(len(mods) > 1)
+        self.mod_sel.setVisible(len(mods) > 1 and self.cam_sel.currentData() is None)
         self._mod_changed()
 
     def _mod_changed(self, *_):
+        only = self.only if hasattr(self, "cam_sel") else None
+        if only is not None:
+            self.board.set_names([only])
+            return
         mod = self.mod_sel.currentData()
         keep = [n for n in self.all_names if mod is None or modules.module_of(n) == mod]
         self.board.set_names(keep)

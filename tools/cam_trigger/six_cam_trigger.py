@@ -508,19 +508,21 @@ class CameraRig:
             c.drain()
 
     def shoot(self, only=None):
-        """觸發一次，每支相機取 self.frames 張並拼接。only＝iPORT 只收這一支（即時看影像用，更新較快）。
+        """觸發一次，每支相機取 self.frames 張並拼接。only＝只取這一支（Basler 或 iPORT；單顆對焦用，更新較快）。
 
         回傳 dict(images={名稱: ndarray 或 None}, errors={名稱: 訊息}, trig_s={名稱: 觸發時間}, gaps={...})。
         """
         n = self.size()
         N = self.frames
-        bnames = self.names[:n]
+        # 單顆：only 是 Basler → 只觸發這一支、不收 iPORT；only 是 iPORT → Basler 都不觸發
+        act = [i for i in range(n) if not only or self.names[i] == only]
+        bnames = [self.names[i] for i in act]
         self._drain()
         st0, nic0 = self._stats(), self._nic()
         trig = {}
-        if n and self.mode == "acq":
+        if act and self.mode == "acq":
             # 確認每支都在等觸發
-            for i in range(n):
+            for i in act:
                 cam = self.cams[i]
                 ready = True
                 if node(cam, "AcquisitionStatusSelector") is not None:
@@ -531,12 +533,12 @@ class CameraRig:
                     ready = bool(get_val(cam, "AcquisitionStatus"))
                 if not ready:
                     raise RuntimeError(f"{self.names[i]} 尚未就緒（沒有在等觸發）")
-        elif n:
-            for i in range(n):
+        elif act:
+            for i in act:
                 if not self.cams[i].WaitForFrameTriggerReady(2000, pylon.TimeoutHandling_Return):
                     raise RuntimeError(f"{self.names[i]} 尚未就緒")
         t0 = time.perf_counter()
-        for i in range(n):
+        for i in act:
             a = time.perf_counter()
             if self.mode == "acq":
                 self.cams[i].TriggerSoftware.Execute()
@@ -574,7 +576,7 @@ class CameraRig:
         while any(v > 0 for v in need.values()) and time.time() < deadline:
             if self.mode == "frame" and retriggered < N and all(
                     len(frames[nm]) + (1 if nm in errors else 0) >= retriggered for nm in bnames):
-                for i in range(n):
+                for i in act:
                     self.cams[i].WaitForFrameTriggerReady(2000, pylon.TimeoutHandling_Return)
                     self.cams[i].ExecuteSoftwareTrigger()
                 retriggered += 1
@@ -583,7 +585,7 @@ class CameraRig:
                 continue
             try:
                 nm = self.names[res.GetCameraContext()]
-                if need[nm] <= 0:
+                if need.get(nm, 0) <= 0:
                     continue
                 need[nm] -= 1
                 if res.GrabSucceeded():
@@ -714,7 +716,7 @@ class Worker(QtCore.QObject):
         # 存檔 / 縮圖 / 分析並行：37 支全線時用到 32 核（至少 6）
         self.pool = ThreadPoolExecutor(max_workers=max(6, min(32, os.cpu_count() or 6, rig.size() or 6)))
         self.lock = threading.Lock()
-        self.focus_only = None      # 即時看影像時只收這一支 iPORT
+        self.focus_only = None      # 對焦輔助單顆取像：只取這一支（None＝全部）
         self.save_mods = None       # 要存檔的模組（None＝全部）；取像頁的勾選設定
 
     @QtCore.Slot(int)
@@ -846,7 +848,7 @@ class Worker(QtCore.QObject):
             self.focus_ruler_shot.emit(dict(error="相機正在忙（取像或對焦中），請稍候再按"))
             return
         try:
-            r = self.rig.shoot()
+            r = self.rig.shoot(only=self.focus_only)
             imgs = {k: v for k, v in r["images"].items() if v is not None}
 
             def one(img):
@@ -1945,10 +1947,11 @@ class MainWindow(QtWidgets.QWidget):
         self.worker.focus_shot.connect(self.focus_tab.on_shot)
         self.focus_tab.ruler_req.connect(self.worker.focus_ruler_shoot)
         self.worker.focus_ruler_shot.connect(self.focus_tab.on_ruler)
+        self.worker.focus_only = self.focus_tab.only
+        self.focus_tab.only_changed.connect(lambda nm: setattr(self.worker, "focus_only", nm),
+                                            QtCore.Qt.DirectConnection)
         if self.focus_tab.tune is not None:
             tb = self.focus_tab.tune
-            self.worker.focus_only = tb.cur
-            tb.view_changed.connect(lambda nm: setattr(self.worker, "focus_only", nm), QtCore.Qt.DirectConnection)
             tb.request.connect(self.worker.tune_job)
             self.worker.tune_done.connect(tb.on_result)
         self.setup_tab.request.connect(self.worker.setup_job)
