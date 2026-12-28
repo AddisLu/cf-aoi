@@ -74,6 +74,16 @@ def _pick_src(addrs, devip):
     for ip, pfx in addrs:
         if d in ipaddress.ip_network(f"{ip}/{pfx}", strict=False):
             return ip, pfx
+    # 網段對不上時看系統路由（例：某網口只加 /32 位址＋到這支 iPORT 的單一路由）
+    try:
+        r = subprocess.run(["ip", "-o", "route", "get", devip],
+                           capture_output=True, text=True).stdout.split()
+        src = r[r.index("src") + 1] if "src" in r else None
+        for ip, pfx in addrs:
+            if ip == src:
+                return ip, pfx
+    except (OSError, ValueError, IndexError):
+        pass
     return None, None
 
 

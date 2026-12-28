@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=多模組一鍵取像
-Comment=多模組 Basler 線掃相機同時觸發取像 + 尺規分析
-Exec=/home/user/Addis/cam_trigger/run.sh
-Icon=camera-photo
+Name=相機工具（多模組一鍵取像）
+Comment=多模組相機（Basler + iPORT）一鍵取像、對焦、相機設定；iPORT 可即時調整曝光 / 增益 / Line Rate
+Exec=env CAM_IPORT_EBUS=1 /home/user/Addis/cf-aoi/tools/cam_trigger/run.sh
+Path=/home/user/Addis/cf-aoi/tools/cam_trigger
+Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-grab-256.png
 Terminal=false
 Categories=Graphics;

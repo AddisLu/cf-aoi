@@ -60,7 +60,7 @@ cat > "$WORK/header.sh" <<'HDR'
 #   雙擊同資料夾的「雙擊安裝.desktop」→ 圖形介面安裝（確認、進度、完成視窗）
 #   或在終端機：bash 本檔案 [安裝到哪個資料夾]
 #   預設：桌面有「工具與設定」→ 工具與設定/程式與交接/多模組一鍵取像；沒有 → 桌面/多模組一鍵取像
-#   捷徑：桌面「相機工具」（＋ 應用程式選單；有「工具與設定」也放一份）
+#   捷徑：有「工具與設定」→ 放裡面；沒有 → 桌面「相機工具」（＋ 應用程式選單）
 set -euo pipefail
 SELF="$(readlink -f "$0")"
 DESK="$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")"
@@ -114,12 +114,13 @@ mkdir -p "$DEST_PARENT"
 mv "$NEW" "$APP"
 rm -rf "$APP.old"
 ICON="$APP/icon.png"; [ -f "$ICON" ] || ICON=camera-photo
-LNK="$DESK/相機工具.desktop"
+# 2026-12-20 起：有「工具與設定」→ 捷徑只放裡面（桌面只留「CF-AOI 開啟」＋「工具與設定」）；沒有 → 放桌面
+if [ -d "$TOOLS" ]; then LNK="$TOOLS/相機工具（多模組一鍵取像）.desktop"; rm -f "$DESK/相機工具.desktop"; else LNK="$DESK/相機工具.desktop"; fi
 cat > "$LNK" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=相機工具（多模組一鍵取像）
-Comment=多模組相機（Basler + iPORT）一鍵取像、對焦、尺規分析、相機設定
+Comment=相機取像、對焦、尺規分析、相機名稱與 IP 設定（會暫停產線 Grab）
 Exec="$APP/SixCamTrigger"
 Path=$APP
 Icon=$ICON
@@ -131,11 +132,7 @@ gio set "$LNK" metadata::trusted true 2>/dev/null || true
 rm -f "$DESK/多模組一鍵取像.desktop"            # 舊名稱的桌面圖示
 mkdir -p "$HOME/.local/share/applications"
 cp "$LNK" "$HOME/.local/share/applications/six-cam-trigger.desktop"
-if [ -d "$TOOLS" ]; then
-  rm -f "$TOOLS/多模組一鍵取像.desktop"
-  cp "$LNK" "$TOOLS/相機工具（多模組一鍵取像）.desktop"
-  gio set "$TOOLS/相機工具（多模組一鍵取像）.desktop" metadata::trusted true 2>/dev/null || true
-fi
+[ -d "$TOOLS" ] && rm -f "$TOOLS/多模組一鍵取像.desktop"
 
 if [ $GUI = 1 ]; then
   # 新電腦第一次要設定相機網口（要管理員密碼，開終端機執行）

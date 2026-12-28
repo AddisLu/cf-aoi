@@ -37,7 +37,7 @@ if [ "${1:-}" = "--install" ]; then
 [Desktop Entry]
 Type=Application
 Name=相機工具（多模組一鍵取像）
-Comment=多模組相機（Basler + iPORT）一鍵取像、對焦、尺規分析、相機設定
+Comment=相機取像、對焦、尺規分析、相機名稱與 IP 設定（會暫停產線 Grab）
 Exec="$APP/SixCamTrigger"
 Path=$APP
 Icon=$(readlink -f ../../assets/brand/png/icon-grab-256.png)
@@ -46,8 +46,8 @@ Categories=Graphics;
 DESKTOP
   chmod +x "$LNK"
   gio set "$LNK" metadata::trusted true 2>/dev/null || true
-  # 「相機工具」預設就是這支（2026-12-16）：應用程式選單一份、桌面一份
+  # 「相機工具」預設就是這支（2026-12-16）：應用程式選單一份；2026-12-20 起桌面不再放（只留「CF-AOI 開啟」＋「工具與設定」）
   cp "$LNK" "$HOME/.local/share/applications/six-cam-trigger.desktop"
-  cp "$LNK" "$DESK/相機工具.desktop" && gio set "$DESK/相機工具.desktop" metadata::trusted true 2>/dev/null || true
-  echo "已安裝：$APP，捷徑：$LNK、$DESK/相機工具.desktop"
+  rm -f "$DESK/相機工具.desktop"
+  echo "已安裝：$APP，捷徑：$LNK（＋應用程式選單）"
 fi
