@@ -1002,6 +1002,15 @@ class Engine:
 
 
 # ─────────────────────────── HTTP ───────────────────────────
+UI_FILES = {
+    "cfaoi-ui.css": "text/css; charset=utf-8",
+    "cfaoi-ui.js": "text/javascript; charset=utf-8",
+    "icons.svg": "image/svg+xml",
+    "fonts/BarlowSemiCondensed-Medium.ttf": "font/ttf",
+    "fonts/BarlowSemiCondensed-Bold.ttf": "font/ttf",
+}
+
+
 def make_handler(eng: Engine):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -1029,6 +1038,26 @@ def make_handler(eng: Engine):
                         return self._send(fp.read(), "text/html; charset=utf-8")
                 except OSError as e:
                     return self._send(f"ui.html 讀不到：{e}".encode(), "text/plain; charset=utf-8", 500)
+            if u.path.startswith("/ui/"):
+                # 共用設計檔（assets/ui）：安裝版在程式旁 ui/，repo 直接跑則讀 repo 的 assets/ui；只給白名單
+                name = u.path[4:]
+                ctype = UI_FILES.get(name)
+                if not ctype:
+                    return self.send_error(404)
+                for d in (os.path.join(HERE, "ui"), os.path.join(HERE, "..", "..", "assets", "ui")):
+                    try:
+                        with open(os.path.join(d, name), "rb") as fp:
+                            body = fp.read()
+                    except OSError:
+                        continue
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(body)))
+                    self.send_header("Cache-Control", "max-age=300")
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                return self.send_error(404)
             if u.path == "/api/state":
                 return self._json(eng.state(int(q.get("since", ["0"])[0])))
             if u.path == "/api/config":

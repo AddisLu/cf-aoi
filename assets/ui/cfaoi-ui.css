@@ -1,0 +1,110 @@
+/* CF-AOI 介面規範 v1（2026-12-20 Addis 確認：淺色方向）
+   灰階為底、顏色只給狀態（ISA-101 高效能 HMI 精神）。
+   日班（淺）為預設；夜班（深）在 <html> 或 <body> 加 data-theme="night"。
+   狀態一律「形狀＋顏色＋字」：● 正常/運轉  ◆ 注意  ■ 異常  ○ 未啟用。
+   網頁工具用法：伺服器把 assets/ui/ 掛在 /ui/，頁面 <link rel="stylesheet" href="/ui/cfaoi-ui.css">，
+   圖示 <svg class="i"><use href="/ui/icons.svg#i-camera"/></svg>。說明見 README.md。 */
+@font-face { font-family: "CFNum"; src: url("fonts/BarlowSemiCondensed-Medium.ttf") format("truetype"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "CFNum"; src: url("fonts/BarlowSemiCondensed-Bold.ttf") format("truetype"); font-weight: 600 900; font-display: swap; }
+
+:root {
+  --bench: #E2E5E8;   /* 底：機台面板灰 */
+  --sheet: #F6F7F8;   /* 卡面 */
+  --sheet2: #ECEEF0;  /* 凹槽 / 次層 */
+  --rule: #C4CAD0;    /* 線 */
+  --ink: #1B2630;     /* 字、主按鈕 */
+  --slate: #56636F;   /* 次要字 */
+  --run: #1E8A5A;     /* 運轉 / 正常 */
+  --ready: #2A63AE;   /* 就緒 / 連結 */
+  --caution: #E5A11A; /* 注意 */
+  --caution-ink: #3A2800;
+  --caution-text: #8F5D00;
+  --fault: #D0202E;   /* 異常 */
+  --off: #8C969E;     /* 離線 / 未啟用 */
+  --fault-wash: #FBE3E4; --caution-wash: #FDF1D6; --run-wash: #DDF0E6; --ready-wash: #E1EAF6;
+  --cjk: "Noto Sans CJK TC", "Noto Sans TC", "Microsoft JhengHei UI", "Microsoft JhengHei", sans-serif;
+  --num: "CFNum", "Barlow Semi Condensed", "Bahnschrift SemiCondensed", var(--cjk);
+  --mono: "DejaVu Sans Mono", Consolas, "Noto Sans Mono CJK TC", monospace;
+  --r1: 4px; --r2: 8px; --r3: 14px;
+  --t-xs: 14px; --t-s: 16px; --t-m: 19px; --t-l: 24px; --t-xl: 32px; --t-2xl: 44px; --t-hero: 112px;
+  color-scheme: light;
+}
+[data-theme="night"] {
+  --bench: #20272E; --sheet: #2A323A; --sheet2: #242B32; --rule: #3E4852;
+  --ink: #E8ECEF; --slate: #A1ADB8;
+  --run: #3DBA7E; --ready: #5B95E0; --caution: #F0B43A; --caution-text: #F0B43A; --fault: #F0505B; --off: #6E7880;
+  --fault-wash: #4A2428; --caution-wash: #45391C; --run-wash: #1F3B2E; --ready-wash: #22344D;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bench); color: var(--ink); font-family: var(--cjk); }
+.num { font-family: var(--num); font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: .01em; }
+svg.i { width: 1.15em; height: 1.15em; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; vertical-align: -.2em; }
+:focus-visible { outline: 3px solid var(--ready); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ── 狀態記號 ── */
+.st { display: inline-block; width: .72em; height: .72em; flex: none; vertical-align: -.02em; }
+.st.ok, .st.run { background: var(--run); border-radius: 50%; }
+.st.ready { background: var(--ready); border-radius: 50%; }
+.st.caution { background: var(--caution); transform: rotate(45deg) scale(.86); border-radius: 1px; }
+.st.fault { background: var(--fault); border-radius: 1px; }
+.st.off { border: 2px solid var(--off); border-radius: 50%; }
+
+/* ── 頂列與品牌記號（RGB 三條色濾） ── */
+.cf-mark { display: inline-flex; gap: 3px; align-items: flex-end; height: 26px; flex: none; }
+.cf-mark i { width: 7px; border-radius: 2px; display: block; }
+.cf-mark i:nth-child(1) { height: 18px; background: #EF5B4C; }
+.cf-mark i:nth-child(2) { height: 26px; background: #3FC47C; }
+.cf-mark i:nth-child(3) { height: 14px; background: #4C9FEA; }
+.cf-top { display: flex; align-items: center; gap: 16px; padding: 0 24px; min-height: 60px; background: var(--sheet); border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.cf-top h1 { margin: 0; font-size: var(--t-l); font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
+.cf-top .sub { color: var(--slate); font-size: var(--t-s); }
+.cf-top .grow { flex: 1; }
+
+/* ── 按鈕：一個畫面只有一個 .btn.primary ── */
+.btn { font: inherit; font-size: var(--t-s); display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 14px;
+  border-radius: var(--r2); border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); cursor: pointer; white-space: nowrap; min-height: 40px; }
+.btn:hover { border-color: var(--slate); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.primary { background: var(--ink); border-color: var(--ink); color: var(--sheet); font-weight: 700; }
+.btn.primary:hover { filter: brightness(1.15); }
+.btn.big { font-size: var(--t-m); padding: 12px 22px; min-height: 52px; border-radius: 10px; }
+.btn.danger { color: var(--fault); border-color: var(--fault); }
+.btn.quiet { border-color: transparent; background: transparent; color: var(--ready); padding-left: 6px; padding-right: 6px; }
+.btn.small { font-size: var(--t-xs); padding: 4px 10px; min-height: 30px; }
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r2); overflow: hidden; background: var(--sheet2); }
+.seg button { font: inherit; font-size: var(--t-s); border: 0; background: transparent; color: var(--slate); padding: 7px 14px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+.seg button.on { background: var(--sheet); color: var(--ink); font-weight: 700; box-shadow: inset 0 -3px 0 var(--ink); }
+
+/* ── 卡片、欄位 ── */
+.card { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r3); }
+.card > h2, .card-h { margin: 0; font-size: var(--t-m); font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.kv .k { font-size: var(--t-xs); color: var(--slate); display: flex; align-items: center; gap: 6px; }
+.kv .v { font-size: var(--t-l); font-weight: 700; margin-top: 2px; }
+input, select, textarea { font: inherit; font-size: var(--t-s); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r1); padding: 6px 8px; min-width: 0; }
+input:focus, select:focus, textarea:focus { border-color: var(--ready); outline: none; box-shadow: 0 0 0 3px var(--ready-wash); }
+label { color: var(--slate); }
+
+/* ── 提示框（需要處理） ── */
+.note { border-radius: var(--r2); padding: 12px 16px; background: var(--sheet2); border-left: 6px solid var(--off); }
+.note.caution { background: var(--caution-wash); border-left-color: var(--caution); }
+.note.fault { background: var(--fault-wash); border-left-color: var(--fault); }
+.note.ok { background: var(--run-wash); border-left-color: var(--run); }
+
+/* ── 摺疊明細 ── */
+details.fold { border: 1px solid var(--rule); border-radius: var(--r2); background: var(--sheet); }
+details.fold > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; align-items: center; gap: 12px; font-weight: 700; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .chev { margin-left: auto; transition: transform .2s; }
+details.fold[open] > summary .chev { transform: rotate(180deg); }
+
+/* ── 浮動通知 ── */
+.toast { position: fixed; right: 20px; bottom: 20px; max-width: 480px; padding: 12px 16px; border-radius: var(--r2); background: var(--ink); color: var(--sheet);
+  font-size: var(--t-s); z-index: 99; display: none; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+.toast.show { display: block; }
+.toast.bad { background: var(--fault); color: #fff; }
+
+/* ── 日班／夜班切換鈕 ── */
+.theme-toggle { display: inline-flex; }

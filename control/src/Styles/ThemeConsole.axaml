@@ -1,37 +1,39 @@
-<ResourceDictionary xmlns="https://github.com/avaloniaui"
+﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- ============================================================
-       外觀 A · 控制室（深色）— 對應 Claude Design 設計稿 Console
-       token 來源見 README「外觀 A」表（oklch 為來源，此處用近似 hex）。
-       所有 View 以 {DynamicResource Key} 取用 → 切換 A/B 即時換膚。
+       夜班（深色灰階）— 2026-12-20 操作介面改版，對應 assets/ui 的 [data-theme="night"]。
+       同一套 key；MainWindow 右上角切換日班／夜班。
        ============================================================ -->
 
   <!-- 底色階 -->
-  <Color x:Key="BgColor">#14161A</Color>
-  <Color x:Key="BarColor">#191C21</Color>
-  <Color x:Key="Bg2Color">#1E2126</Color>
-  <Color x:Key="Bg3Color">#282C32</Color>
-  <Color x:Key="LineColor">#353A41</Color>
-  <Color x:Key="Line2Color">#5A616B</Color>
+  <Color x:Key="BgColor">#20272E</Color>
+  <Color x:Key="BarColor">#2A323A</Color>
+  <Color x:Key="Bg2Color">#2A323A</Color>
+  <Color x:Key="Bg3Color">#242B32</Color>
+  <Color x:Key="LineColor">#3E4852</Color>
+  <Color x:Key="Line2Color">#56616C</Color>
   <!-- 文字 -->
-  <Color x:Key="TxtColor">#E9EAEC</Color>
-  <Color x:Key="Txt2Color">#C9CDD3</Color>
-  <Color x:Key="Txt3Color">#A3A9B1</Color>
+  <Color x:Key="TxtColor">#E8ECEF</Color>
+  <Color x:Key="Txt2Color">#C9D1D8</Color>
+  <Color x:Key="Txt3Color">#A1ADB8</Color>
   <!-- 強調 -->
-  <Color x:Key="AccentColor">#1CB4C6</Color>
-  <Color x:Key="AccentInkColor">#15181E</Color>
-  <Color x:Key="AccentSoftColor">#1E3A41</Color>
+  <Color x:Key="AccentColor">#E8ECEF</Color>
+  <Color x:Key="AccentInkColor">#20272E</Color>
+  <Color x:Key="AccentSoftColor">#36414B</Color>
   <!-- 語意 -->
-  <Color x:Key="OkColor">#42C57E</Color>
-  <Color x:Key="BadColor">#E85F4D</Color>
-  <Color x:Key="WarnColor">#E5B045</Color>
-  <Color x:Key="WarnBgColor">#33291A</Color>
-  <Color x:Key="WarnTxColor">#E8C77E</Color>
-  <Color x:Key="OvBrightColor">#F25540</Color>
-  <Color x:Key="OvDarkColor">#4FA8E8</Color>
+  <Color x:Key="OkColor">#3DBA7E</Color>
+  <Color x:Key="BadColor">#F0505B</Color>
+  <Color x:Key="WarnColor">#F0B43A</Color>
+  <Color x:Key="WarnBgColor">#45391C</Color>
+  <Color x:Key="WarnTxColor">#F0B43A</Color>
+  <Color x:Key="OvBrightColor">#F0505B</Color>
+  <Color x:Key="OvDarkColor">#5B95E0</Color>
   <Color x:Key="PinkColor">#D45A86</Color>
   <Color x:Key="GoldColor">#DDAA45</Color>
-  <Color x:Key="GreenColor">#3DBB75</Color>
+  <Color x:Key="GreenColor">#3DBA7E</Color>
+  <Color x:Key="OkBgColor">#1F3B2E</Color>
+  <Color x:Key="BadBgColor">#4A2428</Color>
+  <Color x:Key="OffColor">#6E7880</Color>
   <Color x:Key="ImageBackdropColor">#0A0B0D</Color>
 
   <!-- Brush（供 Fill/Background/Foreground/Stroke 用）-->
@@ -73,11 +75,17 @@
   <SolidColorBrush x:Key="ImageBackdrop" Color="{StaticResource ImageBackdropColor}"/>
 
   <!-- 形狀 / 字型 token -->
-  <CornerRadius x:Key="Rad">3</CornerRadius>
+  <CornerRadius x:Key="Rad">6</CornerRadius>
   <CornerRadius x:Key="RadPill">999</CornerRadius>
   <FontFamily x:Key="MonoFont">Consolas,Cascadia Mono,DejaVu Sans Mono,Menlo,Microsoft JhengHei UI,Noto Sans CJK TC,monospace</FontFamily>
   <FontFamily x:Key="HeadFont">Microsoft JhengHei UI,Microsoft JhengHei,Noto Sans CJK TC,Noto Sans TC,$Default</FontFamily>
   <FontFamily x:Key="UiFont">$Default</FontFamily>
   <BoxShadows x:Key="CardShadow">0 0 0 #00000000</BoxShadows>
-  <x:Double x:Key="HeadLetterSpacing">0.6</x:Double>
+  <x:Double x:Key="HeadLetterSpacing">0</x:Double>
+  <!-- 數字：Barlow Semi Condensed（OFL，assets/ui/fonts 同一份）；沒有就退回系統字 -->
+  <FontFamily x:Key="NumFont">avares://CfAoiControl/Assets/Fonts#Barlow Semi Condensed,Bahnschrift SemiCondensed,$Default</FontFamily>
+  <!-- 狀態色淡底（提示卡、燈號底）與離線灰 -->
+  <SolidColorBrush x:Key="OkBg"  Color="{StaticResource OkBgColor}"/>
+  <SolidColorBrush x:Key="BadBg" Color="{StaticResource BadBgColor}"/>
+  <SolidColorBrush x:Key="Off"   Color="{StaticResource OffColor}"/>
 </ResourceDictionary>

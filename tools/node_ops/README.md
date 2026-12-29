@@ -11,7 +11,8 @@ DownGrab、UpGrab、spark-02、spark-03 四台用同一套腳本，機台差異�
 | `cfaoi-restore.sh` | 從快照還原 |
 | `cfaoi-status.inc.sh` | 共用函式（被上面四支 source） |
 | `node.env.downgrab.example` | DownGrab 的 `node.env` 範例（`ROLE` / `MAIN_UNIT` / `PORTS` / 備份路徑 / 備份夥伴） |
-| `desktop/` | 桌面捷徑（CF-AOI 開啟 / 關閉 / 備份 / 還原，`Terminal=true`） |
+| `cfaoi-gui.sh` | 人員視窗版（2026-12-20）：開啟／關閉／備份不再跳終端機，轉圈小視窗＋結果視窗，明細收在「看明細」；關閉前先確認。沒有 zenity／桌面時退回原腳本 |
+| `desktop/` | 桌面捷徑：開啟 / 關閉 / 備份走 `cfaoi-gui.sh`（`Terminal=false`）；還原要輸入 sudo 密碼、看差異，維持終端機（`Terminal=true`） |
 
 ## 部署到一台節點
 

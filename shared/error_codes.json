@@ -11,6 +11,8 @@
     "G302": { "level": "warn",  "title": "命令被拒絕", "action": "看訊息內容（例如取像中不可再預熱）。通常是命令順序問題。" },
     "G303": { "level": "error", "title": "命令執行卡住", "action": "單一命令超過 15 秒沒完成（常見：停止取像時被 RDMA 卡住）。重啟 Grab。" },
     "G310": { "level": "warn",  "title": "Control 沒有連線", "action": "確認 Control 已開啟、控制網路線與位址（Grab 8100）正確。" },
+    "G311": {"level": "error", "title": "IP 程式沒在跑", "action": "到 IP 主機桌面按「CF-AOI 開啟」；開了還是不行，按「CF-AOI 關閉」再按「CF-AOI 開啟」一次。"},
+    "G312": {"level": "error", "title": "連不上 IP 主機", "action": "確認 IP 主機有開機、控制網路線有接好；還是不行請通知工程。"},
 
     "I001": { "level": "error", "title": "IP 程式沒有在執行", "action": "啟動 IP 程式；若馬上又停，看 log 最後幾行。" },
     "I002": { "level": "error", "title": "IP 程式沒有回應", "action": "狀態超過 5 秒沒更新。重啟 IP；反覆發生請保留 log 回報。" },

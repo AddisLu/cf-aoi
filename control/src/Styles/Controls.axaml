@@ -135,14 +135,29 @@
     <Setter Property="Background" Value="{DynamicResource Bg3}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource Txt}"/>
   </Style>
+  <!-- 2026-12-20：目前頁＝深墨底白字（與網頁版分頁同一個樣子）；圖示跟著字色 -->
   <Style Selector="Button.nav.active">
-    <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+    <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    <Setter Property="Foreground" Value="{DynamicResource AccentInk}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style Selector="Button.nav.active:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Accent}"/>
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentInk}"/>
+  </Style>
+  <Style Selector="Path.ico.nav">
+    <Setter Property="Width" Value="18"/>
+    <Setter Property="Height" Value="18"/>
+  </Style>
+  <!-- 清單選取：中性灰底＋深墨左線（不用 Fluent 預設的藍色選取） -->
+  <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
     <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
-    <Setter Property="TextElement.Foreground" Value="{DynamicResource Accent}"/>
+  </Style>
+  <Style Selector="ListBoxItem:selected:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource AccentSoft}"/>
+  </Style>
+  <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource Bg3}"/>
   </Style>
 
   <!-- ===== A/B 切換 + 分頁鈕 ===== -->

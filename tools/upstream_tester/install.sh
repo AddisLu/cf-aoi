@@ -53,6 +53,13 @@ pkill -f "$APP/upstream_tester.py" 2>/dev/null && sleep 0.5 || true   # 舊版�
 mkdir -p "$APP" "$HOME/.local/bin" "$HOME/.local/share/applications" "$DESK"
 install -m 755 "$HERE/upstream_tester.py" "$APP/upstream_tester.py"
 install -m 644 "$HERE/ui.html" "$HERE/README.md" "$APP/"
+# 共用設計檔（樣式、圖示、數字字型）一起帶過去
+UI_SRC="$HERE/../../assets/ui"
+if [ -d "$UI_SRC" ]; then
+  install -d "$APP/ui/fonts"
+  install -m 644 "$UI_SRC/cfaoi-ui.css" "$UI_SRC/cfaoi-ui.js" "$UI_SRC/icons.svg" "$APP/ui/"
+  install -m 644 "$UI_SRC"/fonts/*.ttf "$UI_SRC/fonts/OFL.txt" "$APP/ui/fonts/"
+fi
 rm -rf -- "$APP/__pycache__"
 cat > "$BIN" <<EOF
 #!/bin/bash

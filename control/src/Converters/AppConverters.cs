@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Data.Converters;
@@ -12,7 +12,7 @@ public sealed class BoolToGreenRedConverter : IValueConverter
 {
     public static readonly BoolToGreenRedConverter Instance = new();
     public object Convert(object? v, Type t, object? p, CultureInfo c)
-        => new SolidColorBrush(v is true ? Color.Parse("#2ecc71") : Color.Parse("#e74c3c"));
+        => v is true ? ThemeBrush.Get("Ok", "#1E8A5A") : ThemeBrush.Get("Bad", "#D0202E");
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 
@@ -52,6 +52,34 @@ public sealed class HealthLevelToBrushConverter : IValueConverter
         HealthLevel.Bad  => ThemeBrush.Get("Bad", "#E85F4D"),
         _                => ThemeBrush.Get("Txt3", "#7A8089"),
     };
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>燈號形狀（2026-12-20 操作介面改版）：狀態用「形狀＋顏色＋文字」三重表示，色弱或遠看也分得出來。
+/// 正常 ● 圓、注意 ◆ 菱形、異常 ■ 方形、無資料 ○（外框圓，搭配 Stroke）。Path.Data 用；圖形固定 10×10。</summary>
+public sealed class HealthLevelToShapeConverter : IValueConverter
+{
+    public static readonly HealthLevelToShapeConverter Instance = new();
+    internal static readonly Geometry Circle  = Geometry.Parse("M 5,0 A 5,5 0 1 1 4.99,0 Z");
+    internal static readonly Geometry Diamond = Geometry.Parse("M 5,0 L 10,5 L 5,10 L 0,5 Z");
+    internal static readonly Geometry Square  = Geometry.Parse("M 0.5,0.5 L 9.5,0.5 L 9.5,9.5 L 0.5,9.5 Z");
+    internal static readonly Geometry Ring    = Geometry.Parse("M 5,1 A 4,4 0 1 1 4.99,1 Z");
+    public object Convert(object? v, Type t, object? p, CultureInfo c) => v switch
+    {
+        HealthLevel.Ok   => Circle,
+        HealthLevel.Warn => Diamond,
+        HealthLevel.Bad  => Square,
+        _                => Ring,
+    };
+    public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
+}
+
+/// <summary>連線燈形狀：true ● 圓（已連線）、false ■ 方形（斷線）。配 BoolToGreenRed 上色。</summary>
+public sealed class BoolToShapeConverter : IValueConverter
+{
+    public static readonly BoolToShapeConverter Instance = new();
+    public object Convert(object? v, Type t, object? p, CultureInfo c)
+        => v is true ? HealthLevelToShapeConverter.Circle : HealthLevelToShapeConverter.Square;
     public object ConvertBack(object? v, Type t, object? p, CultureInfo c) => throw new NotSupportedException();
 }
 

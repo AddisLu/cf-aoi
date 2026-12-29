@@ -12,7 +12,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- 預設外觀 A（控制室／深色）。MainWindow 切 A/B 時於 code-behind 換掉此項。 -->
+                <!-- 預設：日班（淺色灰階 ThemeLab）；MainWindow 底部切日班／夜班時於 code-behind 換掉此項。 -->
                 <ResourceInclude Source="avares://CfAoiControl/Styles/ThemeLab.axaml"/>
                 <ResourceInclude Source="avares://CfAoiControl/Styles/Icons.axaml"/>
             </ResourceDictionary.MergedDictionaries>
@@ -27,6 +27,8 @@
         <conv:NotEmptyToBoolConverter x:Key="NotEmptyToBool"/>
         <conv:InverseBoolConverter x:Key="InverseBool"/>
         <conv:HealthLevelToBrushConverter x:Key="HealthLevelToBrush"/>
+        <conv:HealthLevelToShapeConverter x:Key="HealthLevelToShape"/>
+        <conv:BoolToShapeConverter x:Key="BoolToShape"/>
 
         <!-- 舊版 WinForms 顏色慣例（規格書實際 RGB），集中於此供 1:1 重建 -->
         <SolidColorBrush x:Key="ColErrorRed"   Color="#FF0000"/>  <!-- 錯誤字 -->

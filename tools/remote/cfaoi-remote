@@ -20,6 +20,9 @@ for a in $ADDRS; do
     exec rustdesk --connect "$a"
   fi
 done
-MSG="連不到 $NAME 的遠端桌面（試過：$(echo $ADDRS)）。\n請確認 $NAME 已開機、網路線有接好；仍不行請通知工程。"
-if command -v zenity >/dev/null; then zenity --error --title="遠端桌面" --text="$MSG" --width=420; else notify-send "遠端桌面" "$MSG"; fi
+# 2026-12-20 操作介面改版：大字講結果、編號步驟、技術細節放最後小字
+MSG="<big><b>■ 連不到 $NAME</b></big>\n\n1. 看 $NAME 有沒有開機（電源燈亮）\n2. 看網路線有沒有接好\n3. 還是不行 → 通知工程\n\n<small>試過的位址：$(echo $ADDRS)</small>"
+case "${LC_ALL:-${LANG:-}}" in *UTF-8*|*utf8*) ;; *) export LANG=C.UTF-8 ;; esac
+if command -v zenity >/dev/null; then zenity --error --title="遠端桌面" --text="$MSG" --width=440 --ok-label="知道了"
+else notify-send "遠端桌面" "連不到 $NAME：請確認已開機、網路線接好；仍不行請通知工程。"; fi
 exit 1

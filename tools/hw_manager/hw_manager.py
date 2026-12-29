@@ -23,6 +23,14 @@ import webbrowser
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+UI_DIR = HERE.parent.parent / "assets" / "ui"
+UI_FILES = {
+    "cfaoi-ui.css": "text/css; charset=utf-8",
+    "cfaoi-ui.js": "text/javascript; charset=utf-8",
+    "icons.svg": "image/svg+xml",
+    "fonts/BarlowSemiCondensed-Medium.ttf": "font/ttf",
+    "fonts/BarlowSemiCondensed-Bold.ttf": "font/ttf",
+}
 TOKEN = secrets.token_urlsafe(24)   # 每次啟動隨機；只嵌在本機頁面，其他網站讀不到
 PORT = 8766
 ENV = dict(os.environ, LC_ALL="C.UTF-8", LANG="C.UTF-8")
@@ -384,6 +392,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path == "/":
                 html = (HERE / "index.html").read_text().replace("__TOKEN__", TOKEN)
                 return self._send(200, html.encode(), "text/html; charset=utf-8")
+            if path.startswith("/ui/") and path[4:] in UI_FILES:
+                # 共用設計檔（repo 的 assets/ui；白名單）
+                return self._send(200, (UI_DIR / path[4:]).read_bytes(), UI_FILES[path[4:]])
             if path == "/api/ping":
                 return self._send(200, {"app": "hw_manager", "ok": True})
             if path == "/api/overview":

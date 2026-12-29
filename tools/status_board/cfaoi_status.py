@@ -31,6 +31,7 @@ ROLES = {
     "grab": {"title": "Grab（取像）", "proc": "cfaoi_grab", "unit": "cfaoi-grab", "file": "grab_status.json",
              "not_running": "G001", "stale": "G002", "stuck": "G303", "no_control": "G310", "no_file": None},
     "ip": {"title": "IP（運算）", "proc": "cfaoi_ip", "unit": "cfaoi-ip", "file": "ip_status.json",
+           "units": ["cfaoi-ip", "cfaoi-ip-production", "cfaoi-ip-manual"],
            "not_running": "I001", "stale": "I002", "stuck": None, "no_control": "I310", "no_file": "I003"},
 }
 
@@ -84,8 +85,26 @@ def unit_state(unit):
     def q():
         active = _run(["systemctl", "is-active", unit]) or "unknown"
         enabled = _run(["systemctl", "is-enabled", unit]) or "unknown"
+        if enabled == "not-found" or active in ("unknown", ""):   # spark-03 的服務是 systemd --user
+            ua = _run(["systemctl", "--user", "is-active", unit]) or "unknown"
+            ue = _run(["systemctl", "--user", "is-enabled", unit]) or "unknown"
+            if ue != "not-found" and ua not in ("unknown", ""):
+                return {"active": ua, "enabled": ue, "scope": "user"}
         return {"active": active, "enabled": enabled}
     return _cached("unit:" + unit, 3.0, q)
+
+
+def pick_unit(cfg):
+    """這台實際在用的服務名：依序找 cfg["units"]，第一個 active 的；都沒有就第一個存在的；再沒有就預設名。"""
+    names = cfg.get("units") or [cfg["unit"]]
+    states = [(n, unit_state(n)) for n in names]
+    for n, st in states:
+        if st["active"] == "active":
+            return n, st
+    for n, st in states:
+        if st["enabled"] not in ("not-found", "unknown"):
+            return n, st
+    return states[0]
 
 
 def git_version():
@@ -97,7 +116,8 @@ def detect_roles(status_dir, want):
         return [want]
     found = [r for r, c in ROLES.items()
              if proc_pids(c["proc"]) or os.path.exists(os.path.join(status_dir, c["file"]))
-             or unit_state(c["unit"])["enabled"] in ("enabled", "disabled")]
+             or any(unit_state(u)["enabled"] in ("enabled", "disabled", "static", "transient", "generated")
+                    for u in (c.get("units") or [c["unit"]]))]
     return found or ["grab"]
 
 
@@ -131,7 +151,7 @@ def build_role(role, status_dir):
     elif st is None:
         state, color = "執行中（無狀態檔）", "idle"
         if cfg["no_file"]:
-            alarms.append(describe(cfg["no_file"]))
+            alarms.append(describe(cfg["no_file"], level="info"))   # 說明，不算「需要處理」
         else:
             alarms.append(describe(cfg["stale"], "找不到狀態檔 " + path))
             color = "error"
@@ -160,7 +180,7 @@ def build_role(role, status_dir):
     return {
         "bin_version": bin_version(pids[0]) if pids else "",
         "role": role, "title": cfg["title"], "state": state, "color": color,
-        "running": running, "pids": pids, "unit": dict(unit_state(cfg["unit"]), name=cfg["unit"]),
+        "running": running, "pids": pids, "unit": dict(pick_unit(cfg)[1], name=pick_unit(cfg)[0]),
         "status": st, "age_s": age, "alarms": alarms, "status_path": path,
     }
 
@@ -266,11 +286,27 @@ def build(status_dir, want):
     roles = [build_role(r, status_dir) for r in detect_roles(status_dir, want)]
     for r in roles:
         if r["role"] == "grab":
-            r["ip_link"] = ip_host_link(rdma_dest_host(r.get("status")))
+            r["ip_link"] = link = ip_host_link(rdma_dest_host(r.get("status")))
+            # 2026-12-20（Addis：上ip 關了，上Grab 畫面還是只有一項）：影像送不出去 → 列進「需要處理」
+            if link.get("ok") is False:
+                gone = "連不上" in link.get("msg", "")
+                r["alarms"].append(describe("G312" if gone else "G311",
+                                            "%s（%s）" % (link.get("msg", ""), link.get("host", ""))))
     return {
         "host": socket.gethostname(), "now_ms": int(time.time() * 1000), "version": git_version(),
-        "roles": roles, "machine": machine_health(),
+        "roles": roles, "machine": machine_health(), "ui_rev": ui_rev(),
     }
+
+
+def ui_rev():
+    """畫面檔（index.html、assets/ui）的修改時間：換版後已開著的畫面看到它變了就自己重新整理。"""
+    t = 0
+    for f in [os.path.join(HERE, "index.html")] + [os.path.join(UI_DIR, r) for r, _ in UI_FILES.values()]:
+        try:
+            t = max(t, int(os.path.getmtime(f)))
+        except OSError:
+            pass
+    return t
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -295,7 +331,31 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html"):
             with open(os.path.join(HERE, "index.html"), "rb") as f:
                 return self._send(200, "text/html; charset=utf-8", f.read())
+        if self.path.split("?")[0] in UI_FILES:            # 共用外觀（assets/ui）：只給白名單檔名
+            rel, ctype = UI_FILES[self.path.split("?")[0]]
+            try:
+                with open(os.path.join(UI_DIR, rel), "rb") as f:
+                    body = f.read()
+            except OSError:
+                return self._send(404, "text/plain; charset=utf-8", b"not found")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "max-age=300")
+            self.end_headers()
+            return self.wfile.write(body)
         self._send(404, "text/plain; charset=utf-8", b"not found")
+
+
+# 共用介面設計檔（assets/ui，見其 README.md）
+UI_DIR = os.path.join(ROOT, "assets", "ui")
+UI_FILES = {
+    "/ui/cfaoi-ui.css": ("cfaoi-ui.css", "text/css; charset=utf-8"),
+    "/ui/cfaoi-ui.js": ("cfaoi-ui.js", "text/javascript; charset=utf-8"),
+    "/ui/icons.svg": ("icons.svg", "image/svg+xml"),
+    "/ui/fonts/BarlowSemiCondensed-Medium.ttf": ("fonts/BarlowSemiCondensed-Medium.ttf", "font/ttf"),
+    "/ui/fonts/BarlowSemiCondensed-Bold.ttf": ("fonts/BarlowSemiCondensed-Bold.ttf", "font/ttf"),
+}
 
 
 def main():

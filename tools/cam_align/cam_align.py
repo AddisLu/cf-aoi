@@ -18,6 +18,7 @@ import ipaddress
 import signal
 import json
 import os
+from pathlib import Path
 import socket
 import struct
 import subprocess
@@ -46,6 +47,14 @@ GVSP_LEADER, GVSP_TRAILER, GVSP_PAYLOAD = 1, 2, 3
 
 PORT = 8765
 MAX_CAMS = 6
+UI_DIR = Path(__file__).resolve().parent.parent.parent / 'assets' / 'ui'
+UI_FILES = {
+    'cfaoi-ui.css': 'text/css; charset=utf-8',
+    'cfaoi-ui.js': 'text/javascript; charset=utf-8',
+    'icons.svg': 'image/svg+xml',
+    'fonts/BarlowSemiCondensed-Medium.ttf': 'font/ttf',
+    'fonts/BarlowSemiCondensed-Bold.ttf': 'font/ttf',
+}
 COLORS = ['#4fc3f7', '#ffb74d', '#81c784', '#e57373', '#ba68c8', '#fff176']
 # speed_mm_s：平台速度（mm/s）。只用來算「Y 每行 µm」＝ 速度 ÷ 行頻，不會寫進相機。
 CFG = {'row': 0.5, 'interval': 0.3, 'speed_mm_s': 0.0}
@@ -994,6 +1003,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Cache-Control', 'no-store')   # 永遠拿最新版頁面
             self.end_headers()
             self.wfile.write(b)
+        elif u.path.startswith('/ui/') and u.path[4:] in UI_FILES:
+            # 共用設計檔（repo 的 assets/ui；白名單）
+            try:
+                b = (UI_DIR / u.path[4:]).read_bytes()
+            except OSError:
+                self.send_error(404); return
+            self.send_response(200)
+            self.send_header('Content-Type', UI_FILES[u.path[4:]])
+            self.send_header('Content-Length', str(len(b)))
+            self.send_header('Cache-Control', 'max-age=300')
+            self.end_headers()
+            self.wfile.write(b)
         elif u.path == '/api/devices':
             with STATE_LOCK:
                 devs = [dict(c.info, running=c.running(), ready=c.ready(),
@@ -1236,49 +1257,55 @@ class Handler(BaseHTTPRequestHandler):
             self._json({'err': 'not found'}, 404)
 
 
-PAGE = r'''<!DOCTYPE html><html lang="zh-TW"><head><meta charset="utf-8">
+PAGE = r'''<!DOCTYPE html><html lang="zh-TW" translate="no"><head><meta charset="utf-8">
+<meta name="google" content="notranslate">
+<link rel="stylesheet" href="/ui/cfaoi-ui.css"><script src="/ui/cfaoi-ui.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>相機工具</title><style>
-:root{color-scheme:dark;
- --bg:#101318;--panel:#191e26;--panel2:#20262f;--line:#2b323d;
- --tx:#e8edf4;--dim:#8b96a5;--acc:#4f8ef7;--ok:#3fb960;--warn:#e8a13c;--bad:#e5534b}
+/* 色彩沿用 assets/ui 設計系統（灰階為底、顏色只給狀態）；相機畫面與剖面圖維持深色量測底 */
+:root{--bg:var(--bench);--panel:var(--sheet);--panel2:var(--sheet2);--line:var(--rule);
+ --tx:var(--ink);--dim:var(--slate);--acc:var(--ready);--ok:var(--run);--warn:var(--caution);--bad:var(--fault);
+ --scope:#1B2630}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);
- font:15px/1.6 "Noto Sans TC",system-ui,sans-serif}
+ font:16px/1.6 var(--cjk)}
 header{display:flex;gap:10px;align-items:center;padding:10px 16px;
  background:var(--panel);border-bottom:1px solid var(--line);
  position:sticky;top:0;z-index:10}
-header h1{font-size:17px;margin:0 14px 0 0;font-weight:700}
+header h1{font-size:var(--t-m);margin:0 14px 0 0;font-weight:700;display:flex;align-items:center;gap:8px}
+header{flex-wrap:wrap}
 .btn{border:1px solid var(--line);background:var(--panel2);color:var(--tx);
- border-radius:10px;padding:9px 18px;font-size:15px;cursor:pointer;
+ border-radius:var(--r1);padding:8px 16px;font-size:16px;font-weight:600;cursor:pointer;
  display:inline-flex;align-items:center;gap:7px}
-.btn:hover{border-color:var(--acc)}
+.btn:hover{border-color:var(--ink);background:var(--sheet)}
 .btn:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.btn.primary{background:var(--acc);border-color:var(--acc);color:#0b1220;font-weight:700}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:var(--sheet);font-weight:700}
 .btn.primary:hover{filter:brightness(1.08)}
-.btn.danger{background:transparent;border-color:var(--bad);color:#ff9d97}
-.btn.danger:hover{background:#2b1a1a}
+.btn.danger{background:transparent;border-color:var(--bad);color:var(--bad)}
+.btn.danger:hover{background:var(--fault-wash)}
 .btn:disabled{opacity:.4;cursor:default}
-.mono{font-family:ui-monospace,"SF Mono",Consolas,monospace}
+.mono{font-family:var(--mono)}
 .num{font-variant-numeric:tabular-nums}
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;
  padding:2px 10px;font-size:12px;flex:none;border:1px solid var(--line);
  background:var(--panel2);color:var(--dim)}
 .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
-.pill.run{color:#9fe0b2;border-color:#2c4a34}
+.pill.run{color:var(--run);border-color:var(--run)}
 .pill.run::before{background:var(--ok)}
-.pill.err{color:#ff9d97;border-color:#553030}
+.pill.err{color:var(--fault);border-color:var(--fault)}
+.pill.err::before{border-radius:1px}
 .pill.err::before{background:var(--bad)}
-.pill.load{color:#f2c98c;border-color:#54401f}
+.pill.load{color:var(--caution-text);border-color:var(--caution)}
+.pill.load::before{transform:rotate(45deg) scale(.85);border-radius:1px}
 .pill.load::before{background:var(--warn)}
 #msg{margin-left:auto;color:var(--dim);font-size:13px;max-width:40%;
  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));
  gap:10px;padding:10px 16px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);padding:0;
  overflow:hidden;border-top:4px solid var(--line)}
 .card .hd{display:flex;align-items:center;gap:8px;padding:8px 12px}
-.card .num{width:26px;height:26px;border-radius:8px;display:flex;
+.card .num{font-family:var(--num);width:28px;height:28px;border-radius:var(--r1);display:flex;
  align-items:center;justify-content:center;font-weight:700;color:#10131a}
 .card .who{flex:1;min-width:0}
 .card .who b{display:block;font-size:14px;white-space:nowrap;
@@ -1293,23 +1320,24 @@ header h1{font-size:17px;margin:0 14px 0 0;font-weight:700}
 .midline{position:absolute;top:0;bottom:0;left:50%;
  border-left:1px dashed rgba(120,180,255,.35);pointer-events:none}
 .card .ft{display:flex;align-items:center;gap:8px;padding:8px 12px}
-.card .st{flex:1;font-size:12.5px;color:var(--dim);white-space:nowrap;
+.card .st::before{content:none;display:none}
+.card .st{display:block;flex:1;font-size:13px;color:var(--dim);white-space:nowrap;
  overflow:hidden;text-overflow:ellipsis}
-.card .st.err{color:#ff8a80}
+.card .st.err{color:var(--fault);font-weight:600}
 .sbtn{border:1px solid var(--line);background:var(--panel2);color:var(--tx);
- border-radius:8px;padding:5px 12px;font-size:13px;cursor:pointer}
-.sbtn:hover{border-color:var(--acc)}
+ border-radius:var(--r1);padding:5px 12px;font-size:14px;font-weight:600;cursor:pointer}
+.sbtn:hover{border-color:var(--ink);background:var(--sheet)}
 #low{display:flex;gap:10px;padding:0 16px 14px;flex-wrap:wrap}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+.box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r2);
  padding:12px}
-.box .t{font-size:13px;color:var(--dim);margin-bottom:8px;display:flex;
+.box .t{font-size:14px;color:var(--ink);font-weight:600;flex-wrap:wrap;margin-bottom:8px;display:flex;
  gap:12px;align-items:center}
 #profbox{flex:2;min-width:420px}
 #zoombox{flex:1;min-width:340px}
-canvas{display:block;background:#0b0e13;border-radius:8px;width:100%}
-#zoom{width:100%;background:#000;border-radius:8px;image-rendering:pixelated}
+canvas{display:block;background:var(--scope);border-radius:var(--r1);width:100%}
+#zoom{width:100%;background:#000;border-radius:var(--r1);image-rendering:pixelated}
 input[type=range]{accent-color:var(--acc)}
-dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);
+dialog{border:1px solid var(--line);border-radius:var(--r2);background:var(--panel);
  color:var(--tx);padding:0;min-width:430px;max-width:94vw}
 dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg-hd{display:flex;align-items:center;padding:14px 18px;
@@ -1329,14 +1357,14 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .step{width:38px;height:38px;font-size:18px;border-radius:8px;
  border:1px solid var(--line);background:var(--panel2);color:var(--tx);
  cursor:pointer}
-.note{font-size:12.5px;color:#ffcf86;background:#2a2312;border:1px solid #4a3d1c;
- border-radius:8px;padding:8px 10px;margin-top:10px}
+.note{display:block;font-size:13.5px;color:var(--caution-ink);background:var(--caution-wash);border:1px solid var(--caution);
+ border-left-width:4px;border-radius:var(--r1);padding:8px 10px;margin-top:10px}
 .applyall{display:flex;align-items:center;gap:8px;margin-top:12px;
  font-size:13px;color:var(--dim)}
 .ro{color:var(--dim);font-size:13px}
 .chip{font-size:12.5px;border-radius:999px;padding:4px 11px;border:1px solid var(--line);
  color:var(--dim);white-space:nowrap}
-.chip.on{color:#9fe0b2;border-color:#2c4a34}.chip.off{color:#f2c98c;border-color:#54401f}
+.chip.on{color:var(--run);border-color:var(--run)}.chip.off{color:var(--caution-text);border-color:var(--caution)}
 table.inv{width:100%;border-collapse:collapse;font-size:13.5px}
 table.inv th{text-align:left;color:var(--dim);font-weight:500;padding:6px 8px;
  border-bottom:1px solid var(--line);white-space:nowrap}
@@ -1345,25 +1373,28 @@ table.inv input{width:86px;background:var(--panel2);border:1px solid var(--line)
  border-radius:7px;padding:5px 7px}
 table.inv input.ip{width:128px}
 .tag{font-size:11.5px;border-radius:6px;padding:1px 7px;border:1px solid var(--line);color:var(--dim)}
-.tag.ok{color:#9fe0b2;border-color:#2c4a34}.tag.bad{color:#ff9d97;border-color:#553030}
-.tag.warn{color:#f2c98c;border-color:#54401f}
-#provlog{white-space:pre-wrap;font-size:12.5px;margin-top:10px;background:#0b0e13;
+.tag.ok{color:var(--run);border-color:var(--run)}.tag.bad{color:var(--fault);border-color:var(--fault)}
+.tag.warn{color:var(--caution-text);border-color:var(--caution)}
+#provlog{white-space:pre-wrap;font-size:13px;margin-top:10px;background:var(--sheet2);font-family:var(--mono);
  border-radius:8px;padding:8px 10px;min-height:40px;color:var(--dim)}
 #metrics{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
 #metrics td,#metrics th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left}
 #metrics th{color:var(--dim);font-weight:500}
-.help li{margin:6px 0}.help b{color:var(--acc)}
+.help li{margin:6px 0}.help b{color:var(--ink)}
+[data-theme="night"] .note{color:var(--caution-text)}
 </style></head><body>
 <header>
- <h1>📷 相機工具</h1>
- <button class="btn" onclick="discover()">🔍 掃描相機</button>
- <button class="btn" onclick="openSetup()">🛠 裝置設定</button>
- <button class="btn primary" onclick="startAll()">▶ 全部開始</button>
- <button class="btn danger" onclick="stopAll()">⏹ 停止</button>
- <button class="btn" onclick="snapshot()">💾 存快照</button>
+ <span class="cf-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+ <h1><svg class="i"><use href="/ui/icons.svg#i-camera"/></svg> 相機工具</h1>
+ <button class="btn" onclick="discover()"><svg class="i"><use href="/ui/icons.svg#i-search"/></svg> 掃描相機</button>
+ <button class="btn" onclick="openSetup()"><svg class="i"><use href="/ui/icons.svg#i-setup"/></svg> 裝置設定</button>
+ <button class="btn primary" onclick="startAll()"><svg class="i"><use href="/ui/icons.svg#i-play"/></svg> 全部開始</button>
+ <button class="btn danger" onclick="stopAll()"><svg class="i"><use href="/ui/icons.svg#i-stop"/></svg> 停止</button>
+ <button class="btn" onclick="snapshot()"><svg class="i"><use href="/ui/icons.svg#i-download"/></svg> 存快照</button>
  <span class="chip" id="grabchip" title="產線 Grab 開著時會占用相機">產線 Grab：…</span>
  <button class="btn" id="grabbtn" onclick="toggleGrab()" style="display:none">⏸ 暫停產線 Grab</button>
- <button class="btn" onclick="$('help').showModal()">❓ 說明</button>
+ <button class="btn" onclick="$('help').showModal()"><svg class="i"><use href="/ui/icons.svg#i-book"/></svg> 說明</button>
+ <button class="btn theme-toggle" data-theme-toggle title="日班／夜班配色"><svg class="i"><use href="/ui/icons.svg#i-moon"/></svg></button>
  <span id="msg">啟動中…</span>
 </header>
 <div id="grid"></div>

@@ -2,7 +2,7 @@
 Type=Application
 Name=CF-AOI 開啟
 Comment=啟動本機 CF-AOI 主服務並顯示狀態
-Exec=bash /home/user/cf-aoi/bin/cfaoi-open.sh
+Exec=bash /home/user/cf-aoi/bin/cfaoi-gui.sh open
 Icon=/home/user/Addis/cf-aoi/assets/brand/png/icon-open-256.png
-Terminal=true
+Terminal=false
 Categories=Science;

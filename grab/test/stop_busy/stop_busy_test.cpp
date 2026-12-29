@@ -127,8 +127,12 @@ int main() {
     ctrl.set_busy_check([&]() -> std::string {
         return stopper.busy() ? "Grab 正在停止相機（" + stop_trace.describe() + "）" : "";
     });
-    ctrl.set_grab_arm([&](const std::string&, std::string&, std::string&, std::string&) -> bool {
-        std::lock_guard<std::timed_mutex> lk(state_mtx); ++arm_calls; return true;
+    ctrl.set_grab_arm([&](const std::string& params, std::string&, std::string&, std::string& extra) -> bool {
+        std::lock_guard<std::timed_mutex> lk(state_mtx); ++arm_calls;
+        // 同 main.cpp：帶降級參數 → handler 回附加欄位（grab_flow::degraded_fields），由 ControlServer 併進回應
+        if (!params.empty() && params != "{}")
+            extra = json{{"disabled_cams", json::array()}, {"required_cams", 16}, {"opened_cams", 16}}.dump();
+        return true;
     });
     ctrl.set_status_provider([&]() -> std::string {
         std::unique_lock<std::timed_mutex> lk(state_mtx, std::defer_lock);
@@ -174,6 +178,12 @@ int main() {
           "CHECK_HEALTH 恢復即時值、無 busy", r.dump());
     r = c.cmd("GRAB_ARM");
     check(r["status"] == "OK" && arm_calls == 1 && r.size() == 2, "GRAB_ARM 恢復；沒帶參數 → 回應只有 seq/status", r.dump());
+    // 2026-12-19 UpGrab 實機：GRAB_ARM 帶 cam_count → 相機/RDMA 都就緒，但 8100 併附加欄位時
+    // 對已銷毀的暫存 json 迭代（range-for 裡 json::parse(extra).items()）→ 空轉不回、看門狗重啟。
+    r = c.cmd("GRAB_ARM", json{{"cam_count", 16}}, &s);
+    check(r["status"] == "OK" && r.value("required_cams", 0) == 16 && r.value("opened_cams", 0) == 16 &&
+          r.contains("disabled_cams") && r["disabled_cams"].is_array() && s < 2.0,
+          "GRAB_ARM 帶 cam_count → 回應附降級欄位、不卡", r.dump() + " " + std::to_string(s) + "s");
     r = c.cmd("GRAB_STOP");
     check(r["status"] == "OK", "沒東西可停 → GRAB_STOP 直接 OK");
 

@@ -1,32 +1,36 @@
 ﻿<ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- ============================================================
-       淺色（預設，2026-12-09 改版）— 對應 Claude Design「CF-AOI Control 介面改版」
-       參考市售檢測設備：淺灰底、白卡片、藍綠可按、綠黃紅只代表狀態。
+       日班（淺色灰階，預設）— 2026-12-20 操作介面改版，與 assets/ui 網頁版同一套 token：
+       灰階為底、顏色只給狀態（綠＝運轉、藍＝就緒、黃＝注意、紅＝異常、灰＝離線）；
+       主按鈕＝深墨色，一個畫面一個。狀態一律「形狀＋顏色＋文字」三重表示（● ◆ ■ ○）。
        ============================================================ -->
 
-  <Color x:Key="BgColor">#EEF1F4</Color>
-  <Color x:Key="BarColor">#FFFFFF</Color>
-  <Color x:Key="Bg2Color">#FFFFFF</Color>
-  <Color x:Key="Bg3Color">#F6F8FA</Color>
-  <Color x:Key="LineColor">#D9E0E6</Color>
-  <Color x:Key="Line2Color">#C3CDD5</Color>
-  <Color x:Key="TxtColor">#1B2730</Color>
-  <Color x:Key="Txt2Color">#33434E</Color>
-  <Color x:Key="Txt3Color">#5B6B76</Color>
-  <Color x:Key="AccentColor">#0B6F8F</Color>
-  <Color x:Key="AccentInkColor">#FFFFFF</Color>
-  <Color x:Key="AccentSoftColor">#E3F1F6</Color>
-  <Color x:Key="OkColor">#1E8E4F</Color>
-  <Color x:Key="BadColor">#C62F36</Color>
-  <Color x:Key="WarnColor">#B7791F</Color>
-  <Color x:Key="WarnBgColor">#FFF6E0</Color>
-  <Color x:Key="WarnTxColor">#7A5310</Color>
-  <Color x:Key="OvBrightColor">#CF4632</Color>
-  <Color x:Key="OvDarkColor">#3E6FC4</Color>
-  <Color x:Key="PinkColor">#C2547F</Color>
-  <Color x:Key="GoldColor">#C08A3A</Color>
-  <Color x:Key="GreenColor">#1E8E4F</Color>
+  <Color x:Key="BgColor">#E2E5E8</Color>
+  <Color x:Key="BarColor">#F6F7F8</Color>
+  <Color x:Key="Bg2Color">#F6F7F8</Color>
+  <Color x:Key="Bg3Color">#ECEEF0</Color>
+  <Color x:Key="LineColor">#C4CAD0</Color>
+  <Color x:Key="Line2Color">#A9B1B8</Color>
+  <Color x:Key="TxtColor">#1B2630</Color>
+  <Color x:Key="Txt2Color">#36434E</Color>
+  <Color x:Key="Txt3Color">#56636F</Color>
+  <Color x:Key="AccentColor">#1B2630</Color>
+  <Color x:Key="AccentInkColor">#F6F7F8</Color>
+  <Color x:Key="AccentSoftColor">#DCE1E6</Color>
+  <Color x:Key="OkColor">#1E8A5A</Color>
+  <Color x:Key="BadColor">#D0202E</Color>
+  <Color x:Key="WarnColor">#E5A11A</Color>
+  <Color x:Key="WarnBgColor">#FDF1D6</Color>
+  <Color x:Key="WarnTxColor">#8F5D00</Color>
+  <Color x:Key="OvBrightColor">#D0202E</Color>
+  <Color x:Key="OvDarkColor">#2A63AE</Color>
+  <Color x:Key="PinkColor">#B04A75</Color>
+  <Color x:Key="GoldColor">#B07A12</Color>
+  <Color x:Key="GreenColor">#1E8A5A</Color>
+  <Color x:Key="OkBgColor">#DDF0E6</Color>
+  <Color x:Key="BadBgColor">#FBE3E4</Color>
+  <Color x:Key="OffColor">#8C969E</Color>
   <Color x:Key="ImageBackdropColor">#0A0B0D</Color>
 
   <SolidColorBrush x:Key="Bg"        Color="{StaticResource BgColor}"/>
@@ -66,11 +70,17 @@
   <SolidColorBrush x:Key="Green"     Color="{StaticResource GreenColor}"/>
   <SolidColorBrush x:Key="ImageBackdrop" Color="{StaticResource ImageBackdropColor}"/>
 
-  <CornerRadius x:Key="Rad">10</CornerRadius>
+  <CornerRadius x:Key="Rad">6</CornerRadius>
   <CornerRadius x:Key="RadPill">999</CornerRadius>
   <FontFamily x:Key="MonoFont">Consolas,Cascadia Mono,DejaVu Sans Mono,Menlo,Microsoft JhengHei UI,Noto Sans CJK TC,monospace</FontFamily>
   <FontFamily x:Key="HeadFont">Microsoft JhengHei UI,Microsoft JhengHei,Noto Sans CJK TC,Noto Sans TC,$Default</FontFamily>
   <FontFamily x:Key="UiFont">Microsoft JhengHei UI,Microsoft JhengHei,Noto Sans CJK TC,Noto Sans TC,$Default</FontFamily>
-  <BoxShadows x:Key="CardShadow">0 1 3 #14000000</BoxShadows>
+  <BoxShadows x:Key="CardShadow">0 0 0 #00000000</BoxShadows>
   <x:Double x:Key="HeadLetterSpacing">0</x:Double>
+  <!-- 數字：Barlow Semi Condensed（OFL，assets/ui/fonts 同一份）；沒有就退回系統字 -->
+  <FontFamily x:Key="NumFont">avares://CfAoiControl/Assets/Fonts#Barlow Semi Condensed,Bahnschrift SemiCondensed,$Default</FontFamily>
+  <!-- 狀態色淡底（提示卡、燈號底）與離線灰 -->
+  <SolidColorBrush x:Key="OkBg"  Color="{StaticResource OkBgColor}"/>
+  <SolidColorBrush x:Key="BadBg" Color="{StaticResource BadBgColor}"/>
+  <SolidColorBrush x:Key="Off"   Color="{StaticResource OffColor}"/>
 </ResourceDictionary>

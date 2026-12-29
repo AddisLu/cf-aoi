@@ -1,43 +1,50 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>硬體裝置管理</title>
+<link rel="stylesheet" href="/ui/cfaoi-ui.css">
+<script src="/ui/cfaoi-ui.js"></script>
 <style>
+/* 色彩沿用 assets/ui 設計系統（灰階為底、顏色只給狀態）；日班／夜班由右上角切換 */
 :root{
-  --bg:#f4f6f9;--card:#fff;--ink:#1c2430;--mute:#667085;--line:#e2e6ec;
-  --accent:#1f6feb;--ok:#1a7f4b;--okbg:#e3f5ea;--warn:#a15c00;--warnbg:#fff1d6;--bad:#b42318;--badbg:#fde8e6;--off:#6b7280;--offbg:#eceef2;
+  --bg:var(--bench);--card:var(--sheet);--mute:var(--slate);--line:var(--rule);
+  --accent:var(--ink);--ok:var(--run);--okbg:var(--run-wash);--warn:var(--caution-text);--warnbg:var(--caution-wash);
+  --bad:var(--fault);--badbg:var(--fault-wash);--offbg:var(--sheet2);
 }
-@media (prefers-color-scheme:dark){:root{
-  --bg:#0f141b;--card:#171e27;--ink:#e6ebf2;--mute:#93a0b2;--line:#273140;
-  --accent:#5b9dff;--ok:#5fd08e;--okbg:#14301f;--warn:#f0b455;--warnbg:#3a2a0c;--bad:#ff8a80;--badbg:#3b1815;--off:#9aa5b4;--offbg:#222b37;
-}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Noto Sans CJK TC","Noto Sans TC",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--cjk)}
 header{display:flex;align-items:center;gap:16px;padding:14px 24px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-header h1{font-size:18px;margin:0}
+header h1{font-size:var(--t-m);margin:0;display:flex;align-items:center;gap:8px}
 header .host{color:var(--mute);font-size:13px}
 nav{display:flex;gap:4px;margin-left:auto;flex-wrap:wrap}
 nav button{background:none;border:0;color:var(--mute);padding:8px 14px;border-radius:8px;font:inherit;cursor:pointer}
-nav button[aria-selected=true]{background:var(--accent);color:#fff}
+nav button{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+nav button[aria-selected=true]{background:var(--ink);color:var(--sheet)}
+nav button:hover:not([aria-selected=true]){background:var(--sheet2);color:var(--ink)}
 main{max-width:1180px;margin:0 auto;padding:20px 24px 60px}
 .grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r2);padding:14px 16px;box-shadow:none}
 .card h3{margin:0 0 8px;font-size:13px;color:var(--mute);font-weight:600;letter-spacing:.02em}
-.big{font-size:26px;font-weight:650}
+.big{font-family:var(--num);font-size:var(--t-xl);font-weight:700;line-height:1.1}
 .sub{color:var(--mute);font-size:13px}
 .bar{height:8px;background:var(--offbg);border-radius:4px;overflow:hidden;margin:8px 0 4px}
 .bar>i{display:block;height:100%;background:var(--accent)}
 .bar.hot>i{background:var(--bad)}
-.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:99px;font-size:13px;font-weight:600}
+/* 狀態形狀：● 正常 ◆ 注意 ■ 異常 ○ 關閉 */
+.pill.ok::before,.pill.warn::before,.pill.bad::before,.pill.off::before{content:"";width:9px;height:9px;flex:none;background:currentColor}
+.pill.ok::before{border-radius:50%}.pill.warn::before{transform:rotate(45deg) scale(.85);border-radius:1px}
+.pill.off::before{background:none;border:2px solid currentColor;border-radius:50%;width:7px;height:7px}
 .ok{background:var(--okbg);color:var(--ok)}.warn{background:var(--warnbg);color:var(--warn)}
 .bad{background:var(--badbg);color:var(--bad)}.off{background:var(--offbg);color:var(--off)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th{text-align:left;color:var(--mute);font-weight:600;font-size:12px;padding:6px 10px;border-bottom:1px solid var(--line)}
 td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 tr:last-child td{border-bottom:0}
-.mono{font-family:ui-monospace,"JetBrains Mono",Menlo,monospace;font-size:13px}
+.mono{font-family:var(--mono);font-size:13px}
 h2{font-size:16px;margin:26px 0 10px}
 h2:first-child{margin-top:0}
 .nic{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:start}
@@ -46,9 +53,9 @@ h2:first-child{margin-top:0}
 .tag{font-size:12px;color:var(--mute)}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 button.b{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;cursor:pointer}
-button.b:hover{border-color:var(--accent);color:var(--accent)}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.primary:hover{color:#fff;opacity:.9}
+button.b:hover{background:var(--sheet2);border-color:var(--ink)}
+button.primary{background:var(--ink);border-color:var(--ink);color:var(--sheet);font-weight:600}
+button.primary:hover{color:var(--sheet);opacity:.9}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:0;width:min(520px,94vw)}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog form{padding:20px}
@@ -67,14 +74,16 @@ textarea{min-height:70px;font-family:ui-monospace,Menlo,monospace;font-size:13px
 </head>
 <body>
 <header>
-  <h1>🖥 硬體裝置管理</h1>
+  <span class="cf-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+  <h1><svg class="i"><use href="/ui/icons.svg#i-server"/></svg> 硬體裝置管理</h1>
   <span class="host" id="hostline"></span>
   <nav role="tablist" id="tabs">
-    <button role="tab" data-tab="overview" aria-selected="true">總覽</button>
-    <button role="tab" data-tab="nics" aria-selected="false">網路介面</button>
-    <button role="tab" data-tab="storage" aria-selected="false">儲存與周邊</button>
-    <button role="tab" data-tab="services" aria-selected="false">服務</button>
+    <button role="tab" data-tab="overview" aria-selected="true"><svg class="i"><use href="/ui/icons.svg#i-home"/></svg> 總覽</button>
+    <button role="tab" data-tab="nics" aria-selected="false"><svg class="i"><use href="/ui/icons.svg#i-net"/></svg> 網路介面</button>
+    <button role="tab" data-tab="storage" aria-selected="false"><svg class="i"><use href="/ui/icons.svg#i-disk"/></svg> 儲存與周邊</button>
+    <button role="tab" data-tab="services" aria-selected="false"><svg class="i"><use href="/ui/icons.svg#i-service"/></svg> 服務</button>
   </nav>
+  <button class="b theme-toggle" data-theme-toggle title="日班／夜班配色"><svg class="i"><use href="/ui/icons.svg#i-moon"/></svg></button>
 </header>
 <main id="main"></main>
 
