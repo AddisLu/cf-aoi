@@ -208,6 +208,12 @@ check("USB 網卡（enx…）不監控、其他網卡照常列", not any(i["id"]
 nic("enp9s0", 1, -1, 0, 0)                        # 非 USB 但 speed -1：不能再 KeyError
 r = H.nic_items(TH, st, 360.0)
 check("speed -1 → 列 UP、不出錯", any(i["id"] == "nic:enp9s0" and i["value"] == "UP" for i in r), r)
+nic("wlP9s9", 1, -1, 0, 0)
+os.makedirs(f"{H.NET_SYS}/wlP9s9/wireless", exist_ok=True)
+r = H.nic_items(TH, st, 420.0)
+nic("wlP9s9", 0, -1, 0, 0)
+r = H.nic_items(TH, st, 480.0)
+check("WiFi 網卡（有 wireless 目錄）接上又斷 → 不監控、不亮紅燈", not any(i["id"] == "nic:wlP9s9" for i in r) and r, r)
 p = f"{H.IB_SYS}/mlx5_1/ports/1"
 w(f"{p}/state", "4: ACTIVE")
 w(f"{p}/hw_counters/out_of_sequence", 10)
@@ -485,6 +491,30 @@ H.switch_items(dict(data16, diag=garbled, log=MOVE, hwtype=HW49), TH, st, 240.0)
 check("模組拔掉（空籠）→ 記憶清掉", "WGE1/0/49" not in st.nodom, st.nodom)
 check("真的 RX signal loss（有 DOM、接過的埠）歸 link 類 → warn 不是 bad",
       H._ALM_LINKISH.search("RX signal loss") and not H._ALM_BAD.search("RX signal loss"))
+
+# ── 相機到齊（2026-12-28：M6 六顆都偵測到就綠燈；比 MAC / 名稱 / 序號，接哪個網孔都算）──
+EXP = [{"id": f"M6_{k}", "mac": f"00305354e32{k}", "serial": f"2556317{k}"} for k in range(1, 7)]
+ALL6 = {f"00305354e32{k}": {"name": f"M6_{k}", "serial": f"2556317{k}", "ip": "x", "iface": "e", "model": "m"}
+        for k in range(1, 7)}
+c = H.camera_items(EXP, lambda: ALL6)[0]
+check("六顆都在 → 相機到齊 ok 6/6", c["level"] == "ok" and c["value"] == "6/6", c)
+c = H.camera_items(EXP, lambda: {k: v for k, v in ALL6.items() if v["name"] != "M6_3"})[0]
+check("少 M6_3 → bad 並寫出缺哪顆", c["level"] == "bad" and "M6_3" in c["why"] and c["value"] == "5/6", c)
+byname = {"aaaaaaaaaaaa": dict(ALL6["00305354e321"], serial="")}
+check("MAC 不同但名稱對 → 也算找到",
+      "M6_1" not in H.camera_items(EXP[:1], lambda: byname)[0]["why"], H.camera_items(EXP[:1], lambda: byname))
+check("沒有預期相機 → 不列這一項", H.camera_items([], lambda: ALL6) == [])
+PJ = os.path.join(TMP, "plant_cam.json")
+with open(PJ, "w", encoding="utf-8") as f:
+    json.dump({"profiles": {"active": "b"}, "hosts": [{"name": "DownGrab", "nics": [
+        {"iface": "enp2s0f0", "use": "camera"}, {"iface": "enp13s0", "use": "control"}]}],
+        "cameras": {"b": [{"id": "M6_1", "mac": "00:30:53:54:e3:26", "link": {"host": "DownGrab"}},
+                          {"id": "CCD53", "enabled": False, "link": {"host": "DownGrab"}},
+                          {"id": "M1_1", "link": {"host": "UpGrab"}}]}}, f)
+exp, cn = H.load_camera_plan(PJ, "downgrab")
+check("plant：只取這台、跳過 enabled=false、相機網孔只含 use=camera",
+      [e["id"] for e in exp] == ["M6_1"] and cn == {"enp2s0f0"}, (exp, cn))
+check("plant：這台沒有相機 → 相機網孔不豁免", H.load_camera_plan(PJ, "spark-02") == ([], set()))
 
 shutil.rmtree(TMP, ignore_errors=True)
 print()

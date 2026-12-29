@@ -18,6 +18,8 @@ sysfs 路徑都是模組常數，測試可以改指向假目錄，外部指令�
 import json
 import os
 import re
+import socket
+import struct
 import time
 
 HWMON_SYS = "/sys/class/hwmon"
@@ -26,6 +28,12 @@ IB_SYS = "/sys/class/infiniband"
 NVME_SYS = "/sys/class/nvme"
 NET_SKIP_PREFIX = ("lo", "docker", "veth", "tailscale", "br-", "virbr", "wg", "tun", "tap",
                    "enx", "usb")      # USB 網卡（手機分享 / 臨時加的）不是產線網路，不監控（2026-12-08 Addis）
+
+
+def _is_wireless_nic(path):
+    """WiFi 網卡（/sys/class/net/<n>/wireless 存在）：不是產線網路（Spark 內建 wlP9s9、DownGrab 借網的 USB WiFi），
+    不監控——關掉 WiFi 不該亮紅燈（2026-12-20：兩台 Spark 的 wlP9s9 斷線被報異常）。"""
+    return os.path.isdir(os.path.join(path, "wireless"))
 
 
 def _is_usb_nic(path):
@@ -437,8 +445,10 @@ def sata_items(run, st, now):
     return out
 
 
-def nic_items(th, st, now):
-    """實體網卡：曾經接上又斷 → bad；速率掉到比看過的低 → warn；CRC + rx_errors 每分鐘增量分級。"""
+def nic_items(th, st, now, camera_nics=()):
+    """實體網卡：曾經接上又斷 → bad；速率掉到比看過的低 → warn；CRC + rx_errors 每分鐘增量分級。
+    camera_nics：這台有「預期相機清單」時的相機網孔（plant.json use=camera）——斷線不單獨報，改由 camera_items 的
+    「相機到齊沒」判定（相機換插別的網孔、空網孔拔線都不該亮紅燈；2026-12-28 Addis：M6 六顆都偵測到就綠燈）。"""
     out = []
     try:
         names = sorted(os.listdir(NET_SYS))
@@ -446,7 +456,7 @@ def nic_items(th, st, now):
         return out
     for n in names:
         if n.startswith(NET_SKIP_PREFIX) or not os.path.exists(os.path.join(NET_SYS, n, "device")) \
-                or _is_usb_nic(os.path.join(NET_SYS, n)):
+                or _is_usb_nic(os.path.join(NET_SYS, n)) or _is_wireless_nic(os.path.join(NET_SYS, n)):
             continue
         p = os.path.join(NET_SYS, n)
         carrier = _rd(os.path.join(p, "carrier"))
@@ -456,6 +466,8 @@ def nic_items(th, st, now):
         elif n not in st.seen_up:
             continue                        # 從沒接過的埠不列
         if not up:
+            if n in camera_nics:
+                continue                    # 相機網孔：看相機到齊沒（camera_items）
             out.append(item(f"nic:{n}", "網路", f"網卡 {n}", "DOWN", "", "bad", "連線中斷（原本有接）"))
             continue
         speed = _num(_rd(os.path.join(p, "speed")))
@@ -476,6 +488,121 @@ def nic_items(th, st, now):
             lv, why = "warn", f"接收錯誤增加（每分鐘 {rate:.1f} 筆，CRC / rx_errors）"
         out.append(item(f"nic:{n}", "網路", f"網卡 {n}", f"{speed:g} Mb/s" if speed and speed > 0 else "UP", "", lv, why))
     return out
+
+
+# ── 相機到齊（GigE Vision 探索；2026-12-28）──────────────────────────────
+# 預期清單 = plant.json 現用 profile 裡 link.host 是這台、沒標 "enabled": false 的相機。
+# 比對用 MAC / 相機名稱（DeviceUserID）/ 序號，接在哪張網卡都算（實際 IP、網孔和 plant 不同也不影響）。
+PLANT_JSON = os.environ.get("CFAOI_PLANT_JSON", "")
+GVCP_PORT = 3956
+
+
+def _norm_mac(m):
+    return re.sub(r"[^0-9a-f]", "", (m or "").lower())
+
+
+def load_camera_plan(path, host):
+    """→ (預期相機 [{id, mac, serial}], 相機網孔 set)。讀不到 / 這台沒有相機 → ([], set())。"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            p = json.load(f)
+    except (OSError, ValueError):
+        return [], set()
+    prof = (p.get("profiles") or {}).get("active") or ""
+    cams = (p.get("cameras") or {}).get(prof) or []
+    hl = host.lower()
+    exp = [{"id": c.get("id") or "", "mac": _norm_mac(c.get("mac")), "serial": str(c.get("serial") or "")}
+           for c in cams if isinstance(c, dict) and c.get("enabled", True) is not False
+           and str((c.get("link") or {}).get("host") or "").lower() == hl]
+    nics = set()
+    for h in p.get("hosts") or []:
+        if str(h.get("name") or "").lower() == hl:
+            nics = {n.get("iface") for n in h.get("nics") or [] if n.get("use") == "camera" and n.get("iface")}
+    return exp, (nics if exp else set())
+
+
+def _iface_ipv4(n):
+    """網卡的第一個 IPv4（ip -4 -o addr 太重；用 SIOCGIFADDR）。沒有 → None。"""
+    try:
+        import fcntl
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            r = fcntl.ioctl(s.fileno(), 0x8915, struct.pack("256s", n[:15].encode()))
+            return socket.inet_ntoa(r[20:24])
+        finally:
+            s.close()
+    except (OSError, ImportError):
+        return None
+
+
+def gige_discover(ifaces, wait=1.0):
+    """在每張網卡同時送 GVCP DISCOVERY（要求廣播回覆），收 wait 秒。→ {mac: {name, serial, ip, iface, model}}。"""
+    socks, found = [], {}
+    pkt = struct.pack(">BBHHH", 0x42, 0x11, 0x0002, 0, 1)
+    for n in ifaces:
+        ip = _iface_ipv4(n)
+        if not ip:
+            continue
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            try:
+                s.setsockopt(socket.SOL_SOCKET, 25, n.encode())      # SO_BINDTODEVICE：廣播一定從這張網卡出去
+                s.bind(("", 0))     # 綁網卡、不綁 IP：相機不在同網段時回的是廣播，綁單一 IP 會收不到
+            except OSError:
+                s.bind((ip, 0))
+            s.setblocking(False)
+            for d in ("255.255.255.255", ip.rsplit(".", 1)[0] + ".255"):
+                try:
+                    s.sendto(pkt, (d, GVCP_PORT))
+                except OSError:
+                    pass
+            socks.append((n, s))
+        except OSError:
+            continue
+    import select
+    end = time.time() + wait
+    try:
+        while socks and time.time() < end:
+            r, _, _ = select.select([s for _, s in socks], [], [], max(0.0, end - time.time()))
+            for s in r:
+                n = next(k for k, v in socks if v is s)
+                try:
+                    data, _ = s.recvfrom(2048)
+                except OSError:
+                    continue
+                if len(data) < 8 + 248:
+                    continue
+                q = data[8:]
+                mac = "".join("%02x" % b for b in q[10:16])
+                txt = lambda a, b: q[a:b].split(b"\0")[0].decode("ascii", "replace").strip()
+                found[mac] = {"name": txt(232, 248), "serial": txt(216, 232), "model": txt(104, 136),
+                              "ip": socket.inet_ntoa(q[36:40]), "iface": n}
+    finally:
+        for _, s in socks:
+            s.close()
+    return found
+
+
+def camera_items(expected, discover):
+    """預期相機都找到 → ok；少任何一顆 → bad（列出缺哪幾顆）。expected 空 → 不列。"""
+    if not expected:
+        return []
+    try:
+        found = discover()
+    except Exception as e:  # noqa: BLE001
+        return [item("cams", "相機", "相機到齊", None, "", "na", f"相機探索失敗：{e}")]
+    names = {v["name"].lower(): k for k, v in found.items() if v.get("name")}
+    serials = {v["serial"]: k for k, v in found.items() if v.get("serial")}
+    missing = [c["id"] for c in expected
+               if not ((c["mac"] and c["mac"] in found) or (c["id"] and c["id"].lower() in names)
+                       or (c["serial"] and c["serial"] in serials))]
+    ok = len(expected) - len(missing)
+    val = f"{ok}/{len(expected)}"
+    if missing:
+        return [item("cams", "相機", "相機到齊", val, "", "bad",
+                     "沒偵測到：" + "、".join(missing) + "（看相機電源 / 網路線 / 網孔燈）")]
+    return [item("cams", "相機", "相機到齊", val, "", "ok", "")]
 
 
 RDMA_COUNTERS = ("out_of_sequence", "packet_seq_err", "local_ack_timeout_err", "rnr_nak_retry_err")
@@ -535,7 +662,8 @@ def sample_host(ctx, st, th=None):
                lambda: [xid_item(ctx["run"])] if os.path.exists("/proc/driver/nvidia") or ctx.get("force_xid") else [],
                lambda: nvme_items(ctx["run"], th, st, now),
                lambda: sata_items(ctx["run"], st, now),
-               lambda: nic_items(th, st, now),
+               lambda: nic_items(th, st, now, ctx.get("camera_nics", ())),
+               lambda: camera_items(ctx.get("expected_cams", []), ctx.get("discover") or (lambda: {})),
                lambda: rdma_items(st, now)):
         try:
             items.extend(fn())

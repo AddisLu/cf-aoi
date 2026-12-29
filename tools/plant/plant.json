@@ -20,11 +20,11 @@
         ]
       },
       "target": {
-        "why": "2027/1 底後兩台 SN2201：55 台相機分成 27 台 / 28 台各接一台（依算力平均分，不是依上下排；Addis 2026-12-08）。",
-        "_todo": "哪 27 台、哪 28 台的分配表待定；定了之後改 cameras 的 link.switch，並確認 row_host 的判斷還適用",
+        "why": "2027/1 底後兩台 SN2201：55 台相機分成上 28 台 / 下 27 台各接一台（依算力平均分，不是依上下排實體位置；Addis 2026-12-08 定平分，2026-12-20 確認方向為上 28、下 27：上 37 下 18 算力差太多）。",
+        "_todo": "哪 28 台（上）、哪 27 台（下）的分配表待定；定了之後改 cameras 的 link.switch，並確認 row_host 的判斷還適用",
         "wiring": [
-          "相機 27 台 → SN2201-UP → UpGrab → spark-02",
-          "相機 28 台 → SN2201-DOWN → DownGrab → spark-03",
+          "相機 28 台 → SN2201-UP → UpGrab → spark-02",
+          "相機 27 台 → SN2201-DOWN → DownGrab → spark-03",
           "兩台 Spark 之間仍保留直連線"
         ]
       }
@@ -523,7 +523,20 @@
         }
       },
       {
+        "id": "C1",
+        "kind": "basler",
+        "serial": "25564094",
+        "mac": "00:30:53:54:e6:be",
+        "ip": "192.168.12.19",
+        "link": {
+          "host": "DownGrab",
+          "iface": "enp11s0"
+        },
+        "_note": "2026-12-28 Addis 接到下 Grab enp11s0；IP 由 192.168.16.19 改成網口網段 192.168.12.19（persistent）"
+      },
+      {
         "id": "CCD53",
+        "enabled": false,
         "kind": "iport",
         "mac": "00:11:1c:06:00:2b",
         "ip": "192.168.12.53",
