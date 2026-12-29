@@ -35,11 +35,14 @@ public sealed partial class SetupViewModel : ObservableObject
 
     // ── 畫面 ──────────────────────────────────────────────
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOverview), nameof(IsCameras), nameof(IsCompute), nameof(IsHome))]
+    [NotifyPropertyChangedFor(nameof(IsOverview), nameof(IsCameras), nameof(IsCompute), nameof(IsHome), nameof(IsCapture))]
     private string screen = "home";      // 首頁 = 機台對照（2026-12-08）；"overview" = 進階（維修工程師）
     public bool IsOverview => Screen == "overview";
     public bool IsCameras => Screen == "cameras";
     public bool IsCompute => Screen == "compute";
+    public bool IsCapture => Screen == "capture";
+    /// <summary>取像與看圖（存圖、選相機、Log、縮圖；2026-12-29）。</summary>
+    public SetupCaptureViewModel Capture { get; }
     [RelayCommand] private void Go(string? s)
     {
         if (s == "autotune") { NavigateRequested?.Invoke("autotune"); return; }
@@ -69,6 +72,7 @@ public sealed partial class SetupViewModel : ObservableObject
         RebuildSlots();
         Recompute();
         PublishNodeMaps();
+        Capture = new SetupCaptureViewModel(svc, Model);
     }
 
     // ══════════════════ 總覽 ═════════════════════════════════

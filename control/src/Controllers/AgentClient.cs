@@ -97,6 +97,14 @@ public sealed class AgentClient
     public Task<JsonNode?> LogsAsync(string unit, int lines, CancellationToken ct = default)
         => CallAsync("LOGS", new JsonObject { ["unit"] = unit, ["lines"] = lines }, TimeSpan.FromSeconds(25), ct);
 
+    /// <summary>原圖（只在 IP；代理 IMAGES，cfaoi_images.py）：space / unlock / passes / thumbs / full。整張原圖約 35–47 MB → 給 60 s。</summary>
+    public Task<JsonNode?> ImagesAsync(string action, JsonObject? prms = null, CancellationToken ct = default)
+    {
+        var p = prms ?? new JsonObject();
+        p["action"] = action;
+        return CallAsync("IMAGES", p, TimeSpan.FromSeconds(action == "full" ? 60 : 25), ct);
+    }
+
     public Task<JsonNode?> DiagAsync(CancellationToken ct = default)
         => CallAsync("DIAG", null, TimeSpan.FromSeconds(120), ct);
 

@@ -36,6 +36,21 @@ public sealed class AppServices
     public int FramesThisPanel => TuneFrames > 0 ? TuneFrames : Config.Grab.FramesPerPanel;
     /// <summary>已預熱但影像連線（RDMA）斷掉、正在自動重連的 Grab；非空 = CF_READY 未就緒。</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, System.DateTime> GrabLinkDown { get; } = new();
+    /// <summary>這次設定下相機全部停用的 Grab（只看另一台的相機時）→ 不預熱、不取像，也不算失敗。</summary>
+    public System.Collections.Concurrent.ConcurrentDictionary<string, bool> IdleGrabs { get; } = new();
+    /// <summary>切換這台 Control 用哪一組 Grab・ip（馬上生效、存檔）。</summary>
+    public void SetSide(string side, System.Collections.Generic.IEnumerable<int> otherCams, string? configBase = null)
+    {
+        Config.Grab.Side = side;
+        Config.Grab.OtherCcds = side.Length == 0 ? new() : System.Linq.Enumerable.ToList(otherCams);
+        ConfigLoader.SaveSide(side, Config.Grab.OtherCcds, configBase);
+        Connection.ApplySide(Config);
+        foreach (var n in ConnectionManager.OffNodes(Config))
+        {
+            GrabLinkDown.TryRemove(n, out _); PendingReload.TryRemove(n, out _); IdleGrabs.TryRemove(n, out _);
+            Issues.Resolve($"P01:{n}");
+        }
+    }
     public bool InProduction => (System.DateTime.Now - LastGrabStartAt).TotalSeconds < 60;
 
     public AppServices(SystemConfigModel cfg, LogService log, ConnectionManager conn,

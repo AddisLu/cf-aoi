@@ -16,9 +16,9 @@
 
 | 元件 | 版號 | 版號寫在哪 | 在哪裡看得到 |
 |---|---|---|---|
-| Control（上位機 Windows） | V.Control.2026.12.06 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
+| Control（上位機 Windows） | V.Control.2026.12.07 | `control/src/AppVersion.cs` | 視窗標題；系統狀態頁「Control 版本」 |
 | Grab（上下Grab） | V.Grab.2026.12.06 | `shared/cfaoi_version.h` | 啟動第一行；8100 `CHECK_HEALTH` 的 `version` |
-| IP（上下ip） | V.IP.2026.12.02 | `shared/cfaoi_version.h` | 啟動第一行；8200 `GET_STATUS` / `CHECK_HEALTH` 的 `version` |
+| IP（上下ip） | V.IP.2026.12.04 | `shared/cfaoi_version.h` | 啟動第一行；8200 `GET_STATUS` / `CHECK_HEALTH` 的 `version` |
 | 節點代理（四台 Linux） | V.Agent.2026.12.02 | `tools/node_agent/cfaoi_agent.py` 的 `RELEASE` | 8300 `STATUS` 的 `release`；Control 系統狀態頁每台代理版本 |
 | 溫度感測（上位機） | V.Sensors.2026.12.01 | `control/sensors/Program.cs` | `host_sensors.json` 的 `version` |
 

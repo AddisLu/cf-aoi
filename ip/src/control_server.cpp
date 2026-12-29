@@ -689,6 +689,8 @@ const char* ControlServer::handle_client(int fd) {
                     const auto& sf = params["share_flags"];
                     share_flags_.tuning_recipe    = sf.value("tuning_recipe",    false);
                     share_flags_.save_source_image = sf.value("save_source_image", false);
+                    share_flags_.save_source_passes = sf.value("save_source_passes", 0);
+                    share_flags_.save_source_token = sf.value("save_source_token", std::string());
                 }
                 // 解析 AlignRoi（每次 LOAD_RECIPE 覆蓋，對位 aligned_* 由 SET_ALIGN 套回）
                 {
@@ -749,6 +751,10 @@ const char* ControlServer::handle_client(int fd) {
             resp["status"] = "OK";
             resp["version"] = CFAOI_IP_VERSION;
             resp["ai"] = ai_enabled_;
+            if (source_status_) {                       // 存原圖進度（Control「取像與看圖」；沒有這欄 = 舊版 IP、不會自動停）
+                const auto g = source_status_();
+                resp["source_save"] = {{"on", g.on}, {"passes", g.passes}, {"limit", g.limit}, {"stopped", g.stopped}};
+            }
             reply(fd, resp);
 
         } else if (cmd == "SEND_IMAGE_STREAM_BEGIN") {

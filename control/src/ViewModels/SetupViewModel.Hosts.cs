@@ -24,6 +24,7 @@ public sealed partial class SetupViewModel
     public bool IsDegrade => Screen == "degrade";
     partial void OnScreenChanged(string value)
     {
+        Capture.Active = value == "capture";
         OnPropertyChanged(nameof(IsHosts));
         OnPropertyChanged(nameof(IsDegrade));
         if (value == "hosts" && HostCards.Count == 0) _ = RefreshHostsAsync();

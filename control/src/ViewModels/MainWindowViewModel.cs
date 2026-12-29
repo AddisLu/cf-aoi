@@ -238,16 +238,16 @@ public partial class MainWindowViewModel : ViewModelBase
         var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         timer.Tick += (_, _) =>
         {
-            IsIpConnected = _conn.IsIpConnected;
-            IsGrabConnected = _conn.IsGrabConnected;
+            IsIpConnected = _conn.ShownIp;
+            IsGrabConnected = _conn.ShownGrab;
             IsUpstreamConnected = _conn.IsUpstreamConnected;
-            CurCamStatus = _conn.IsIpConnected ? "ip 連線中" : "ip 斷線";
-            CamStatusOk = _conn.IsIpConnected;
+            CurCamStatus = _conn.ShownIp ? "ip 連線中" : "ip 斷線";
+            CamStatusOk = _conn.ShownIp;
         };
         timer.Start();
         // 機台狀況：Control 本機狀態給 HealthService（連線燈是 ConnectionManager 的值，讀取無副作用）；每 15 秒問各代理 HEALTH
         svc.ControlProbe = () => new HealthService.ControlSnapshot(
-            _conn.IsIpConnected, _conn.IsGrabConnected, _conn.IsUpstreamConnected,
+            _conn.ShownIp, _conn.ShownGrab, _conn.IsUpstreamConnected,
             System.IO.Path.Combine(AppContext.BaseDirectory, "logs"),
             svc.Issues.Active.Count(i => !i.Code.StartsWith("H")), svc.InProduction);
         svc.Health.Start();

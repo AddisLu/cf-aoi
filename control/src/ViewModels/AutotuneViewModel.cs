@@ -74,6 +74,7 @@ public sealed partial class AutotuneViewModel : ObservableObject
     private void ToggleSaveSource()
     {
         _svc.Config.ShareSetting.SaveSourceImage = !_svc.Config.ShareSetting.SaveSourceImage;
+        if (SaveSourceOn) _svc.Config.ShareSetting.NewSaveToken();   // 重新計數（存滿趟數會自動停）
         try { ConfigLoader.SaveShareSetting(_svc.Config.ShareSetting, ConfigBasePath); }
         catch (Exception ex) { StatusMessage = $"存原圖設定寫檔失敗：{ex.Message}"; }
         StatusMessage = SaveSourceOn ? "存原圖已開：跑一片玻璃後按「開始自動調整」。"

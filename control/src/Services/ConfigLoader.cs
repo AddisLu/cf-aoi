@@ -63,7 +63,10 @@ public static class ConfigLoader
     private static bool IsValidRoot(byte[] b) { try { ParseRoot(b); return true; } catch { return false; } }
 
     /// <summary>略過的 CCD 寫回 appsettings.json 的 Grab.BypassCcds（只改這個鍵；自動調整「套用」用）。</summary>
-    public static void SaveBypassCcds(IEnumerable<int> cams, string? basePath = null)
+    public static void SaveBypassCcds(IEnumerable<int> cams, string? basePath = null) => SaveGrab(cams, null, basePath);
+
+    /// <summary>停用清單 + 每片張數一起寫回 Grab 區段（framesPerPanel null = 不改）。</summary>
+    public static void SaveGrab(IEnumerable<int> cams, int? framesPerPanel, string? basePath = null)
     {
         var path = ResolvePath(basePath);
         var root = ReadRoot(path);
@@ -71,6 +74,20 @@ public static class ConfigLoader
         var arr = new JsonArray();
         foreach (var c in cams.Distinct().OrderBy(n => n)) arr.Add(c);
         grab["BypassCcds"] = arr;
+        if (framesPerPanel is { } f) grab["FramesPerPanel"] = f;
+        root["Grab"] = grab;
+        WriteRoot(path, root);
+    }
+
+    /// <summary>這台 Control 用哪一組（"" / up / down）＋另一組的相機。</summary>
+    public static void SaveSide(string side, IEnumerable<int> otherCams, string? basePath = null)
+    {
+        var path = ResolvePath(basePath);
+        var root = ReadRoot(path);
+        var grab = root["Grab"] as JsonObject ?? new JsonObject();
+        var arr = new JsonArray();
+        foreach (var c in otherCams.Distinct().OrderBy(n => n)) arr.Add(c);
+        grab["Side"] = side; grab["OtherCcds"] = arr;
         root["Grab"] = grab;
         WriteRoot(path, root);
     }

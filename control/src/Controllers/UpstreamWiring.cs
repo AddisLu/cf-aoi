@@ -125,7 +125,10 @@ public static class UpstreamWiring
                     try { return (g.Name, Resp: await g.Client.GrabStartAsync(timeout, frames, disabled, edgeProbe: tune), Err: ""); }
                     catch (Exception ex) { return (g.Name, Resp: (JsonNode?)null, Err: ex.Message); }
                 }));
-                var bad = starts.Where(r => r.Err != "" || r.Resp?["status"]?.GetValue<string>() != "OK").ToList();
+                foreach (var r in starts) MarkIdle(svc, r.Name, r.Resp);
+                var idle = starts.Count(r => IsAllDisabled(r.Resp));
+                var bad = starts.Where(r => (r.Err != "" || r.Resp?["status"]?.GetValue<string>() != "OK") &&
+                                            !(IsAllDisabled(r.Resp) && idle < starts.Length)).ToList();
                 foreach (var r in bad)
                 {
                     var err = r.Err != "" ? $"連不上（{r.Err}）" : r.Resp?["error"]?.GetValue<string>() ?? "無回應";
@@ -451,7 +454,7 @@ public static class UpstreamWiring
 
     /// <summary>第 3 參數 = 略過（不檢）∪ 這片結果不可信（待確認）的 CCD。</summary>
     private static string NotInspected(AppServices svc, IEnumerable<int> unreliable) =>
-        string.Join(",", svc.Config.Grab.BypassCcds.Concat(unreliable).Distinct().OrderBy(n => n).Select(n => $"CCD{n:00}"));
+        string.Join(",", svc.Config.Grab.NotMine.Concat(unreliable).Distinct().OrderBy(n => n).Select(n => $"CCD{n:00}"));
 
     private static readonly HashSet<string> _warnedOldIp = new();
 
@@ -476,8 +479,15 @@ public static class UpstreamWiring
             catch (Exception ex) { return (g.Name, Arm: (JsonNode?)null, Ex: ex.Message); }
         }));
         var errs = new List<string>();
+        foreach (var r in res) MarkIdle(svc, r.Name, r.Arm);
+        var idle = res.Count(r => IsAllDisabled(r.Arm));
         foreach (var r in res)
         {
+            if (IsAllDisabled(r.Arm) && idle < res.Length)
+            {
+                svc.Log.Info($"{GrabLabel(svc, r.Name)} 的相機全部停用 → 這台不取像");
+                continue;
+            }
             if (r.Ex is not null)
             {
                 svc.Log.Warn($"{GrabLabel(svc, r.Name)} 預熱不可用（{r.Ex}）— CF_GRAB_START 時將誠實回 ERR 或冷啟");
@@ -510,6 +520,8 @@ public static class UpstreamWiring
             try
             {
                 var arm = await g.Client.GrabArmAsync(disabled, CamCountFor(svc, g.Name, disabled));
+                MarkIdle(svc, g.Name, arm);
+                if (IsAllDisabled(arm)) return (Ok: true, Text: $"{label} 不取像（相機全部停用）");
                 if (arm?["status"]?.GetValue<string>() != "OK")
                 {
                     var err = arm?["error"]?.GetValue<string>() ?? "無回應";
@@ -529,6 +541,7 @@ public static class UpstreamWiring
             return (Ok: true, Text: $"{label} 就緒");
         }));
         var ok = res.All(r => r.Ok);
+        if (ok && grabs.All(g => svc.IdleGrabs.ContainsKey(g.Name))) return (false, "相機全部停用，沒有可以取像的");
         if (ok) svc.Issues.Resolve("P02");
         return (ok, string.Join("；", res.Where(r => ok || !r.Ok).Select(r => r.Text)));
     }
@@ -539,6 +552,25 @@ public static class UpstreamWiring
         if (disabled.Count == 0 || !svc.GrabCams.TryGetValue(grabNode, out var cams) || cams.Length == 0) return 0;
         var n = cams.Count(c => !disabled.Contains(c));
         return n > 0 ? n : 0;
+    }
+
+    /// <summary>
+    /// Grab 回「停用 N 台後要求台數為 0」= 這台的相機全部被人員停用（只看另一台 Grab 的相機）。
+    /// 只認這一句：「停用後沒有任何可開的相機」可能是該看的相機離線，仍算失敗。
+    /// </summary>
+    internal static bool IsAllDisabled(JsonNode? resp)
+    {
+        try
+        {
+            return (string?)resp?["status"] != "OK" && (string?)resp?["detail"]?["kind"] == "cam_count" &&
+                   ((string?)resp?["error"] ?? "").Contains("後要求台數為 0");
+        }
+        catch { return false; }
+    }
+
+    private static void MarkIdle(AppServices svc, string grab, JsonNode? resp)
+    {
+        if (IsAllDisabled(resp)) svc.IdleGrabs[grab] = true; else svc.IdleGrabs.TryRemove(grab, out _);
     }
 
     internal static bool IsBusy(JsonNode? resp) { try { return resp?["detail"]?["kind"]?.GetValue<string>() == "busy"; } catch { return false; } }

@@ -15,6 +15,11 @@ public sealed class ShareSettingModel
 {
     // ---- 可編輯 ----
     public bool SaveSourceImage { get; set; } = false;   // 存原圖（Step4 capture / online 存原始 frame）
+    /// <summary>存幾趟就自動停（一趟 = 一次 CF_GRAB_START；來回掃約 54 秒一趟）。0 = 不限，但硬碟剩 15% 一定停（由 IP 執行）。</summary>
+    public int SaveSourcePasses { get; set; } = 3;
+    /// <summary>每按一次「套用」換一個 → IP 重新計數；上位每片重送 LOAD_RECIPE 時不變，才不會一直歸零。</summary>
+    public string SaveSourceToken { get; set; } = "";
+    public void NewSaveToken() => SaveSourceToken = System.DateTime.Now.ToString("yyyyMMddHHmmssfff");
     public bool DebugAlgorithm { get; set; } = false;    // 算法除錯：全域「預設存全部缺陷小圖」，Step1 當次可覆寫
     public string AiRootPath { get; set; } = "";         // AI/配方根目錄；留空＝用 Paths.RecipeDir（非 legacy 的 O:\Recipe）
 
@@ -29,5 +34,7 @@ public sealed class ShareSettingModel
     {
         ["tuning_recipe"] = TuningRecipe,
         ["save_source_image"] = SaveSourceImage,
+        ["save_source_passes"] = SaveSourcePasses,
+        ["save_source_token"] = SaveSourceToken,
     };
 }

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace CfAoiControl.Models;
 
@@ -33,6 +34,15 @@ public sealed class GrabConfig
     // 2026-12-04 Addis 決定：略過的 CCD「不檢並回報上位」→ LOAD_RECIPE 帶 bypass_cams 給 IP（照收不檢），
     // CF_GET_RESULT 第 3 參數回報未檢清單（例 "CCD05,CCD12"）。空 = 全部照常檢測。
     public List<int> BypassCcds { get; set; } = new();
+
+    // 兩台 Control 各操作一組（2026-12-29）："" = 上下都用、"up" = 只用上 Grab・ip、"down" = 只用下 Grab・ip。
+    // 沒用到的那組完全不連線（Grab 8100 / ip 8200 一次只接一個 Control），由另一台 Control 操作。
+    public string Side { get; set; } = "";
+    // 只用一組時，屬於另一組的相機（這台 Control 沒檢 → CF_GET_RESULT 未檢清單要列）。不混進 BypassCcds：切回「上下都用」時原本的選擇還在。
+    public List<int> OtherCcds { get; set; } = new();
+    /// <summary>這台 Control 不檢的相機 = 停用 ∪ 另一組的。</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<int> NotMine => Side.Length > 0 ? BypassCcds.Concat(OtherCcds).Distinct() : BypassCcds;
 }
 
 // 節點代理（商業化階段 2；tools/node_agent/cfaoi_agent.py，port 8300）：Control 遠端查狀態/重啟/看 log/

@@ -183,7 +183,7 @@ public sealed class ProductionMonitor
                 await g.Client.LoadRecipeAsync(last.Recipe, last.PanelId);
                 var dis = _svc.Config.Grab.BypassCcds.ToList();
                 var arm = await g.Client.GrabArmAsync(dis, UpstreamWiring.CamCountFor(_svc, node, dis));
-                return arm?["status"]?.GetValue<string>() == "OK" ? (true, "") : (false, UpstreamWiring.ArmReason(arm));
+                return arm?["status"]?.GetValue<string>() == "OK" || UpstreamWiring.IsAllDisabled(arm) ? (true, "") : (false, UpstreamWiring.ArmReason(arm));
             }
             var store = _svc.RecipeStore;
             if (store.SelectedRecipe != last.Recipe) store.Select(last.Recipe);

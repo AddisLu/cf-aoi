@@ -34,7 +34,7 @@ public static class PanelHealth
         LastCandMax = candMax;
         var res = new Dictionary<int, UnreliableCam>();
         var seen = new HashSet<int>();
-        var bypass = svc.Config.Grab.BypassCcds.ToHashSet();
+        var bypass = svc.Config.Grab.NotMine.ToHashSet();
         void Add(int cam, string code, string what)
         {
             if (bypass.Contains(cam)) return;
@@ -223,6 +223,7 @@ public static class PanelHealth
             if (Interlocked.Read(ref _watchGen) != gen) return;          // 已經開始下一片
             foreach (var (gname, grab) in svc.Connection.AllGrabs())
             {
+                if (svc.IdleGrabs.ContainsKey(gname)) continue;              // 相機全部停用：報告是以前那片的
                 try
                 {
                     var gp = (await grab.CheckHealthAsync(GrabHealthTimeout))?["data"]?["panel_report"] as JsonObject;
@@ -244,7 +245,7 @@ public static class PanelHealth
                     }
                     // Grab 報告裡完全沒出現、但裝機設定綁在這台 Grab 的相機（一張都沒有）
                     if (svc.GrabCams.TryGetValue(gname, out var mine))
-                        foreach (var cam in mine.Where(c => !reported.Contains(c) && !svc.Config.Grab.BypassCcds.Contains(c)))
+                        foreach (var cam in mine.Where(c => !reported.Contains(c) && !svc.Config.Grab.NotMine.Contains(c)))
                         {
                             late.Add(cam);
                             svc.Issues.Raise(Issues.P05(cam, OverdueText(cam, 0, fpp, waited)));

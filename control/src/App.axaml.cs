@@ -142,6 +142,40 @@ public partial class App : Application
                         Done();
                         return;
                     }
+                    // 裝機設定「取像與看圖」（2026-12-29）：連 appsettings 寫的代理讀圖，不按套用；截首頁 / 縮圖 / 整張原圖 / Log
+                    if (so >= 0 && so + 1 < args.Length && args[so + 1] == "setupcapture")
+                    {
+                        vm.NavigateCommand.Execute("setup");
+                        await Shot("setup_home");
+                        var cap = vm.Setup.Capture;
+                        vm.Setup.GoCommand.Execute("capture");
+                        await System.Threading.Tasks.Task.Delay(4000);
+                        await Shot("capture_page");
+                        cap.SliceNo = cap.Slices.Count > 1 ? cap.Slices[1].No + 1 : 1;
+                        await System.Threading.Tasks.Task.Delay(3000);
+                        cap.PickCommand.Execute("none"); cap.ToggleModuleCommand.Execute(cap.Modules[0]);
+                        cap.SaveOn = true; cap.OnlyPicked = true;
+                        await System.Threading.Tasks.Task.Delay(3000);
+                        await Shot("capture_only_m1");
+                        if (cap.Thumbs.Count > 0)
+                        {
+                            await cap.OpenFullAsync(cap.Thumbs[0]);
+                            await System.Threading.Tasks.Task.Delay(1500);
+                            await Shot("capture_full");
+                            cap.CloseFullCommand.Execute(null);
+                        }
+                        cap.Guide = true; cap.GuideNextCommand.Execute(null); cap.GuideNextCommand.Execute(null);
+                        await System.Threading.Tasks.Task.Delay(500);
+                        await Shot("capture_guide");
+                        cap.Guide = false;
+                        cap.SetSideCommand.Execute("down");
+                        await System.Threading.Tasks.Task.Delay(3000);
+                        await Shot("capture_side_down");
+                        await cap.OpenLogAsync(cap.Logs[1]);
+                        await Shot("capture_log");
+                        Done();
+                        return;
+                    }
                     // 裝機設定首頁「機台對照」（2026-12-08）：示範差異卡 + 問位置（不連任何主機）
                     if (so >= 0 && so + 1 < args.Length && args[so + 1] == "setuphome")
                     {

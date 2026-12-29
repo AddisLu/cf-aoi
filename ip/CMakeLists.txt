@@ -119,6 +119,11 @@ add_executable(crc_verify src/crc_verify.cpp)
 target_include_directories(crc_verify PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(crc_verify PRIVATE -std=c++17 -O2)
 
+# ── source_guard_verify（純 CPU；存原圖自動停止）──
+add_executable(source_guard_verify src/source_guard_verify.cpp)
+target_include_directories(source_guard_verify PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_options(source_guard_verify PRIVATE -std=c++17 -O2)
+
 # ── align_verify（純 OpenCV，不需 CUDA；Gap #1 精度驗證）──────────────────
 add_executable(align_verify
     src/align_verify.cpp

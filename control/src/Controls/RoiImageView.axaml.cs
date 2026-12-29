@@ -61,6 +61,10 @@ public partial class RoiImageView : UserControl
             defaultValue: -1, defaultBindingMode: Avalonia.Data.BindingMode.TwoWay);
     public static readonly StyledProperty<int> ResultVersionProperty =
         AvaloniaProperty.Register<RoiImageView, int>(nameof(ResultVersion));
+    /// <summary>下方 ROI 工具列（只看圖的頁面關掉）。</summary>
+    public static readonly StyledProperty<bool> ShowRoiToolsProperty =
+        AvaloniaProperty.Register<RoiImageView, bool>(nameof(ShowRoiTools), true);
+    public bool ShowRoiTools { get => GetValue(ShowRoiToolsProperty); set => SetValue(ShowRoiToolsProperty, value); }
     public static readonly StyledProperty<string> CaptionProperty =
         AvaloniaProperty.Register<RoiImageView, string>(nameof(Caption), "");
 

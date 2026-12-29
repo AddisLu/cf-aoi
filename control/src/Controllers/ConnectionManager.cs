@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CfAoiControl.Models;
@@ -53,6 +55,28 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
 
     /// <summary>維護中（備份還原 / 換版；節點名 → 原因）：主動斷開、不重連、不觸發離線卡與自動啟動。移除後自動重連。</summary>
     public System.Collections.Concurrent.ConcurrentDictionary<string, string> Maintenance { get; } = new();
+
+    /// <summary>
+    /// 只用一組 Grab・ip（Config.Grab.Side；兩個人各開一台 Control，2026-12-29）：另一組斷開、不重連、不送命令、不自動啟動。
+    /// 節點程式一次只接一個 Control，所以不能只是「不用」，要把連線讓出來。
+    /// </summary>
+    public const string SideReason = "由另一台 Control 操作";
+    public static List<string> OffNodes(SystemConfigModel cfg) => cfg.Grab.Side switch
+    {
+        "up" => cfg.ExtraIpNodes.Concat(cfg.ExtraGrabNodes).ToList(),
+        "down" => new() { cfg.ActiveIpNode, "GrabA" },
+        _ => new(),
+    };
+    public void ApplySide(SystemConfigModel cfg)
+    {
+        var off = OffNodes(cfg);
+        foreach (var n in off) { Suspended[n] = true; Maintenance[n] = SideReason; }
+        foreach (var n in Maintenance.Where(m => m.Value == SideReason && !off.Contains(m.Key)).Select(m => m.Key).ToList())
+        { Maintenance.TryRemove(n, out _); Suspended.TryRemove(n, out _); }
+    }
+    /// <summary>畫面連線燈：只用下組時看下組，其他情況照舊看主節點。</summary>
+    public bool ShownIp => _cfg.Grab.Side == "down" ? ExtraIps.Count > 0 && ExtraIps.TrueForAll(e => e.Connected) : IsIpConnected;
+    public bool ShownGrab => _cfg.Grab.Side == "down" ? ExtraGrabs.Count > 0 && ExtraGrabs.TrueForAll(e => e.Connected) : IsGrabConnected;
 
     /// <summary>所有 Grab（主 GrabA + 額外；略過暫停的），CF 取像命令用。</summary>
     public System.Collections.Generic.IEnumerable<(string Name, GrabClient Client)> AllGrabs()
@@ -114,6 +138,7 @@ public sealed partial class ConnectionManager : ObservableObject, IDisposable
     public void Start(SystemConfigModel cfg, LogService? log = null)
     {
         _cfg = cfg; _log = log;
+        ApplySide(cfg);                       // 要在第一次連線之前：不然會先搶到另一台 Control 正在用的節點
         if (DisableForDemo) return;
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;

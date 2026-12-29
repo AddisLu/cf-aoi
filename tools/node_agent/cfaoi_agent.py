@@ -876,8 +876,12 @@ def _health_ctx():
     paths = [("/", "系統碟")]
     if os.path.isdir(OUTPUT_DIR) and os.stat(OUTPUT_DIR).st_dev != os.stat("/").st_dev:
         paths.append((OUTPUT_DIR, "結果碟"))
+    exp, cam_nics = H.load_camera_plan(H.PLANT_JSON or os.path.join(REPO, "tools", "plant", "plant.json"),
+                                       socket.gethostname())
     return {"run": _run_c, "timesync": timesync, "services": lambda: [service_info(u) for u in UNITS],
-            "is_ip": ROLE == "ip", "disk_paths": paths}
+            "is_ip": ROLE == "ip", "disk_paths": paths,
+            "expected_cams": exp, "camera_nics": cam_nics,
+            "discover": lambda: H.gige_discover(sorted(n for n in os.listdir(H.NET_SYS) if n in cam_nics))}
 
 
 def health_sample_host():
@@ -2617,6 +2621,8 @@ import cfaoi_maint as M                                          # noqa: E402  �
 M.init(_types.SimpleNamespace(run=run, ROLE=ROLE, REPO=REPO, OUTPUT_DIR=OUTPUT_DIR, UNITS=UNITS, RELEASE=RELEASE,
                               unit_is_user=unit_is_user, user_systemctl=_user_systemctl, service_info=service_info))
 COMMANDS["MAINT"] = M.cmd_maint
+import cfaoi_images as IMG                                       # noqa: E402  （原圖空間 / 縮圖；Control「取像與看圖」，2026-12-29）
+COMMANDS["IMAGES"] = lambda p: IMG.command(p, OUTPUT_DIR, ROLE)
 BIG_CMDS = (b"LOOP", b"MAINT")                                   # 可以超過 64 KB 的命令（圖片 / 上傳分段）
 
 

@@ -75,6 +75,7 @@
 #include "config/recipe_saving_config.h"
 #include "../../shared/sd_watchdog.h"
 #include "config/share_flags.h"
+#include "image_source/source_save_guard.h"
 #include "config/zone_config_adapter.h"  // IoiRect（#23）
 #include "align_engine.h"               // AlignRoiConfig
 
@@ -129,6 +130,7 @@ public:
     }
 
     // LOAD_RECIPE 解析的共用旗標（mutex 保護）；offline-tcp 迴圈快照後決定是否存圖。
+    void set_source_status(std::function<SourceSaveStatus()> f) { source_status_ = std::move(f); }   // start() 之前設
     ShareFlags share_flags() const {
         std::lock_guard<std::mutex> lk(saving_cfg_mtx_);
         return share_flags_;
@@ -239,6 +241,7 @@ private:
     RecipeSavingConfig saving_cfg_;
     std::vector<IoiRect> ioi_list_;   // #23 LOAD_RECIPE 解析的興趣區
     ShareFlags         share_flags_;
+    std::function<SourceSaveStatus()> source_status_;
     std::set<int>      bypass_cams_;   // 略過的 CCD（camId）；每次 LOAD_RECIPE 覆寫（沒帶 = 清空）
     std::map<int, std::string>          pending_cam_xml_;  // 本次 LOAD_RECIPE 的 cam_recipes（給 handler 讀）
     std::map<int, DetectOpts>           pending_cam_detect_;   // 本次 cam_detect（給 handler 讀）

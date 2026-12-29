@@ -4,6 +4,7 @@
              xmlns:sys="using:System"
              xmlns:m="using:CfAoiControl.Models"
              xmlns:ctl="using:CfAoiControl.Views.Controls"
+             xmlns:views="using:CfAoiControl.Views"
              x:Class="CfAoiControl.Views.SetupView"
              x:DataType="vm:SetupViewModel"
              x:Name="Root">
@@ -103,6 +104,9 @@
         <StackPanel DockPanel.Dock="Top" Spacing="10">
           <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,14" FontSize="20"
                   Content="🔍 檢查整台機台" Command="{Binding CheckMachineCommand}" IsEnabled="{Binding !Busy}"/>
+          <Button Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,12" FontSize="17"
+                  Content="📷 取像與看圖" ToolTip.Tip="存圖、只看幾支相機、縮圖與原圖、Log"
+                  Command="{Binding GoCommand}" CommandParameter="capture"/>
           <TextBlock FontSize="14" Text="{Binding CheckSummary}" IsVisible="{Binding HasChecked}"/>
           <TextBlock Classes="dim" FontSize="13" TextWrapping="Wrap" IsVisible="{Binding !HasChecked}"
                      Text="換機、搬機、停電後按一下，能修的自動修"/>
@@ -828,5 +832,6 @@
                    ToolTip.Tip="只在兩片之間切換；每項檢查都通過才能按；停用的相機每片在「未檢 CCD」回報上位機；原設備回來不會自動切回；全部寫進 log"/>
       </StackPanel>
     </ScrollViewer>
+    <Panel IsVisible="{Binding IsCapture}"><views:SetupCaptureView DataContext="{Binding Capture}"/></Panel>
   </Panel>
 </UserControl>

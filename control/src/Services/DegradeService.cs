@@ -189,6 +189,7 @@ public sealed class DegradeService
 
     public async Task<(bool Ok, string Message)> ExecuteSingleSparkAsync(DegradePlan plan)
     {
+        if (_svc.Config.Grab.Side.Length > 0) return (false, "另一組正由另一台 Control 操作，不能接手");
         if (!plan.CanExecute) return (false, "檢查沒全部通過，不能切換");
         var m = _model();
         var dead = m.Sparks.First(s => s.Node == plan.DeadNode);
@@ -272,6 +273,7 @@ public sealed class DegradeService
 
     public async Task<(bool Ok, string Message)> ExecuteSingleGrabAsync(DegradePlan plan)
     {
+        if (_svc.Config.Grab.Side.Length > 0) return (false, "另一組正由另一台 Control 操作，不能接手");
         if (!plan.CanExecute) return (false, "檢查沒全部通過，不能切換");
         var m = _model();
         var alive = m.Grabs.First(g => g.Node == plan.AliveNode);

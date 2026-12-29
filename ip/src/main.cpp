@@ -2645,6 +2645,8 @@ int main(int argc, char** argv) {
                 : std::max<size_t>(2, std::min<size_t>(host_avail / 4 / frame_bytes, 32));
             src_writer.init(n_src, args.output, frame_bytes, args.test_source_writer_delay_ms);
         }
+        SourceSaveGuard src_guard(args.output);                      // 存滿 N 趟 / 硬碟剩 15% 自動停
+        ctrl_srv.set_source_status([&src_guard] { return src_guard.status(); });
         ctrl_srv.set_load_recipe_handler(
             [&](const std::string& recipe, const std::string& recipe_xml,
                 const std::string& panel, std::string& err) -> bool {
@@ -3250,7 +3252,14 @@ int main(int argc, char** argv) {
                 ++bypassed_frames;
                 continue;
             }
-            if (ctrl_srv.share_flags().save_source_image && src_writer.has_room()) {   // 存原圖（略過的 CCD 不存；ring 滿不複製）
+            const ShareFlags sflags = ctrl_srv.share_flags();
+            const std::string save_was = src_guard.status().stopped;
+            const bool save_src = src_guard.allow(sflags.save_source_image, sflags.save_source_token, sflags.save_source_passes,
+                                                  hdr.panelId, hdr.camId, hdr.sliceIndex, hdr.totalSlice, payload.size());
+            if (const auto sg = src_guard.status(); sg.stopped != save_was && !sg.stopped.empty())
+                printf("[SourceWriter] 自動停止存原圖：%s（已存 %d 趟）\n",
+                       sg.stopped == "limit" ? "存滿設定的趟數" : "硬碟剩餘空間低於 15%", sg.passes);
+            if (save_src && src_writer.has_room()) {   // 存原圖（略過的 CCD 不存；ring 滿不複製）
                 char sn[96];
                 std::snprintf(sn, sizeof(sn), "P%08X_CCD%02u_S%04u-%04u_Q%06llu_%ux%u",
                               (unsigned)hdr.panelId, (unsigned)hdr.camId, (unsigned)hdr.sliceIndex,

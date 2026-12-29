@@ -73,6 +73,7 @@ public static partial class SelfTest
                 case "camlayout": return await CamLayoutTest();    // 相機安裝對照（SelfTest.CamLayout.cs）
                 case "machinediff": return await MachineDiffTest(); // 檢查整台機台差異卡（SelfTest.MachineDiff.cs）
                 case "setup3d":   return await Setup3DTest();      // 機台對照首頁 3D 訊息與問位置（SelfTest.Setup3D.cs）
+                case "capture":   return await CaptureTest();      // 取像與看圖（SelfTest.Capture.cs，假代理 / 假節點，不連機台）
                 case "maint":     return await MaintTest();        // 備份還原 → 軟體更新流程（SelfTest.Maint.cs，假代理，不連機台）
                 default:
                     Console.WriteLine("用法: --selftest parse|recipe|send|fft|store ...");
