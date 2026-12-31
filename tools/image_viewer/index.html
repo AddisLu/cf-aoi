@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><title>CF-AOI 讀圖</title>
+<style>
+:root{--bg:#e1e5e8;--card:#f6f8f9;--line:#bcc6cd;--txt:#1b252d;--dim:#5b6a75;--ink:#1b252d;--warn:#a05a00;--bad:#c8202f}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:var(--bg);color:var(--txt);font:15px "Noto Sans CJK TC","Noto Sans TC",sans-serif}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:20px;margin:0 6px 0 0}
+button,select,input[type=number]{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 13px;min-height:38px}
+button{cursor:pointer}button:hover{border-color:var(--ink)}button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #6aa5d8;outline-offset:1px}
+select{min-width:300px}input[type=number]{width:76px}input[type=range]{width:min(320px,22vw)}
+label{display:flex;gap:7px;align-items:center;cursor:pointer}label input{width:18px;height:18px}
+.sep{flex:1}.dim{color:var(--dim)}
+#msg{padding:6px 16px;color:var(--bad);font-weight:600}#msg:empty{display:none}
+main{flex:1;overflow:auto;padding:12px 16px}
+.row{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.t{padding:4px;border-radius:8px;background:var(--card);text-align:left;min-width:0}
+.t img{display:block;width:100%;aspect-ratio:8192/5000;background:#111;border-radius:3px}
+.t div{display:flex;justify-content:space-between;gap:6px;padding:3px 3px 0;white-space:nowrap;overflow:hidden}
+.t span{color:var(--dim);font-size:13px;align-self:center}.t .hot{color:var(--warn);font-weight:700}
+.flip img,.flip #big{--fx:-1}.t img{transform:scaleX(var(--fx,1))}
+main.busy{opacity:.55}
+.empty{padding:70px;text-align:center;font-size:18px;color:var(--dim)}
+#full{position:fixed;inset:0;background:#14181b;color:#eef2f4;display:none;flex-direction:column}
+#full.show{display:flex}
+#full header{background:#1f262b;border-color:#39444c}#full .dim{color:#a9b6bf}#full button{background:#2b343a;border-color:#4a5760}
+#full b{font-size:18px}#stage{flex:1;overflow:hidden;position:relative;cursor:grab;touch-action:none}
+#big{position:absolute;left:0;top:0;transform-origin:0 0}#stage.near #big{image-rendering:pixelated}
+#wait{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;pointer-events:none}
+</style></head><body>
+<header>
+  <h1>讀圖</h1>
+  <button id="bIp">上下 ip</button><button id="bDir">📂 開資料夾</button>
+  <select id="pass" aria-label="趟次"></select>
+  <button data-go="0">開頭</button><button data-go=".4">中段</button><button data-go="1">結尾</button>
+  <input type="range" id="rng" min="1" value="1" aria-label="第幾張">
+  <span>第</span><input type="number" id="num" min="1" value="1" aria-label="第幾張"><span id="tot">張</span>
+  <label><input type="checkbox" id="flip">左右翻正</label>
+  <button id="re" title="重新整理">⟳</button><span class="sep"></span><span id="info" class="dim"></span>
+</header>
+<div id="msg" role="status"></div>
+<main id="grid"><div class="empty">讀取中…</div></main>
+<div id="full">
+  <header><button id="back">← 回縮圖</button><b id="ft"></b><span id="fi" class="dim"></span><span class="sep"></span>
+    <span id="px"></span><button id="pv">◀ 左一支</button><button id="nx">右一支 ▶</button><button id="fit">整張</button><button id="save">⬇ 存 PNG</button></header>
+  <div id="stage"><img id="big" alt="" draggable="false"><div id="wait"></div></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),S={passes:[],p:null,n:17,flat:[],cur:-1,gen:0};
+const api=async(u,post)=>{const r=await fetch(u,post?{method:'POST',headers:{'X-Viewer':'1'}}:{});const d=await r.json();if(d.error)throw Error(d.error);return d};
+const say=t=>$('msg').textContent=t||'';
+function setPasses(d,keep){
+  S.passes=d.passes;say((d.errors||[]).join('；'));
+  $('bIp').classList.toggle('on',!d.folder);$('bDir').classList.toggle('on',!!d.folder);$('bDir').title=d.folder||'選放 *_source.bin 的資料夾';
+  $('pass').replaceChildren(...d.passes.map((p,i)=>new Option(`${p.time}　${p.cams} 支　${p.files===p.expected?'完整':'少 '+(p.expected-p.files)+' 張'}`,i)));
+  if(!d.passes.length){S.p=null;S.gen++;$('info').textContent='';const e=document.createElement('div');e.className='empty';e.textContent=d.folder?'這個資料夾沒有原圖（*_source.bin）':'還沒有存下的圖';$('grid').replaceChildren(e);$('grid').classList.remove('busy');return}
+  const same=keep?d.passes.findIndex(p=>p.panel===keep.panel&&p.t===keep.t):-1;
+  $('pass').value=Math.max(0,same);pick()}
+function pick(){S.p=S.passes[+$('pass').value];$('rng').max=$('num').max=S.p.total;$('tot').textContent=`/ ${S.p.total} 張`;go(S.n)}
+let tm;function go(n){n=Math.min(S.p.total-1,Math.max(0,n|0));S.n=n;$('rng').value=$('num').value=n+1;clearTimeout(tm);tm=setTimeout(thumbs,120)}
+async function thumbs(){
+  const g=++S.gen,n=S.n,ids=S.p.ids;$('grid').classList.add('busy');
+  try{
+    const d=await api('/api/thumbs?slice='+n+'&ids='+encodeURIComponent(JSON.stringify(ids)));if(g!==S.gen)return;
+    S.flat=d.rows.flatMap(r=>r.items);S.flat.forEach(t=>{t.n=n;t.id=ids[t.src]});   // 每張記住自己是哪一趟第幾張：換張途中點到舊圖也不會標錯
+    say(d.errors.join('；'));$('info').textContent=S.flat.length+' 支';
+    $('grid').replaceChildren(...d.rows.map(r=>{const e=document.createElement('div');e.className='row';
+      e.append(...r.items.map(t=>{const b=document.createElement('button');b.className='t';b.title=`${t.name}（CCD${String(t.ccd).padStart(2,'0')}）點一下看整張`;
+        const im=document.createElement('img');im.alt=t.name;if(t.png)im.src='data:image/png;base64,'+t.png;
+        const c=document.createElement('div'),n=document.createElement('strong'),s=document.createElement('span');n.textContent=t.name;
+        s.textContent=t.error||`亮度 ${Math.round(t.mean)}${t.sat>=.1?`・過曝 ${t.sat}%`:''}`;if(t.error||t.sat>=50)s.className='hot';
+        c.append(n,s);b.append(im,c);b.onclick=()=>open_(S.flat.indexOf(t));return b}));return e}));
+    if(!S.flat.length)$('grid').innerHTML='<div class="empty">這一趟沒有存到這一張</div>';
+  }catch(e){if(g===S.gen)say(e.message)}
+  if(g===S.gen)$('grid').classList.remove('busy')}
+// ── 整張 ──
+let V={x:0,y:0,z:1},cv=null,fg=0;
+const url=(t,save)=>`/api/full?src=${t.src}&id=${t.id}&slice=${t.n}&ccd=${t.ccd}${save?'&save=1':''}`;
+const fx=()=>$('flip').checked?-1:1;
+function draw(){const b=$('big'),w=b.naturalWidth;b.style.transform=`translate(${V.x+(fx()<0?w*V.z:0)}px,${V.y}px) scale(${V.z*fx()},${V.z})`;$('stage').classList.toggle('near',V.z>=1)}
+function fit(){const b=$('big'),s=$('stage');if(!b.naturalWidth)return;V.z=Math.min(s.clientWidth/b.naturalWidth,s.clientHeight/b.naturalHeight);V.x=(s.clientWidth-b.naturalWidth*V.z)/2;V.y=(s.clientHeight-b.naturalHeight*V.z)/2;draw()}
+async function open_(i){
+  if(i<0||i>=S.flat.length)return;const t=S.flat[i],g=++fg,first=!$('full').classList.contains('show');S.cur=i;$('full').classList.add('show');
+  $('ft').textContent=`${t.name}　第 ${t.n+1} 張`;$('fi').textContent=`CCD${String(t.ccd).padStart(2,'0')}　${t.file}`;$('px').textContent='';$('wait').textContent='讀取原圖…';$('pv').disabled=i===0;$('nx').disabled=i===S.flat.length-1;cv=null;
+  try{const r=await fetch(url(t));if(!r.ok)throw Error((await r.json()).error);const im=new Image();const u=URL.createObjectURL(await r.blob());im.src=u;await im.decode();
+    if(g!==fg){URL.revokeObjectURL(u);return}
+    const b=$('big');if(b.src)URL.revokeObjectURL(b.src);b.src=u;await b.decode();$('wait').textContent='';first||!V.ok?(V.ok=1,fit()):draw();
+    const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0);cv=x;
+  }catch(e){if(g===fg)$('wait').textContent=e.message}}
+function close_(){$('full').classList.remove('show');fg++;cv=null}
+const st=$('stage');let drag=null;
+st.onwheel=e=>{e.preventDefault();const r=st.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,k=e.deltaY<0?1.25:.8,z=Math.min(16,Math.max(.05,V.z*k));V.x=mx-(mx-V.x)*z/V.z;V.y=my-(my-V.y)*z/V.z;V.z=z;draw()};
+st.onpointerdown=e=>{drag=[e.clientX-V.x,e.clientY-V.y];st.setPointerCapture(e.pointerId)};
+st.onpointerup=st.onpointercancel=()=>drag=null;
+st.onpointermove=e=>{if(drag){V.x=e.clientX-drag[0];V.y=e.clientY-drag[1];draw();return}
+  if(!cv)return;const r=st.getBoundingClientRect(),w=cv.canvas.width,y=Math.floor((e.clientY-r.top-V.y)/V.z);let x=Math.floor((e.clientX-r.left-V.x)/V.z);if(fx()<0)x=w-1-x;
+  $('px').textContent=x>=0&&y>=0&&x<w&&y<cv.canvas.height?`X ${x}　Y ${y}　灰階 ${cv.getImageData(x,y,1,1).data[0]}`:''};
+st.ondblclick=fit;$('fit').onclick=fit;$('back').onclick=close_;$('pv').onclick=()=>open_(S.cur-1);$('nx').onclick=()=>open_(S.cur+1);
+$('save').onclick=()=>{const a=document.createElement('a');a.href=url(S.flat[S.cur],1);a.download='';a.click()};
+// ── 上方 ──
+$('pass').onchange=pick;$('rng').oninput=e=>S.p&&go(e.target.value-1);$('num').onchange=e=>S.p&&go(e.target.value-1);
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>S.p&&go(Math.round((S.p.total-1)*b.dataset.go)));
+$('flip').onchange=e=>{document.body.classList.toggle('flip',e.target.checked);localStorage.flip=e.target.checked?1:'';draw()};
+$('flip').checked=!!localStorage.flip;document.body.classList.toggle('flip',$('flip').checked);
+const load=(u,post,keep)=>api(u,post).then(d=>d.cancel||setPasses(d,keep)).catch(e=>say(e.message));
+$('re').onclick=()=>load('/api/passes',0,S.p);$('bIp').onclick=()=>load('/api/ips',1);$('bDir').onclick=()=>load('/api/folder',1);
+onkeydown=e=>{const f=$('full').classList.contains('show');if(e.key==='Escape')return close_();if(/INPUT|SELECT/.test(e.target.tagName)&&!f)return;
+  const d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!d||!S.p)return;e.preventDefault();f?open_(S.cur+d):go(S.n+d)};
+setInterval(()=>fetch('/api/ping').catch(()=>say('讀圖程式已關閉，請從桌面重新開啟')),60000);
+load('/api/passes');
+</script></body></html>
