@@ -68,6 +68,7 @@ class T(unittest.TestCase):
         im = Image.open(io.BytesIO(body))
         self.assertEqual((st, im.size, im.getpixel((0, 0)), im.getpixel((W - 1, H - 1))), (200, (W, H), 59, 255))
         self.assertIn(".png", hd["Content-Disposition"])
+        self.assertIn("CCD19_S0002", hd["X-Source-File"])
 
     def test_errors_are_shown(self):
         self.assertEqual(self.req("/api/full?src=0&id=bad&slice=0&ccd=1")[0], 400)
@@ -84,6 +85,23 @@ class T(unittest.TestCase):
         self.assertEqual(self.req("/api/passes", Host="evil.example")[0], 403)
         self.assertEqual(self.req("/api/folder?path=/", "POST")[0], 403)
         self.assertEqual(self.req(f"/api/folder?path={quote(self.d.name)}", "POST", **{"X-Viewer": "1"})[0], 200)
+
+    def test_png_folder(self):
+        with tempfile.TemporaryDirectory() as d:
+            make(d, [6, 19], passes=2)
+            for n in sorted(os.listdir(d)):                # 原始檔 → 子資料夾裡的 PNG
+                sub = os.path.join(d, n.split("_")[1])
+                os.makedirs(sub, exist_ok=True)
+                with open(os.path.join(d, n), "rb") as f:
+                    Image.frombytes("L", (W, H), f.read()).save(os.path.join(sub, n.replace("_source.bin", ".png")))
+                os.remove(os.path.join(d, n))
+            self.app.use_folder(d)
+            ps = self.app.passes()["passes"]
+            self.assertEqual([(p["cams"], p["files"], p["expected"]) for p in ps], [(2, 6, 6)] * 2)
+            r = self.app.thumbs(ps[0]["ids"], 2)
+            self.assertEqual([i["name"] for x in r["rows"] for i in x["items"]], ["M1_1", "C1"])
+            body, name = self.app.full(0, ps[0]["ids"]["0"], 2, 19)
+            self.assertEqual((Image.open(io.BytesIO(body)).getpixel((0, 0)), name[-4:]), (59, ".png"))
 
     def test_merge_two_ips(self):
         p = lambda t, n: {"id": f"AAAAAAAA-{t}000000000", "panel": "AAAAAAAA", "time": "", "ccds": [0] * n, "files": n, "expected": n, "total": 1}

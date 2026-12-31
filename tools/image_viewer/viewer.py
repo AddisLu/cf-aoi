@@ -30,7 +30,7 @@ from urllib.parse import parse_qs, urlparse
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-VERSION = "V.Viewer.2026.12.01"
+VERSION = "V.Viewer.2026.12.02"
 SAME_PASS_S = 15            # 兩台 ip 同片號、開始時間差在這以內 = 同一趟
 IDLE_EXIT_S = 600
 
@@ -122,17 +122,67 @@ class IpSource:
 
 
 class FolderSource:
+    """本機資料夾：原始檔 *_source.bin，或同檔名的無失真 PNG（含子資料夾）。兩種都有時以原始檔為準。"""
     def __init__(self, path):
         self.label, self.path = "資料夾", path
 
+    def _png_passes(self):
+        """PNG 的檔案時間是轉檔時間，不能拿來分趟 → 每支相機照流水號排，張數沒有變大就是下一趟。"""
+        files = []
+        for d, _, names in os.walk(self.path):
+            for n in names:
+                m = IMG.NAME.match(n[:-4] + "_source.bin") if n.endswith(".png") else None
+                if m:
+                    files.append({"panel": m[1], "ccd": int(m[2]), "slice": int(m[3]), "total": int(m[4]), "q": int(m[5]),
+                                  "w": int(m[6]), "h": int(m[7]), "name": n, "path": os.path.join(d, n)})
+        out, last = {}, {}
+        for f in sorted(files, key=lambda f: f["q"]):
+            i, s = last.get((f["panel"], f["ccd"]), (0, -1))
+            i += f["slice"] <= s
+            last[f["panel"], f["ccd"]] = (i, f["slice"])
+            out.setdefault(f'{f["panel"]}-{i}', []).append(f)
+        return out
+
     def passes(self, limit):
-        return IMG.passes(self.path, limit)
+        raw = IMG.passes(self.path, limit)
+        if raw:
+            return raw
+        res = []
+        for pid, ps in self._png_passes().items():
+            ccds = sorted({f["ccd"] for f in ps})
+            res.append({"id": pid, "panel": ps[0]["panel"], "files": len(ps), "expected": len(ccds) * ps[0]["total"], "ccds": ccds,
+                        "total": ps[0]["total"], "time": f'PNG 第 {int(pid.split("-")[1]) + 1} 趟'})
+        return res[-limit:]
+
+    def _png(self, pid, n):
+        return [f for f in self._png_passes().get(pid, []) if f["slice"] == n]
 
     def thumbs(self, pid, n, width):
-        return IMG.thumbs(self.path, pid, n, width)["items"]
+        ps = self._png(pid, n)
+        if not ps:
+            return IMG.thumbs(self.path, pid, n, width)["items"]
+
+        def one(f):
+            it = {"ccd": f["ccd"], "file": f["name"]}
+            try:
+                with Image.open(f["path"]) as im:
+                    step = max(1, im.width // width)
+                    im = im.convert("L").resize((-(-im.width // step), -(-im.height // step)), Image.NEAREST)
+                px = im.tobytes()
+                it.update(tw=im.width, th=im.height, gray_z=base64.b64encode(zlib.compress(px, 1)).decode(),
+                          mean=round(sum(px) / len(px), 1), sat_pct=round(px.count(255) * 100 / len(px), 1))
+            except (OSError, ValueError) as e:
+                it["error"] = str(e)
+            return it
+        with ThreadPoolExecutor(6) as p:
+            return list(p.map(one, ps))
 
     def full(self, pid, n, ccd):
-        return IMG.full(self.path, pid, n, ccd)
+        f = next((f for f in self._png(pid, n) if f["ccd"] == ccd), None)
+        if f is None:
+            return IMG.full(self.path, pid, n, ccd)
+        with open(f["path"], "rb") as fh:
+            return {"png": fh.read(), "file": f["name"]}
 
 
 def merge(per_source):
@@ -205,7 +255,7 @@ class App:
 
     def full(self, src, pid, n, ccd):
         d = self.sources[src].full(pid, n, ccd)
-        return png(d["gray_z"], d["w"], d["h"]), d["file"]
+        return d.get("png") or png(d["gray_z"], d["w"], d["h"]), d["file"]
 
 
 def pick_folder(start):
@@ -222,11 +272,13 @@ def handler(app, port):
         def log_message(self, *a):
             pass
 
-        def _send(self, body, ctype, code=200, name=""):
+        def _send(self, body, ctype, code=200, name="", source=""):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            if source:
+                self.send_header("X-Source-File", source)
             if name:
                 self.send_header("Content-Disposition", f'attachment; filename="{name}"')
             self.end_headers()
@@ -254,7 +306,7 @@ def handler(app, port):
                     return self._json(app.thumbs(json.loads(q["ids"]), int(q["slice"])))
                 if not post and u.path == "/api/full":
                     body, name = app.full(int(q["src"]), q["id"], int(q["slice"]), int(q["ccd"]))
-                    return self._send(body, "image/png", name=name.replace("_source.bin", ".png") if q.get("save") else "")
+                    return self._send(body, "image/png", name=name.replace("_source.bin", ".png") if q.get("save") else "", source=name)
                 if post and u.path == "/api/ips":
                     app.use_ips()
                     return self._json(app.passes())
